@@ -11,6 +11,7 @@
 
 ## Hosting
 
+- [x] Published at <https://github.com/jamesmontemagno/wrapped> (public) and <https://jamesmontemagno.github.io/wrapped/>; Pages source is GitHub Actions (`pages.yml`).
 - [ ] Move the repo to the GitHub org; set `VITE_SITE_URL` / `VITE_BASE` (repo variables) and update `siteUrl` in `brand.config.ts`.
 - [ ] Settings → Pages → Source: GitHub Actions. Custom domain: use `VITE_BASE=/`, add the domain and enforce HTTPS.
 - [ ] CSP is a `<meta>` tag only. GitHub Pages cannot send HTTP headers, so `frame-ancestors`, HSTS and `X-Content-Type-Options` are not enforced. Put a CDN/proxy in front if these are required.
@@ -43,6 +44,8 @@ Before the layout-reservation fix, `#/demo` CLS was 0.22 to 0.74. Lazy panels no
 - Share panel buttons: `aria-label` does not start with the visible text ("Copy image", "Download PNG"), flagged by axe `label-content-name-mismatch`.
 
 ## Post-launch smoke
+
+Automated parts: `POLISH_BASE=<site url> node e2e/live-smoke.mjs` (demo routes, fonts, no failed requests) and `POLISH_BASE=<site url> node e2e/live-lookup.mjs <user> <year>` (a real, unmocked lookup; needs unused unauthenticated API budget).
 
 - [ ] Open the live URL; landing renders, title and OG tags correct (`view-source`).
 - [ ] Look up a known user for the current and a past year; dashboard loads.
