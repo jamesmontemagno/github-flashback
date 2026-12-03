@@ -46,7 +46,7 @@ describe('Copilot CLI store', () => {
     expect(loadCopilotCliText(JSON.stringify(polluted)).ok).toBe(true)
     expect(setRememberCopilotCli(true)).toBe(true)
     const saved = localStorage.getItem(COPILOT_CLI_STORAGE_KEY) ?? ''
-    expect(saved).toContain('github-wrapped.copilot-cli/1')
+    expect(saved).toContain('github-wrapped.copilot/2')
     expect(saved).not.toContain('SECRET_PROMPT_TEXT')
     expect(getCopilotCliState().remembered).toBe(true)
 
@@ -71,9 +71,20 @@ describe('Copilot CLI store', () => {
   })
 
   it('discards a tampered saved copy instead of showing it', () => {
-    localStorage.setItem(COPILOT_CLI_STORAGE_KEY, '{"schema":"github-wrapped.copilot-cli/1","year":"nope"}')
+    localStorage.setItem(COPILOT_CLI_STORAGE_KEY, '{"schema":"github-wrapped.copilot/2","year":"nope"}')
     expect(getCopilotCliState().usage).toBeNull()
     expect(localStorage.getItem(COPILOT_CLI_STORAGE_KEY)).toBeNull()
+  })
+
+  it('still reads, then upgrades and clears, a copy saved by the CLI-only version', () => {
+    const { premiumTracked: _ignored, ...cli } = (buildExampleExport(2025, TODAY).surfaces as Record<string, Record<string, unknown>>).cli as Record<string, unknown>
+    localStorage.setItem('github-wrapped.copilot-cli.v1', JSON.stringify({ schema: 'github-wrapped.copilot-cli/1', year: 2025, ...cli }))
+    const state = getCopilotCliState()
+    expect(state).toMatchObject({ source: 'saved', remembered: true })
+    expect(state.usage?.surfaces.map((s) => s.id)).toEqual(['cli'])
+    setRememberCopilotCli(true)
+    expect(localStorage.getItem('github-wrapped.copilot-cli.v1')).toBeNull()
+    expect(localStorage.getItem(COPILOT_CLI_STORAGE_KEY)).toContain('github-wrapped.copilot/2')
   })
 
   it('never saves the synthetic example', () => {

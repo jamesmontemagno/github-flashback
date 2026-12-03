@@ -1,5 +1,5 @@
 // Contact sheet of every video scene at its settled frame, straight from the dev server.
-//   node e2e/qa-scenes.mjs [--url http://localhost:5214/wrapped/] [--aspect vertical|square|landscape] [--variant heavy|light|no-copilot|boost] [--only copilot,archetype] [--thumb 540] [--out _shots/scenes.png]
+//   node e2e/qa-scenes.mjs [--url http://localhost:5214/wrapped/] [--aspect vertical|square|landscape] [--variant heavy|light|no-copilot|boost|copilot-local|copilot-only] [--only copilot,archetype] [--thumb 540] [--out _shots/scenes.png]
 // Needs `vite` running (dev server, so /src modules are importable).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -25,8 +25,9 @@ const dataUrl = await page.evaluate(
     const root = location.pathname.replace(/\/?$/, '/')
     const { buildVideoProject } = await import(`${root}src/video/timeline/index.ts`)
     const { sampleStats } = await import(`${root}src/stats/sample.ts`)
-    const stats = sampleStats(variant)
-    const project = buildVideoProject(stats, { aspect })
+    const { sampleStatsWithLocalCopilot } = await import(`${root}src/copilotCli/sample.ts`)
+    const stats = variant === 'copilot-local' || variant === 'copilot-only' ? sampleStatsWithLocalCopilot() : sampleStats(variant)
+    const project = buildVideoProject(stats, { aspect, ...(variant === 'copilot-only' ? { kind: 'copilot' } : {}) })
     await project.preload()
     const { width, height } = project.size
     const wanted = only ? only.split(',') : null

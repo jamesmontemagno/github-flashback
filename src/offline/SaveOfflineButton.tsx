@@ -93,6 +93,11 @@ export function SaveOfflineButton({ stats }: { stats: WrappedStats }) {
           ? 'Your rendered video is added to the ZIP.'
           : 'Render the video first and it is added to the ZIP too. Nothing slow runs unless you ask.'}
       </p>
+      {stats.localCopilot && (
+        <p className="of-hint" data-testid="offline-copilot-note">
+          Your Copilot export is not saved in this file. The ZIP holds your public GitHub numbers only.
+        </p>
+      )}
       <p className="sp-status" role="status" aria-live="polite" data-testid="offline-status">
         {status}
       </p>

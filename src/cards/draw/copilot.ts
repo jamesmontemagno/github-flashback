@@ -1,5 +1,7 @@
 import { type Layout, type Rect, type RenderEnv, drawMascot, drawText, drawTextBlock, formatNumber, splitRect } from '../../render/index.ts'
+import { localCopilotLines, localHighlights } from '../../copilotCli/blend.ts'
 import { copilotLine } from '../../stats/copy.ts'
+import { formatCompact } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { cachedPearlMascot } from '../assets.ts'
 import { type Frame, beginFrame, bigStat, eyebrow, known, panel, statLabel, tileHeader } from './kit.ts'
@@ -8,10 +10,28 @@ interface Metric {
   label: string
   stat?: Stat<number>
   value?: number
+  /** Pre-formatted big text, e.g. "12.4M" or a model name. Wins over `value`. */
+  text?: string
   note?: string
 }
 
+function localMetrics(stats: WrappedStats): Metric[] {
+  const c = stats.copilot
+  const h = localHighlights(stats.localCopilot!)
+  const agentPrs = known(c.codingAgentPrs) && c.codingAgentPrs.value > 0
+  const list: Metric[] = [
+    { label: 'Prompts', value: h.prompts, note: `${formatNumber(h.sessions)} sessions` },
+    { label: 'Tokens', text: formatCompact(h.tokens), note: h.modelCalls > 0 ? `${formatCompact(h.modelCalls)} model calls` : undefined },
+    agentPrs
+      ? { label: 'Coding agent PRs', stat: c.codingAgentPrs, note: known(c.codingAgentPrsMerged) && c.codingAgentPrsMerged.value > 0 ? `${formatNumber(c.codingAgentPrsMerged.value)} merged` : undefined }
+      : { label: 'Active days', value: h.activeDays, note: 'with Copilot' },
+  ]
+  if (h.topModel) list.push({ label: 'Top model', text: h.topModel.label, note: `${formatCompact(h.topModel.requests)} calls` })
+  return list
+}
+
 function metrics(stats: WrappedStats): Metric[] {
+  if (stats.localCopilot) return localMetrics(stats)
   const c = stats.copilot
   const list: Metric[] = [
     { label: 'Coding agent PRs', stat: c.codingAgentPrs, note: known(c.codingAgentPrsMerged) && c.codingAgentPrsMerged.value > 0 ? `${formatNumber(c.codingAgentPrsMerged.value)} merged` : undefined },
@@ -33,6 +53,7 @@ function drawMetric(fr: Frame, m: Metric, rect: Rect, index: number): void {
   const x = rect.x + pad
   const y = rect.y + rect.h - pad - size * 0.04
   if (m.stat) bigStat(fr, m.stat, x, y, { size, weight: 780, maxWidth: rect.w - pad * 2 })
+  else if (m.text !== undefined) drawText(env, m.text, x, y, { size: m.text.length > 8 ? size * 0.62 : size, weight: 780 }, { maxWidth: rect.w - pad * 2, minSize: f(24) })
   else drawText(env, formatNumber(m.value ?? 0), x, y, { size, weight: 780 }, { maxWidth: rect.w - pad * 2 })
 }
 
@@ -117,6 +138,10 @@ export function drawCopilot(env: RenderEnv, stats: WrappedStats, L: Layout): voi
 
 export function copilotAlt(stats: WrappedStats): string {
   const c = stats.copilot
+  if (stats.localCopilot) {
+    const lines = localCopilotLines(stats.localCopilot)
+    return `Your year with Copilot for @${stats.username} in ${stats.year}: ${c.archetype.title}. ${lines.map((l) => `${l}.`).join(' ')}`.trim()
+  }
   if (!c.detected) return `Copilot card for @${stats.username} in ${stats.year}: ${copilotLine(stats)}`
   const parts = [`${formatNumber(c.codingAgentPrs.value)} coding agent pull requests`, `${formatNumber(c.reviewedByCopilot.value)} reviewed by Copilot`, `${formatNumber(c.coAuthoredCommits.value)} Copilot co-authored commits detected`]
   if (c.premium) parts.push(`${formatNumber(c.premium.totalRequests)} premium requests`)

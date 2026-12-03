@@ -10,7 +10,7 @@ export function sanitizeFileSegment(value: string): string {
     .replace(/^-|-$/g, '')
 }
 
-/** `github-wrapped-{year}-{username}-{aspect}.{ext}`; username is skipped if unknown, year defaults to the current one. */
+/** `github-wrapped-{year}-{username}[-{variant}]-{aspect}.{ext}`; username is skipped if unknown, year defaults to the current one. */
 export function exportFileName(
   aspect: VideoAspectId,
   extension: ExportFormat,
@@ -19,6 +19,7 @@ export function exportFileName(
 ): string {
   const year = meta?.year ?? now.getFullYear()
   const username = meta?.username ? sanitizeFileSegment(meta.username) : ''
-  const parts = ['github-wrapped', String(year), username, aspect].filter((part) => part.length > 0)
+  const variant = meta?.variant ? sanitizeFileSegment(meta.variant) : ''
+  const parts = ['github-wrapped', String(year), username, variant, aspect].filter((part) => part.length > 0)
   return `${parts.join('-')}.${extension}`
 }

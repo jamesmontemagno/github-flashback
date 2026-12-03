@@ -4,6 +4,7 @@ import type { Navigate } from '../router.ts'
 import { BadgeSection } from '../../badge/BadgeSection.tsx'
 import { BoostSection } from '../../boost/BoostSection.tsx'
 import { CopilotCliSection } from '../../copilotCli/CopilotCliSection.tsx'
+import { useBlendedStats } from '../../copilotCli/useBlendedStats.ts'
 import { hasYearsSection, YearsSection } from '../../years/YearsSection.tsx'
 import { Accuracy } from '../dashboard/Accuracy.tsx'
 import { CalendarSection, RhythmSection } from '../dashboard/Charts.tsx'
@@ -34,11 +35,12 @@ interface DashboardProps {
   saved?: SavedInfo
 }
 
-export function Dashboard({ stats, mode, navigate, variant, exactCalendar, saved }: DashboardProps) {
+export function Dashboard({ stats: baseStats, mode, navigate, variant, exactCalendar, saved }: DashboardProps) {
+  const stats = useBlendedStats(baseStats, mode)
   const showYears = hasYearsSection(stats)
   const inviteYears = !showYears && exactCalendar !== undefined && canInviteYears(stats)
   const isSaved = mode === 'saved'
-  const hidden = [...(showYears || inviteYears ? [] : ['years']), ...(isSaved && !stats.boost ? ['boost'] : [])]
+  const hidden = [...(showYears || inviteYears ? [] : ['years']), ...(isSaved && !stats.boost ? ['boost'] : []), ...(isSaved ? ['copilot-cli'] : [])]
   return (
     <ExactCalendarContext.Provider value={exactCalendar ?? null}>
       <div className="wr-dashboard">
@@ -57,7 +59,7 @@ export function Dashboard({ stats, mode, navigate, variant, exactCalendar, saved
         <VoiceSection stats={stats} />
         {isSaved ? <SavedBoostSection stats={stats} /> : <BoostSection stats={stats} mode={mode} navigate={navigate} />}
         <CopilotSection stats={stats} />
-        <CopilotCliSection stats={stats} />
+        <CopilotCliSection stats={stats} mode={mode} />
         <ArchetypeSection stats={stats} />
         <Accuracy stats={stats} />
       </div>

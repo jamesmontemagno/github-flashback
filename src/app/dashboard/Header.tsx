@@ -23,7 +23,7 @@ export const sectionLinks = [
   { id: 'voice', label: 'Voice', group: 'story' },
   { id: 'boost', label: 'Boost', group: 'story' },
   { id: 'copilot', label: 'Copilot', group: 'story' },
-  { id: 'copilot-cli', label: 'Copilot CLI', group: 'story' },
+  { id: 'copilot-cli', label: 'Your usage', group: 'story' },
   { id: 'you', label: 'You are…', group: 'story' },
 ] as const
 

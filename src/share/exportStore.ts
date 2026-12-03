@@ -9,7 +9,17 @@ export interface PreparedVideo {
   source?: 'studio' | 'share'
 }
 
-export const videoKey = (username: string, year: number, aspect: VideoAspectId): string => `${username.toLowerCase()}:${year}:${aspect}`
+/**
+ * `flavor` keeps videos made from different data apart: '' is the public-data video, 'local' also carries the visitor's
+ * own Copilot export, 'copilot' is the Copilot-only video. The offline ZIP only ever picks up the public one.
+ */
+export type VideoFlavor = '' | 'local' | 'copilot'
+
+/** The flavor of the main video for these stats: it carries Copilot scenes only when an export is blended in. */
+export const mainFlavor = (stats: { localCopilot?: unknown }): VideoFlavor => (stats.localCopilot ? 'local' : '')
+
+export const videoKey = (username: string, year: number, aspect: VideoAspectId, flavor: VideoFlavor = ''): string =>
+  `${username.toLowerCase()}:${year}:${aspect}${flavor ? `:${flavor}` : ''}`
 
 const items = new Map<string, PreparedVideo>()
 const urls = new Map<string, string>()

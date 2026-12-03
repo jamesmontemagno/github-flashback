@@ -4,6 +4,7 @@ import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
+import { surfaceShares, localHighlights } from './blend.ts'
 import {
   calendarLayout,
   describeDay,
@@ -326,6 +327,39 @@ function Repos({ usage }: { usage: CopilotCliUsage }) {
   )
 }
 
+function Surfaces({ usage }: { usage: CopilotCliUsage }) {
+  const rows = surfaceShares(usage)
+  if (rows.length < 2) return null
+  const { premiumAtLeast } = localHighlights(usage)
+  const untracked = rows.filter((r) => !r.surface.premiumTracked)
+  return (
+    <div className="wr-card wr-cli-panel" data-testid="copilot-surfaces">
+      <h3 className="wr-h3">Where you use Copilot</h3>
+      <p className="wr-muted wr-card__sub">
+        Share of your prompts in each place. {rows.length} {plural(rows.length, 'surface')} in your export.
+      </p>
+      <Bars
+        label="Prompts by Copilot surface"
+        rows={rows.map((r) => {
+          const premium = r.surface.premiumTracked ? `≈${formatInt(r.surface.totals.premiumRequests)} premium` : 'premium n/a'
+          return {
+            name: r.label,
+            fraction: r.share,
+            value: formatPercent(r.share),
+            sub: `${formatInt(r.prompts)} ${plural(r.prompts, 'prompt')} · ${formatInt(r.sessions)} ${plural(r.sessions, 'session')} · ${premium}`,
+          }
+        })}
+      />
+      {untracked.length > 0 && (
+        <p className="wr-cli-note">
+          {untracked.map((r) => r.label).join(' and ')} {untracked.length === 1 ? 'does' : 'do'} not record premium requests, so{' '}
+          {premiumAtLeast ? 'the premium total is “at least” that many' : 'there is no premium figure for it'}.
+        </p>
+      )}
+    </div>
+  )
+}
+
 interface ReportProps {
   cli: CopilotCliState & { usage: CopilotCliUsage }
   rememberFailed: boolean
@@ -335,7 +369,7 @@ interface ReportProps {
   onRemember: (on: boolean) => void
 }
 
-/** Everything shown once a Copilot CLI export (or the synthetic example) is loaded. */
+/** Everything shown once a Copilot export (or the synthetic example) is loaded. */
 export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, onRemember }: ReportProps) {
   const { usage } = cli
   const isExample = cli.source === 'example'
@@ -346,6 +380,7 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
   const tokens = totals.inputTokens + totals.outputTokens
   const cacheShare = totals.inputTokens > 0 ? totals.cacheReadTokens / totals.inputTokens : 0
   const exported = usage.generatedAt ? formatDate(usage.generatedAt.slice(0, 10), 'short') : null
+  const { premiumKnown, premiumAtLeast } = localHighlights(usage)
 
   return (
     <div className="wr-cli wr-cli--loaded">
@@ -397,13 +432,13 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
       <div className="wr-card wr-cli-headline">
         <span className="wr-chip wr-chip--accent">
           <Icon name="sparkle" size={14} />
-          Copilot CLI · {usage.year}
+          Copilot · {usage.year}
         </span>
         <h3 className="wr-h2">{words.title}</h3>
         <p className="wr-lead">{words.lines.join(' ')}</p>
       </div>
 
-      <ul className="wr-tiles" aria-label="Copilot CLI statistics">
+      <ul className="wr-tiles" aria-label="Copilot statistics">
         <Tile
           label="Sessions"
           icon="commit"
@@ -424,8 +459,14 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
           label="Premium requests"
           icon="star"
           value={totals.premiumRequests}
-          format={(n) => `≈${formatInt(n)}`}
-          sub="An estimate: each prompt once, times its model’s multiplier"
+          format={premiumKnown ? (n) => `${premiumAtLeast ? 'at least ' : ''}≈${formatInt(n)}` : () => 'n/a'}
+          sub={
+            premiumKnown
+              ? premiumAtLeast
+                ? 'An estimate, and a floor: VS Code does not record premium requests'
+                : 'An estimate: each prompt once, times its model’s multiplier'
+              : 'These surfaces do not record premium requests'
+          }
         />
         <Tile label="Time in sessions" icon="clock" value={totals.sessionMinutes} format={formatMinutes} sub="Active time; long idle gaps are skipped" />
       </ul>
@@ -465,6 +506,7 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
         )}
       </ul>
 
+      <Surfaces usage={usage} />
       <HourHeatmap hours={usage.hours} />
       <YearCalendar usage={usage} />
 
@@ -476,8 +518,8 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
       <Repos usage={usage} />
 
       <p className="wr-cli-foot wr-muted">
-        Numbers come from the history your own Copilot CLI keeps on your machine, summarised by the export script. The premium-request figure is an
-        estimate, not a bill. {cli.notes.length > 0 && cli.notes.join(' ')}
+        Numbers come from the history your own Copilot keeps on your machine (the app, the CLI and VS Code Chat), summarised by the export script. The
+        premium-request figure is an estimate, not a bill. {cli.notes.length > 0 && cli.notes.join(' ')}
       </p>
     </div>
   )

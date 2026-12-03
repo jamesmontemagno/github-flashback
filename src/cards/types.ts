@@ -13,6 +13,10 @@ export type CardKind =
   | 'trading'
   | 'years'
   | 'boost'
+  | 'copilot-models'
+  | 'copilot-app'
+  | 'copilot-cli'
+  | 'copilot-vscode'
 export interface CardDefinition {
   kind: CardKind
   title: string
@@ -22,6 +26,8 @@ export interface CardDefinition {
   alt(stats: WrappedStats): string
   /** Forces a theme regardless of the user's choice (the Copilot card is always `pearl`). */
   themeOverride?: ThemeId
+  /** `copilot` marks cards drawn from the visitor's own Copilot export: they have their own download and stay out of the main ZIP. */
+  group?: 'copilot'
   /** Cards that cannot say anything useful return false; zero states still return true so the card exports. */
   available(stats: WrappedStats): boolean
 }

@@ -1,8 +1,12 @@
 /** Typings for scripts/export-copilot-usage.mjs, so the tests can import it from TypeScript. */
 
-export declare const SCHEMA: 'github-wrapped.copilot-cli/1'
+export declare const SCHEMA: 'github-wrapped.copilot/2'
 
 export declare const EXIT: Readonly<{ ok: 0; failed: 1; usage: 2; database: 3; empty: 4; environment: 5 }>
+
+export type SurfaceId = 'app' | 'cli' | 'vscode' | 'other'
+export declare const SURFACE_ORDER: readonly SurfaceId[]
+export declare const SURFACE_LABELS: Readonly<Record<SurfaceId, string>>
 
 export declare class ExportError extends Error {
   exitCode: number
@@ -15,16 +19,15 @@ export interface ExportOptions {
   year: number
   out: string
   db: string | null
+  vscodeDirs: string[]
+  vscode: boolean
   timeZone: string | null
   includeRepos: boolean
   dryRun: boolean
   help: boolean
 }
 
-export interface ExportedUsage {
-  schema: typeof SCHEMA
-  year: number
-  generatedAt: string
+export interface ExportedSurface {
   totals: {
     sessions: number
     turns: number
@@ -47,7 +50,33 @@ export interface ExportedUsage {
   longestSession: { minutes: number; turns: number; date: string } | null
   longestStreak: { days: number; start: string; end: string } | null
   busiestDay: { date: string; turns: number; sessions: number } | null
+  premiumTracked: boolean
+}
+
+export interface ExportedUsage {
+  schema: typeof SCHEMA
+  year: number
+  generatedAt: string
+  surfaces: Partial<Record<SurfaceId, ExportedSurface>>
   repos?: Record<string, number>
+}
+
+export interface SurfaceAccumulator {
+  premiumTracked: boolean
+  [key: string]: unknown
+}
+
+export interface Accumulators {
+  surfaces: Map<SurfaceId, SurfaceAccumulator>
+  sessionIds: Set<string>
+}
+
+export interface ChatRequest {
+  ts: number | null
+  model: string
+  prompt: number
+  completion: number
+  elapsed: number
 }
 
 /** The slice of `node:sqlite`'s Database that the exporter relies on. */
@@ -66,11 +95,36 @@ export interface MainIo {
   now?: Date
   cwd?: string
   home?: string
+  platform?: NodeJS.Platform
   Database?: SqliteConstructor
+  /** Chat logs to read instead of scanning the VS Code folders (for tests). */
+  chatFiles?: string[]
+  /** Replaces the workspace.yaml lookup (for tests). */
+  surfaceOf?: (sessionId: string) => SurfaceId
 }
 
 export declare function parseArgs(argv: string[], now?: Date): ExportOptions
 export declare function resolveDbPath(options?: { db?: string | null; env?: Record<string, string | undefined>; home?: string }): string
+export declare function defaultVsCodeDirs(options?: { env?: Record<string, string | undefined>; home?: string; platform?: NodeJS.Platform }): string[]
+export declare function surfaceForClient(client: string | null | undefined, hasVscodeMarker?: boolean): SurfaceId
+export declare function createSurfaceResolver(stateDir: string | null): (sessionId: string) => SurfaceId
+export declare function createAccumulators(): Accumulators
+export declare function createSurfaceAccumulator(): SurfaceAccumulator
+export declare function finalizeSurface(acc: SurfaceAccumulator): ExportedSurface | null
+export declare function buildDocument(accs: Accumulators, options: { year: number; now?: Date; repos?: Map<string, number> | null }): ExportedUsage
+export declare function collectFromDatabase(
+  db: SqliteLike,
+  options: { year: number; timeZone?: string | null; includeRepos?: boolean; surfaceOf?: (sessionId: string) => SurfaceId },
+  accs: Accumulators,
+): Map<string, number> | null
+export declare function parseChatLog(text: string, options?: { json?: boolean }): { sessionId: string | null; creation: number | null; requests: ChatRequest[] }
+export declare function findChatFiles(userDirs: string[]): string[]
+export declare function collectFromVsCode(
+  files: string[],
+  options: { year: number; timeZone?: string | null },
+  accs: Accumulators,
+): { sessionsCounted: number; skipped: number }
+export declare function missingDatabaseError(dbPath: string): ExportError
 export declare function resolveTimeZone(timeZone?: string | null): string
 export declare function yearBounds(year: number, timeZone: string): { start: number; end: number }
 export declare function loadSqlite(): Promise<SqliteConstructor>
@@ -79,7 +133,7 @@ export declare function friendlyDatabaseError(error: unknown, dbPath?: string): 
 export declare function yearsWithActivity(db: SqliteLike): number[]
 export declare function aggregateUsage(
   db: SqliteLike,
-  options: { year: number; timeZone?: string | null; includeRepos?: boolean; now?: Date },
+  options: { year: number; timeZone?: string | null; includeRepos?: boolean; now?: Date; surfaceOf?: (sessionId: string) => SurfaceId },
 ): ExportedUsage
 export declare function isEmptyYear(usage: ExportedUsage): boolean
 export declare function summarize(usage: ExportedUsage): string[]

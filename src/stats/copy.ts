@@ -3,6 +3,7 @@
  * Everything here is pure: stats in, strings out. Zero or low activity always gets kind, still-fun copy.
  */
 import type { Provenance, Stat, WrappedStats } from './types.ts'
+import { localCopilotLines } from '../copilotCli/blend.ts'
 import {
   formatDurationHours,
   formatLongDate,
@@ -244,6 +245,7 @@ export function copilotDetails(stats: WrappedStats): string[] {
     const favourite = premium.favoriteModel ? `, mostly with ${premium.favoriteModel}` : ''
     lines.push(`${formatNumber(premium.totalRequests)} premium ${plural(premium.totalRequests, 'request')}${favourite}`)
   }
+  if (stats.localCopilot) lines.unshift(...localCopilotLines(stats.localCopilot))
   return lines
 }
 

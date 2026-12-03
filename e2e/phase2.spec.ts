@@ -46,7 +46,7 @@ test.describe('phase 2 (demo data)', () => {
     await expect(cli).toBeAttached({ timeout: 30_000 })
     await cli.scrollIntoViewIfNeeded()
     await cli.getByRole('button', { name: 'Try an example' }).click()
-    await expect(cli.getByRole('heading', { name: 'Your Copilot CLI year' })).toBeVisible()
+    await expect(cli.getByRole('heading', { name: 'Your Copilot year' })).toBeVisible()
     await expect(cli.getByText(/made-up example/i).first()).toBeVisible()
   })
 

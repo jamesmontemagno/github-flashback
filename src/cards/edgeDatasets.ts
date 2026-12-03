@@ -1,4 +1,8 @@
 import { sampleStats } from '../stats/sample.ts'
+import { withLocalCopilot } from '../copilotCli/blend.ts'
+import { exampleUsage } from '../copilotCli/fixture.ts'
+import { buildUsage } from '../copilotCli/merge.ts'
+import { COPILOT_USAGE_SCHEMA } from '../copilotCli/types.ts'
 import type { BoostStats, Stat, WrappedStats } from '../stats/types.ts'
 
 /** Edge-case datasets used by the QA contact sheets and the overflow tests. */
@@ -22,6 +26,9 @@ export const edgeDatasetNames = [
   'years-many',
   'years-few',
   'years-none',
+  'copilot-local',
+  'copilot-local-single',
+  'copilot-local-huge',
 ] as const
 export type EdgeDatasetName = (typeof edgeDatasetNames)[number]
 
@@ -128,7 +135,34 @@ function big(base: WrappedStats, scale: number): WrappedStats {
   }
 }
 
+function localDataset(name: 'copilot-local' | 'copilot-local-single' | 'copilot-local-huge'): WrappedStats {
+  const base = sampleStats('heavy')
+  const usage = exampleUsage(base.year, new Date(base.year + 1, 0, 1))
+  if (name === 'copilot-local') return withLocalCopilot(base, usage)
+  if (name === 'copilot-local-single') {
+    const cli = usage.surfaces.find((s) => s.id === 'cli') ?? usage.surfaces[0]!
+    return withLocalCopilot(base, buildUsage({ schema: COPILOT_USAGE_SCHEMA, year: usage.year, generatedAt: usage.generatedAt, surfaces: [cli], repos: null }))
+  }
+  const huge = structuredClone(usage)
+  const long = 'claude-opus-4.6-1m-extended-thinking-preview-2026-08-31'
+  for (const body of [huge, ...huge.surfaces]) {
+    body.totals.turns *= 1000
+    body.totals.sessions *= 1000
+    body.totals.activeDays = 366
+    body.totals.inputTokens *= 4000
+    body.totals.modelCalls *= 1000
+    const top = body.models[0]
+    if (top) {
+      top.name = long
+      top.requests *= 1000
+      top.tokens *= 4000
+    }
+  }
+  return withLocalCopilot(base, huge)
+}
+
 export function edgeDataset(name: EdgeDatasetName): WrappedStats {
+  if (name === 'copilot-local' || name === 'copilot-local-single' || name === 'copilot-local-huge') return localDataset(name)
   const base = sampleStats(name === 'light' ? 'light' : name === 'no-copilot' ? 'no-copilot' : name.startsWith('boost') ? 'boost' : 'heavy')
   switch (name) {
     case 'boost':

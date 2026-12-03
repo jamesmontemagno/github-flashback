@@ -3,8 +3,9 @@ import type { KeyboardEvent } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import type { VideoAspectId } from '../render/index.ts'
 import type { ExportProgress, ExportResult, ExportSupport, VideoProject } from './types.ts'
-import { buildVideoProject } from './timeline/index.ts'
-import { setPrepared, videoKey } from '../share/exportStore.ts'
+import { buildVideoProject, resolveKind } from './timeline/index.ts'
+import type { VideoKind } from './timeline/index.ts'
+import { mainFlavor, setPrepared, videoKey } from '../share/exportStore.ts'
 import './VideoPanel.css'
 
 type Playback = { stop(): void; setMuted(m: boolean): void }
@@ -14,6 +15,11 @@ const ASPECTS: { id: VideoAspectId; label: string; hint: string }[] = [
   { id: 'vertical', label: '9:16', hint: 'Stories & Reels' },
   { id: 'square', label: '1:1', hint: 'Square feed' },
   { id: 'landscape', label: '16:9', hint: 'Widescreen' },
+]
+
+const KINDS: { id: VideoKind; label: string; hint: string }[] = [
+  { id: 'main', label: 'Full year', hint: 'Your whole year, with your Copilot export folded in' },
+  { id: 'copilot', label: 'Copilot only', hint: 'A short cut with just your Copilot year' },
 ]
 
 const POSTER_T = 2.2
@@ -40,7 +46,10 @@ function usePrefersReducedMotion(): boolean {
 export default function VideoPanel({ stats }: { stats: WrappedStats }) {
   const reduced = usePrefersReducedMotion()
   const [aspect, setAspect] = useState<VideoAspectId>('vertical')
-  const project = useMemo<VideoProject>(() => buildVideoProject(stats, { aspect }), [stats, aspect])
+  const [wantedKind, setWantedKind] = useState<VideoKind>('main')
+  const hasExport = !!stats.localCopilot
+  const kind = resolveKind(stats, wantedKind)
+  const project = useMemo<VideoProject>(() => buildVideoProject(stats, { aspect, kind }), [stats, aspect, kind])
   const [ready, setReady] = useState(false)
   const [mode, setMode] = useState<Mode>(reduced ? 'slides' : 'video')
   const [playing, setPlaying] = useState(false)
@@ -322,9 +331,9 @@ export default function VideoPanel({ stats }: { stats: WrappedStats }) {
       const w0 = project.size.width
       const [exp, audio] = await Promise.all([import('./export/index.ts'), ensureAudio()])
       await project.preload()
-      const res = await exp.exportVideo({ project, audio, meta: { username: stats.username, year: stats.year }, videoBitrate: w0 >= 1920 ? 6_000_000 : 4_500_000, onProgress: setProgress, signal: ac.signal })
+      const res = await exp.exportVideo({ project, audio, meta: { username: stats.username, year: stats.year, ...(kind === 'copilot' ? { variant: 'copilot' } : {}) }, videoBitrate: w0 >= 1920 ? 6_000_000 : 4_500_000, onProgress: setProgress, signal: ac.signal })
       setResult({ url: URL.createObjectURL(res.blob), res })
-      setPrepared(videoKey(stats.username, stats.year, aspect), { blob: res.blob, fileName: res.fileName, aspect, source: 'studio' })
+      setPrepared(videoKey(stats.username, stats.year, aspect, kind === 'copilot' ? 'copilot' : mainFlavor(stats)), { blob: res.blob, fileName: res.fileName, aspect, source: 'studio' })
     } catch (err) {
       if (!ac.signal.aborted) setExportError(err instanceof Error ? err.message : 'Export failed')
     } finally {
@@ -353,6 +362,27 @@ export default function VideoPanel({ stats }: { stats: WrappedStats }) {
             </button>
           ))}
         </div>
+        {hasExport && (
+          <div className="vp-aspects" role="radiogroup" aria-label="Video cut" data-testid="video-kind">
+            {KINDS.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                role="radio"
+                aria-checked={kind === k.id}
+                className="vp-chip"
+                data-active={kind === k.id}
+                title={k.hint}
+                onClick={() => {
+                  setWantedKind(k.id)
+                  setResult(null)
+                }}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="vp-modes" role="group" aria-label="Playback style">
           <button type="button" className="vp-chip" data-active={mode === 'video'} aria-pressed={mode === 'video'} onClick={() => switchMode('video')}>
             Video

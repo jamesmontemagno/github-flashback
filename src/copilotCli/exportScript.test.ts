@@ -8,12 +8,18 @@ import {
   EXIT,
   SCHEMA,
   aggregateUsage,
+  collectFromVsCode,
+  createAccumulators,
+  createSurfaceResolver,
+  defaultVsCodeDirs,
   main,
   parseArgs,
+  parseChatLog,
   privacyNotice,
   resolveDbPath,
+  surfaceForClient,
 } from '../../scripts/export-copilot-usage.mjs'
-import type { SqliteConstructor, SqliteLike } from '../../scripts/export-copilot-usage.mjs'
+import type { SqliteConstructor, SqliteLike, SurfaceId } from '../../scripts/export-copilot-usage.mjs'
 import { parseCopilotCliUsage } from './parse.ts'
 
 // `node:sqlite` needs Node 22.13+. Where it is missing these tests skip instead of failing.
@@ -117,12 +123,16 @@ describe.skipIf(!Database)('aggregateUsage on a synthetic session store', () => 
 
   it('computes the aggregates for the requested year in the requested time zone', () => {
     const db = inMemory()
-    const usage = aggregateUsage(db, { year: 2025, timeZone: 'UTC', now: NOW })
+    const doc = aggregateUsage(db, { year: 2025, timeZone: 'UTC', now: NOW })
     db.close()
 
-    expect(usage.schema).toBe(SCHEMA)
-    expect(usage.year).toBe(2025)
-    expect(usage.generatedAt).toBe(NOW.toISOString())
+    expect(doc.schema).toBe(SCHEMA)
+    expect(doc.year).toBe(2025)
+    expect(doc.generatedAt).toBe(NOW.toISOString())
+    // Without workspace.yaml files to say otherwise, every session counts as the CLI.
+    expect(Object.keys(doc.surfaces)).toEqual(['cli'])
+    const usage = doc.surfaces.cli!
+    expect(usage.premiumTracked).toBe(true)
     expect(usage.totals).toEqual({
       sessions: 3,
       turns: 6,
@@ -157,7 +167,7 @@ describe.skipIf(!Database)('aggregateUsage on a synthetic session store', () => 
 
   it('builds a 7x24 weekday-by-hour histogram of prompts (Sunday first) that adds up to the turn total', () => {
     const db = inMemory()
-    const { hours, totals } = aggregateUsage(db, { year: 2025, timeZone: 'UTC', now: NOW })
+    const { hours, totals } = aggregateUsage(db, { year: 2025, timeZone: 'UTC', now: NOW }).surfaces.cli!
     db.close()
     expect(hours).toHaveLength(7)
     expect(hours.every((row) => row.length === 24)).toBe(true)
@@ -170,7 +180,7 @@ describe.skipIf(!Database)('aggregateUsage on a synthetic session store', () => 
 
   it('buckets by local time: the same prompts land on different days and hours in another zone', () => {
     const db = inMemory()
-    const tokyo = aggregateUsage(db, { year: 2025, timeZone: 'Asia/Tokyo', now: NOW })
+    const tokyo = aggregateUsage(db, { year: 2025, timeZone: 'Asia/Tokyo', now: NOW }).surfaces.cli!
     db.close()
     // 22:30 UTC on Tuesday is 07:30 on Wednesday in Tokyo.
     expect(tokyo.hours[3]?.[7]).toBe(2)
@@ -206,15 +216,272 @@ describe.skipIf(!Database)('aggregateUsage on a synthetic session store', () => 
     expect(result.notes).toEqual([])
     expect(result.usage.totals.sessions).toBe(3)
     expect(result.usage.longestStreak?.days).toBe(3)
+    expect(result.usage.surfaces.map((s) => s.id)).toEqual(['cli'])
     expect(result.usage.repos?.map((r) => r.name)).toEqual(['octo/hello', 'octo/other'])
   })
 
   it('reports an empty year as empty', () => {
     const db = inMemory()
-    const usage = aggregateUsage(db, { year: 2019, timeZone: 'UTC', now: NOW })
+    const doc = aggregateUsage(db, { year: 2019, timeZone: 'UTC', now: NOW })
     db.close()
-    expect(usage.totals.turns + usage.totals.modelCalls + usage.totals.sessions).toBe(0)
-    expect(usage.longestStreak).toBeNull()
+    expect(doc.surfaces).toEqual({})
+  })
+
+  it('splits sessions by the surface that started them and keeps the totals consistent', () => {
+    const db = inMemory()
+    const surfaceOf = (sid: string): SurfaceId => (sid === 's1' ? 'app' : sid === 's3' ? 'vscode' : 'cli')
+    const doc = aggregateUsage(db, { year: 2025, timeZone: 'UTC', now: NOW, surfaceOf })
+    db.close()
+
+    expect(Object.keys(doc.surfaces)).toEqual(['app', 'cli', 'vscode'])
+    const { app, cli, vscode } = doc.surfaces
+    expect(app?.totals).toMatchObject({ sessions: 1, turns: 2, responses: 1, modelCalls: 3, inputTokens: 600, outputTokens: 230, premiumRequests: 1.33, sessionMinutes: 20 })
+    expect(cli?.totals).toMatchObject({ sessions: 1, turns: 3, responses: 3, modelCalls: 2, inputTokens: 60, outputTokens: 55, premiumRequests: 0 })
+    expect(vscode?.totals).toMatchObject({ sessions: 1, turns: 1, modelCalls: 1, premiumRequests: 1 })
+    expect(Object.keys(app?.models ?? {})).toEqual(['gpt-5', 'claude-sonnet-4.5'])
+    expect(app?.tools).toEqual({ edit: 2, create: 1 })
+    expect(vscode?.tools).toEqual({ apply_patch: 1, other: 1 })
+
+    const all = Object.values(doc.surfaces)
+    expect(all.reduce((n, s) => n + s.totals.turns, 0)).toBe(6)
+    expect(all.reduce((n, s) => n + s.totals.modelCalls, 0)).toBe(6)
+    expect(all.reduce((n, s) => n + s.hours.flat().reduce((a, b) => a + b, 0), 0)).toBe(6)
+  })
+})
+
+describe('which surface a session came from', () => {
+  it('maps client names to surfaces', () => {
+    expect(surfaceForClient('github/autopilot')).toBe('app')
+    expect(surfaceForClient('GitHub-Copilot-App/1.2')).toBe('app')
+    expect(surfaceForClient('github/cli')).toBe('cli')
+    expect(surfaceForClient('vscode-agent-host')).toBe('vscode')
+    expect(surfaceForClient('vscode')).toBe('vscode')
+    expect(surfaceForClient('sdk')).toBe('other')
+    expect(surfaceForClient('wta-master')).toBe('other')
+    expect(surfaceForClient('')).toBe('cli')
+    expect(surfaceForClient(undefined, true)).toBe('vscode')
+    expect(surfaceForClient('', true)).toBe('vscode')
+  })
+
+  describe('createSurfaceResolver', () => {
+    const dir = path.join(process.cwd(), 'node_modules', '.tmp', `copilot-surfaces-${process.pid}`)
+    const yaml = (client: string) => `id: x\ncwd: SECRET_CWD\nsummary: SECRET_SUMMARY\n${client}\nbranch: SECRET_BRANCH\n`
+
+    beforeAll(() => {
+      const make = (name: string, files: Record<string, string>) => {
+        fs.mkdirSync(path.join(dir, name), { recursive: true })
+        for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name, file), text)
+      }
+      make('app1', { 'workspace.yaml': yaml('client_name: github/autopilot') })
+      make('app2', { 'workspace.yaml': yaml('client_name: "github/autopilot"') })
+      make('cli1', { 'workspace.yaml': yaml('client_name: github/cli') })
+      make('vs1', { 'workspace.yaml': yaml('client_name: vscode-agent-host') })
+      make('other1', { 'workspace.yaml': yaml('client_name: wta-master') })
+      make('marker', { 'vscode.metadata.json': '{}' })
+      make('old', { 'workspace.yaml': yaml('# no client here') })
+    })
+
+    afterAll(() => {
+      fs.rmSync(dir, { recursive: true, force: true })
+    })
+
+    it('reads client_name from each session folder, with sensible fallbacks', () => {
+      const surfaceOf = createSurfaceResolver(dir)
+      expect(surfaceOf('app1')).toBe('app')
+      expect(surfaceOf('app2')).toBe('app')
+      expect(surfaceOf('cli1')).toBe('cli')
+      expect(surfaceOf('vs1')).toBe('vscode')
+      expect(surfaceOf('other1')).toBe('other')
+      expect(surfaceOf('marker')).toBe('vscode')
+      expect(surfaceOf('old')).toBe('cli')
+      expect(surfaceOf('not-there')).toBe('cli')
+    })
+
+    it('never leaves the state folder and copes with a missing one', () => {
+      const surfaceOf = createSurfaceResolver(dir)
+      expect(surfaceOf('../app1')).toBe('cli')
+      expect(surfaceOf('..\\app1')).toBe('cli')
+      expect(surfaceOf('')).toBe('cli')
+      expect(createSurfaceResolver(path.join(dir, 'missing'))('app1')).toBe('cli')
+      expect(createSurfaceResolver(null)('app1')).toBe('cli')
+    })
+  })
+})
+
+describe('VS Code chat logs', () => {
+  const T0 = Date.parse('2025-03-03T10:05:00Z')
+  const request = (offsetSeconds: number, extra: Record<string, unknown> = {}) => ({
+    requestId: 'r',
+    timestamp: T0 + offsetSeconds * 1000,
+    modelId: 'copilot/gpt-5.6-sol',
+    promptTokens: 100,
+    completionTokens: 20,
+    message: { text: 'SECRET_PROMPT_TEXT' },
+    response: [{ value: 'SECRET_RESPONSE_TEXT' }],
+    ...extra,
+  })
+  const log = (...ops: unknown[]) => ops.map((op) => JSON.stringify(op)).join('\n')
+
+  describe('parseChatLog', () => {
+    it('replays snapshots, appends and field updates, and keeps only the light fields', () => {
+      const text = log(
+        { kind: 0, v: { version: 3, creationDate: T0, sessionId: 'chat-1', requests: [request(0)] } },
+        { kind: 2, k: ['requests'], v: [request(60, { modelId: 'openrouter/OpenRouter/openai/gpt-5.6-luna', promptTokens: 0, completionTokens: 0 })] },
+        { kind: 1, k: ['requests', 1, 'promptTokens'], v: 300 },
+        { kind: 1, k: ['requests', 1, 'completionTokens'], v: 40 },
+        { kind: 1, k: ['requests', 1, 'elapsedMs'], v: 5000 },
+        { kind: 2, k: ['requests', 1, 'response'], v: [{ value: 'SECRET_RESPONSE_TEXT' }] },
+      )
+      const parsed = parseChatLog(text)
+      expect(parsed.sessionId).toBe('chat-1')
+      expect(parsed.creation).toBe(T0)
+      expect(parsed.requests).toEqual([
+        { ts: T0, model: 'gpt-5.6-sol', prompt: 100, completion: 20, elapsed: 0 },
+        { ts: T0 + 60_000, model: 'gpt-5.6-luna', prompt: 300, completion: 40, elapsed: 5000 },
+      ])
+      assertNoSentinels(JSON.stringify(parsed))
+    })
+
+    it('handles replaced arrays, replaced requests and truncating appends', () => {
+      const parsed = parseChatLog(
+        log(
+          { kind: 0, v: { sessionId: 'c', requests: [request(0), request(10)] } },
+          { kind: 1, k: ['requests', 0], v: request(5, { promptTokens: 7 }) },
+          { kind: 2, k: ['requests'], i: 1, v: [request(30, { promptTokens: 9 })] },
+        ),
+      )
+      expect(parsed.requests.map((r) => [r.ts, r.prompt])).toEqual([[T0 + 5000, 7], [T0 + 30_000, 9]])
+
+      const replaced = parseChatLog(log({ kind: 0, v: { requests: [request(0)] } }, { kind: 1, k: ['requests'], v: [request(1), request(2)] }))
+      expect(replaced.requests).toHaveLength(2)
+    })
+
+    it('shrugs off damaged lines, hostile paths and bad numbers', () => {
+      const parsed = parseChatLog(
+        [
+          'not json at all',
+          '',
+          JSON.stringify({ kind: 0, v: { sessionId: 's', requests: [request(0, { promptTokens: -5, completionTokens: 'lots', timestamp: 'later' }), null] } }),
+          JSON.stringify({ kind: 1, k: ['requests', 99, 'promptTokens'], v: 1 }),
+          JSON.stringify({ kind: 1, k: ['__proto__', 'x'], v: 1 }),
+          JSON.stringify({ kind: 2, k: ['requests'], v: 'nope' }),
+          '{"kind": 2, "k": ["requests"], "v": [',
+        ].join('\n'),
+      )
+      expect(parsed.requests).toEqual([{ ts: null, model: 'gpt-5.6-sol', prompt: 0, completion: 0, elapsed: 0 }])
+    })
+
+    it('reads an older single-snapshot .json file', () => {
+      const parsed = parseChatLog(JSON.stringify({ sessionId: 'old', creationDate: T0, requests: [request(0), request(20)] }), { json: true })
+      expect(parsed.sessionId).toBe('old')
+      expect(parsed.requests).toHaveLength(2)
+      expect(parseChatLog('{ broken', { json: true }).requests).toEqual([])
+    })
+  })
+
+  describe('collectFromVsCode', () => {
+    const dir = path.join(process.cwd(), 'node_modules', '.tmp', `copilot-chats-${process.pid}`)
+    const write = (name: string, text: string) => {
+      const file = path.join(dir, name)
+      fs.writeFileSync(file, text)
+      return file
+    }
+
+    beforeAll(() => fs.mkdirSync(dir, { recursive: true }))
+    afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
+
+    it('counts a chat as VS Code prompts with tokens, models and active time, and never as premium requests', () => {
+      const file = write(
+        'one.jsonl',
+        log(
+          { kind: 0, v: { creationDate: T0, sessionId: 'chat-1', requests: [request(0), request(60, { modelId: 'copilot/auto', elapsedMs: 60_000 })] } },
+          { kind: 1, k: ['requests', 1, 'elapsedMs'], v: 60_000 },
+        ),
+      )
+      const accs = createAccumulators()
+      const result = collectFromVsCode([file], { year: 2025, timeZone: 'UTC' }, accs)
+      expect(result).toEqual({ sessionsCounted: 1, skipped: 0 })
+      expect([...accs.sessionIds]).toEqual(['chat-1'])
+      const surface = accs.surfaces.get('vscode')
+      expect(surface?.premiumTracked).toBe(false)
+      expect(accs.surfaces.has('cli')).toBe(false)
+    })
+
+    it('produces a document the importer accepts, and leaks nothing from the chat', async () => {
+      const file = write(
+        'two.jsonl',
+        log({ kind: 0, v: { creationDate: T0, sessionId: 'chat-2', requests: [request(0), request(60, { modelId: 'copilot/auto', elapsedMs: 60_000 })] } }),
+      )
+      const out: string[] = []
+      const target = path.join(dir, 'chat-only.json')
+      const code = await main(['--year', '2025', '--tz', 'UTC', '--out', target], {
+        stdout: (l) => out.push(l),
+        stderr: (l) => out.push(l),
+        now: NOW,
+        cwd: dir,
+        env: {},
+        home: path.join(dir, 'no-home'),
+        chatFiles: [file],
+      })
+      expect(code).toBe(EXIT.ok)
+      const text = fs.readFileSync(target, 'utf8')
+      assertNoSentinels(text)
+      assertNoSentinels(out.join('\n'))
+      const doc = JSON.parse(text)
+      expect(Object.keys(doc.surfaces)).toEqual(['vscode'])
+      expect(doc.surfaces.vscode).toMatchObject({
+        premiumTracked: false,
+        totals: { sessions: 1, turns: 2, responses: 2, activeDays: 1, modelCalls: 2, inputTokens: 200, outputTokens: 40, premiumRequests: 0, sessionMinutes: 2 },
+        busiestDay: { date: '2025-03-03', turns: 2, sessions: 1 },
+        longestSession: { minutes: 2, turns: 2, date: '2025-03-03' },
+      })
+      expect(Object.keys(doc.surfaces.vscode.models)).toEqual(['auto', 'gpt-5.6-sol'])
+      expect(out.join('\n')).toMatch(/Reading 1 VS Code chat log/)
+      expect(out.join('\n')).toMatch(/not recorded by VS Code/)
+
+      const parsed = parseCopilotCliUsage(text)
+      expect(parsed.ok).toBe(true)
+    })
+
+    it('counts a session that began last year only for the prompts that fall in the year', () => {
+      const file = write(
+        'spans.jsonl',
+        log({
+          kind: 0,
+          v: {
+            creationDate: Date.parse('2024-12-31T23:00:00Z'),
+            sessionId: 'chat-3',
+            requests: [request(0, { timestamp: Date.parse('2024-12-31T23:00:00Z') }), request(0, { timestamp: Date.parse('2025-01-01T01:00:00Z') })],
+          },
+        }),
+      )
+      const accs = createAccumulators()
+      collectFromVsCode([file], { year: 2025, timeZone: 'UTC' }, accs)
+      const surface = accs.surfaces.get('vscode')
+      expect(surface?.totals).toMatchObject({ sessions: 0, turns: 1 })
+      const none = createAccumulators()
+      collectFromVsCode([file], { year: 2023, timeZone: 'UTC' }, none)
+      expect(none.surfaces.size).toBe(0)
+    })
+
+    it('skips sessions the session store already counted, and unreadable files', () => {
+      const file = write('dup.jsonl', log({ kind: 0, v: { creationDate: T0, sessionId: 'chat-4', requests: [request(0)] } }))
+      const accs = createAccumulators()
+      accs.sessionIds.add('chat-4')
+      expect(collectFromVsCode([file, path.join(dir, 'missing.jsonl')], { year: 2025, timeZone: 'UTC' }, accs)).toEqual({ sessionsCounted: 0, skipped: 1 })
+      expect(accs.surfaces.size).toBe(0)
+    })
+  })
+
+  it('looks in the standard VS Code folders for each operating system', () => {
+    const home = path.join(path.sep, 'home', 'me')
+    expect(defaultVsCodeDirs({ env: { APPDATA: path.join('C:', 'Roaming') }, home, platform: 'win32' })).toEqual([
+      path.join('C:', 'Roaming', 'Code', 'User'),
+      path.join('C:', 'Roaming', 'Code - Insiders', 'User'),
+    ])
+    expect(defaultVsCodeDirs({ env: {}, home, platform: 'darwin' })[0]).toBe(path.join(home, 'Library', 'Application Support', 'Code', 'User'))
+    expect(defaultVsCodeDirs({ env: {}, home, platform: 'linux' })[0]).toBe(path.join(home, '.config', 'Code', 'User'))
+    expect(defaultVsCodeDirs({ env: { XDG_CONFIG_HOME: path.join(path.sep, 'cfg') }, home, platform: 'linux' })[1]).toBe(path.join(path.sep, 'cfg', 'Code - Insiders', 'User'))
   })
 })
 
@@ -251,11 +518,72 @@ describe.skipIf(!Database)('main() with a database file', () => {
     const text = fs.readFileSync(file, 'utf8')
     assertNoSentinels(text)
     expect(text).not.toContain('"repos"')
-    expect(JSON.parse(text).totals.sessions).toBe(3)
+    expect(JSON.parse(text).surfaces.cli.totals.sessions).toBe(3)
     expect(out).toContain('What this file contains')
     expect(out).toContain('does NOT contain')
+    expect(out).toContain('By surface')
     expect(out).toContain(file)
     expect(out).not.toContain('WARNING')
+  })
+
+  it('tells the app, CLI and VS Code apart using each session folder, and merges chat logs into VS Code', async () => {
+    const stateDir = path.join(dir, 'session-state')
+    const make = (name: string, client: string) => {
+      fs.mkdirSync(path.join(stateDir, name), { recursive: true })
+      fs.writeFileSync(path.join(stateDir, name, 'workspace.yaml'), `id: ${name}\ncwd: SECRET_CWD\nsummary: SECRET_SUMMARY\nclient_name: ${client}\n`)
+    }
+    make('s1', 'github/autopilot')
+    make('s2', 'github/cli')
+    make('s3', 'vscode-agent-host')
+    const chat = path.join(dir, 'chat.jsonl')
+    const T = Date.parse('2025-05-05T14:00:00Z')
+    fs.writeFileSync(chat, JSON.stringify({ kind: 0, v: { creationDate: T, sessionId: 'vs-chat', requests: [{ timestamp: T, modelId: 'copilot/auto', promptTokens: 10, completionTokens: 5, message: { text: 'SECRET_PROMPT_TEXT' } }] } }))
+
+    const file = path.join(dir, 'surfaces.json')
+    const out: string[] = []
+    const code = await main(['--year', '2025', '--tz', 'UTC', '--db', dbFile, '--out', file], {
+      stdout: (l) => out.push(l),
+      stderr: (l) => out.push(l),
+      now: NOW,
+      cwd: dir,
+      env: {},
+      home: path.join(dir, 'no-home'),
+      chatFiles: [chat],
+    })
+    expect(code).toBe(EXIT.ok)
+    const text = fs.readFileSync(file, 'utf8')
+    assertNoSentinels(text)
+    assertNoSentinels(out.join('\n'))
+    const doc = JSON.parse(text)
+    expect(Object.keys(doc.surfaces)).toEqual(['app', 'cli', 'vscode'])
+    expect(doc.surfaces.app.totals).toMatchObject({ sessions: 1, turns: 2 })
+    expect(doc.surfaces.app.premiumTracked).toBe(true)
+    expect(doc.surfaces.cli.totals).toMatchObject({ sessions: 1, turns: 3 })
+    expect(doc.surfaces.vscode.totals).toMatchObject({ sessions: 2, turns: 2 })
+    // One source of VS Code activity (the chat logs) does not record premium requests, so the surface is flagged.
+    expect(doc.surfaces.vscode.premiumTracked).toBe(false)
+    expect(out.join('\n')).toMatch(/Copilot app\s+2 prompts/)
+    expect(out.join('\n')).toMatch(/not recorded by VS Code/)
+    fs.rmSync(stateDir, { recursive: true, force: true })
+  })
+
+  it('--no-vscode leaves the chat logs alone', async () => {
+    const chat = path.join(dir, 'ignored.jsonl')
+    fs.writeFileSync(chat, JSON.stringify({ kind: 0, v: { sessionId: 'ignored', requests: [{ timestamp: Date.parse('2025-05-05T14:00:00Z'), modelId: 'copilot/auto' }] } }))
+    const out: string[] = []
+    const file = path.join(dir, 'no-vscode.json')
+    const code = await main(['--year', '2025', '--tz', 'UTC', '--db', dbFile, '--out', file, '--no-vscode'], {
+      stdout: (l) => out.push(l),
+      stderr: (l) => out.push(l),
+      now: NOW,
+      cwd: dir,
+      env: {},
+      home: path.join(dir, 'no-home'),
+      chatFiles: [chat],
+    })
+    expect(code).toBe(EXIT.ok)
+    expect(out.join('\n')).not.toMatch(/Reading \d+ VS Code chat/)
+    expect(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).surfaces)).toEqual(['cli'])
   })
 
   it('--dry-run prints the summary and writes nothing', async () => {
@@ -286,11 +614,11 @@ describe.skipIf(!Database)('main() with a database file', () => {
   it('fails with friendly, distinct exit codes', async () => {
     const missing = await run(['--db', path.join(dir, 'nope.db'), '--dry-run'])
     expect(missing.code).toBe(EXIT.database)
-    expect(missing.err).toMatch(/Could not find the Copilot CLI session store/)
+    expect(missing.err).toMatch(/Could not find the Copilot session store/)
 
     const empty = await run(['--year', '2019', '--tz', 'UTC', '--db', dbFile, '--dry-run'])
     expect(empty.code).toBe(EXIT.empty)
-    expect(empty.err).toMatch(/No Copilot CLI activity found for 2019/)
+    expect(empty.err).toMatch(/No Copilot activity found for 2019/)
     expect(empty.err).toMatch(/2025/)
 
     const badFlag = await run(['--nope'])
@@ -314,26 +642,30 @@ describe('argument and path handling', () => {
   it('has safe defaults: current year, a local file, no repos, a real write', () => {
     expect(parseArgs([], new Date('2027-05-01T00:00:00Z'))).toMatchObject({
       year: 2027,
-      out: 'copilot-cli-usage.json',
+      out: 'copilot-usage.json',
       db: null,
+      vscode: true,
+      vscodeDirs: [],
       includeRepos: false,
       dryRun: false,
     })
   })
 
   it('reads flags in both --flag value and --flag=value forms', () => {
-    expect(parseArgs(['--year=2024', '--out', 'x.json', '--include-repos', '--dry-run', '--tz', 'UTC', '--db=a.db'], NOW)).toMatchObject({
+    expect(parseArgs(['--year=2024', '--out', 'x.json', '--include-repos', '--dry-run', '--tz', 'UTC', '--db=a.db', '--no-vscode', '--vscode-dir', 'a', '--vscode-dir=b'], NOW)).toMatchObject({
       year: 2024,
       out: 'x.json',
       includeRepos: true,
       dryRun: true,
       timeZone: 'UTC',
       db: 'a.db',
+      vscode: false,
+      vscodeDirs: ['a', 'b'],
     })
   })
 
   it('rejects bad arguments with a usage error', () => {
-    for (const argv of [['--year', 'abc'], ['--year', '1850'], ['--year'], ['--out', '--dry-run'], ['--bogus'], ['stray']]) {
+    for (const argv of [['--year', 'abc'], ['--year', '1850'], ['--year'], ['--out', '--dry-run'], ['--vscode-dir'], ['--bogus'], ['stray']]) {
       expect(() => parseArgs(argv, NOW), argv.join(' ')).toThrow()
     }
   })

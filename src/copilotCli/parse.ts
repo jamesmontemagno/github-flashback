@@ -1,4 +1,6 @@
-import { COPILOT_CLI_LIMITS as LIMITS, COPILOT_CLI_SCHEMA } from './types.ts'
+import { isCalendarDate, longestStreakOf } from './calendar.ts'
+import { buildUsage, completeBody } from './merge.ts'
+import { COPILOT_CLI_LIMITS as LIMITS, COPILOT_CLI_SCHEMA, COPILOT_SURFACE_IDS, COPILOT_USAGE_SCHEMA } from './types.ts'
 import type {
   CopilotCliCount,
   CopilotCliDay,
@@ -6,7 +8,12 @@ import type {
   CopilotCliModel,
   CopilotCliTotals,
   CopilotCliUsage,
+  CopilotSurfaceId,
+  CopilotSurfaceUsage,
+  CopilotUsageBody,
 } from './types.ts'
+
+export { isCalendarDate, longestStreakOf }
 
 export type ParseResult =
   | { ok: true; usage: CopilotCliUsage; notes: string[] }
@@ -23,26 +30,12 @@ interface Ctx {
 const MAX_REPORTED_ERRORS = 6
 const MAX_REPO_NAME = 140
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
-const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]{1,100}$/
 const INVISIBLE_RE = /[\p{Cc}\p{Cf}\u2028\u2029]/gu
-const DAY_MS = 86_400_000
 
-const TOP_LEVEL = [
-  'schema',
-  'year',
-  'generatedAt',
-  'totals',
-  'days',
-  'hours',
-  'models',
-  'tools',
-  'initiators',
-  'longestSession',
-  'longestStreak',
-  'busiestDay',
-  'repos',
-] as const
+const BODY_KEYS = ['totals', 'days', 'hours', 'models', 'tools', 'initiators', 'longestSession', 'longestStreak', 'busiestDay', 'premiumTracked'] as const
+const TOP_LEVEL_V1 = ['schema', 'year', 'generatedAt', 'repos', ...BODY_KEYS] as const
+const TOP_LEVEL_V2 = ['schema', 'year', 'generatedAt', 'repos', 'surfaces'] as const
 const TOTAL_KEYS = [
   'sessions',
   'turns',
@@ -103,34 +96,6 @@ function readNumber(
 
 function cleanName(raw: string, maxLength: number): string {
   return raw.replace(INVISIBLE_RE, '').replace(/\s+/g, ' ').trim().slice(0, maxLength)
-}
-
-export function isCalendarDate(value: unknown): value is string {
-  if (typeof value !== 'string') return false
-  const match = DATE_RE.exec(value)
-  if (!match) return false
-  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
-  const date = new Date(Date.UTC(y, m - 1, d))
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
-}
-
-function dayNumber(date: string): number {
-  const [y = 1970, m = 1, d = 1] = date.split('-').map(Number)
-  return Date.UTC(y, m - 1, d) / DAY_MS
-}
-
-/** Longest run of consecutive calendar days in a sorted list of `YYYY-MM-DD` strings. */
-export function longestStreakOf(sortedDates: readonly string[]): { days: number; start: string; end: string } | null {
-  let best: { days: number; start: string; end: string } | null = null
-  let runStart = 0
-  for (let i = 0; i < sortedDates.length; i++) {
-    const date = sortedDates[i] as string
-    const previous = sortedDates[i - 1]
-    if (previous === undefined || dayNumber(date) - dayNumber(previous) !== 1) runStart = i
-    const days = i - runStart + 1
-    if (!best || days > best.days) best = { days, start: sortedDates[runStart] as string, end: date }
-  }
-  return best
 }
 
 function readRecordEntries(ctx: Ctx, value: unknown, where: string, max: number): Array<[string, unknown]> {
@@ -319,6 +284,48 @@ function finish(ctx: Ctx, usage: CopilotCliUsage): ParseResult {
   return { ok: true, usage, notes }
 }
 
+/** Reads the measured fields shared by a v1 file and every v2 surface. */
+function readBody(ctx: Ctx, raw: Json, year: number): CopilotUsageBody | null {
+  const days = readDays(ctx, own(raw, 'days'), year)
+  const totals = readTotals(ctx, own(raw, 'totals'), days.length)
+  const premium = own(raw, 'premiumTracked')
+  return completeBody({
+    totals,
+    days,
+    hours: readHours(ctx, own(raw, 'hours')),
+    models: readModels(ctx, own(raw, 'models')),
+    tools: readCounts(ctx, own(raw, 'tools'), 'tools', LIMITS.maxTools, 40),
+    initiators: readInitiators(ctx, own(raw, 'initiators')),
+    longestSession: readLongestSession(ctx, own(raw, 'longestSession'), year),
+    premiumTracked: premium === false ? false : true,
+  })
+}
+
+function readSurfaces(ctx: Ctx, value: unknown, year: number): CopilotSurfaceUsage[] {
+  if (!isRecord(value)) {
+    ctx.errors.push('"surfaces" is missing or is not an object.')
+    return []
+  }
+  const surfaces: CopilotSurfaceUsage[] = []
+  for (const key of Object.keys(value)) {
+    if (DANGEROUS_KEYS.has(key) || !(COPILOT_SURFACE_IDS as readonly string[]).includes(key)) {
+      ctx.dropped++
+      continue
+    }
+    const raw = own(value, key)
+    if (!isRecord(raw)) {
+      ctx.errors.push(`"surfaces.${key}" should be an object.`)
+      continue
+    }
+    ctx.dropped += countUnknown(raw, BODY_KEYS)
+    const before = ctx.errors.length
+    const body = readBody(ctx, raw, year)
+    for (let i = before; i < ctx.errors.length; i++) ctx.errors[i] = `In ${key}: ${ctx.errors[i]}`
+    if (body && body.days.length > 0) surfaces.push({ id: key as CopilotSurfaceId, ...body })
+  }
+  return surfaces
+}
+
 /** Validates an already-parsed value (for example the synthetic example) with exactly the same rules as a dropped file. */
 export function validateCopilotCliUsage(raw: unknown): ParseResult {
   const ctx: Ctx = { errors: [], dropped: 0 }
@@ -326,57 +333,37 @@ export function validateCopilotCliUsage(raw: unknown): ParseResult {
 
   const schema = own(raw, 'schema')
   if (typeof schema !== 'string') {
-    return { ok: false, errors: ['This does not look like a GitHub Wrapped Copilot CLI export (no "schema" field).'] }
+    return { ok: false, errors: ['This does not look like a GitHub Wrapped Copilot export (no "schema" field).'] }
   }
-  if (schema !== COPILOT_CLI_SCHEMA) {
+  if (schema !== COPILOT_CLI_SCHEMA && schema !== COPILOT_USAGE_SCHEMA) {
     return {
       ok: false,
       errors: [
-        schema.startsWith('github-wrapped.copilot-cli/')
+        schema.startsWith('github-wrapped.copilot')
           ? 'This file was made by a newer version of the export script than this page understands. Refresh the page, or re-run the script from this repo.'
-          : 'This does not look like a GitHub Wrapped Copilot CLI export (unknown "schema").',
+          : 'This does not look like a GitHub Wrapped Copilot export (unknown "schema").',
       ],
     }
   }
-
-  ctx.dropped += countUnknown(raw, TOP_LEVEL)
 
   const rawYear = own(raw, 'year')
   if (typeof rawYear !== 'number' || !Number.isInteger(rawYear) || rawYear < LIMITS.minYear || rawYear > LIMITS.maxYear) {
     return { ok: false, errors: [`"year" should be a whole number between ${LIMITS.minYear} and ${LIMITS.maxYear}.`] }
   }
   const year = rawYear
+  const isV2 = schema === COPILOT_USAGE_SCHEMA
+  ctx.dropped += countUnknown(raw, isV2 ? TOP_LEVEL_V2 : TOP_LEVEL_V1)
 
-  const days = readDays(ctx, own(raw, 'days'), year)
-  if (days.length === 0 && ctx.errors.length === 0) ctx.errors.push('There are no active days in this file, so there is nothing to show yet.')
-  const totals = readTotals(ctx, own(raw, 'totals'), days.length)
-  const hours = readHours(ctx, own(raw, 'hours'))
-  const models = readModels(ctx, own(raw, 'models'))
-  const tools = readCounts(ctx, own(raw, 'tools'), 'tools', LIMITS.maxTools, 40)
-  const initiators = readInitiators(ctx, own(raw, 'initiators'))
-  const longestSession = readLongestSession(ctx, own(raw, 'longestSession'), year)
+  let surfaces: CopilotSurfaceUsage[]
+  if (isV2) surfaces = readSurfaces(ctx, own(raw, 'surfaces'), year)
+  else {
+    const body = readBody(ctx, raw, year)
+    surfaces = body && body.days.length > 0 ? [{ id: 'cli', ...body }] : []
+  }
+  if (surfaces.length === 0 && ctx.errors.length === 0) ctx.errors.push('There are no active days in this file, so there is nothing to show yet.')
+
   const repos = own(raw, 'repos') === undefined ? null : readCounts(ctx, own(raw, 'repos'), 'repos', LIMITS.maxRepos, MAX_REPO_NAME, REPO_RE)
-
-  let busiest: CopilotCliDay | null = null
-  for (const day of days) {
-    if (!busiest || day.turns > busiest.turns || (day.turns === busiest.turns && day.tokens > busiest.tokens)) busiest = day
-  }
-
-  const usage: CopilotCliUsage = {
-    schema: COPILOT_CLI_SCHEMA,
-    year,
-    generatedAt: readGeneratedAt(own(raw, 'generatedAt')),
-    totals,
-    days,
-    hours,
-    models,
-    tools,
-    initiators,
-    longestSession,
-    longestStreak: longestStreakOf(days.map((d) => d.date)),
-    busiestDay: busiest ? { date: busiest.date, turns: busiest.turns, sessions: busiest.sessions } : null,
-    repos,
-  }
+  const usage = buildUsage({ schema: isV2 ? COPILOT_USAGE_SCHEMA : COPILOT_CLI_SCHEMA, year, generatedAt: readGeneratedAt(own(raw, 'generatedAt')), surfaces, repos })
   return finish(ctx, usage)
 }
 
@@ -399,7 +386,7 @@ export function parseCopilotCliUsage(text: unknown): ParseResult {
   } catch {
     return {
       ok: false,
-      errors: ['That is not valid JSON. Drop the file the export script wrote (copilot-cli-usage.json), or paste its whole contents.'],
+      errors: ['That is not valid JSON. Drop the file the export script wrote (copilot-usage.json), or paste its whole contents.'],
     }
   }
   return validateCopilotCliUsage(raw)

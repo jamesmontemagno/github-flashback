@@ -4,6 +4,8 @@
  * Do not change shapes here without updating src/stats/sample.ts and every consumer.
  */
 
+import type { CopilotCliUsage } from '../copilotCli/types.ts'
+
 /** How trustworthy a number is. UI footnotes must reflect this honestly. */
 export type Provenance =
   | 'exact' // authoritative count straight from GitHub
@@ -198,6 +200,12 @@ export type CopilotArchetypeId =
   | 'pair-programmer'
   | 'reviewer-in-chief'
   | 'copilot-curious'
+  // The ids below only come from a visitor's own Copilot export (see src/copilotCli/blend.ts).
+  | 'app-native'
+  | 'terminal-native'
+  | 'editor-loyalist'
+  | 'surface-hopper'
+  | 'agent-wrangler'
   | 'none'
 
 export interface CopilotStats {
@@ -296,6 +304,11 @@ export interface WrappedStats {
   copilot: CopilotStats
   archetype: Archetype
   boost: BoostStats | null
+  /**
+   * The visitor's own Copilot export (app, CLI and VS Code), blended in memory by `withLocalCopilot`. It is never
+   * fetched, never part of the computed stats, and always stripped before saving or sharing.
+   */
+  localCopilot?: CopilotCliUsage
   /** Human-readable caveats shown on the Methodology/footnote UI (e.g. "Calendar from fallback"). */
   notes: string[]
 }

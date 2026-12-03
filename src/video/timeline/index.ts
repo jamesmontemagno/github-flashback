@@ -22,11 +22,11 @@ import type { Ctx2D, VideoAspectId } from '../../render/types.ts'
 import { hashSeed } from '../../util/rng.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { VIDEO_FPS, type VideoProject } from '../types.ts'
-import { type SceneId, buildCues, planScenes } from './cues.ts'
+import { type SceneId, type VideoKind, buildCues, isCopilotScene, planScenes, resolveKind } from './cues.ts'
 import { type Assets, SCENE_DRAW } from './scenes.ts'
 
-export { buildCues, hasScene, planScenes, sceneLength } from './cues.ts'
-export type { SceneId } from './cues.ts'
+export { buildCues, hasScene, planScenes, resolveKind, sceneLength } from './cues.ts'
+export type { SceneId, VideoKind } from './cues.ts'
 
 /** Total cross-dissolve centred on every scene boundary, in seconds. */
 export const TRANSITION = 0.5
@@ -34,13 +34,19 @@ export const TRANSITION = 0.5
 export interface BuildOptions {
   aspect: VideoAspectId
   theme?: Theme
+  /** `copilot` builds the short Copilot-only cut when the stats carry an export; otherwise it is the full year. */
+  kind?: VideoKind
 }
+
+/** Copilot chapters paint on the pearl theme, whatever the rest of the video uses. */
+const isPearlScene = (id: string): boolean => id === 'copilot' || isCopilotScene(id)
 
 export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): VideoProject {
   const size = videoSizes[opts.aspect]
   const dims = { width: size.width, height: size.height }
-  const baseTheme = opts.theme ?? themeForAccent(stats.archetype.accent)
-  const { scenes, duration } = planScenes(stats)
+  const kind = resolveKind(stats, opts.kind)
+  const baseTheme = kind === 'copilot' ? themes.pearl : (opts.theme ?? themeForAccent(stats.archetype.accent))
+  const { scenes, duration } = planScenes(stats, kind)
   const cues = buildCues(stats, scenes)
   const seed = hashSeed(`${stats.username}:${stats.year}`)
   const layout = makeLayout(dims)
@@ -97,19 +103,19 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
       const alpha = Math.min(a0, a1)
       if (alpha <= 0.001) return
       const id = scene.id as SceneId
-      const theme = id === 'copilot' ? themes.pearl : baseTheme
+      const theme = isPearlScene(id) ? themes.pearl : baseTheme
       const env = { ctx, size: dims, theme, dpr: 1 }
       ctx.save()
       ctx.globalAlpha = alpha
-      if (id === 'copilot')       paintBackground(ctx, themes.pearl, tt, 0.12, 0.3, seed + 3)
+      if (isPearlScene(id) && baseTheme !== themes.pearl) paintBackground(ctx, themes.pearl, tt, 0.12, 0.3, seed + 3)
       const lift = (1 - a0) * layout.s(26) - (1 - a1) * layout.s(26)
       ctx.translate(0, lift)
-      SCENE_DRAW[id]({ env, L: layout, stats, lt: tt - scene.start, dur: scene.end - scene.start, seed, assets, baseTheme })
+      SCENE_DRAW[id]({ env, L: layout, stats, lt: tt - scene.start, dur: scene.end - scene.start, seed, assets, baseTheme, kind })
       ctx.restore()
     })
 
     const current = scenes.find((sc) => tt < sc.end) ?? scenes[scenes.length - 1]
-    drawBrandHeader({ ctx, theme: current?.id === 'copilot' ? themes.pearl : baseTheme }, layout, { label: String(stats.year) })
+    drawBrandHeader({ ctx, theme: current && isPearlScene(current.id) ? themes.pearl : baseTheme }, layout, { label: String(stats.year) })
 
     const p = duration > 0 ? tt / duration : 0
     const h = layout.s(6)

@@ -40,9 +40,12 @@ import {
 } from '../../render/index.ts'
 import type { ImageSource, loadAvatar } from '../../render/index.ts'
 import { commentedThreadsLabel, chronotypeLine, copilotLine, provenanceLabel } from '../../stats/copy.ts'
-import { formatCompact, formatDurationHours, formatLongDate, formatNumber, formatPercent, monthName, plural, weekdayName } from '../../stats/format.ts'
+import { formatCompact, formatDurationHours, formatLongDate, formatNumber, formatPercent, hourLabel, monthName, plural, weekdayName } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
-import type { SceneId } from './cues.ts'
+import { localHighlights } from '../../copilotCli/blend.ts'
+import { chronotype, hourTotals, peakSlot, weekendShare } from '../../copilotCli/derive.ts'
+import { activeSurfaces, modelsModel } from '../../copilotCli/mediaModel.ts'
+import type { SceneId, VideoKind } from './cues.ts'
 
 export type Img = Awaited<ReturnType<typeof loadAvatar>>
 
@@ -63,6 +66,8 @@ export interface SceneCtx {
   assets: Assets
   /** Theme to restore after a scene paints with its own (Copilot). */
   baseTheme: Theme
+  /** Which cut is being drawn; the Copilot-only cut ends on a Copilot summary. */
+  kind: VideoKind
 }
 
 /** Eased 0..1 reveal that starts at `at` seconds and lasts `d`. */
@@ -281,36 +286,84 @@ function busiest(c: SceneCtx): void {
 /* --------------------------------------------------------------- rhythm */
 const CHRONO: Record<string, string> = { 'night-owl': 'Night owl', 'early-bird': 'Early bird', daytime: 'Daytime coder', unknown: 'Still finding your rhythm' }
 
-function rhythm(c: SceneCtx): void {
-  const { env, L, lt, stats } = c
+interface RhythmSpec {
+  hourly: readonly number[]
+  eyebrow: string
+  title: string
+  line: string
+  weekend: number
+  weekendLabel: [string, string]
+  note: string
+}
+
+/** The 24-hour clock chapter, shared by the GitHub-wide rhythm and the Copilot-only one. */
+function drawRhythm(c: SceneCtx, spec: RhythmSpec): void {
+  const { env, L, lt } = c
   const s = S(L)
   const b = body(L)
   const isWide = wide(L)
-  const tm = stats.timing
   const r = Math.min(isWide ? b.h * 0.42 : b.w * 0.36, isWide ? b.w * 0.24 : b.h * (L.tall ? 0.23 : 0.2))
   const cx = isWide ? b.x + b.w * 0.26 : b.x + b.w / 2
   const cy = isWide ? b.y + b.h / 2 : b.y + r + s(40)
-  drawHourClock(env, tm.hourly, cx, cy, r, { progress: easeOutCubic(progress(lt, 0, 1.5)), highlightPeak: lt > 1.6, labels: true })
+  drawHourClock(env, spec.hourly, cx, cy, r, { progress: easeOutCubic(progress(lt, 0, 1.5)), highlightPeak: lt > 1.6, labels: true })
   const tx = isWide ? b.x + b.w * 0.56 : b.x + b.w / 2
   const al = isWide ? 'left' : 'center'
   const tw = isWide ? b.w * 0.44 : b.w
   const ty = isWide ? b.y + b.h * 0.3 : cy + r + s(175)
-  eyebrow(c, 'YOUR RHYTHM', tx, ty - s(100), 1.4, al)
-  headline(c, CHRONO[tm.chronotype] ?? 'Rhythm', tx, ty + s(20), s(isWide ? 100 : 110), 1.6, al, tw, env.theme.accent)
-  sub(c, chronotypeLine(stats), tx, ty + s(100), s(28), 1.9, al, tw)
-  const rowY = isWide ? ty + s(250) : ty + s(250)
+  eyebrow(c, spec.eyebrow, tx, ty - s(100), 1.4, al)
+  headline(c, spec.title, tx, ty + s(20), s(isWide ? 100 : 110), 1.6, al, tw, env.theme.accent)
+  sub(c, spec.line, tx, ty + s(100), s(28), 1.9, al, tw)
+  const rowY = ty + s(250)
   const ringR = s(60)
   const ringX = isWide ? tx + ringR : tx - s(150)
   const wp = easeOutCubic(progress(lt, 2.0, 3.0))
   env.ctx.save()
   env.ctx.globalAlpha = clamp(wp * 4, 0, 1)
-  drawProgressRing(env, stats.calendar.weekendShare, ringX, rowY, ringR, { thickness: s(16), progress: wp, glow: true })
+  drawProgressRing(env, spec.weekend, ringX, rowY, ringR, { thickness: s(16), progress: wp, glow: true })
   env.ctx.restore()
-  drawText(env, formatPercent(stats.calendar.weekendShare, 0), ringX, rowY, { size: s(30), weight: 800, align: 'center', baseline: 'middle', alpha: wp }, { maxWidth: ringR * 1.4 })
+  drawText(env, formatPercent(spec.weekend, 0), ringX, rowY, { size: s(30), weight: 800, align: 'center', baseline: 'middle', alpha: wp }, { maxWidth: ringR * 1.4 })
   const lx = ringX + ringR + s(22)
-  drawText(env, 'of your work', lx, rowY - s(14), { size: s(28), weight: 700, align: 'left', baseline: 'middle', alpha: wp }, { maxWidth: tw - ringR * 2 - s(30) })
-  drawText(env, 'happened on weekends', lx, rowY + s(20), { size: s(26), color: env.theme.textMuted, align: 'left', baseline: 'middle', alpha: wp }, { maxWidth: tw - ringR * 2 - s(30) })
-  if (tm.sampleSize > 0) footnote(c, `≈ based on ${formatNumber(tm.sampleSize)} timestamped contributions`, rv(lt, 2.2))
+  drawText(env, spec.weekendLabel[0], lx, rowY - s(14), { size: s(28), weight: 700, align: 'left', baseline: 'middle', alpha: wp }, { maxWidth: tw - ringR * 2 - s(30) })
+  drawText(env, spec.weekendLabel[1], lx, rowY + s(20), { size: s(26), color: env.theme.textMuted, align: 'left', baseline: 'middle', alpha: wp }, { maxWidth: tw - ringR * 2 - s(30) })
+  footnote(c, spec.note, rv(lt, 2.2))
+}
+
+function rhythm(c: SceneCtx): void {
+  const { stats } = c
+  const tm = stats.timing
+  drawRhythm(c, {
+    hourly: tm.hourly,
+    eyebrow: 'YOUR RHYTHM',
+    title: CHRONO[tm.chronotype] ?? 'Rhythm',
+    line: chronotypeLine(stats),
+    weekend: stats.calendar.weekendShare,
+    weekendLabel: ['of your work', 'happened on weekends'],
+    note: tm.sampleSize > 0 ? `≈ based on ${formatNumber(tm.sampleSize)} timestamped contributions` : '',
+  })
+}
+
+/** When the visitor's Copilot prompts land, from the exporter's hour-of-week grid. */
+function copilotRhythm(c: SceneCtx): void {
+  const usage = c.stats.localCopilot
+  if (!usage) return
+  const tone = chronotype(usage.hours)
+  const pct = Math.round(tone.share * 100)
+  const peak = peakSlot(usage.hours)
+  const line =
+    tone.kind === 'night-owl'
+      ? `${pct}% of your prompts landed after 10 PM.`
+      : tone.kind === 'early-bird'
+        ? `${pct}% of your prompts came before 9 AM.`
+        : 'Most of your prompts land in the middle of the day.'
+  drawRhythm(c, {
+    hourly: hourTotals(usage.hours),
+    eyebrow: 'YOUR COPILOT RHYTHM',
+    title: CHRONO[tone.kind] ?? 'Rhythm',
+    line,
+    weekend: weekendShare(usage.hours),
+    weekendLabel: ['of your prompts', 'landed on weekends'],
+    note: peak ? `Sweet spot: ${weekdayName(peak.weekday)}s around ${hourLabel(peak.hour)}` : '',
+  })
 }
 
 /* ------------------------------------------------------------ languages */
@@ -530,13 +583,22 @@ function copilot(c: SceneCtx): void {
   eyebrow(c, 'YOUR YEAR WITH COPILOT', tx, ty, 0.5, al)
   headline(c, cp.archetype.title, tx, ty + s(76), s(isWide ? 72 : 80), 0.8, al, tw, env.theme.accent)
   sub(c, cp.archetype.tagline || copilotLine(stats), tx, ty + s(150), s(28), 1.1, al, tw)
-  const tiles: { v: number; label: string; note?: string }[] = []
-  tiles.push({ v: cp.codingAgentPrs.value, label: cp.codingAgentPrsMerged.value > 0 ? `agent PRs · ${formatNumber(cp.codingAgentPrsMerged.value)} merged` : 'agent PRs' })
-  tiles.push({ v: cp.reviewedByCopilot.value, label: 'PRs reviewed by Copilot' })
-  tiles.push({ v: cp.coAuthoredCommits.value, label: 'co-authored commits · detected' })
-  if (cp.premium) tiles.push({ v: cp.premium.totalRequests, label: 'premium requests' })
+  const local = stats.localCopilot ? localHighlights(stats.localCopilot) : null
+  const tiles: { v: number; label: string; fmt?: (n: number) => string; text?: string }[] = []
+  if (local) {
+    tiles.push({ v: local.prompts, label: `prompts · ${formatNumber(local.sessions)} ${plural(local.sessions, 'session')}` })
+    tiles.push({ v: local.tokens, label: local.modelCalls > 0 ? `tokens · ${formatCompact(local.modelCalls)} model calls` : 'tokens', fmt: formatCompact })
+    if (cp.codingAgentPrs.value > 0) tiles.push({ v: cp.codingAgentPrs.value, label: cp.codingAgentPrsMerged.value > 0 ? `agent PRs · ${formatNumber(cp.codingAgentPrsMerged.value)} merged` : 'agent PRs' })
+    else tiles.push({ v: local.activeDays, label: 'active days with Copilot' })
+    if (local.topModel) tiles.push({ v: 0, text: local.topModel.label, label: `top model · ${formatCompact(local.topModel.requests)} calls` })
+  } else {
+    tiles.push({ v: cp.codingAgentPrs.value, label: cp.codingAgentPrsMerged.value > 0 ? `agent PRs · ${formatNumber(cp.codingAgentPrsMerged.value)} merged` : 'agent PRs' })
+    tiles.push({ v: cp.reviewedByCopilot.value, label: 'PRs reviewed by Copilot' })
+    tiles.push({ v: cp.coAuthoredCommits.value, label: 'co-authored commits · detected' })
+    if (cp.premium) tiles.push({ v: cp.premium.totalRequests, label: 'premium requests' })
+  }
   const area: Rect = isWide ? { x: tx, y: ty + s(200), w: tw, h: b.y + b.h - ty - s(200) } : { x: b.x, y: ty + s(190), w: b.w, h: b.y + b.h - ty - s(190) }
-  const cols = isWide || tiles.length <= 2 ? 2 : 2
+  const cols = 2
   const rowsN = Math.ceil(tiles.length / cols)
   const gap = s(18)
   const cw = (area.w - gap) / cols
@@ -551,11 +613,121 @@ function copilot(c: SceneCtx): void {
     env.ctx.scale(sc, sc)
     env.ctx.globalAlpha = clamp(pp, 0, 1)
     drawCard(env, { x: -r.w / 2, y: -r.h / 2, w: r.w, h: r.h }, { radius: s(22) })
-    drawBigNumber(env, t.v, 0, -ch * 0.12, { size: ch * 0.42, weight: 800, align: 'center', baseline: 'middle', color: env.theme.accent, progress: easeOutCubic(progress(lt, 1.5 + i * 0.4, 2.4 + i * 0.4)), maxWidth: cw * 0.85 })
+    if (t.text) drawText(env, t.text, 0, -ch * 0.12, { size: ch * 0.3, weight: 800, color: env.theme.accent, align: 'center', baseline: 'middle' }, { maxWidth: cw * 0.85, minSize: s(18) })
+    else drawBigNumber(env, t.v, 0, -ch * 0.12, { size: ch * 0.42, weight: 800, align: 'center', baseline: 'middle', color: env.theme.accent, progress: easeOutCubic(progress(lt, 1.5 + i * 0.4, 2.4 + i * 0.4)), maxWidth: cw * 0.85, ...(t.fmt ? { format: t.fmt } : {}) })
     drawText(env, t.label, 0, ch * 0.28, { size: s(21), color: env.theme.textMuted, align: 'center', baseline: 'middle' }, { maxWidth: cw * 0.92, minSize: s(12) })
     env.ctx.restore()
   })
-  footnote(c, 'Co-authored commits are detected from commit trailers', rv(lt, 2.5))
+  footnote(c, local ? 'From your own Copilot export. It never left this device.' : 'Co-authored commits are detected from commit trailers', rv(lt, 2.5))
+}
+
+/* ------------------------------------------------- copilot (your export) */
+/** Opener of the Copilot-only cut: who, which year, and the headline count. */
+function copilotOpen(c: SceneCtx): void {
+  const usage = c.stats.localCopilot
+  if (!usage) return
+  const { env, L, lt, stats } = c
+  const { ctx, theme } = env
+  const s = S(L)
+  const b = body(L)
+  const isWide = wide(L)
+  const high = localHighlights(usage)
+  drawConfetti(env, lt, c.seed + 7, { kind: 'twinkle', count: 34, origin: { x: L.full.w / 2, y: L.full.h / 2 }, area: L.full, colors: [theme.accent, '#ffffff', theme.accentSoft], loop: true })
+
+  const ax = isWide ? b.x + b.w * 0.24 : b.x + b.w / 2
+  const ay = isWide ? b.y + b.h / 2 - s(20) : b.y + b.h * (L.tall ? 0.17 : 0.18)
+  const ar = s(isWide ? 130 : L.tall ? 120 : 84)
+  const ap = Math.max(0.35, pop(lt, 0, 0.45))
+  drawGlow(env, ax, ay, ar * 2.6, theme.accent, 0.14 * ap, 'gaussian')
+  ctx.save()
+  ctx.translate(ax, ay)
+  ctx.scale(Math.max(0.001, ap), Math.max(0.001, ap))
+  drawAvatar(env, c.assets.avatar, 0, 0, ar, { ring: true, ringColor: theme.accent, monogram: stats.username })
+  ctx.restore()
+  sub(c, `@${stats.username}`, ax, ay + ar + s(52), s(isWide ? 44 : 50), 0.15, 'center', isWide ? b.w * 0.42 : b.w * 0.9, theme.text)
+
+  const tx = isWide ? b.x + b.w * 0.56 : b.x + b.w / 2
+  const al = isWide ? 'left' : 'center'
+  const tw = isWide ? b.w * 0.44 : b.w
+  const ty = isWide ? b.y + b.h / 2 - s(40) : b.y + b.h * (L.tall ? 0.58 : 0.57)
+  const yearSize = s(isWide ? 230 : L.tall ? 200 : 160)
+  headline(c, 'Your', tx, ty - yearSize * 0.62, s(isWide ? 70 : 72), 0.2, al, tw, theme.textMuted)
+  const yp = pop(lt, 0.3, 0.55)
+  ctx.save()
+  ctx.translate(tx, ty)
+  const sc = 0.6 + 0.4 * clamp(yp, 0, 1.2)
+  ctx.scale(sc, sc)
+  drawText(env, String(stats.year), 0, 0, { size: yearSize, weight: 800, color: theme.accent, align: al, baseline: 'middle', alpha: clamp(yp, 0, 1) }, { maxWidth: tw / sc })
+  ctx.restore()
+  headline(c, 'with Copilot', tx, ty + yearSize * 0.62, s(isWide ? 70 : 72), 0.55, al, tw)
+  const cp = easeOutCubic(progress(lt, 1.2, 2.4))
+  const pillY = ty + yearSize * 0.62 + s(60)
+  drawPill(env, `${formatNumber(Math.round(high.prompts * cp))} ${plural(high.prompts, 'prompt')} · ${formatCompact(high.tokens * cp)} tokens`, tx, pillY, { size: s(isWide ? 30 : 28), weight: 700, align: isWide ? 'left' : 'center', alpha: rv(lt, 1.1, 0.4), dot: theme.accent, maxWidth: tw })
+}
+
+/** Where the prompts went: app, CLI and VS Code, busiest first. */
+function copilotSurfaces(c: SceneCtx): void {
+  const usage = c.stats.localCopilot
+  const list = usage ? activeSurfaces(usage) : []
+  const top = list[0]
+  if (!top) return
+  const { env, L, lt } = c
+  const s = S(L)
+  const b = body(L)
+  const isWide = wide(L)
+  const colorOf = (i: number): string => env.theme.chart[i % env.theme.chart.length] ?? env.theme.accent
+  const segs = list.map((m, i) => ({ value: Math.max(0.0001, m.share), color: colorOf(i), label: m.label }))
+  const rest = 1 - list.reduce((a, m) => a + m.share, 0)
+  if (rest > 0.01) segs.push({ value: rest, color: withAlpha(env.theme.textMuted, 0.5), label: 'Other' })
+  const dr = Math.min(isWide ? b.h * 0.42 : b.w * 0.3, isWide ? b.w * 0.22 : b.h * 0.19)
+  const cx = isWide ? b.x + b.w * 0.24 : b.x + b.w / 2
+  const cy = isWide ? b.y + b.h / 2 : b.y + dr + s(30)
+  drawDonut(env, segs, cx, cy, dr, { thickness: dr * 0.34, progress: easeOutCubic(progress(lt, 0, 1.4)), gap: 0.012, roundCaps: false })
+  drawText(env, formatPercent(top.share, 0), cx, cy, { size: dr * 0.5, weight: 800, align: 'center', baseline: 'middle', alpha: clamp(pop(lt, 1.2, 0.5), 0, 1) }, { maxWidth: dr * 1.2 })
+  const tx = isWide ? b.x + b.w * 0.5 : b.x
+  const tw = isWide ? b.w * 0.5 : b.w
+  const al = isWide ? 'left' : 'center'
+  const ax = isWide ? tx : tx + tw / 2
+  const ty = isWide ? b.y + b.h * 0.14 : cy + dr + s(120)
+  eyebrow(c, 'YOUR HOME BASE', ax, ty - s(92), 1.0, al)
+  headline(c, top.label, ax, ty + s(24), s(isWide ? 100 : 112), 1.2, al, tw, colorOf(0))
+  sub(c, `${formatNumber(top.prompts)} ${plural(top.prompts, 'prompt')} · ${formatNumber(top.sessions)} ${plural(top.sessions, 'session')}`, ax, ty + s(100), s(28), 1.5, al, tw)
+  const barsTop = ty + s(150)
+  const rect: Rect = { x: tx, y: barsTop, w: tw, h: Math.min(b.y + b.h - barsTop, list.length * s(120)) }
+  const items = list.map((m, i) => ({ label: m.label, value: m.share, color: colorOf(i), valueLabel: formatPercent(m.share, 0) }))
+  drawBars(env, items, rect, { orientation: 'horizontal', progress: easeOutCubic(progress(lt, 1.6, 3.0)), stagger: 0.6, labelSize: s(26), showValues: true, gap: 0.5, radius: 0.5, max: Math.max(0.01, top.share) })
+  const tokens = list.reduce((a, m) => a + m.tokens, 0)
+  footnote(c, `${formatCompact(tokens)} tokens across ${list.length} surfaces`, rv(lt, 2.4))
+}
+
+/** The model leaderboard, by calls. */
+function copilotModels(c: SceneCtx): void {
+  const usage = c.stats.localCopilot
+  const m = usage ? modelsModel(usage, 5) : null
+  if (!m) return
+  const { env, L, lt } = c
+  const s = S(L)
+  const b = body(L)
+  const isWide = wide(L)
+  const al = isWide ? 'left' : 'center'
+  const tx = isWide ? b.x : b.x + b.w / 2
+  const tw = isWide ? b.w * 0.46 : b.w
+  const rowH = s(isWide ? 118 : L.tall ? 132 : 104)
+  const barsH = m.rows.length * rowH
+  const textH = s(isWide ? 300 : 305)
+  const shift = isWide ? 0 : vShift(L, b, textH + barsH, 160)
+  const ty = isWide ? b.y + b.h / 2 - s(110) : b.y + shift + s(110)
+  eyebrow(c, 'YOUR GO-TO MODEL', tx, ty - s(86), 0.2, al)
+  headline(c, m.top.label, tx, ty + s(8), s(isWide ? 84 : 96), 0.4, al, tw, env.theme.accent)
+  sub(c, `${formatPercent(m.top.share, 0)} of ${formatCompact(m.calls)} model calls`, tx, ty + s(92), s(30), 0.8, al, tw, env.theme.text)
+  sub(c, `${formatNumber(m.count)} ${plural(m.count, 'model')} in your rotation`, tx, ty + s(138), s(26), 1.0, al, tw)
+  const stackY = ty + s(190)
+  const rect: Rect = isWide
+    ? { x: b.x + b.w * 0.52, y: b.y + (b.h - barsH) / 2, w: b.w * 0.48, h: barsH }
+    : { x: b.x, y: stackY, w: b.w, h: Math.max(s(200), Math.min(barsH, b.y + b.h - stackY)) }
+  const items = m.rows.map((r) => ({ label: r.label, value: r.calls, valueLabel: formatCompact(r.calls) }))
+  drawBars(env, items, rect, { orientation: 'horizontal', progress: easeOutCubic(progress(lt, 0.9, 2.4)), stagger: 0.7, labelSize: s(26), showValues: true, gap: 0.5, radius: 0.5, max: Math.max(1, m.top.calls) })
+  footnote(c, `${formatCompact(m.tokens)} tokens moved through your models`, rv(lt, 2.2))
 }
 
 /* ------------------------------------------------------------ archetype */
@@ -609,6 +781,17 @@ function archetype(c: SceneCtx): void {
 }
 
 /* ---------------------------------------------------------------- outro */
+function copilotSummary(usage: NonNullable<WrappedStats['localCopilot']>): { v: string; label: string }[] {
+  const high = localHighlights(usage)
+  const models = modelsModel(usage)
+  return [
+    { v: formatCompact(high.prompts), label: 'prompts' },
+    { v: formatCompact(high.tokens), label: 'tokens' },
+    { v: models ? formatNumber(models.count) : '—', label: 'models used' },
+    { v: formatNumber(high.activeDays), label: 'active days' },
+  ]
+}
+
 function outro(c: SceneCtx): void {
   const { env, L, lt, stats } = c
   const s = S(L)
@@ -617,12 +800,15 @@ function outro(c: SceneCtx): void {
   drawConfetti(env, lt, c.seed + 21, { kind: 'fall', count: 60, area: L.full, colors: env.theme.chart, duration: 4, loop: true })
   const lp = pop(lt, 0.2, 0.6)
   const topLang = stats.languages[0]
-  const sum: { v: string; label: string }[] = [
-    { v: formatCompact(stats.totals.contributions.value), label: 'contributions' },
-    { v: formatCompact(stats.totals.commits.value), label: 'commits' },
-    { v: `${stats.calendar.longestStreak.days}d`, label: 'best streak' },
-    { v: topLang?.name ?? '—', label: 'top language' },
-  ]
+  const local = c.kind === 'copilot' ? stats.localCopilot : undefined
+  const sum: { v: string; label: string }[] = local
+    ? copilotSummary(local)
+    : [
+        { v: formatCompact(stats.totals.contributions.value), label: 'contributions' },
+        { v: formatCompact(stats.totals.commits.value), label: 'commits' },
+        { v: `${stats.calendar.longestStreak.days}d`, label: 'best streak' },
+        { v: topLang?.name ?? '—', label: 'top language' },
+      ]
   // One centred stack (logo, hashtag, handle, [stats], CTA, URL) so the pill never collides with the URL and the block sits mid-frame.
   type Part = 'logo' | 'tag' | 'handle' | 'grid' | 'cta' | 'url'
   const parts: { id: Part; h: number; gap: number }[] = [
@@ -944,6 +1130,10 @@ export const SCENE_DRAW: Record<SceneId, (c: SceneCtx) => void> = {
   copilot,
   archetype,
   outro,
+  copilotOpen,
+  copilotSurfaces,
+  copilotModels,
+  copilotRhythm,
 }
 
 

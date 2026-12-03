@@ -25,7 +25,7 @@
 - [ ] Browser matrix: MP4 export is tested in Chromium (Edge) only; Firefox and Safari are untested.
 - [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Wrapped "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
 - [ ] Boost: the non-empty Copilot premium-billing response shape is unverified (the test account has none); SAML-hidden activity is detected heuristically. Verified with a real token only for the author's own account.
-- [ ] Copilot CLI import: the one-liner in `docs/copilot-cli-import.md` points at `scripts/export-copilot-usage.mjs` on `main`; update it if the repo moves.
+- [ ] Copilot export (app, CLI, VS Code): the one-liner in `docs/copilot-export.md` points at `scripts/export-copilot-usage.mjs` on `main`; update it if the repo moves.
 
 ## Measured performance (production preview, headless Chromium, local)
 

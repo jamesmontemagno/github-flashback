@@ -11,6 +11,7 @@ import { brandConfig } from '../brand/brand.config.ts'
 import { zipPlan, type CardFileSpec, type ZipDeps } from '../cards/export.ts'
 import { altFor, getCard } from '../cards/registry.ts'
 import { renderCard } from '../cards/render.ts'
+import { withoutLocalCopilot } from '../copilotCli/blend.ts'
 import { imageSizes, type ImageSizeId } from '../render/types.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { findRenderedVideo, offlineFileName } from './bundleInfo.ts'
@@ -66,7 +67,8 @@ function readme(stats: WrappedStats, savedAt: Date, siteUrl: string, hasVideo: b
 
 /** Renders every card, builds the page and returns the ZIP bytes. */
 export async function packOffline(options: PackOptions): Promise<PackResult> {
-  const { stats } = options
+  // A visitor's own Copilot export never goes into a saved copy.
+  const stats = withoutLocalCopilot(options.stats)
   const savedAt = options.savedAt ?? new Date()
   const siteUrl = options.siteUrl ?? brandConfig.siteUrl
   const deps = options.deps ?? defaultDeps(stats)

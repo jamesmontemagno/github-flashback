@@ -15,6 +15,7 @@ import {
   provenanceLabel,
   streakLine,
 } from './copy.ts'
+import { sampleStatsWithLocalCopilot } from '../copilotCli/sample.ts'
 import { FIXTURE_NOW, makeCollectedData, makeZeroActivityData } from './compute/fixtures.ts'
 import { computeStats } from './compute/index.ts'
 import { formatNumber } from './format.ts'
@@ -182,6 +183,16 @@ describe('Copilot copy', () => {
       { now: FIXTURE_NOW },
     )
     expect(copilotDetails(premium).join(' ')).toMatch(/120 premium requests, mostly with gpt-4\.1/)
+  })
+
+  it('leads with the visitor\'s own Copilot export when it is blended in', () => {
+    const blended = sampleStatsWithLocalCopilot(2025)
+    const [first, second, third] = copilotDetails(blended)
+    expect(first).toMatch(/^[\d,]+ Copilot prompts across .+/)
+    expect(second).toMatch(/tokens moved through your models$/)
+    expect(third).toMatch(/was your most-used model$/)
+    expect(copilotLine(blended)).toMatch(/^[\d,]+ Copilot prompts across .+\.$/)
+    expect(copilotDetails(blended).join(' ')).not.toMatch(/NaN|undefined|null/)
   })
 })
 

@@ -919,6 +919,20 @@
   .wr-cli-panel {
     padding: var(--space-4);
   }
+
+  .wr-cli-bars__row {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .wr-cli-bars__value {
+    display: contents;
+  }
+
+  .wr-cli-bars__value small {
+    flex: 0 0 100%;
+    margin-left: 0;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

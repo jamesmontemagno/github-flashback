@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useDocumentTitle } from '../hooks.ts'
 import type { Navigate } from '../router.ts'
 import { ContributionWall } from '../components/ContributionWall.tsx'
@@ -5,6 +6,8 @@ import { Icon } from '../components/icons.tsx'
 import type { IconName } from '../components/icons.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
 import { BoostDisclosure } from '../../boost/BoostDisclosure.tsx'
+import { LandingImport } from '../../copilotCli/LandingImport.tsx'
+import { getCopilotCliState } from '../../copilotCli/store.ts'
 import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { currentYear } from '../years.ts'
 import '../styles/landing.css'
@@ -40,7 +43,7 @@ const features: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'sparkle',
     title: 'Copilot, counted',
-    body: 'See how much of your year had Copilot in the loop: agent pull requests, reviews and co-authored commits.',
+    body: 'See how much of your year had Copilot in the loop: agent pull requests, reviews and co-authored commits. Add your Copilot export to blend in the app, CLI and VS Code.',
   },
 ]
 
@@ -53,7 +56,12 @@ const steps: { title: string; body: string }[] = [
 export function Landing({ navigate }: { navigate: Navigate }) {
   useDocumentTitle('GitHub Wrapped: your year in code, wrapped')
   const year = currentYear()
-
+  const [suggestedYear, setSuggestedYear] = useState<{ year: number } | undefined>()
+  // A remembered export brings its year back with it.
+  const [rememberedYear] = useState(() => {
+    const state = getCopilotCliState()
+    return state.usage && state.source === 'saved' ? state.usage.year : undefined
+  })
   const focusForm = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
     window.setTimeout(() => document.querySelector<HTMLInputElement>('.wr-form input[name="username"]')?.focus(), 350)
@@ -77,10 +85,18 @@ export function Landing({ navigate }: { navigate: Navigate }) {
               Made from public GitHub data, entirely in your browser.
             </p>
             <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
-              <UsernameForm onSubmit={(username, y) => navigate({ name: 'results', username, year: y })} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
+              <UsernameForm
+                initialYear={rememberedYear}
+                suggestedYear={suggestedYear}
+                onSubmit={(username, y) => navigate({ name: 'results', username, year: y })}
+                onDemo={() => navigate({ name: 'demo', variant: 'heavy' })}
+              />
             </div>
-            <div className="wr-rise" style={{ ['--i' as string]: 4 }}>
+            <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
               <BoostDisclosure />
+            </div>
+            <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
+              <LandingImport year={year} onYear={(y) => setSuggestedYear({ year: y })} />
             </div>
             <div className="wr-hero__saved wr-rise" style={{ ['--i' as string]: 4 }}>
               <OpenSaved onOpened={() => navigate({ name: 'saved' })} />

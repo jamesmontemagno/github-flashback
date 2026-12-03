@@ -4,6 +4,7 @@ import { Icon } from '../app/components/icons.tsx'
 import { DOCS_URL, RAW_SCRIPT_URL, exportCommand } from './commands.ts'
 import type { Platform } from './commands.ts'
 import { COPILOT_CLI_LIMITS } from './types.ts'
+import { COPILOT_EXPORT_FILE } from './useCopilotImport.ts'
 
 const PLATFORMS: ReadonlyArray<{ id: Platform; label: string; note: string }> = [
   { id: 'repo', label: 'From a repo clone', note: 'Run this from the root of your clone of this project.' },
@@ -29,7 +30,7 @@ function UploadIcon() {
   )
 }
 
-function CommandBlock({ year }: { year: number }) {
+export function CommandBlock({ year }: { year: number }) {
   const [platform, setPlatform] = useState<Platform>('repo')
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
   const codeRef = useRef<HTMLElement | null>(null)
@@ -112,10 +113,10 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
             <Icon name="lock" size={14} />
             Private by design
           </span>
-          <h3 className="wr-h3">Bring your terminal into the story</h3>
+          <h3 className="wr-h3">Bring your Copilot into the story</h3>
           <p className="wr-muted">
-            GitHub’s public API can’t see Copilot CLI sessions, but the CLI keeps a history on your own machine. Make a tiny
-            summary file there, drop it here, and your year with Copilot CLI appears, right in this tab.
+            GitHub’s public API can’t see what you do in the Copilot app, the CLI or VS Code Chat, but each keeps a history on
+            your own machine. Make one tiny summary file there, drop it here, and your year with Copilot appears, right in this tab.
           </p>
         </div>
         <div className="wr-cli-card__actions">
@@ -177,9 +178,9 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
                 <span aria-hidden="true">1</span> Make the file on your machine
               </h4>
               <p className="wr-muted">
-                Needs <strong>Node 22.13 or newer</strong> and a Copilot CLI that has been used at least once. The script reads
-                your local history read-only and writes <code>copilot-cli-usage.json</code>. Add <code>--dry-run</code> to
-                preview without writing anything.
+                Needs <strong>Node 22.13 or newer</strong> and Copilot used at least once. The script reads your local history
+                read-only (the Copilot app, the CLI and VS Code Chat, whichever you have) and writes <code>{COPILOT_EXPORT_FILE}</code>.
+                Add <code>--dry-run</code> to preview without writing anything.
               </p>
               <CommandBlock year={year} />
               <p className="wr-cli-note">
@@ -202,7 +203,7 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
                 onDrop={() => setOver(false)}
               >
                 <UploadIcon />
-                <span className="wr-cli-drop__title">Drop copilot-cli-usage.json here</span>
+                <span className="wr-cli-drop__title">Drop {COPILOT_EXPORT_FILE} here</span>
                 <span className="wr-cli-drop__sub">or press to choose the file</span>
               </button>
               <p id={helpId} className="wr-cli-note">
@@ -221,7 +222,7 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
               <details className="wr-cli-paste">
                 <summary>Paste the JSON instead</summary>
                 <label htmlFor={`${uid}-paste`} className="wr-cli-note">
-                  The whole contents of copilot-cli-usage.json
+                  The whole contents of {COPILOT_EXPORT_FILE}
                 </label>
                 <textarea
                   id={`${uid}-paste`}
@@ -230,7 +231,7 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
                   autoComplete="off"
                   value={pasted}
                   onChange={(event) => setPasted(event.target.value)}
-                  placeholder={'{ "schema": "github-wrapped.copilot-cli/1", … }'}
+                  placeholder={'{ "schema": "github-wrapped.copilot/2", … }'}
                 />
                 <button type="button" className="wr-button wr-cli-btn--sm" disabled={pasted.trim() === ''} onClick={() => onPaste(pasted)}>
                   Load pasted JSON

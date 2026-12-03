@@ -6,7 +6,9 @@ import { drawMascot, drawPearlOrb, loadMascot } from '../../render/mascot.ts'
 import type { ImageSource } from '../../render/images.ts'
 import { themes } from '../../render/themes.ts'
 import { copilotLine } from '../../stats/copy.ts'
-import { formatInt, plural } from '../fmt.ts'
+import { formatCompact, formatInt, formatPercent, plural } from '../fmt.ts'
+import { localHighlights } from '../../copilotCli/blend.ts'
+import { modelLabel } from '../../copilotCli/derive.ts'
 import { useInView, useReducedMotion } from '../hooks.ts'
 import { Icon } from '../components/icons.tsx'
 import type { IconName } from '../components/icons.tsx'
@@ -121,9 +123,28 @@ function Metric({ label, stat, sub, icon }: { label: string; stat: Stat<number>;
   )
 }
 
+function LocalMetric({ label, icon, value, sub }: { label: string; icon: IconName; value: string; sub?: ReactNode }) {
+  return (
+    <li className="wr-cop-metric">
+      <div className="wr-tile__top">
+        <span className="wr-tile__label">
+          <Icon name={icon} size={16} />
+          {label}
+        </span>
+      </div>
+      <strong className="wr-cop-metric__value">{value}</strong>
+      {sub && <span className="wr-hl__sub">{sub}</span>}
+    </li>
+  )
+}
+
 export function CopilotSection({ stats }: { stats: WrappedStats }) {
   const { copilot } = stats
   const premium = copilot.premium
+  const local = stats.localCopilot ? localHighlights(stats.localCopilot) : null
+  const localModels = stats.localCopilot ? stats.localCopilot.models.slice(0, 4) : []
+  const maxLocalModel = Math.max(1, ...localModels.map((m) => m.requests))
+  const showPublicModels = !local && !!premium && premium.byModel.length > 0
   const maxModel = Math.max(1, ...(premium?.byModel.map((m) => m.requests) ?? [1]))
 
   return (
@@ -131,7 +152,11 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
       id="copilot"
       eyebrow="Copilot"
       title="You and Copilot."
-      lead="Agent pull requests, code reviews and pairing sessions, as far as public GitHub data can tell."
+      lead={
+        local
+          ? 'Agent pull requests and reviews from public GitHub data, plus your own Copilot history from the export you added.'
+          : 'Agent pull requests, code reviews and pairing sessions, as far as public GitHub data can tell.'
+      }
       className="wr-cop-section"
     >
       <div className={`wr-cop ${copilot.detected ? '' : 'wr-cop--empty'}`}>
@@ -149,6 +174,12 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
           <>
             <p className="wr-cop__line">{copilotLine(stats)}</p>
             <ul className="wr-cop__metrics" aria-label="Copilot statistics">
+              {local && (
+                <>
+                  <LocalMetric label="Prompts" icon="comment" value={formatInt(local.prompts)} sub={`${formatInt(local.sessions)} ${plural(local.sessions, 'session')}`} />
+                  <LocalMetric label="Tokens" icon="bolt" value={formatCompact(local.tokens)} sub="Input plus output" />
+                </>
+              )}
               <Metric
                 label="Coding agent PRs"
                 icon="pr"
@@ -179,7 +210,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
               )}
             </ul>
 
-            {(copilot.topAgentRepos.length > 0 || (premium && premium.byModel.length > 0)) && (
+            {(copilot.topAgentRepos.length > 0 || showPublicModels || (local && (local.surfaces.length > 1 || localModels.length > 0))) && (
               <div className="wr-cop__lists">
                 {copilot.topAgentRepos.length > 0 && (
                   <div>
@@ -196,7 +227,39 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                     </ul>
                   </div>
                 )}
-                {premium && premium.byModel.length > 0 && (
+                {local && local.surfaces.length > 1 && (
+                  <div>
+                    <h3 className="wr-cop__h">Where you use it</h3>
+                    <ul className="wr-cop__models" data-testid="copilot-surface-list">
+                      {local.surfaces.map((s) => (
+                        <li key={s.id}>
+                          <span>{s.label}</span>
+                          <span className="wr-bar" aria-hidden="true">
+                            <i style={{ width: `${Math.max(2, s.share * 100)}%` }} />
+                          </span>
+                          <span className="wr-cop__n">{formatPercent(s.share)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {localModels.length > 0 && (
+                  <div>
+                    <h3 className="wr-cop__h">Models you reach for</h3>
+                    <ul className="wr-cop__models">
+                      {localModels.map((m) => (
+                        <li key={m.name}>
+                          <span>{modelLabel(m.name)}</span>
+                          <span className="wr-bar" aria-hidden="true">
+                            <i style={{ width: `${(m.requests / maxLocalModel) * 100}%` }} />
+                          </span>
+                          <span className="wr-cop__n">{formatCompact(m.requests)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {showPublicModels && premium && (
                   <div>
                     <h3 className="wr-cop__h">Models you reach for</h3>
                     <ul className="wr-cop__models">

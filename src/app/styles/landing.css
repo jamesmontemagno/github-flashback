@@ -48,6 +48,13 @@
   min-width: 0;
 }
 
+/* The optional invitations under the form share one width instead of each fitting its own text. */
+.wr-hero__invite {
+  justify-self: stretch;
+  max-width: 640px;
+  min-width: 0;
+}
+
 .wr-hero__title {
   font-size: clamp(2.7rem, 1rem + 4.2vw, 4.6rem);
   font-weight: 800;

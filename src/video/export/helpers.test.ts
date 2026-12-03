@@ -22,6 +22,12 @@ describe('exportFileName', () => {
     expect(exportFileName('square', 'mp4', { username: '../x\\y z' }, now)).toBe('github-wrapped-2030-x-y-z-square.mp4')
     expect(sanitizeFileSegment('--Foo__Bar--')).toBe('foo-bar')
   })
+
+  it('tags a variant cut between the username and the aspect', () => {
+    expect(exportFileName('vertical', 'mp4', { username: 'Octocat', year: 2025, variant: 'copilot' })).toBe(
+      'github-wrapped-2025-octocat-copilot-vertical.mp4',
+    )
+  })
 })
 
 describe('progress', () => {

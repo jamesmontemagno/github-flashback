@@ -105,6 +105,8 @@ export interface ExportProgress {
 export interface ExportMeta {
   username: string
   year: number
+  /** Optional file-name tag for a variant cut, e.g. `copilot`. */
+  variant?: string
 }
 
 export interface ExportOptions {

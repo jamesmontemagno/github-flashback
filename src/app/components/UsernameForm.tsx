@@ -9,17 +9,24 @@ import '../styles/landing.css'
 interface UsernameFormProps {
   initialUsername?: string
   initialYear?: number
+  /** A fresh object each time the year should jump (for example when a Copilot export for another year loads). */
+  suggestedYear?: { year: number }
   onSubmit: (username: string, year: number) => void
   onDemo?: () => void
 }
 
-export function UsernameForm({ initialUsername = '', initialYear, onSubmit, onDemo }: UsernameFormProps) {
+export function UsernameForm({ initialUsername = '', initialYear, suggestedYear, onSubmit, onDemo }: UsernameFormProps) {
   const uid = useId()
   const inputId = `${uid}-user`
   const errorId = `${uid}-error`
   const [value, setValue] = useState(initialUsername)
   const [year, setYear] = useState(String(initialYear ?? currentYear()))
   const [error, setError] = useState<string | null>(null)
+  const [seenSuggestion, setSeenSuggestion] = useState(suggestedYear)
+  if (suggestedYear !== seenSuggestion) {
+    setSeenSuggestion(suggestedYear)
+    if (suggestedYear) setYear(String(suggestedYear.year))
+  }
   const years = yearOptions()
   // Keep an explicit out-of-range year selectable (e.g. arriving from a deep link).
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]

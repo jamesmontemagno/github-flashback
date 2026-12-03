@@ -30,6 +30,10 @@ const cases = [
   { id: 'nocopilot-vertical', route: '#/demo?variant=no-copilot', aspect: 'vertical', duration: [10, 50] },
   { id: 'boost-vertical', route: '#/demo?variant=boost', aspect: 'vertical', duration: [49, 53] },
   { id: 'zero-vertical', route: '#/u/monalisa?year=2025', mock: 'zero', aspect: 'vertical', duration: [5, 50] },
+  // A Copilot export blended in: the full cut gains three scenes (about a minute), the Copilot-only cut is short.
+  { id: 'copilot-full-vertical', route: '#/demo', example: true, aspect: 'vertical', duration: [55, 62] },
+  { id: 'copilot-only-vertical', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'vertical', duration: [15, 30] },
+  { id: 'copilot-only-landscape', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'landscape', duration: [15, 30] },
 ].filter((c) => !only.length || only.includes(c.id))
 
 const probe = async (file) =>
@@ -80,6 +84,8 @@ for (const c of cases) {
     await page.goto(`${base}${c.route}`)
     const panel = page.getByTestId('video-panel')
     await panel.waitFor({ timeout: 60_000 })
+    if (c.example) await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()
+    if (c.kind) await panel.getByRole('radio', { name: c.kind }).click()
     if (c.aspect !== 'vertical') await panel.getByRole('radio', { name: aspects[c.aspect].label }).click()
     const dl = panel.getByRole('button', { name: /^Download/ })
     await page.waitForFunction(() => !document.querySelector('[data-testid="video-panel"] button[aria-label^="Download"]')?.disabled, null, { timeout: 120_000 })

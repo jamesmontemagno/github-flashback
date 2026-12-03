@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { imageSizes } from '../render/index.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
-import { altFor, cards, getCard, selectableThemeIds } from './registry.ts'
+import { altFor, cards, copilotKinds, getCard, selectableThemeIds } from './registry.ts'
 import type { CardKind } from './types.ts'
 import { renderCard } from './render.ts'
 import { buildZip, copyCardImage, copyText, downloadBlob, fileNameFor } from './export.ts'
@@ -158,7 +158,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
   const downloadAll = async () => {
     setZip({ done: 0, total: 1 })
     try {
-      const blob = await buildZip(stats, { sizes: [size], themes: [theme], kinds: available.map((c) => c.kind) }, {
+      const blob = await buildZip(stats, { sizes: [size], themes: [theme], kinds: available.filter((c) => !c.group).map((c) => c.kind) }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
       downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-${size}-${theme}.zip`)
@@ -169,6 +169,19 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       setZip(null)
     }
   }
+  const downloadCopilotSet = async () => {
+    setZip({ done: 0, total: 1 })
+    try {
+      const blob = await buildZip(stats, { sizes: sizeIds, themes: ['dark'], kinds: copilotKinds }, { onProgress: (done, total) => setZip({ done, total }) })
+      downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-copilot.zip`)
+      setStatus('Copilot set download started')
+    } catch {
+      setStatus('Could not build the Copilot set')
+    } finally {
+      setZip(null)
+    }
+  }
+  const hasCopilotSet = stats.localCopilot !== undefined && available.some((c) => c.group === 'copilot')
 
   const note = imageSizes[size]
   return (
@@ -191,13 +204,27 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
           {zip ? `Building ${zip.done}/${zip.total}…` : 'Download all (ZIP)'}
         </button>
       </div>
-      <p className="cg-note">{note.width}×{note.height} · {note.note}. The Copilot card always uses its own Pearl theme.</p>
+      <p className="cg-note">{note.width}×{note.height} · {note.note}. The Copilot cards always use their own Pearl theme.</p>
       {zip && <progress className="cg-progress" value={zip.done} max={Math.max(1, zip.total)} aria-label="ZIP progress" />}
       <div className={`cg-grid cg-grid-${size}`}>
-        {available.map((c, i) => (
-          <Tile key={c.kind} kind={c.kind} size={size} theme={c.themeOverride ?? theme} stats={stats} onOpen={() => setOpen(i)} />
-        ))}
+        {available.map((c, i) => (c.group ? null : <Tile key={c.kind} kind={c.kind} size={size} theme={c.themeOverride ?? theme} stats={stats} onOpen={() => setOpen(i)} />))}
       </div>
+      {hasCopilotSet && (
+        <div className="cg-copilot" data-testid="copilot-cards">
+          <div className="cg-copilot-head">
+            <div>
+              <h3 className="cg-copilot-title">From your Copilot export</h3>
+              <p className="cg-copilot-sub">Cards built from the file you added. They stay on this device.</p>
+            </div>
+            <button type="button" className="cg-primary" onClick={() => void downloadCopilotSet()} disabled={zip !== null} data-testid="copilot-zip">
+              Download Copilot set (ZIP)
+            </button>
+          </div>
+          <div className={`cg-grid cg-grid-${size}`}>
+            {available.map((c, i) => (c.group ? <Tile key={c.kind} kind={c.kind} size={size} theme={c.themeOverride ?? theme} stats={stats} onOpen={() => setOpen(i)} /> : null))}
+          </div>
+        </div>
+      )}
       <p className="cg-status" role="status" aria-live="polite">{status}</p>
       <dialog ref={dialog} className="cg-dialog" onClose={() => setOpen(null)} onKeyDown={onKey} aria-label={current ? `${current.title} card` : 'Card preview'}>
         {current && (

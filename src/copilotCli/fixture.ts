@@ -1,24 +1,82 @@
 import { mulberry32 } from '../util/rng.ts'
 import type { Rng } from '../util/rng.ts'
 import { validateCopilotCliUsage } from './parse.ts'
-import { COPILOT_CLI_SCHEMA } from './types.ts'
-import type { CopilotCliUsage } from './types.ts'
+import { COPILOT_USAGE_SCHEMA } from './types.ts'
+import type { CopilotCliUsage, CopilotSurfaceId } from './types.ts'
 
 /**
- * A made-up Copilot CLI year for "Try an example". Generated from a fixed seed; it is not derived from anyone's real
+ * A made-up Copilot year for "Try an example". Generated from a fixed seed; it is not derived from anyone's real
  * usage and never touches the exporter or a database.
  */
 
 const WORKDAY_HOURS = [0.2, 0.1, 0.05, 0.05, 0.05, 0.1, 0.3, 0.8, 2, 4, 5, 5, 3, 3.5, 5, 5.5, 5, 4, 2.5, 1.5, 1.5, 1.5, 1, 0.5]
 const WEEKEND_HOURS = [0.4, 0.2, 0.1, 0.05, 0.05, 0.05, 0.1, 0.3, 0.8, 1.5, 2.5, 3, 3, 2.5, 3, 3, 2.5, 2, 2, 2.5, 3, 3, 2, 1]
+const EVENING_HOURS = [0.6, 0.3, 0.1, 0.05, 0.05, 0.05, 0.1, 0.3, 0.6, 1, 1.2, 1.2, 1, 1, 1.2, 1.4, 1.6, 2, 3, 4, 4.5, 4, 3, 1.5]
 
-const MODELS = [
-  { name: 'gpt-5', share: 0.34, multiplier: 1 },
-  { name: 'claude-sonnet-4.5', share: 0.3, multiplier: 1 },
-  { name: 'gpt-5-mini', share: 0.2, multiplier: 0 },
-  { name: 'claude-haiku-4.5', share: 0.1, multiplier: 0.33 },
-  { name: 'gemini-2.5-pro', share: 0.06, multiplier: 1 },
-] as const
+interface ModelSpec {
+  name: string
+  share: number
+  multiplier: number
+}
+
+interface SurfaceSpec {
+  id: CopilotSurfaceId
+  seed: number
+  /** Chance of activity on a weekday; weekends use a quarter of it. */
+  chance: number
+  /** Prompts per active day, relative to the app. */
+  scale: number
+  hours: { weekday: readonly number[]; weekend: readonly number[] }
+  models: readonly ModelSpec[]
+  premiumTracked: boolean
+  tools: Record<string, number>
+}
+
+const SURFACES: readonly SurfaceSpec[] = [
+  {
+    id: 'app',
+    seed: 0xc0de,
+    chance: 0.82,
+    scale: 1,
+    hours: { weekday: WORKDAY_HOURS, weekend: WEEKEND_HOURS },
+    models: [
+      { name: 'gpt-5', share: 0.4, multiplier: 1 },
+      { name: 'claude-sonnet-4.5', share: 0.36, multiplier: 1 },
+      { name: 'gpt-5-mini', share: 0.16, multiplier: 0 },
+      { name: 'claude-haiku-4.5', share: 0.08, multiplier: 0.33 },
+    ],
+    premiumTracked: true,
+    tools: { edit: 0.22, create: 0.18, apply_patch: 0.15 },
+  },
+  {
+    id: 'cli',
+    seed: 0xc11,
+    chance: 0.5,
+    scale: 0.55,
+    hours: { weekday: EVENING_HOURS, weekend: EVENING_HOURS },
+    models: [
+      { name: 'claude-sonnet-4.5', share: 0.5, multiplier: 1 },
+      { name: 'gpt-5', share: 0.3, multiplier: 1 },
+      { name: 'gemini-2.5-pro', share: 0.2, multiplier: 1 },
+    ],
+    premiumTracked: true,
+    tools: { edit: 0.3, create: 0.12, apply_patch: 0.1 },
+  },
+  {
+    id: 'vscode',
+    seed: 0x5c0de,
+    chance: 0.4,
+    scale: 0.3,
+    hours: { weekday: WORKDAY_HOURS, weekend: WEEKEND_HOURS },
+    models: [
+      { name: 'auto', share: 0.55, multiplier: 0 },
+      { name: 'claude-sonnet-4.5', share: 0.3, multiplier: 0 },
+      { name: 'gpt-5-mini', share: 0.15, multiplier: 0 },
+    ],
+    premiumTracked: false,
+    tools: {},
+  },
+]
 
 const DAY_MS = 86_400_000
 
@@ -36,9 +94,8 @@ function pickHour(rng: Rng, weights: readonly number[]): number {
   return 12
 }
 
-/** The raw, export-format object (exactly what `scripts/export-copilot-usage.mjs` writes), made of invented numbers. */
-export function buildExampleExport(year: number, today: Date = new Date()): Record<string, unknown> {
-  const rng = mulberry32(0xc0de ^ year)
+function buildSurface(spec: SurfaceSpec, year: number, today: Date): Record<string, unknown> {
+  const rng = mulberry32(spec.seed ^ year)
   const start = Date.UTC(year, 0, 1)
   const isCurrentYear = today.getFullYear() === year
   const last = isCurrentYear ? Date.UTC(year, today.getMonth(), today.getDate()) : Date.UTC(year, 11, 31)
@@ -50,7 +107,8 @@ export function buildExampleExport(year: number, today: Date = new Date()): Reco
   let sessionsTotal = 0
   let turnsTotal = 0
   let tokensTotal = 0
-  let busiest = { date: '', turns: -1 }
+  let busiestDate = ''
+  let busiestTurns = -1
 
   for (let i = 0; i < dayCount; i++) {
     const date = new Date(start + i * DAY_MS)
@@ -58,11 +116,11 @@ export function buildExampleExport(year: number, today: Date = new Date()): Reco
     const weekend = weekday === 0 || weekday === 6
     const onVacation = i >= vacationStart && i < vacationStart + 9
     const ramp = 0.4 + 0.6 * (i / Math.max(1, dayCount - 1))
-    const chance = (weekend ? 0.22 : 0.82) * ramp
+    const chance = (weekend ? spec.chance * 0.27 : spec.chance) * ramp
     const lastChance = i === dayCount - 1 && Object.keys(days).length === 0
     if ((onVacation || rng() > chance) && !lastChance) continue
 
-    const turns = 3 + Math.floor(rng() ** 2 * 46) + (i === Math.round(dayCount * 0.4) ? 38 : 0)
+    const turns = Math.max(1, Math.round((3 + Math.floor(rng() ** 2 * 46) + (i === Math.round(dayCount * 0.4) ? 38 : 0)) * spec.scale))
     const sessions = Math.max(1, Math.round(turns / (3 + rng() * 5)))
     const tokens = Math.round(turns * (90_000 + rng() * 260_000))
     const key = `${year}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
@@ -70,10 +128,14 @@ export function buildExampleExport(year: number, today: Date = new Date()): Reco
     sessionsTotal += sessions
     turnsTotal += turns
     tokensTotal += tokens
-    if (turns > busiest.turns) busiest = { date: key, turns }
+    if (turns > busiestTurns) {
+      busiestTurns = turns
+      busiestDate = key
+    }
     const row = hours[weekday] as number[]
+    const weights = weekend ? spec.hours.weekend : spec.hours.weekday
     for (let t = 0; t < turns; t++) {
-      const hour = pickHour(rng, weekend ? WEEKEND_HOURS : WORKDAY_HOURS)
+      const hour = pickHour(rng, weights)
       row[hour] = (row[hour] ?? 0) + 1
     }
   }
@@ -83,8 +145,8 @@ export function buildExampleExport(year: number, today: Date = new Date()): Reco
   const inputTokens = tokensTotal - outputTokens
   const models: Record<string, { requests: number; tokens: number; premiumRequests: number }> = {}
   let premiumRequests = 0
-  for (const model of MODELS) {
-    const premium = Math.round(turnsTotal * model.share * model.multiplier * 100) / 100
+  for (const model of spec.models) {
+    const premium = spec.premiumTracked ? Math.round(turnsTotal * model.share * model.multiplier * 100) / 100 : 0
     premiumRequests += premium
     models[model.name] = {
       requests: Math.round(modelCalls * model.share),
@@ -94,9 +156,6 @@ export function buildExampleExport(year: number, today: Date = new Date()): Reco
   }
 
   return {
-    schema: COPILOT_CLI_SCHEMA,
-    year,
-    generatedAt: new Date(last + DAY_MS / 2).toISOString(),
     totals: {
       sessions: sessionsTotal,
       turns: turnsTotal,
@@ -114,24 +173,32 @@ export function buildExampleExport(year: number, today: Date = new Date()): Reco
     days,
     hours,
     models,
-    tools: {
-      edit: Math.round(turnsTotal * 0.22),
-      create: Math.round(turnsTotal * 0.18),
-      apply_patch: Math.round(turnsTotal * 0.15),
-    },
+    tools: Object.fromEntries(Object.entries(spec.tools).map(([name, share]) => [name, Math.round(turnsTotal * share)])),
     initiators: {
       user: turnsTotal,
       agent: Math.round(modelCalls * 0.52),
       subAgent: Math.round(modelCalls * 0.3),
       other: Math.max(0, modelCalls - turnsTotal - Math.round(modelCalls * 0.82)),
     },
-    longestSession: { minutes: 187, turns: 41, date: busiest.date },
+    longestSession: { minutes: Math.round(187 * spec.scale + 20), turns: Math.round(41 * spec.scale + 3), date: busiestDate },
+    premiumTracked: spec.premiumTracked,
+  }
+}
+
+/** The raw, export-format object (exactly what `scripts/export-copilot-usage.mjs` writes), made of invented numbers. */
+export function buildExampleExport(year: number, today: Date = new Date()): Record<string, unknown> {
+  const last = today.getFullYear() === year ? Date.UTC(year, today.getMonth(), today.getDate()) : Date.UTC(year, 11, 31)
+  return {
+    schema: COPILOT_USAGE_SCHEMA,
+    year,
+    generatedAt: new Date(last + DAY_MS / 2).toISOString(),
+    surfaces: Object.fromEntries(SURFACES.map((spec) => [spec.id, buildSurface(spec, year, today)])),
   }
 }
 
 /** The example as the validated in-app shape. Throws only if the fixture itself is broken (a test guards that). */
 export function exampleUsage(year: number, today: Date = new Date()): CopilotCliUsage {
   const result = validateCopilotCliUsage(buildExampleExport(year, today))
-  if (!result.ok) throw new Error(`The built-in Copilot CLI example is invalid: ${result.errors.join(' ')}`)
+  if (!result.ok) throw new Error(`The built-in Copilot example is invalid: ${result.errors.join(' ')}`)
   return result.usage
 }

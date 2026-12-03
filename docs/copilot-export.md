@@ -1,0 +1,146 @@
+# Copilot export (app, CLI and VS Code)
+
+GitHub's public data can't see how you use Copilot day to day. Your own computer can: the **Copilot app**, the
+**Copilot CLI** and **Copilot in VS Code** all keep local history. This optional step turns that history into a small
+JSON file of aggregate numbers, which you drop on GitHub Wrapped. It is blended into your stats, dashboard, video and
+cards, and it unlocks a few Copilot-only downloads.
+
+Nothing leaves your machine. The script makes no network requests, and the site reads the file in your browser.
+
+## Make the file
+
+You need Node.js 22.13 or newer (Node 24 LTS recommended). There is nothing to install.
+
+```bash
+# macOS / Linux
+curl -fsSLO https://raw.githubusercontent.com/jamesmontemagno/wrapped/main/scripts/export-copilot-usage.mjs && node export-copilot-usage.mjs --year 2026
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/jamesmontemagno/wrapped/main/scripts/export-copilot-usage.mjs -OutFile export-copilot-usage.mjs; node export-copilot-usage.mjs --year 2026
+```
+
+Working from a clone of this repo, run `node scripts/export-copilot-usage.mjs --year 2026` instead.
+
+It writes `copilot-usage.json` in the current folder, about 60 KB for a busy year. Add `--dry-run` first to see the
+summary and write nothing. The file is plain text: open it in any editor to check it.
+
+### Options
+
+| Option | What it does |
+| --- | --- |
+| `--year <yyyy>` | Calendar year to summarise. Defaults to the current year. |
+| `--out <file>` | Where to write the JSON. Defaults to `./copilot-usage.json`. |
+| `--db <file>` | The Copilot session store. The Copilot app and the CLI share it. Defaults to `$COPILOT_HOME/session-store.db`, or `~/.copilot/session-store.db`. |
+| `--vscode-dir <dir>` | A VS Code `User` folder to read chat logs from. Repeat it for more than one. Defaults to the standard Code and Code - Insiders folders. |
+| `--no-vscode` | Skip VS Code completely. |
+| `--tz <zone>` | IANA time zone for days and hours, such as `America/Los_Angeles`. Defaults to this computer's zone; the zone itself is not written to the file. |
+| `--include-repos` | Also list repository **names** with session counts (never paths). Off by default. |
+| `--dry-run` | Print the summary and write nothing. |
+
+### What it reads
+
+| Surface | Where it comes from | What is read |
+| --- | --- | --- |
+| Copilot app | The session store | Per-session counts, models, tool names and token totals. One line (`client_name`) of each session's `workspace.yaml` tells the app and the CLI apart. |
+| Copilot CLI | The same session store | The same numbers, attributed to the CLI. |
+| VS Code | Chat logs in VS Code's own `User` folder | Only each request's **time, model name, token counts and elapsed time**. Prompts and replies are never read. |
+| SDK and other | The same session store | Sessions from other clients, grouped together. |
+
+The database is opened read-only. The script exits with code `0` on success, `2` for a bad option, `3` for a database
+problem, `4` if there was no activity in the year and `5` if Node is too old.
+
+### What is never exported
+
+Prompts, replies, session titles or summaries, file names or paths, working folders, branch names, shell commands, tokens
+and credentials. Repository names are included only if you pass `--include-repos`.
+
+## One caveat: premium requests
+
+The Copilot app and the CLI record premium requests, so their numbers are exact. **VS Code does not record them.**
+When your file includes VS Code, the premium-request figure is a floor, shown as "at least about N", and the VS Code
+card and scenes lead with prompts, models and tokens instead.
+
+## Add it to GitHub Wrapped
+
+1. On the landing page, under the username form, choose **Use Copilot in the app, CLI or VS Code?**
+2. Drop `copilot-usage.json` on the drop zone, or click it to pick the file. You can also drop it anywhere on the page.
+3. Enter your username. If the file is for a different year, the year switches to match it.
+
+No file handy? **Try an example** (Dashboard, Copilot section) loads sample data so you can see everything.
+
+The file is held in this tab only. **Remember on this device** is off by default; turn it on to keep the totals in this
+browser's `localStorage` (key `github-wrapped.copilot.v2`). **Remove** deletes it again.
+
+## What it changes
+
+- **Dashboard:** a Copilot section with a per-surface split, model leaderboard, weekday-by-hour rhythm and your longest
+  streak, session and busiest day.
+- **Archetype and rhythm:** your Copilot habits shape the Copilot archetype. Your main archetype and rhythm are not
+  changed by the file.
+- **Video:** the full-year video gains Copilot scenes (an opener, surfaces, models and rhythm), about a minute in total.
+- **Cards:** the Copilot card shows your blended numbers.
+
+## New downloads with a Copilot export
+
+| Download | Where |
+| --- | --- |
+| **Copilot-only video** (about 22 seconds, MP4) | Video panel, "Video cut" > **Copilot only**. Also in the Share panel. |
+| **Copilot card set** (ZIP of landscape, square and portrait PNGs) | Cards > **Download Copilot set (ZIP)** |
+| **Per-surface cards**: Copilot app, Copilot CLI, Copilot in VS Code | Cards, in the Copilot group. Each shows only if that surface has activity. |
+| **Model leaderboard card** | Cards, in the Copilot group |
+
+The Copilot cards always use the Pearl theme.
+
+## Privacy
+
+- The file is parsed in your browser. It is never uploaded and is not part of any URL.
+- The **offline save** ZIP and the main card ZIP **never contain your Copilot export**. Copilot cards have their own ZIP.
+- If you turn on "Remember on this device", only the aggregate totals are stored, and only in this browser.
+
+## Troubleshooting
+
+| You see | What to do |
+| --- | --- |
+| `node: command not found` or exit code `5` | Install Node.js 22.13 or newer from nodejs.org. |
+| "does not look like a readable SQLite database" (exit `3`) | Pass the session store with `--db <path to session-store.db>`. |
+| "No Copilot activity found for 2026" (exit `4`) | Pick another year with `--year`, or check `--db`. |
+| VS Code isn't listed | VS Code may keep its data elsewhere. Pass the `User` folder with `--vscode-dir`. |
+| "This does not look like a GitHub Wrapped Copilot export" | The site accepts `copilot-usage.json` from this script (and older `copilot-cli-usage.json` files). |
+| "larger than 2 MB" | A real export is tens of kilobytes. This is probably the wrong file. |
+
+## Schema reference
+
+`copilot-usage.json` has the schema `github-wrapped.copilot/2`. Older files with the schema
+`github-wrapped.copilot-cli/1` (CLI only) are still accepted.
+
+```jsonc
+{
+  "schema": "github-wrapped.copilot/2",
+  "year": 2026,
+  "generatedAt": "2026-12-03T22:52:22.048Z",
+  "surfaces": {
+    "app": { /* body, see below */ },
+    "cli": { /* body */ },
+    "vscode": { /* body */ },
+    "other": { /* body */ }
+  },
+  "repos": { "owner/name": 12 }          // only with --include-repos
+}
+```
+
+Each surface body holds:
+
+| Field | Meaning |
+| --- | --- |
+| `totals` | `sessions`, `turns` (prompts), `responses`, `activeDays`, `modelCalls`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `cacheWriteTokens`, `reasoningTokens`, `premiumRequests`, `sessionMinutes` |
+| `days` | `{ "YYYY-MM-DD": { sessions, turns, tokens } }` |
+| `hours` | 7 x 24 histogram of activity, weekday by hour, in local time |
+| `models` | `{ name: { requests, tokens, premiumRequests } }` |
+| `tools` | `{ toolName: count }` |
+| `initiators` | Who started model calls: `user`, `agent`, `subAgent`, `other` |
+| `longestSession`, `longestStreak`, `busiestDay` | Single records with their date |
+| `premiumTracked` | `false` for VS Code, where premium requests are not recorded |
+
+The browser validates every field: unknown keys are ignored, numbers are range-checked, and files over 2 MB are rejected.

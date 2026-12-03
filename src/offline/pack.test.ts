@@ -1,5 +1,7 @@
 import { strToU8, unzipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
+import { withLocalCopilot } from '../copilotCli/blend.ts'
+import { exampleUsage } from '../copilotCli/fixture.ts'
 import { sampleStats } from '../stats/sample.ts'
 import { findRenderedVideo, offlineFileName, packOffline } from './pack.ts'
 import { readSavedBytes } from './unpack.ts'
@@ -20,6 +22,15 @@ describe('offlineFileName', () => {
 })
 
 describe('packOffline', () => {
+  it('never writes a local Copilot export into the ZIP, the data file or the page', async () => {
+    const stats = withLocalCopilot(sampleStats('heavy', 2025), exampleUsage(2025, new Date(2026, 0, 1)))
+    expect(stats.localCopilot).toBeDefined()
+    const result = await packOffline({ stats, savedAt, deps, video: null, sizes: ['square'] })
+    const files = unzipSync(result.bytes)
+    expect(text(files['wrapped.json']!)).not.toContain('localCopilot')
+    expect(text(files['index.html']!)).not.toContain('localCopilot')
+    expect(JSON.parse(text(files['wrapped.json']!)).stats.localCopilot).toBeUndefined()
+  })
   it('builds a ZIP with the page, the data, every card and a readme', async () => {
     const stats = sampleStats('heavy', 2025)
     const progress: [number, number][] = []

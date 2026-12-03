@@ -33,7 +33,7 @@ Everything runs **in your browser**. There is no server, no account and no analy
 | **Compare with a friend** | `#/compare/<a>/<b>?year=` | Head to head, round by round, with a playful verdict and a share card. `&demo=1` runs with no network. |
 | **Repo Wrapped** | `#/repo/<owner>/<name>?year=` | A repository's year: commits, contributors, issues, PRs, releases, stars gained (see limits), plus a share card. |
 | **README badge** | Dashboard → Badge | A self-contained SVG (card, wide or pill; light and dark) to commit to your `<user>/<user>` profile repo, with copy-paste snippets and a 3-step guide. |
-| **Copilot CLI import** | Dashboard → Copilot CLI | `scripts/export-copilot-usage.mjs` reads your local Copilot CLI history and writes an aggregates-only JSON file; drop it into the page and it never leaves the browser. See [docs/copilot-cli-import.md](docs/copilot-cli-import.md). |
+| **Copilot export** | Landing → "Use Copilot in the app, CLI or VS Code?", and Dashboard → Copilot | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; drop it into the page and it never leaves the browser. It is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. See [docs/copilot-export.md](docs/copilot-export.md). |
 | **Easter eggs** | Everywhere | The Konami code, a Mona cameo and a New Year toast. Reduced-motion safe. |
 
 `#/demo?variant=heavy|light|no-copilot|boost` renders the whole dashboard from sample data with no network.
@@ -61,7 +61,7 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 - **Private contributions:** off by default. With the switch off, a token run uses public searches only and drops private and unknown-visibility items, so nothing private reaches the dashboard, cards, video or an offline ZIP.
 - **Copilot permissions:** the useful fine-grained permission is **Plan: read**, which powers premium-request and AI-credit usage. The *Copilot Requests* permission is for authenticating Copilot calls, adds no stats and is never requested. Enterprise- or org-managed seats usually have no personal usage data, so those cards show an empty state.
 - **Offline ZIP:** built in the browser, never uploaded. It contains the numbers shown on the page (including private counts if that switch was on), never the token.
-- **Copilot CLI import:** parsed in the browser. The export script emits aggregates only (counts, models, hours), never prompts, code, paths or session names. By default it is held in memory; "Remember on this device" is an opt-in that saves only the validated numbers to `localStorage`, with a **Forget** button.
+- **Copilot export:** parsed in the browser. The export script emits aggregates only (counts, models, hours, per surface), never prompts, replies, code, paths or session names; from VS Code chat logs it reads only each request's time, model and token counts. By default it is held in memory; "Remember on this device" is an opt-in that saves only the validated numbers to `localStorage`, with a **Remove** button. The offline ZIP and the main card ZIP never include it.
 - **Badge:** generated locally. Nothing is uploaded; you commit the SVG yourself.
 - Stored locally: a short-lived cache in IndexedDB (`github-wrapped`; results 1 h for the current year, 24 h for past years). The About page has a **Clear cached data** button.
 - The production build ships a CSP `<meta>` and `referrer: no-referrer`. GitHub Pages cannot set HTTP headers, so `frame-ancestors`, HSTS etc. are not enforceable.
@@ -93,16 +93,16 @@ src/
   compare/    head-to-head screen, scoring, share card
   repo/       Repo Wrapped screen, collector, share card
   badge/      SVG badge renderer + download/snippet UI
-  copilotCli/ JSON import (drop zone, validation, store) + section
+  copilotCli/ Copilot export (landing drop zone, validation, blend into stats, store, dashboard section)
   easter/     Konami, Mona cameo, New Year toast
   render/     canvas render toolkit (fonts, text, themes)
   cards/      image card definitions and renderCard
   video/      scenes, timeline, audio, preview panel, WebCodecs/mediabunny MP4 export
   share/      share panel (link, text, preview)
-scripts/    export-copilot-usage.mjs (local Copilot CLI history → aggregates JSON)
+scripts/    export-copilot-usage.mjs (local Copilot app, CLI and VS Code history → aggregates JSON)
 e2e/        Playwright specs and QA scripts (axe, video, golden cards, README shots)
 harness/    standalone dev pages (asset generation)
-docs/       launch checklist, Copilot CLI import guide, screenshots
+docs/       launch checklist, Copilot export guide, screenshots
 ```
 
 Routes: `#/`, `#/u/<user>?year=YYYY`, `#/demo`, `#/compare[/<a>/<b>]`, `#/repo[/<owner>/<name>]`, `#/about` (+ `#/about/methodology`, `#/about/privacy`, ...).
@@ -156,6 +156,6 @@ Link previews use one generic image (`public/og-image.png`) because the site is 
 
 ## Ideas for later
 
-- A Copilot CLI card and video scene (the import currently has its own dashboard chapter)
+- Copilot Chat in the browser and JetBrains history in the Copilot export (today: the app, the CLI and VS Code)
 - Self-hosting the optional exact calendar so no third party ever sees usernames
 - Per-user link previews (needs a server, so out of scope for a static site)

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { sampleStatsWithLocalCopilot } from '../../copilotCli/sample.ts'
 import { sampleStats } from '../../stats/sample.ts'
 import { SCENE_LENGTH, buildCues, hasScene, planScenes } from './cues.ts'
 
@@ -126,6 +127,51 @@ describe('timeline plan', () => {
   it('is deterministic', () => {
     const a = JSON.stringify(buildCues(sampleStats('heavy'), planScenes(sampleStats('heavy')).scenes))
     expect(JSON.stringify(buildCues(sampleStats('heavy'), planScenes(sampleStats('heavy')).scenes))).toBe(a)
+  })
+})
+
+describe('timeline plan with a Copilot export', () => {
+  const stats = sampleStatsWithLocalCopilot()
+
+  it('adds the export scenes right after the Copilot chapter and stays under a minute', () => {
+    const plan = planScenes(stats)
+    const copilot = plan.ids.indexOf('copilot')
+    expect(plan.ids.slice(copilot, copilot + 4)).toEqual(['copilot', 'copilotSurfaces', 'copilotModels', 'copilotRhythm'])
+    expect(plan.ids).not.toContain('copilotOpen')
+    expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration + SCENE_LENGTH.copilotSurfaces + SCENE_LENGTH.copilotModels + SCENE_LENGTH.copilotRhythm, 6)
+    expect(plan.duration).toBeLessThanOrEqual(60)
+  })
+
+  it('leaves the plan alone without an export, even when the Copilot cut is asked for', () => {
+    const base = sampleStats('heavy')
+    expect(planScenes(base, 'copilot').ids).toEqual(planScenes(base).ids)
+    expect(planScenes(base).ids.some((id) => id.startsWith('copilot') && id !== 'copilot')).toBe(false)
+  })
+
+  it('the Copilot-only cut is a short, contiguous run that ends on the outro', () => {
+    const plan = planScenes(stats, 'copilot')
+    expect(plan.ids).toEqual(['copilotOpen', 'copilot', 'copilotSurfaces', 'copilotModels', 'copilotRhythm', 'outro'])
+    expect(plan.duration).toBeGreaterThanOrEqual(15)
+    expect(plan.duration).toBeLessThanOrEqual(30)
+    plan.scenes.slice(1).forEach((s, i) => expect(s.start).toBeCloseTo(plan.scenes[i]!.end, 6))
+    const cues = buildCues(stats, plan.scenes)
+    plan.scenes.forEach((s) => expect(cues.some((c) => c.t >= s.start - 0.1 && c.t < s.end)).toBe(true))
+    expect(cues.every((c) => c.t >= 0 && c.t <= plan.duration)).toBe(true)
+  })
+
+  it('drops a scene whose data is missing and re-flows', () => {
+    const single = structuredClone(stats)
+    single.localCopilot!.surfaces = single.localCopilot!.surfaces.filter((s) => s.id === 'cli')
+    expect(hasScene(single, 'copilotSurfaces')).toBe(false)
+    expect(planScenes(single, 'copilot').ids).not.toContain('copilotSurfaces')
+
+    const noModels = structuredClone(stats)
+    noModels.localCopilot!.models = []
+    expect(hasScene(noModels, 'copilotModels')).toBe(false)
+
+    const noHours = structuredClone(stats)
+    noHours.localCopilot!.hours = noHours.localCopilot!.hours.map((row) => row.map(() => 0))
+    expect(hasScene(noHours, 'copilotRhythm')).toBe(false)
   })
 })
 

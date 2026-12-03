@@ -1,5 +1,18 @@
-/** Schema id written by `scripts/export-copilot-usage.mjs` and accepted by the importer. */
+/** The original, CLI-only schema. Still read, and treated as a single "cli" surface. */
 export const COPILOT_CLI_SCHEMA = 'github-wrapped.copilot-cli/1'
+/** Current schema written by `scripts/export-copilot-usage.mjs`: one aggregate body per Copilot surface. */
+export const COPILOT_USAGE_SCHEMA = 'github-wrapped.copilot/2'
+
+/** Where a Copilot session ran. `other` covers SDK and custom clients. */
+export type CopilotSurfaceId = 'app' | 'cli' | 'vscode' | 'other'
+export const COPILOT_SURFACE_IDS: readonly CopilotSurfaceId[] = ['app', 'cli', 'vscode', 'other']
+
+export const COPILOT_SURFACE_LABELS: Readonly<Record<CopilotSurfaceId, string>> = {
+  app: 'Copilot app',
+  cli: 'Copilot CLI',
+  vscode: 'VS Code',
+  other: 'SDK & other',
+}
 
 export const COPILOT_CLI_LIMITS = {
   maxBytes: 2 * 1024 * 1024,
@@ -56,11 +69,8 @@ export interface CopilotCliInitiators {
   other: number
 }
 
-/** The validated, in-memory shape of an exported Copilot CLI usage file. Collections are arrays, never dictionaries. */
-export interface CopilotCliUsage {
-  schema: typeof COPILOT_CLI_SCHEMA
-  year: number
-  generatedAt: string | null
+/** Everything measured for one slice of Copilot usage: a single surface, or all surfaces merged. */
+export interface CopilotUsageBody {
   totals: CopilotCliTotals
   /** Active days only, sorted ascending. */
   days: CopilotCliDay[]
@@ -74,6 +84,27 @@ export interface CopilotCliUsage {
   longestSession: { minutes: number; turns: number; date: string | null } | null
   longestStreak: { days: number; start: string; end: string } | null
   busiestDay: { date: string; turns: number; sessions: number } | null
+  /** False when the source does not record premium requests (VS Code chat logs do not), so 0 means "unknown". */
+  premiumTracked: boolean
+}
+
+export interface CopilotSurfaceUsage extends CopilotUsageBody {
+  id: CopilotSurfaceId
+}
+
+/**
+ * The validated, in-memory shape of an exported Copilot usage file. The top-level body is every surface merged
+ * together (what the headline numbers use); `surfaces` keeps the per-surface split. Collections are arrays, never
+ * dictionaries. The name is historical: it covers the Copilot app, CLI and VS Code.
+ */
+export interface CopilotCliUsage extends CopilotUsageBody {
+  schema: typeof COPILOT_CLI_SCHEMA | typeof COPILOT_USAGE_SCHEMA
+  year: number
+  generatedAt: string | null
+  /** Surfaces that have activity, busiest first. */
+  surfaces: CopilotSurfaceUsage[]
   /** Present only when the exporter used `--include-repos`. */
   repos: CopilotCliCount[] | null
 }
+
+export type CopilotUsage = CopilotCliUsage

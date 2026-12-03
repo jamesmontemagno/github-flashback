@@ -316,6 +316,8 @@ export function parseSavedEnvelope(value: unknown): SavedEnvelope {
     throw error
   }
   const stats = value.stats as WrappedStats
+  // Saved copies never carry a Copilot export; drop anything a hand-edited file tries to smuggle in.
+  delete stats.localCopilot
   sanitizeLinks(stats)
   return {
     app: SAVED_APP_ID,

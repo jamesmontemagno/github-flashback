@@ -17,7 +17,7 @@ import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normali
 import type { NetworkId } from './intents.ts'
 import { copyImage, copyPlainText, detectCaps, nativeShare, pickStrategy, runPrimaryShare } from './flow.ts'
 import type { ShareCaps } from './flow.ts'
-import { clear as clearStore, getPrepared, getVersion, releaseUrls, setPrepared, subscribe, urlFor, videoKey } from './exportStore.ts'
+import { clear as clearStore, getPrepared, getVersion, mainFlavor, releaseUrls, setPrepared, subscribe, urlFor, videoKey } from './exportStore.ts'
 import { SaveOfflineButton } from '../offline/SaveOfflineButton.tsx'
 import './SharePanel.css'
 
@@ -210,7 +210,7 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   const onZip = async () => {
     setZip({ done: 0, total: 1 })
     try {
-      const blob = await buildZip(stats, { sizes: [size], themes: [THEME], kinds: availableCards.map((c) => c.kind) }, { onProgress: (done, total) => setZip({ done, total }) })
+      const blob = await buildZip(stats, { sizes: [size], themes: [THEME], kinds: availableCards.filter((c) => !c.group).map((c) => c.kind) }, { onProgress: (done, total) => setZip({ done, total }) })
       downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-${size}.zip`)
       setStatus('ZIP download started.')
     } catch {
@@ -421,11 +421,14 @@ function TextEditor({ text, defaultText, onChange, link }: { text: string; defau
 function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedStats; text: string; link: string; title: string; setStatus: (s: string) => void }) {
   const [support, setSupport] = useState<ExportSupport | null | undefined>(undefined)
   const [aspect, setAspect] = useState<VideoAspectId>('vertical')
+  const [wantedKind, setWantedKind] = useState<'main' | 'copilot'>('main')
   const [progress, setProgress] = useState<ExportProgress | null>(null)
   const [error, setError] = useState('')
   const abort = useRef<AbortController | null>(null)
   useSyncExternalStore(subscribe, getVersion, getVersion)
-  const key = videoKey(stats.username, stats.year, aspect)
+  const hasExport = !!stats.localCopilot
+  const kind = hasExport ? wantedKind : 'main'
+  const key = videoKey(stats.username, stats.year, aspect, kind === 'copilot' ? 'copilot' : mainFlavor(stats))
   const prepared = getPrepared(key)
 
   useEffect(() => {
@@ -460,14 +463,14 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
     setProgress({ phase: 'preparing', fraction: 0 })
     try {
       const [exp, tl, au] = await Promise.all([import('../video/export/index.ts'), import('../video/timeline/index.ts'), import('../video/audio/index.ts').catch(() => null)])
-      const project = tl.buildVideoProject(stats, { aspect })
+      const project = tl.buildVideoProject(stats, { aspect, kind })
       const audio = au ? await au.renderSoundtrack({ duration: project.duration, cues: project.cues, scenes: project.scenes, seed: project.seed }).catch(() => null) : null
       await project.preload()
       if (ac.signal.aborted) throw new AbortedError()
       const res = await exp.exportVideo({
         project,
         audio,
-        meta: { username: stats.username, year: stats.year },
+        meta: { username: stats.username, year: stats.year, ...(kind === 'copilot' ? { variant: 'copilot' } : {}) },
         videoBitrate: project.size.width >= 1920 ? 6_000_000 : 4_500_000,
         onProgress: setProgress,
         signal: ac.signal,
@@ -505,14 +508,28 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
       <div className="sp-video-head">
         <div>
           <h3 className="sp-h">Share the video</h3>
-          <p className="sp-help">About 45 seconds, made right here in your browser. Preparing takes a moment, then sharing is one tap.</p>
+          <p className="sp-help">
+            {kind === 'copilot' ? 'About 20 seconds' : hasExport ? 'About a minute' : 'About 45 seconds'}, made right here in your browser. Preparing takes a moment, then sharing is one tap.
+          </p>
         </div>
-        <div className="sp-seg" role="radiogroup" aria-label="Video format">
-          {aspectIds.map((a) => (
-            <button key={a} type="button" role="radio" aria-checked={aspect === a} className="sp-chip" disabled={progress !== null} onClick={() => setAspect(a)} title={videoSizes[a].label}>
-              {aspectShort[a]}
-            </button>
-          ))}
+        <div className="sp-video-pickers">
+          {hasExport && (
+            <div className="sp-seg" role="radiogroup" aria-label="Video cut" data-testid="share-video-kind">
+              <button type="button" role="radio" aria-checked={kind === 'main'} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('main')} title="Your whole year, with your Copilot export folded in">
+                Full year
+              </button>
+              <button type="button" role="radio" aria-checked={kind === 'copilot'} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('copilot')} title="A short cut with just your Copilot year">
+                Copilot only
+              </button>
+            </div>
+          )}
+          <div className="sp-seg" role="radiogroup" aria-label="Video format">
+            {aspectIds.map((a) => (
+              <button key={a} type="button" role="radio" aria-checked={aspect === a} className="sp-chip" disabled={progress !== null} onClick={() => setAspect(a)} title={videoSizes[a].label}>
+                {aspectShort[a]}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

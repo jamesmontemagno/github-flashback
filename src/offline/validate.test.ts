@@ -120,6 +120,12 @@ describe('parseSavedJson', () => {
     expect(parsed.prs.fastestMerge?.url).toBe('https://github.com/octo/cat')
   })
 
+  it('drops a Copilot export a hand-edited file tries to carry', () => {
+    const value = envelope() as unknown as { stats: Record<string, unknown> }
+    value.stats.localCopilot = { schema: 2, year: 2025 }
+    expect(parseSavedEnvelope(value).stats.localCopilot).toBeUndefined()
+  })
+
   it('does not let __proto__ keys pollute anything', () => {
     const text = JSON.stringify(envelope()).replace('"notes":', '"__proto__":{"polluted":true},"notes":')
     parseSavedJson(text)

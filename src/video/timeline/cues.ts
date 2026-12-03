@@ -1,9 +1,11 @@
 /** Pure planning for the Wrapped video: which scenes play, when, and which audio cues fire. No drawing here. */
 import type { WrappedStats } from '../../stats/types.ts'
 import { hasBoost, hasYears } from '../../cards/mediaModel.ts'
+import { hourTotals } from '../../copilotCli/derive.ts'
+import { activeSurfaces, hasLocalModels } from '../../copilotCli/mediaModel.ts'
 import type { AudioCue, VideoScene } from '../types.ts'
 
-export type SceneId =
+export type MainSceneId =
   | 'intro'
   | 'totals'
   | 'busiest'
@@ -17,6 +19,16 @@ export type SceneId =
   | 'copilot'
   | 'archetype'
   | 'outro'
+
+/** Scenes drawn from the visitor's own Copilot export. They only exist when one is blended in. */
+export type CopilotSceneId = 'copilotOpen' | 'copilotSurfaces' | 'copilotModels' | 'copilotRhythm'
+
+export type SceneId = MainSceneId | CopilotSceneId
+
+/** `main` is the full year; `copilot` is the short Copilot-only cut (needs an export, else it falls back to `main`). */
+export type VideoKind = 'main' | 'copilot'
+
+export const isCopilotScene = (id: string): id is CopilotSceneId => id.startsWith('copilot') && id !== 'copilot'
 
 /** Seconds each scene is on screen, before skip logic. */
 export const SCENE_LENGTH: Record<SceneId, number> = {
@@ -33,6 +45,10 @@ export const SCENE_LENGTH: Record<SceneId, number> = {
   copilot: 4.2,
   archetype: 4.6,
   outro: 4,
+  copilotOpen: 3.6,
+  copilotSurfaces: 3.6,
+  copilotModels: 3.6,
+  copilotRhythm: 3.4,
 }
 
 export const COPILOT_ZERO_LENGTH = 3
@@ -51,13 +67,50 @@ const TITLES: Record<SceneId, string> = {
   copilot: 'Copilot',
   archetype: 'Archetype',
   outro: 'Get yours',
+  copilotOpen: 'Your Copilot year',
+  copilotSurfaces: 'Where you use Copilot',
+  copilotModels: 'Your models',
+  copilotRhythm: 'Copilot rhythm',
 }
 
-const ORDER: SceneId[] = ['intro', 'totals', 'busiest', 'rhythm', 'languages', 'repos', 'streak', 'years', 'prs', 'boost', 'copilot', 'archetype', 'outro']
+const ORDER: SceneId[] = [
+  'intro',
+  'totals',
+  'busiest',
+  'rhythm',
+  'languages',
+  'repos',
+  'streak',
+  'years',
+  'prs',
+  'boost',
+  'copilot',
+  'copilotSurfaces',
+  'copilotModels',
+  'copilotRhythm',
+  'archetype',
+  'outro',
+]
+
+/** The short Copilot-only cut: the opener, the blended Copilot scene, then the export's own scenes. */
+const COPILOT_ORDER: SceneId[] = ['copilotOpen', 'copilot', 'copilotSurfaces', 'copilotModels', 'copilotRhythm', 'outro']
+
+/** Asks for the Copilot-only cut but only gets it when there is an export to build it from. */
+export function resolveKind(stats: WrappedStats, kind: VideoKind = 'main'): VideoKind {
+  return kind === 'copilot' && stats.localCopilot !== undefined ? 'copilot' : 'main'
+}
 
 /** Scenes whose data is empty are dropped and the others keep their own length (the piece simply gets shorter). */
 export function hasScene(stats: WrappedStats, id: SceneId): boolean {
   switch (id) {
+    case 'copilotOpen':
+      return stats.localCopilot !== undefined
+    case 'copilotSurfaces':
+      return stats.localCopilot !== undefined && activeSurfaces(stats.localCopilot).length >= 2
+    case 'copilotModels':
+      return hasLocalModels(stats)
+    case 'copilotRhythm':
+      return stats.localCopilot !== undefined && hourTotals(stats.localCopilot.hours).some((n) => n > 0)
     case 'years':
       return hasYears(stats)
     case 'boost':
@@ -82,8 +135,8 @@ export function sceneLength(stats: WrappedStats, id: SceneId): number {
   return SCENE_LENGTH[id]
 }
 
-export function planScenes(stats: WrappedStats): { scenes: VideoScene[]; ids: SceneId[]; duration: number } {
-  const ids = ORDER.filter((id) => hasScene(stats, id))
+export function planScenes(stats: WrappedStats, kind: VideoKind = 'main'): { scenes: VideoScene[]; ids: SceneId[]; duration: number } {
+  const ids = (resolveKind(stats, kind) === 'copilot' ? COPILOT_ORDER : ORDER).filter((id) => hasScene(stats, id))
   const scenes: VideoScene[] = []
   let at = 0
   for (const id of ids) {
@@ -160,6 +213,20 @@ export function sceneCues(stats: WrappedStats, id: SceneId, start: number, end: 
       return [{ t: round(Math.max(0, start - 0.1)), kind: 'whoosh', intensity: 0.5 }, { t: at(0.3), kind: 'riser', intensity: 0.9, duration: 1.2 }, { t: at(1.6), kind: 'hit', intensity: 1 }, { t: at(1.65), kind: 'chime', intensity: 1 }, { t: at(2.6), kind: 'pop', intensity: 0.5 }, { t: at(3.0), kind: 'pop', intensity: 0.5 }]
     case 'outro':
       return [whoosh, { t: at(0.4), kind: 'pop', intensity: 0.6 }, { t: at(1.0), kind: 'chime', intensity: 0.8 }, { t: at(1.4), kind: 'finale', intensity: 1 }]
+    case 'copilotOpen':
+      return [
+        { t: 0.05, kind: 'whoosh', intensity: 0.5 },
+        { t: at(0.3), kind: 'sparkle', intensity: 1 },
+        { t: at(0.9), kind: 'hit', intensity: 0.7 },
+        ...ticks(at(1.3), at(2.3), 6),
+        { t: at(2.4), kind: 'chime', intensity: 0.7 },
+      ]
+    case 'copilotSurfaces':
+      return [whoosh, { t: at(0.4), kind: 'sparkle', intensity: 0.7 }, { t: at(0.9), kind: 'pop', intensity: 0.5 }, { t: at(1.2), kind: 'hit', intensity: 0.8 }, { t: at(2.0), kind: 'chime', intensity: 0.7 }]
+    case 'copilotModels':
+      return [whoosh, { t: at(0.5), kind: 'pop', intensity: 0.6 }, { t: at(0.9), kind: 'pop', intensity: 0.55 }, { t: at(1.3), kind: 'pop', intensity: 0.5 }, { t: at(1.7), kind: 'sparkle', intensity: 0.7 }, { t: at(2.2), kind: 'chime', intensity: 0.7 }]
+    case 'copilotRhythm':
+      return [whoosh, ...ticks(at(0.4), at(1.5), 4), { t: at(1.7), kind: 'chime', intensity: 0.8 }, { t: at(2.4), kind: 'sparkle', intensity: 0.6 }]
   }
 }
 

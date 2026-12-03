@@ -2,55 +2,30 @@ import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { Section } from '../app/dashboard/common.tsx'
-import { formatInt, plural } from '../app/fmt.ts'
+import { shouldBlend } from './blend.ts'
+import type { DashboardMode } from './blend.ts'
 import { Intake } from './Intake.tsx'
 import { Report } from './Report.tsx'
-import { forgetCopilotCliUsage, loadCopilotCliExample, loadCopilotCliText, setRememberCopilotCli, useCopilotCliUsage } from './store.ts'
-import { COPILOT_CLI_LIMITS } from './types.ts'
+import { forgetCopilotCliUsage, loadCopilotCliExample, useCopilotCliUsage } from './store.ts'
+import { useCopilotImport } from './useCopilotImport.ts'
 import './copilotCli.css'
 
 const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
 
-/** Local Copilot CLI usage, imported by the visitor from a JSON export. Never fetched, never uploaded. */
-export function CopilotCliSection({ stats }: { stats: WrappedStats }) {
+/**
+ * The visitor's own Copilot usage (the Copilot app, the CLI and VS Code Chat), imported from a JSON export. Never
+ * fetched, never uploaded. A saved copy never shows it: those files do not carry the export.
+ */
+export function CopilotCliSection({ stats, mode = 'live' }: { stats: WrappedStats; mode?: DashboardMode }) {
   const cli = useCopilotCliUsage()
+  const imp = useCopilotImport()
   const [open, setOpen] = useState(false)
-  const [errors, setErrors] = useState<string[]>([])
-  const [status, setStatus] = useState('')
+  const [note, setNote] = useState('')
   const [dragging, setDragging] = useState(false)
-  const [rememberFailed, setRememberFailed] = useState(false)
   const picker = useRef<HTMLInputElement | null>(null)
+  const { acceptFile } = imp
 
-  function accept(text: string) {
-    const result = loadCopilotCliText(text)
-    if (result.ok) {
-      setErrors([])
-      setRememberFailed(false)
-      const { sessions, activeDays } = result.usage.totals
-      setStatus(`Loaded your Copilot CLI year: ${formatInt(sessions)} ${plural(sessions, 'session')} across ${formatInt(activeDays)} ${plural(activeDays, 'day')}.`)
-    } else {
-      setErrors(result.errors)
-      setOpen(true)
-      setStatus('That file could not be used. The reasons are listed on the page.')
-    }
-  }
-
-  async function acceptFile(file: File | undefined) {
-    if (!file) return
-    if (file.size > COPILOT_CLI_LIMITS.maxBytes) {
-      setErrors([`“${file.name.slice(0, 60)}” is larger than ${COPILOT_CLI_LIMITS.maxBytes / 1024 / 1024} MB. A real export is only a few dozen kilobytes, so this is probably the wrong file.`])
-      setOpen(true)
-      setStatus('That file is too large to be an export.')
-      return
-    }
-    try {
-      accept(await file.text())
-    } catch {
-      setErrors(['Your browser could not read that file. Try choosing it again, or paste its contents instead.'])
-      setOpen(true)
-      setStatus('That file could not be read.')
-    }
-  }
+  if (mode === 'saved') return null
 
   const dropHandlers = {
     onDragEnter(event: DragEvent) {
@@ -75,54 +50,64 @@ export function CopilotCliSection({ stats }: { stats: WrappedStats }) {
   }
 
   const usage = cli.usage
+  const blended = usage !== null && stats.localCopilot !== undefined
+  const otherYear = usage !== null && cli.source !== 'example' && usage.year !== stats.year
+  const status = note || imp.status
   return (
     <Section
       id="copilot-cli"
-      eyebrow="Copilot CLI"
-      title={usage ? 'Your Copilot CLI year' : 'Your Copilot CLI year (optional)'}
+      eyebrow="Your Copilot usage"
+      title={usage ? 'Your Copilot year' : 'Your Copilot year (optional)'}
       lead={
         usage
-          ? 'Built from the history on your own machine. Nothing on this page was uploaded.'
-          : 'GitHub’s public data can’t see what happens in your terminal. If you use Copilot CLI, you can add that part yourself.'
+          ? blended
+            ? 'Built from the history on your own machine, and blended into your video, cards and Copilot chapter. Nothing on this page was uploaded.'
+            : 'Built from the history on your own machine. Nothing on this page was uploaded.'
+          : 'GitHub’s public data can’t see what happens in the Copilot app, your terminal or VS Code Chat. Add your own export and it is blended into everything above.'
       }
     >
       <div className={`wr-cli ${dragging ? 'is-dragging' : ''}`} {...dropHandlers}>
+        {otherYear && usage && (
+          <p className="wr-cli-note wr-cli-yearnote" role="note" data-testid="copilot-year-mismatch">
+            This export is for {usage.year}, so it is not blended into this {stats.year} Wrapped. Pick {usage.year} at the top to see it in the video and cards.
+          </p>
+        )}
         {usage ? (
           <Report
             cli={{ ...cli, usage }}
-            rememberFailed={rememberFailed}
+            rememberFailed={imp.rememberFailed}
             onForget={() => {
-              forgetCopilotCliUsage()
-              setErrors([])
-              setRememberFailed(false)
-              setStatus('Your Copilot CLI data was forgotten.')
+              imp.forget()
+              setNote('')
             }}
             onPickFile={() => picker.current?.click()}
             onUseOwn={() => {
               forgetCopilotCliUsage()
               setOpen(true)
-              setStatus('Example cleared. Add your own file below.')
+              setNote('Example cleared. Add your own file below.')
             }}
-            onRemember={(on) => {
-              const ok = setRememberCopilotCli(on)
-              setRememberFailed(on && !ok)
-              setStatus(on ? (ok ? 'Saved on this device.' : 'This browser would not save it.') : 'No longer saved on this device.')
-            }}
+            onRemember={imp.remember}
           />
         ) : (
           <Intake
             year={stats.year}
-            open={open}
+            open={open || imp.errors.length > 0}
             dragging={dragging}
-            errors={errors}
+            errors={imp.errors}
             onToggle={() => setOpen((v) => !v)}
             onExample={() => {
-              setErrors([])
+              imp.clearErrors()
               loadCopilotCliExample(stats.year)
-              setStatus('Showing made-up example data.')
+              setNote(shouldBlend(mode, 'example') ? 'Showing made-up example data, blended into this demo.' : 'Showing made-up example data.')
             }}
-            onFile={(file) => void acceptFile(file)}
-            onPaste={accept}
+            onFile={(file) => {
+              setNote('')
+              void acceptFile(file)
+            }}
+            onPaste={(text) => {
+              setNote('')
+              imp.acceptText(text)
+            }}
           />
         )}
         {dragging && (
@@ -130,12 +115,12 @@ export function CopilotCliSection({ stats }: { stats: WrappedStats }) {
             <span>Drop to load it. It stays in your browser.</span>
           </div>
         )}
-        {usage && errors.length > 0 && (
+        {usage && imp.errors.length > 0 && (
           <div className="wr-cli-errors" role="alert">
             <div>
               <strong>That file didn’t work, so your current data is unchanged.</strong>
               <ul>
-                {errors.map((message, i) => (
+                {imp.errors.map((message, i) => (
                   <li key={i}>{message}</li>
                 ))}
               </ul>
@@ -148,6 +133,7 @@ export function CopilotCliSection({ stats }: { stats: WrappedStats }) {
           accept=".json,application/json"
           hidden
           onChange={(event) => {
+            setNote('')
             void acceptFile(event.target.files?.[0])
             event.target.value = ''
           }}

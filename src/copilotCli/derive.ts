@@ -138,6 +138,26 @@ export function friendlyToolName(name: string): string {
   return Object.prototype.hasOwnProperty.call(TOOL_NAMES, name) ? (TOOL_NAMES[name] as string) : name
 }
 
+/** "claude-sonnet-4.5" -> "Claude Sonnet 4.5", "gpt-5-mini" -> "GPT-5 Mini", "auto" -> "Auto". Unknown ids stay readable. */
+export function modelLabel(id: string): string {
+  const parts = id.split(/[-_\s]+/).filter(Boolean)
+  if (parts.length === 0) return id
+  const words: string[] = []
+  for (const part of parts) {
+    const previous = words[words.length - 1]
+    if (/^\d+$/.test(part) && previous !== undefined && /^\d+(\.\d+)*$/.test(previous)) words[words.length - 1] = `${previous}.${part}`
+    else words.push(part)
+  }
+  const [first = '', ...rest] = words
+  const head = first.toLowerCase() === 'gpt' && rest[0] !== undefined && /^\d/.test(rest[0]) ? `GPT-${rest.shift()}` : titleWord(first)
+  return [head, ...rest.map(titleWord)].join(' ')
+}
+
+function titleWord(word: string): string {
+  if (/\d/.test(word)) return word
+  return word.charAt(0).toUpperCase() + word.slice(1)
+}
+
 export interface Headline {
   title: string
   lines: string[]
@@ -152,7 +172,7 @@ export function headline(usage: CopilotCliUsage): Headline {
       : activeDays >= 120
         ? 'That is a proper habit.'
         : activeDays >= 40
-          ? 'A regular in the terminal.'
+          ? 'A regular with Copilot.'
           : activeDays >= 10
             ? 'Getting comfortable in there.'
             : 'A promising start.'

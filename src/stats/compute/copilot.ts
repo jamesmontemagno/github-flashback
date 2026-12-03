@@ -50,6 +50,26 @@ const ARCHETYPES: Record<CopilotArchetypeId, Omit<CopilotArchetype, 'id'>> = {
     title: 'Copilot-Curious',
     tagline: "You've dipped a toe in. The water's warm.",
   },
+  'app-native': {
+    title: 'The App Native',
+    tagline: 'The Copilot app is home base, and you let the agents do the heavy lifting.',
+  },
+  'terminal-native': {
+    title: 'The Terminal Native',
+    tagline: 'Prompt, enter, ship. Your Copilot lives right next to your shell prompt.',
+  },
+  'editor-loyalist': {
+    title: 'The Editor Loyalist',
+    tagline: 'VS Code is home, and Copilot is always one chat away.',
+  },
+  'surface-hopper': {
+    title: 'The Surface Hopper',
+    tagline: 'App, terminal or editor: you meet Copilot wherever the work happens to be.',
+  },
+  'agent-wrangler': {
+    title: 'The Agent Wrangler',
+    tagline: 'One prompt from you sets a whole crew of agents in motion.',
+  },
   none: {
     title: 'Copilot is waiting for you',
     tagline: 'No Copilot activity spotted in your public work this year. Pull up a chair!',

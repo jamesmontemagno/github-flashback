@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { sampleStats } from '../stats/sample.ts'
-import { cards, cardKinds, altFor, resolveThemeId } from './registry.ts'
+import { sampleStatsWithLocalCopilot } from '../copilotCli/sample.ts'
+import { withoutLocalCopilot } from '../copilotCli/blend.ts'
+import { cards, cardKinds, altFor, copilotKinds, resolveThemeId } from './registry.ts'
 import { buildZip, fileNameFor, zipPlan } from './export.ts'
 import { rarityFor, serialFor, statFill } from './draw/trading.ts'
 import { unzipSync } from 'fflate'
@@ -8,16 +10,16 @@ import { unzipSync } from 'fflate'
 const stats = sampleStats('heavy')
 
 describe('registry', () => {
-  it('has eleven cards with alt text for every sample', () => {
-    expect(cardKinds).toHaveLength(11)
-    for (const s of [sampleStats('heavy'), sampleStats('light'), sampleStats('no-copilot'), sampleStats('boost')]) {
+  it('has fifteen cards with alt text for every sample', () => {
+    expect(cardKinds).toHaveLength(15)
+    for (const s of [sampleStats('heavy'), sampleStats('light'), sampleStats('no-copilot'), sampleStats('boost'), sampleStatsWithLocalCopilot()]) {
       for (const c of cards) {
         expect(altFor(c.kind, s).length).toBeGreaterThan(10)
       }
     }
   })
   it('offers the Phase 1 cards everywhere, years with two years of history, and boost only in Boost mode', () => {
-    const phase1 = cards.filter((c) => c.kind !== 'years' && c.kind !== 'boost')
+    const phase1 = cards.filter((c) => c.kind !== 'years' && c.kind !== 'boost' && c.group !== 'copilot')
     for (const s of [sampleStats('heavy'), sampleStats('light'), sampleStats('no-copilot'), sampleStats('boost')]) {
       for (const c of phase1) expect(c.available(s)).toBe(true)
     }
@@ -37,6 +39,24 @@ describe('registry', () => {
   it('pins copilot to pearl', () => {
     const c = cards.find((x) => x.kind === 'copilot')!
     expect(resolveThemeId(c, 'light')).toBe('pearl')
+  })
+  it('offers the Copilot-export cards only when an export is blended in', () => {
+    const local = sampleStatsWithLocalCopilot()
+    const group = cards.filter((c) => c.group === 'copilot')
+    expect(group.map((c) => c.kind)).toEqual(['copilot-models', 'copilot-app', 'copilot-cli', 'copilot-vscode'])
+    for (const c of group) {
+      expect(c.available(local)).toBe(true)
+      expect(c.available(sampleStats('heavy'))).toBe(false)
+      expect(c.available(withoutLocalCopilot(local))).toBe(false)
+      expect(resolveThemeId(c, 'light')).toBe('pearl')
+    }
+    expect(copilotKinds).toEqual(['copilot', ...group.map((c) => c.kind)])
+  })
+  it('hides a surface card when that surface has no activity', () => {
+    const local = sampleStatsWithLocalCopilot()
+    const onlyCli = { ...local, localCopilot: { ...local.localCopilot!, surfaces: local.localCopilot!.surfaces.filter((s) => s.id === 'cli') } }
+    const open = cards.filter((c) => c.group === 'copilot' && c.available(onlyCli)).map((c) => c.kind)
+    expect(open).toEqual(['copilot-models', 'copilot-cli'])
   })
 })
 
@@ -63,6 +83,13 @@ describe('export naming', () => {
     const files = unzipSync(bytes)
     expect(Object.keys(files)).toHaveLength(plan.length)
     expect(progress.at(-1)).toBe(plan.length)
+  })
+  it('zips the Copilot set at every size with one pearl file per card', () => {
+    const local = sampleStatsWithLocalCopilot()
+    const plan = zipPlan(local, { sizes: ['landscape', 'square', 'portrait'], themes: ['dark'], kinds: copilotKinds })
+    expect(plan).toHaveLength(3 * 5)
+    expect(new Set(plan.map((p) => p.theme))).toEqual(new Set(['pearl']))
+    expect(zipPlan(stats, { sizes: ['landscape'], themes: ['dark'], kinds: copilotKinds }).map((p) => p.kind)).toEqual(['copilot'])
   })
 })
 

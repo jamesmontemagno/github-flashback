@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { exampleUsage } from './fixture.ts'
 import { parseCopilotCliUsage } from './parse.ts'
 import type { ParseResult } from './parse.ts'
-import type { CopilotCliUsage } from './types.ts'
+import { COPILOT_USAGE_SCHEMA } from './types.ts'
+import type { CopilotCliUsage, CopilotUsageBody } from './types.ts'
 
 export type CopilotCliSource = 'file' | 'example' | 'saved'
 
@@ -16,7 +17,9 @@ export interface CopilotCliState {
 }
 
 /** localStorage key. Only the validated aggregate numbers are ever stored here, and only when the person opts in. */
-export const COPILOT_CLI_STORAGE_KEY = 'github-wrapped.copilot-cli.v1'
+export const COPILOT_CLI_STORAGE_KEY = 'github-wrapped.copilot.v2'
+/** The key the CLI-only importer used; it holds a v1 file, which the parser still reads. Cleared together with the new key. */
+const LEGACY_STORAGE_KEY = 'github-wrapped.copilot-cli.v1'
 
 const EMPTY: CopilotCliState = { usage: null, source: null, remembered: false, notes: [] }
 
@@ -37,19 +40,26 @@ function storage(): Storage | null {
   }
 }
 
+function bodyShape(body: CopilotUsageBody): Record<string, unknown> {
+  return {
+    totals: body.totals,
+    days: Object.fromEntries(body.days.map((d) => [d.date, { sessions: d.sessions, turns: d.turns, tokens: d.tokens }])),
+    hours: body.hours,
+    models: Object.fromEntries(body.models.map((m) => [m.name, { requests: m.requests, tokens: m.tokens, premiumRequests: m.premiumRequests }])),
+    tools: Object.fromEntries(body.tools.map((t) => [t.name, t.count])),
+    initiators: body.initiators,
+    longestSession: body.longestSession,
+    premiumTracked: body.premiumTracked,
+  }
+}
+
 /** The in-app shape back into the export file shape, so a saved copy is re-validated by the same strict parser. */
 export function toExportShape(usage: CopilotCliUsage): Record<string, unknown> {
   return {
-    schema: usage.schema,
+    schema: COPILOT_USAGE_SCHEMA,
     year: usage.year,
     generatedAt: usage.generatedAt,
-    totals: usage.totals,
-    days: Object.fromEntries(usage.days.map((d) => [d.date, { sessions: d.sessions, turns: d.turns, tokens: d.tokens }])),
-    hours: usage.hours,
-    models: Object.fromEntries(usage.models.map((m) => [m.name, { requests: m.requests, tokens: m.tokens, premiumRequests: m.premiumRequests }])),
-    tools: Object.fromEntries(usage.tools.map((t) => [t.name, t.count])),
-    initiators: usage.initiators,
-    longestSession: usage.longestSession,
+    surfaces: Object.fromEntries(usage.surfaces.map((s) => [s.id, bodyShape(s)])),
     ...(usage.repos ? { repos: Object.fromEntries(usage.repos.map((r) => [r.name, r.count])) } : {}),
   }
 }
@@ -59,6 +69,7 @@ function writeSaved(usage: CopilotCliUsage): boolean {
   if (!store) return false
   try {
     store.setItem(COPILOT_CLI_STORAGE_KEY, JSON.stringify(toExportShape(usage)))
+    store.removeItem(LEGACY_STORAGE_KEY)
     return true
   } catch {
     return false
@@ -68,6 +79,7 @@ function writeSaved(usage: CopilotCliUsage): boolean {
 function clearSaved() {
   try {
     storage()?.removeItem(COPILOT_CLI_STORAGE_KEY)
+    storage()?.removeItem(LEGACY_STORAGE_KEY)
   } catch {
     // Nothing else to do: the in-memory copy is cleared either way.
   }
@@ -80,7 +92,7 @@ function hydrate() {
   if (!store) return
   let saved: string | null = null
   try {
-    saved = store.getItem(COPILOT_CLI_STORAGE_KEY)
+    saved = store.getItem(COPILOT_CLI_STORAGE_KEY) ?? store.getItem(LEGACY_STORAGE_KEY)
   } catch {
     return
   }
