@@ -179,7 +179,7 @@ function totals(c: SceneCtx): void {
   const b = body(L)
   const t = stats.totals
   const isWide = wide(L)
-  const heroRect: Rect = isWide ? { x: b.x, y: b.y, w: b.w * 0.46, h: b.h } : { x: b.x, y: b.y, w: b.w, h: b.h * (L.tall ? 0.36 : 0.36) }
+  const heroRect: Rect = isWide ? { x: b.x, y: b.y, w: b.w * 0.46, h: b.h } : { x: b.x, y: b.y, w: b.w, h: b.h * (L.tall ? 0.4 : 0.36) }
   const gridRect: Rect = isWide ? { x: b.x + b.w * 0.5, y: b.y + s(10), w: b.w * 0.5, h: b.h - s(20) } : { x: b.x, y: b.y + heroRect.h + s(10), w: b.w, h: b.h - heroRect.h - s(10) }
 
   const hx = isWide ? heroRect.x : heroRect.x + heroRect.w / 2
@@ -189,8 +189,9 @@ function totals(c: SceneCtx): void {
   const slam = pop(lt, 2.0, 0.45)
   const size = s(isWide ? 250 : L.tall ? 230 : 190)
   const pre = approxPrefix(t.contributions)
-  drawBigNumber(env, t.contributions.value, hx, heroRect.y + heroRect.h * 0.55, { size: size * (0.96 + 0.04 * clamp(slam, 0, 1.3)), weight: 800, align: al, baseline: 'middle', gradient: true, progress: p, maxWidth: heroRect.w, format: (n) => pre + formatNumber(Math.round(n)) })
-  sub(c, 'contributions', hx, heroRect.y + heroRect.h * 0.55 + size * 0.62, s(40), 0.9, al, heroRect.w, env.theme.text)
+  const heroY = heroRect.y + heroRect.h * (L.tall ? 0.5 : 0.55)
+  drawBigNumber(env, t.contributions.value, hx, heroY, { size: size * (0.96 + 0.04 * clamp(slam, 0, 1.3)), weight: 800, align: al, baseline: 'middle', gradient: true, progress: p, maxWidth: heroRect.w, format: (n) => pre + formatNumber(Math.round(n)) })
+  sub(c, 'contributions', hx, heroY + size * 0.62, s(40), 0.9, al, heroRect.w, env.theme.text)
 
   const items: { v: number; label: string; pre: string }[] = [
     { v: t.commits.value, label: 'commits', pre: approxPrefix(t.commits) },
@@ -207,10 +208,13 @@ function totals(c: SceneCtx): void {
   const ch = Math.min(s(220), (gridRect.h - gap * (rowsN - 1)) / rowsN)
   const gy = gridRect.y + (gridRect.h - (ch * rowsN + gap * (rowsN - 1))) / 2
   items.forEach((it, i) => {
-    const at = 2.5 + i * 0.28
+    const at = 2.2 + i * 0.2
     const pp = pop(lt, at, 0.5)
     if (pp <= 0) return
-    const r: Rect = { x: gridRect.x + (i % cols) * (cw + gap), y: gy + Math.floor(i / cols) * (ch + gap), w: cw, h: ch }
+    const row = Math.floor(i / cols)
+    const inRow = Math.min(cols, items.length - row * cols)
+    const rowX = gridRect.x + ((cols - inRow) * (cw + gap)) / 2
+    const r: Rect = { x: rowX + (i % cols) * (cw + gap), y: gy + row * (ch + gap), w: cw, h: ch }
     const { ctx } = env
     ctx.save()
     ctx.translate(r.x + r.w / 2, r.y + r.h / 2)
@@ -612,7 +616,6 @@ function outro(c: SceneCtx): void {
   const isWide = wide(L)
   drawConfetti(env, lt, c.seed + 21, { kind: 'fall', count: 60, area: L.full, colors: env.theme.chart, duration: 4, loop: true })
   const lp = pop(lt, 0.2, 0.6)
-  const cx = isWide ? b.x + b.w * 0.27 : b.x + b.w / 2
   const topLang = stats.languages[0]
   const sum: { v: string; label: string }[] = [
     { v: formatCompact(stats.totals.contributions.value), label: 'contributions' },
@@ -620,8 +623,33 @@ function outro(c: SceneCtx): void {
     { v: `${stats.calendar.longestStreak.days}d`, label: 'best streak' },
     { v: topLang?.name ?? '—', label: 'top language' },
   ]
-  const gridR: Rect = isWide ? { x: b.x, y: b.y + b.h * 0.1, w: b.w * 0.5, h: b.h * 0.8 } : { x: b.x, y: b.y + b.h * 0.37, w: b.w, h: b.h * 0.3 }
-  const gap = s(18)
+  // One centred stack (logo, hashtag, handle, [stats], CTA, URL) so the pill never collides with the URL and the block sits mid-frame.
+  type Part = 'logo' | 'tag' | 'handle' | 'grid' | 'cta' | 'url'
+  const parts: { id: Part; h: number; gap: number }[] = [
+    { id: 'logo', h: isWide ? 150 : 116, gap: 0 },
+    { id: 'tag', h: isWide ? 66 : 76, gap: 26 },
+    { id: 'handle', h: 30, gap: 10 },
+    ...(isWide ? [] : [{ id: 'grid' as const, h: L.tall ? 300 : 230, gap: 40 }]),
+    { id: 'cta', h: 78, gap: isWide ? 44 : 52 },
+    { id: 'url', h: 30, gap: 28 },
+  ]
+  const unit = s(1)
+  const stackR: Rect = isWide ? { x: b.x + b.w * 0.5, y: b.y, w: b.w * 0.5, h: b.h } : b
+  const need = parts.reduce((n, p) => n + p.h + p.gap, 0) * unit
+  const k = Math.min(1, (stackR.h * 0.97) / need)
+  let cursor = stackR.y + Math.max(0, (stackR.h - need * k) / 2)
+  const at: Record<Part, { top: number; h: number }> = { logo: { top: 0, h: 0 }, tag: { top: 0, h: 0 }, handle: { top: 0, h: 0 }, grid: { top: 0, h: 0 }, cta: { top: 0, h: 0 }, url: { top: 0, h: 0 } }
+  for (const p of parts) {
+    cursor += p.gap * unit * k
+    at[p.id] = { top: cursor, h: p.h * unit * k }
+    cursor += p.h * unit * k
+  }
+  const mid = (p: Part): number => at[p].top + at[p].h / 2
+  const rx = isWide ? b.x + b.w * 0.75 : b.x + b.w / 2
+  const wTxt = isWide ? b.w * 0.46 : b.w
+
+  const gridR: Rect = isWide ? { x: b.x, y: b.y + b.h * 0.1, w: b.w * 0.5, h: b.h * 0.8 } : { x: b.x, y: at.grid.top, w: b.w, h: at.grid.h }
+  const gap = s(18) * (isWide ? 1 : k)
   const cw = (gridR.w - gap) / 2
   const ch = (gridR.h - gap) / 2
   sum.forEach((it, i) => {
@@ -638,24 +666,16 @@ function outro(c: SceneCtx): void {
     drawText(env, it.label, 0, ch * 0.28, { size: s(22), color: env.theme.textMuted, align: 'center', baseline: 'middle' }, { maxWidth: cw * 0.86, minSize: s(12) })
     env.ctx.restore()
   })
-  const rx = isWide ? b.x + b.w * 0.75 : b.x + b.w / 2
-  const ry = isWide ? b.y + b.h * 0.3 : b.y + b.h * (L.tall ? 0.08 : 0.07)
   env.ctx.save()
-  env.ctx.translate(rx, ry)
+  env.ctx.translate(rx, mid('logo'))
   env.ctx.scale(Math.max(0.001, lp), Math.max(0.001, lp))
-  drawLogo(env, 0, 0, s(isWide ? 150 : L.tall ? 110 : 100), { anchor: { x: 0.5, y: 0.5 } })
+  drawLogo(env, 0, 0, at.logo.h * 0.95, { anchor: { x: 0.5, y: 0.5 } })
   env.ctx.restore()
-  void cx
-  const nw = !isWide
-  const hy = nw ? b.y + b.h * (L.tall ? 0.215 : 0.25) : ry + s(140)
-  const uy = nw ? b.y + b.h * (L.tall ? 0.285 : 0.325) : ry + s(210)
-  const cy2 = nw ? b.y + b.h * (L.tall ? 0.72 : 0.7) : ry + s(290)
-  const wy = nw ? b.y + b.h * (L.tall ? 0.81 : 0.86) : ry + s(380)
-  headline(c, brandConfig.hashtag, rx, hy, s(isWide ? 66 : 76), 1.0, 'center', isWide ? b.w * 0.46 : b.w, env.theme.accent)
-  sub(c, `@${stats.username} · ${stats.year}`, rx, uy, s(30), 1.3, 'center', isWide ? b.w * 0.46 : b.w, env.theme.text)
+  headline(c, brandConfig.hashtag, rx, mid('tag'), s(isWide ? 66 : 76) * k, 1.0, 'center', wTxt, env.theme.accent)
+  sub(c, `@${stats.username} · ${stats.year}`, rx, mid('handle'), s(30) * k, 1.3, 'center', wTxt, env.theme.text)
   const cp = pop(lt, 1.5, 0.6)
-  drawPill(env, 'Get yours →', rx, cy2, { size: s(38), weight: 800, align: 'center', alpha: clamp(cp, 0, 1), fill: env.theme.accent, color: env.theme.dark ? '#04120a' : '#ffffff', padX: s(40), padY: s(20), maxWidth: isWide ? b.w * 0.46 : b.w })
-  sub(c, brandConfig.siteUrl.replace(/^https?:\/\//, ''), rx, wy, s(30), 1.9, 'center', isWide ? b.w * 0.46 : b.w, env.theme.text)
+  drawPill(env, 'Get yours →', rx, at.cta.top, { size: s(38) * k, weight: 800, align: 'center', alpha: clamp(cp, 0, 1), fill: env.theme.accent, color: env.theme.dark ? '#04120a' : '#ffffff', padX: s(40) * k, padY: s(20) * k, maxWidth: wTxt })
+  sub(c, brandConfig.siteUrl.replace(/^https?:\/\//, ''), rx, mid('url'), s(30) * k, 1.9, 'center', wTxt, env.theme.text)
   void lerp
 }
 
