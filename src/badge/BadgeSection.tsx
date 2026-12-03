@@ -394,8 +394,9 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
             <li>
               <Icon name="eye" size={16} />
               <span>
-                Boost is on, so some numbers include private activity. The badge only shows counts and your top language, never repository
-                names.
+                {stats.boost?.includesPrivate === false
+                  ? 'Boost is on with private contributions off, so the badge uses public numbers only. It only shows counts and your top language, never repository names.'
+                  : 'Boost is on, so some numbers include private activity. The badge only shows counts and your top language, never repository names.'}
               </span>
             </li>
           )}

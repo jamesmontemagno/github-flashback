@@ -118,7 +118,7 @@ export function funFacts(stats: WrappedStats): string[] {
     facts.push('Every great streak starts with a single commit')
     if (stats.profile.accountAgeYears > 0) {
       facts.push(
-        `Your GitHub account is ${stats.profile.accountAgeYears} ${plural(stats.profile.accountAgeYears, 'year')} old and still full of story`,
+        `Your GitHub account is ${stats.profile.accountAgeYears} ${plural(stats.profile.accountAgeYears, 'year')} old and just getting started`,
       )
     }
     facts.push('Your next contribution will be the busiest day of the year by default')

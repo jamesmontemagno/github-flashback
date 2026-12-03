@@ -7,7 +7,7 @@ import { sampleStats } from '../stats/sample.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { BoostSection } from './BoostSection.tsx'
 import { TokenPanel } from './TokenPanel.tsx'
-import { clearBoostToken, getBoostToken, markBoostUnlock, peekBoostUnlock, setBoostToken, takeBoostUnlock } from './tokenStore.ts'
+import { clearBoostToken, getBoostToken, getIncludePrivate, markBoostUnlock, peekBoostUnlock, setBoostToken, takeBoostUnlock } from './tokenStore.ts'
 
 const TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
 const navigate = vi.fn()
@@ -102,6 +102,25 @@ describe('BoostSection', () => {
     expect(html).not.toContain('octo-org')
   })
 
+  it('shows the private contributions card when private contributions are included', () => {
+    const stats = sampleStats('boost')
+    const html = render({ ...stats, boost: { ...stats.boost, includesPrivate: true } }, 'live')
+    expect(html).toContain('Private contributions')
+    expect(html).not.toContain('Boost only counts public activity')
+  })
+
+  it('shows no private card, figure or note of private work for a strictly public run', () => {
+    const stats = sampleStats('boost')
+    const { privateContributions: _dropped, ...rest } = stats.boost!
+    const html = render({ ...stats, boost: { ...rest, includesPrivate: false, biggestPr: { ...stats.boost!.biggestPr!, isPrivate: false } } }, 'live')
+    expect(html).not.toContain('Private contributions')
+    expect(html).not.toContain('1,840')
+    expect(html).not.toContain('Private repository')
+    expect(html).toContain('using public data only')
+    expect(html).toContain('Boost only counts public activity right now')
+    expect(html).toMatch(/type="checkbox"/)
+  })
+
   it('never renders a held token, in any mode', () => {
     setBoostToken(TOKEN)
     const variants: [WrappedStats, 'live' | 'demo'][] = [
@@ -188,6 +207,55 @@ describe('TokenPanel', () => {
     act(() => eye.click())
     expect(input.type).toBe('password')
     expect(input.value).toBe(TOKEN)
+  })
+
+  describe('include private contributions', () => {
+    const toggle = (host: HTMLElement) => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!
+
+    it('is off by default, explains itself honestly, and saving without touching it stays public', () => {
+      const host = mount()
+      expect(toggle(host).checked).toBe(false)
+      expect(host.textContent).toContain('Include private contributions')
+      expect(host.textContent).toContain('Off (default)')
+      expect(host.textContent).toContain('Include private contributions on my profile')
+      expect(host.textContent).toContain('which GitHub applies to your public profile too')
+      type(host.querySelector<HTMLInputElement>('input')!, TOKEN)
+      submit(host)
+      expect(getBoostToken()).toBe(TOKEN)
+      expect(getIncludePrivate()).toBe(false)
+    })
+
+    it('carries a choice made before saving into the token session, never into storage', () => {
+      const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      const host = mount()
+      act(() => toggle(host).click())
+      expect(toggle(host).checked).toBe(true)
+      type(host.querySelector<HTMLInputElement>('input')!, TOKEN)
+      submit(host)
+      expect(getIncludePrivate()).toBe(true)
+      expect(setItem).not.toHaveBeenCalled()
+      setItem.mockRestore()
+    })
+
+    it('can be flipped while a token is held, and goes back to off with the token', () => {
+      setBoostToken(TOKEN)
+      const host = mount()
+      act(() => toggle(host).click())
+      expect(getIncludePrivate()).toBe(true)
+      act(() => toggle(host).click())
+      expect(getIncludePrivate()).toBe(false)
+      act(() => toggle(host).click())
+      const forget = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Forget token')!
+      act(() => forget.click())
+      expect(getIncludePrivate()).toBe(false)
+      expect(toggle(host).checked).toBe(false)
+    })
+
+    it('never suggests the Copilot Requests permission', () => {
+      const host = mount()
+      expect(host.textContent).not.toMatch(/Copilot Requests/i)
+      expect(host.innerHTML).not.toMatch(/Copilot Requests/i)
+    })
   })
 })
 

@@ -2,12 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   clearBoostToken,
   getBoostToken,
+  getIncludePrivate,
   isPlausibleToken,
   markBoostUnlock,
   peekBoostUnlock,
   peekTokenPanelRequest,
   requestTokenPanel,
   setBoostToken,
+  setIncludePrivate,
   subscribeBoostToken,
   takeBoostUnlock,
   takeTokenPanelRequest,
@@ -54,6 +56,40 @@ describe('token holder', () => {
     expect(JSON.stringify({ ...sessionStorage })).not.toContain(TOKEN)
     expect(window.location.href).not.toContain(TOKEN)
     local.mockRestore()
+  })
+})
+
+describe('include private contributions', () => {
+  it('is off by default, needs a token, and is never written to storage', () => {
+    const local = vi.spyOn(Storage.prototype, 'setItem')
+    expect(getIncludePrivate()).toBe(false)
+    setIncludePrivate(true)
+    expect(getIncludePrivate()).toBe(false)
+    setBoostToken(TOKEN)
+    expect(getIncludePrivate()).toBe(false)
+    setIncludePrivate(true)
+    expect(getIncludePrivate()).toBe(true)
+    expect(local).not.toHaveBeenCalled()
+    local.mockRestore()
+  })
+
+  it('can be chosen together with the token, tells subscribers, and resets when the token goes', () => {
+    const listener = vi.fn()
+    const off = subscribeBoostToken(listener)
+    setBoostToken(TOKEN, { includePrivate: true })
+    expect(getIncludePrivate()).toBe(true)
+    expect(listener).toHaveBeenCalledTimes(1)
+    setIncludePrivate(false)
+    expect(getIncludePrivate()).toBe(false)
+    expect(listener).toHaveBeenCalledTimes(2)
+    setIncludePrivate(false)
+    expect(listener).toHaveBeenCalledTimes(2)
+    setIncludePrivate(true)
+    clearBoostToken()
+    expect(getIncludePrivate()).toBe(false)
+    setBoostToken(TOKEN)
+    expect(getIncludePrivate()).toBe(false)
+    off()
   })
 })
 

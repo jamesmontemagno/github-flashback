@@ -12,7 +12,7 @@ const FALLBACK_CSS_SIZE = 128
 /**
  * Mona's cameo: the pearl orb peeks in from the corner, bobs, says hello and leaves after about four seconds. It is
  * decorative (the same words are announced by the app's live region), so it is hidden from assistive tech and never
- * takes pointer events. Uses the approved art if `brandConfig.assets.monaPearl` is ever set, else the graphic orb.
+ * takes pointer events. Uses the approved Copilot head from `brandConfig.assets.monaPearl`, else the graphic orb.
  */
 export default function MonaCameo({ message, onDone }: { message: string; onDone: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -45,7 +45,7 @@ export default function MonaCameo({ message, onDone }: { message: string; onDone
 
     void loadMascot('pearl').then((image) => {
       if (cancelled) return
-      const size = image ? pixels * 0.85 : pixels * 0.5
+      const size = image ? pixels * 0.74 : pixels * 0.5
       const paint = (t: number) => {
         ctx.clearRect(0, 0, pixels, pixels)
         drawMascot(env, 'pearl', pixels / 2, pixels / 2, size, { image, t, glow: 0.9 })

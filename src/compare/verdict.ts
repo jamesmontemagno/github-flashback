@@ -1,6 +1,6 @@
 /**
  * The playful verdict. Always celebrates both people: the leader gets the headline, the other side gets their own
- * brag in the same breath ("Mona edges Hubot on commits; Hubot out-reviewed everyone"). Never negative.
+ * brag in the same breath ("Mona edges Hubot on commits; Hubot out-reviewed Mona"). Never negative.
  */
 import { plural } from '../stats/format.ts'
 import type { WrappedStats } from '../stats/types.ts'
@@ -65,16 +65,16 @@ const NOUN: Partial<Record<RowId, string>> = {
 
 /** The other side's brag, written to follow a name. */
 const FLOURISH: Partial<Record<RowId, string>> = {
-  commits: 'out-committed everyone',
+  commits: 'out-committed {foe}',
   'prs-merged': 'merged the most PRs',
-  reviews: 'out-reviewed everyone',
+  reviews: 'out-reviewed {foe}',
   'active-days': 'showed up on the most days',
   streak: 'ran the longest streak',
   conversations: 'joined the most conversations',
   issues: 'opened the most issues',
   'new-repos': 'started the most repos',
   'stars-given': 'handed out the most stars',
-  'copilot-agent-prs': 'put Copilot to work the most',
+  'copilot-agent-prs': 'handed Copilot the most work',
   yoy: 'grew the fastest',
   'busiest-day': 'had the biggest single day',
 }
@@ -98,7 +98,7 @@ function gapOf(row: CompareRow): number {
 }
 
 const noun = (row: CompareRow): string => NOUN[row.id] ?? row.label.toLowerCase()
-const flourish = (row: CompareRow): string => FLOURISH[row.id] ?? `led on ${row.label.toLowerCase()}`
+const flourish = (row: CompareRow, foe: string): string => (FLOURISH[row.id] ?? `led on ${row.label.toLowerCase()}`).replace('{foe}', foe)
 
 const quiet = (s: WrappedStats): boolean => s.calendar.total === 0 && s.totals.commits.value === 0
 
@@ -145,7 +145,7 @@ export function compareVerdict(a: WrappedStats, b: WrappedStats): Verdict {
     return {
       ...base,
       headline: `Neck and neck: ${names.a} and ${names.b} split it ${score.a} to ${score.b}`,
-      sub: `${names.a} ${fa ? flourish(fa) : 'held their own'}; ${names.b} ${fb ? flourish(fb) : 'held their own'}${ties}.`,
+      sub: `${names.a} ${fa ? flourish(fa, names.b) : 'held their own'}; ${names.b} ${fb ? flourish(fb, names.a) : 'held their own'}${ties}.`,
       leader: 'tie',
     }
   }
@@ -173,7 +173,7 @@ export function compareVerdict(a: WrappedStats, b: WrappedStats): Verdict {
   const opener = verb === 'edges' ? `${lead} edges ${rest} on ${noun(winRow)}` : `${lead} pulls ahead of ${rest} on ${noun(winRow)}`
   return {
     ...base,
-    headline: `${opener}; ${rest} ${flourish(restRow)}`,
+    headline: `${opener}; ${rest} ${flourish(restRow, lead)}`,
     sub: `${lead} took ${lWins} of ${score.total} head-to-head rounds and ${rest} took ${rWins}${ties}.`,
     leader,
   }

@@ -12,6 +12,7 @@ const CompareScreen = lazy(() => import('./compare/CompareScreen.tsx'))
 const DemoScreen = lazy(() => import('./app/screens/DemoScreen.tsx'))
 const RepoScreen = lazy(() => import('./repo/RepoScreen.tsx'))
 const ResultsScreen = lazy(() => import('./app/screens/ResultsScreen.tsx'))
+const SavedScreen = lazy(() => import('./offline/SavedScreen.tsx'))
 
 function App() {
   const { route, navigate } = useHashRoute()
@@ -48,6 +49,7 @@ function App() {
             {route.name === 'landing' && <Landing navigate={navigate} />}
             {route.name === 'about' && <About section={route.section} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
+            {route.name === 'saved' && <SavedScreen navigate={navigate} />}
             {route.name === 'results' && (
               <ResultsScreen username={route.username} year={route.year} navigate={navigate} />
             )}

@@ -2,9 +2,9 @@
 
 ## Sign-offs
 
-- [x] **Brand & Marketing Design** signed off on the official look. Mascot art (Mona) is still the graphic fallback (`monaDefault`/`monaPearl` are `null` in `src/brand/brand.config.ts`); drop approved art there to swap it in.
+- [x] **Brand & Marketing Design** signed off on the official look and on using the 3D Copilot head (DanWahlin/agent-buddy `characters/copilot`). Mona art is still the graphic fallback (`monaDefault`/`monaPearl` are `null` in `src/brand/brand.config.ts`); drop approved art there to swap it in.
 - [x] **Legal / Brand**: `showUnofficialDisclaimer` is `false`; the footer and About keep the GitHub trademark line (`trademarkNotice`).
-- [ ] **Privacy** review of the About → Privacy text (it names the third-party calendar API).
+- [ ] **Privacy** review of the About → Privacy text (it describes the opt-in third-party calendar, the private-contributions switch and the offline ZIP).
 - [ ] **Accessibility** sign-off. Automated axe passes on all screens (1440 and 390) except the share-panel issue below; no independent audit has been done.
 - [ ] **Content** review of the copy library and About text.
 - [ ] Takedown/contact path decided and published (About currently says "open an issue in the repository").
@@ -19,7 +19,8 @@
 
 ## Dependencies and limits
 
-- [ ] **Decide on `github-contributions-api.jogruber.de`** (third party, receives the username). Options: keep with disclosure and search fallback (current), or self-host a calendar proxy.
+- [x] `github-contributions-api.jogruber.de` (third party, receives the username) is **opt-in only**: no request unless the user presses "Use the exact calendar" and confirms the disclosure. Default runs use `api.github.com` and a search-derived lower bound; token runs use the official GraphQL calendar. Optional: self-host a calendar proxy so the opt-in no longer involves a third party.
+- [ ] Copilot usage: `GET /users/{u}/settings/billing/ai_credit/usage` is documented but empty for enterprise-managed seats; the non-empty response shape is unverified. The *Copilot Requests* PAT permission adds no stats and is deliberately never requested; the one Copilot-related permission to suggest is **Plan: read**.
 - [ ] Rate limits: unauthenticated is ~60 requests/hour/IP and 10 searches/minute; shared networks (offices, events) will hit it. Mitigations: result cache, cheaper search budget, and the optional token ("Boost"). Compare takes a couple of minutes for two users because of search pacing.
 - [ ] Browser matrix: MP4 export is tested in Chromium (Edge) only; Firefox and Safari are untested.
 - [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Wrapped "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
@@ -50,7 +51,9 @@ Automated parts: `POLISH_BASE=<site url> node e2e/live-smoke.mjs` (demo routes, 
 - [ ] Open the live URL; landing renders, title and OG tags correct (`view-source`).
 - [ ] Look up a known user for the current and a past year; dashboard loads.
 - [ ] `#/demo`, `#/demo?variant=boost`, `#/compare/octocat/hubot?demo=1`, `#/repo/octocat/Hello-World?demo=1` and `#/about/privacy` load; "Clear cached data" works.
-- [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage or IndexedDB, and reloading drops it.
+- [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage or IndexedDB, and reloading drops it. With "Include private contributions" off (the default) no private counts appear anywhere; turn it on and they do.
+- [ ] Anonymous run: the Network tab shows no request to `github-contributions-api.jogruber.de`. Press "Use the exact calendar", read the disclosure, confirm, and the full calendar and Years chapter appear.
+- [ ] Offline: on a result, Share → "Save for offline" and download the ZIP. Double-click `index.html` inside with the network off (it renders and makes no requests). On the landing page, "Open a saved Wrapped" with the ZIP shows the "Saved copy" banner and no token UI; a reload asks for the file again.
 - [ ] Play the video preview; export an MP4 in Chrome/Edge.
 - [ ] Download a PNG card; check the DevTools console for CSP violations.
 - [ ] Share a link in Slack/Teams and confirm the preview image.

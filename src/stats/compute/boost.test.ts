@@ -53,6 +53,28 @@ describe('computeBoost', () => {
     expect(out?.biggestPr).toEqual({ title: 'A pull request in a private repository', repo: '', url: '', additions: 10, deletions: 2, changedFiles: 3, isPrivate: true })
     expect(JSON.stringify(out)).not.toMatch(/Secret|acme/)
   })
+
+  const mixed = {
+    privateContributions: 22,
+    linesAdded: 100,
+    biggestPr: { title: 'Secret roadmap', repo: 'acme/secret', url: 'https://github.com/acme/secret/pull/1', additions: 10, deletions: 2, changedFiles: 3, isPrivate: true },
+  }
+
+  it('keeps the private figures when private contributions are on', () => {
+    const out = computeBoost({ ...mixed, includesPrivate: true })
+    expect(out?.privateContributions).toBe(22)
+    expect(out?.biggestPr?.isPrivate).toBe(true)
+    expect(out?.includesPrivate).toBe(true)
+  })
+
+  it('drops the private figures and any private biggest PR when private contributions are off', () => {
+    const out = computeBoost({ ...mixed, includesPrivate: false })
+    expect(out).not.toHaveProperty('privateContributions')
+    expect(out).not.toHaveProperty('biggestPr')
+    expect(out?.linesAdded).toBe(100)
+    expect(out?.includesPrivate).toBe(false)
+    expect(JSON.stringify(out)).not.toMatch(/Secret|acme/)
+  })
 })
 
 describe('computeBoostNotes', () => {

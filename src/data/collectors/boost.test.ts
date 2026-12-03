@@ -12,14 +12,14 @@ import {
   type FakePullRequest,
 } from '../__fixtures__/boostGraphql.ts'
 import { jsonResponse } from '../__fixtures__/mockGitHub.ts'
-import { collectBoost, isEmptyBoost, parsePremiumUsage, reconcileBoost } from './boost.ts'
+import { collectBoost, isEmptyBoost, parseCreditUsage, parsePremiumUsage, reconcileBoost } from './boost.ts'
 import { makeContext } from './context.ts'
 
 const TOKEN = 'ghp_synthetic_token_value_123'
 const SPAN = { from: '2025-01-01', to: '2025-12-31' }
 const noSleep = () => Promise.resolve()
 
-function setup(options: BoostFakeOptions = {}, client: ClientOptions = {}, login = 'monalisa') {
+function setup(options: BoostFakeOptions = {}, client: ClientOptions = {}, login = 'monalisa', publicOnly = false) {
   const fake = createBoostFake(options)
   const warnings: string[] = []
   const rateLimited: boolean[] = []
@@ -28,9 +28,13 @@ function setup(options: BoostFakeOptions = {}, client: ClientOptions = {}, login
       if (!warnings.includes(message)) warnings.push(message)
     },
     noteRateLimited: () => rateLimited.push(true),
+    publicOnly,
   })
   return { fake, ctx, warnings, rateLimited }
 }
+
+/** A strictly public run: the token holder did not turn on "Include private contributions". */
+const setupStrict = (options: BoostFakeOptions = {}, client: ClientOptions = {}) => setup(options, client, 'monalisa', true)
 
 /** Fails one kind of request, answers everything else normally. */
 const failing =
@@ -220,6 +224,62 @@ describe('collectBoost: paging and honesty about partial data', () => {
   })
 })
 
+describe('collectBoost: private contributions on or off', () => {
+  it('keeps every private figure when they are included', async () => {
+    const { ctx, fake } = setup({ privateReviews: 2, privateIssues: 3 })
+    const boost = await collectBoost(ctx)
+    expect(boost.includesPrivate).toBe(true)
+    expect(boost.privateContributions).toBe(DEFAULT_EXPECTED.privateContributions)
+    expect(boost.linesAdded).toBe(DEFAULT_EXPECTED.linesAdded)
+    expect(boost.biggestPr).toMatchObject({ title: 'Rewrite engine', isPrivate: true })
+    expect(boost.reviewOutcomes).toEqual(DEFAULT_EXPECTED.reviewOutcomes)
+    expect(boost.reactionsReceived).toBe(DEFAULT_EXPECTED.reactionsReceived)
+    expect(boost.exactCounts).toMatchObject({ commits: 50, pullRequests: 4, issues: 6, reviews: 5 })
+    expect(fake.ofDocument('private')).toHaveLength(1)
+  })
+
+  it('stays strictly public by default: no private query, no private totals, nothing from private repositories', async () => {
+    const { ctx, fake, warnings } = setupStrict({ privateReviews: 2, privateIssues: 3, restricted: 40 })
+    const boost = await collectBoost(ctx)
+
+    expect(fake.ofDocument('private')).toHaveLength(0)
+    expect(fake.requests.some((request) => JSON.stringify(request.variables).includes('restricted'))).toBe(false)
+    expect(boost.includesPrivate).toBe(false)
+    expect(boost).not.toHaveProperty('privateContributions')
+    expect(boost.partial?.privateContributions).toBeUndefined()
+    // Per-type totals include private work, so only the calendar sum survives.
+    expect(boost.exactCounts).toEqual({ contributions: sumDays(boost) })
+    expect(boost.calendarDays).toHaveLength(365)
+    expect(boost.previousYearTotal).toBe(1234)
+    // The only pull request left is public, so lines and the biggest PR come from public repositories alone.
+    expect(boost.linesAdded).toBe(131)
+    expect(boost.linesDeleted).toBe(51)
+    expect(boost.biggestPr).toMatchObject({ title: 'Add widget', repo: 'monalisa/demo', isPrivate: false })
+    expect(boost.reviewOutcomes).toEqual({ approved: 3, changesRequested: 0, commented: 0 })
+    // 3 reactions on public pull requests, 4 on the three public issues and 5 on public discussions.
+    expect(boost.reactionsReceived).toBe(3 + 4 + 5)
+    expect(JSON.stringify(boost)).not.toMatch(/octo-org|engine/)
+    expect(warnings).toEqual([])
+  })
+
+  it('drops a node whose visibility GitHub did not say, instead of trusting it', async () => {
+    const unknown = { ...DEFAULT_PULL_REQUESTS[0], title: 'Mystery', additions: 7000, isPrivate: undefined as unknown as boolean }
+    const { ctx } = setupStrict({ pullRequests: [DEFAULT_PULL_REQUESTS[0], unknown] })
+    const boost = await collectBoost(ctx)
+    expect(boost.biggestPr?.title).toBe('Add widget')
+    expect(boost.linesAdded).toBe(100)
+  })
+
+  it('still reads everything public: calendar, premium usage and public reviews', async () => {
+    const { ctx } = setupStrict()
+    const boost = await collectBoost(ctx)
+    expect(boost.calendarDays).toHaveLength(365)
+    expect(boost.copilotPremium?.totalRequests).toBe(150)
+    expect(boost.reviewOutcomes).toEqual(DEFAULT_EXPECTED.reviewOutcomes)
+    expect(boost.discussions).toEqual(DEFAULT_EXPECTED.discussions)
+  })
+})
+
 describe('collectBoost: partial failure', () => {
   it('keeps everything else when one piece fails, and says what is missing', async () => {
     const { ctx, warnings } = setup({ respond: failing('pullRequests', () => jsonResponse({ message: 'Bad gateway' }, { status: 502 })) })
@@ -365,6 +425,67 @@ describe('collectBoost: premium requests', () => {
   })
 })
 
+describe('collectBoost: Copilot AI credits', () => {
+  const creditsResponse = () =>
+    jsonResponse({
+      usageItems: [
+        { product: 'Copilot', model: 'GPT-5', tokenInput: 1000, tokenOutput: 400, grossAmount: 2.5 },
+        { product: 'Copilot', model: 'Claude Sonnet', tokenInput: 3000, tokenOutput: 100, grossAmount: 4 },
+      ],
+    })
+
+  it('adds tokens and cost per model, asking with the newer API version and the token on api.github.com only', async () => {
+    const { ctx, fake, warnings } = setup({ credits: creditsResponse })
+    const boost = await collectBoost(ctx)
+    expect(boost.copilotCredits).toEqual({
+      tokensIn: 4000,
+      tokensOut: 500,
+      cost: 6.5,
+      byModel: [
+        { model: 'Claude Sonnet', tokensIn: 3000, tokensOut: 100, cost: 4 },
+        { model: 'GPT-5', tokensIn: 1000, tokensOut: 400, cost: 2.5 },
+      ],
+    })
+    const [request] = fake.ofDocument('credits')
+    expect(request.url.origin).toBe('https://api.github.com')
+    expect(request.url.pathname).toBe('/users/monalisa/settings/billing/ai_credit/usage')
+    expect(request.headers.get('x-github-api-version')).toBe('2026-03-10')
+    expect(request.headers.get('authorization')).toBe(`Bearer ${TOKEN}`)
+    expect(warnings).toEqual([])
+  })
+
+  it('is not hidden by the private contributions switch: it is account billing, not repository activity', async () => {
+    const { ctx } = setupStrict({ credits: creditsResponse })
+    expect((await collectBoost(ctx)).copilotCredits?.cost).toBe(6.5)
+  })
+
+  it.each([
+    ['an organization or enterprise seat (404)', () => jsonResponse({ message: 'Not Found' }, { status: 404 })],
+    ['a missing permission (403)', () => jsonResponse({ message: 'Resource not accessible' }, { status: 403 })],
+    ['an unsupported request (400)', () => jsonResponse({ message: 'nope' }, { status: 400 })],
+    ['a server error (500)', () => jsonResponse({ message: 'oops' }, { status: 500 })],
+    ['an empty answer', () => jsonResponse({ usageItems: [] })],
+    ['an unexpected answer', () => jsonResponse({ unexpected: true })],
+  ])('stays quiet for %s: no data, no warning, the rest of the run is untouched', async (_name, credits) => {
+    const { ctx, warnings } = setup({ credits })
+    const boost = await collectBoost(ctx)
+    expect(boost.copilotCredits).toBeUndefined()
+    expect(boost.copilotPremium?.totalRequests).toBe(150)
+    expect(boost.exactCounts?.commits).toBe(50)
+    expect(warnings).toEqual([])
+  })
+
+  it('still lets a rejected token fail the run', async () => {
+    const { ctx } = setup({ credits: () => jsonResponse({ message: 'Bad credentials' }, { status: 401 }) })
+    await expect(collectBoost(ctx)).rejects.toBeInstanceOf(InvalidTokenError)
+  })
+
+  it('is not counted as Boost data on its own being empty', () => {
+    expect(isEmptyBoost({ copilotPremium: null, includesPrivate: false })).toBe(true)
+    expect(isEmptyBoost({ copilotCredits: { tokensIn: 1, tokensOut: 1, cost: 0.1, byModel: [] }, includesPrivate: false })).toBe(false)
+  })
+})
+
 describe('collectBoost: a token for someone else', () => {
   it('ignores the token and says so', async () => {
     const { ctx, warnings } = setup({ viewer: 'Someone-Else' })
@@ -412,6 +533,44 @@ describe('parsePremiumUsage', () => {
     expect(parsePremiumUsage({ usageItems: [] })).toBeNull()
     expect(() => parsePremiumUsage({ nope: true })).toThrow(TypeError)
     expect(() => parsePremiumUsage(null)).toThrow(TypeError)
+  })
+})
+
+describe('parseCreditUsage', () => {
+  it('sums tokens and cost per model, biggest cost first, ignoring other products', () => {
+    const usage = parseCreditUsage({
+      usageItems: [
+        { product: 'Copilot', model: 'GPT-5', tokenInput: 100.4, tokenOutput: 50, grossAmount: 1.005, netAmount: 0 },
+        { product: 'Copilot', model: 'GPT-5', tokenInput: 100, tokenOutput: 0, grossAmount: 2 },
+        { product: 'Copilot', model: 'Claude', tokenInput: 10, tokenOutput: 10, grossAmount: 0.5 },
+        { product: 'Actions', model: 'x', tokenInput: 99999, grossAmount: 99 },
+        { product: 'Copilot', model: 'Zero' },
+      ],
+    })
+    expect(usage).toEqual({
+      tokensIn: 210,
+      tokensOut: 60,
+      cost: 3.51,
+      byModel: [
+        { model: 'GPT-5', tokensIn: 200, tokensOut: 50, cost: 3.01 },
+        { model: 'Claude', tokensIn: 10, tokensOut: 10, cost: 0.5 },
+      ],
+    })
+  })
+
+  it('falls back to the net amount and the SKU when the gross amount or model is missing', () => {
+    expect(parseCreditUsage({ usageItems: [{ sku: 'Copilot AI Credit', tokenInput: 5, netAmount: 1.25 }] })).toEqual({
+      tokensIn: 5,
+      tokensOut: 0,
+      cost: 1.25,
+      byModel: [{ model: 'Copilot AI Credit', tokensIn: 5, tokensOut: 0, cost: 1.25 }],
+    })
+  })
+
+  it('is null when nothing was used and throws on an unexpected shape', () => {
+    expect(parseCreditUsage({ usageItems: [] })).toBeNull()
+    expect(() => parseCreditUsage({ nope: true })).toThrow(TypeError)
+    expect(() => parseCreditUsage(null)).toThrow(TypeError)
   })
 })
 

@@ -16,6 +16,11 @@ interface Patch {
   reviews?: number
   threads?: number
   ossRepos?: number
+  newRepos?: number
+  issuesOpened?: number
+  issuesClosed?: number
+  /** Share of top-repo activity in repos you own (0..1). */
+  ownShare?: number
   activeDays?: number
   longestStreak?: number
   weekendShare?: number
@@ -31,9 +36,13 @@ function input(p: Patch = {}): ArchetypeInput {
   const night = p.nightShare ?? 0
   const morning = p.morningShare ?? 0
   const chronotype = night >= 0.25 ? 'night-owl' : morning >= 0.25 ? 'early-bird' : 'daytime'
+  const own = p.ownShare ?? 0.5
   return {
     profile: zero.profile,
-    topRepos: [],
+    topRepos: [
+      { fullName: 'me/home', url: 'https://github.com/me/home', activity: Math.round(own * 100), isOwn: true, language: null, stars: 0 },
+      { fullName: 'org/away', url: 'https://github.com/org/away', activity: Math.round((1 - own) * 100), isOwn: false, language: null, stars: 0 },
+    ],
     collaborators: [{ login: 'alice', avatarUrl: '', interactions: 4 }],
     languages: p.languages ?? [],
     totals: {
@@ -45,6 +54,9 @@ function input(p: Patch = {}): ArchetypeInput {
       mergeRate: { value: prs > 0 ? merged / prs : null, provenance: 'exact' },
       reviews: exact(p.reviews ?? 0),
       commentedThreads: exact(p.threads ?? 0),
+      newRepos: exact(p.newRepos ?? 0),
+      issuesOpened: exact(p.issuesOpened ?? 0),
+      issuesClosed: exact(p.issuesClosed ?? 0),
     },
     calendar: {
       ...zero.calendar,
@@ -78,20 +90,25 @@ const lang = (name: string, share: number): LanguageShare => ({ name, share, col
 
 describe('computeArchetype', () => {
   const cases: [ArchetypeId, Patch, string, RegExp[]][] = [
-    ['night-owl', { nightShare: 0.38 }, 'The Night Owl', [/38% of your commits/, /11pm/]],
-    ['early-bird', { morningShare: 0.41 }, 'The Early Bird', [/41% of your commits/]],
     ['weekend-warrior', { weekendShare: 0.52 }, 'The Weekend Warrior', [/52% of your contributions/]],
     ['the-closer', { prs: 40, merged: 38 }, 'The Closer', [/95% of your pull requests/, /38 pull requests merged/]],
     ['the-reviewer', { reviews: 80, prs: 20 }, 'The Reviewer', [/reviewed 80 pull requests and opened 20/, /4\.0 reviews/]],
-    ['conversationalist', { threads: 300, commits: 120 }, 'The Conversationalist', [/300 conversations joined/]],
-    ['streak-machine', { longestStreak: 45 }, 'The Streak Machine', [/45 days in a row/]],
+    ['conversationalist', { threads: 300, commits: 120 }, 'The Connector', [/300 conversations joined/]],
+    ['daily-driver', { longestStreak: 45 }, 'The Daily Driver', [/45 days in a row/]],
     [
       'polyglot',
       { languages: [lang('TypeScript', 0.3), lang('Rust', 0.2), lang('Go', 0.2), lang('Python', 0.15), lang('Ruby', 0.1), lang('Other', 0.05)] },
       'The Polyglot',
       [/5 languages/, /TypeScript at 30%/],
     ],
-    ['open-source-wanderer', { ossRepos: 14 }, 'The Open Source Wanderer', [/14 repos you don't own/]],
+    ['open-source-wanderer', { ossRepos: 14 }, 'The Open Source Explorer', [/14 repos you don't own/]],
+    ['the-pioneer', { newRepos: 12 }, 'The Pioneer', [/12 new repos/, /me\/home/]],
+    [
+      'the-maintainer',
+      { issuesOpened: 30, issuesClosed: 20, ownShare: 0.8 },
+      'The Maintainer',
+      [/30 issues opened and 20 of yours closed/, /80% of your repo activity/, /me\/home/],
+    ],
   ]
 
   it.each(cases)('awards %s with evidence quoting real numbers', (id, patch, title, evidence) => {
@@ -105,16 +122,29 @@ describe('computeArchetype', () => {
     expect(['green', 'blue', 'indigo', 'purple', 'pink', 'orange', 'yellow', 'red']).toContain(archetype.accent)
   })
 
+  it('never awards a time-of-day archetype: that is what "Your rhythm" is for', () => {
+    const owl = computeArchetype(input({ nightShare: 0.6 }))
+    const lark = computeArchetype(input({ morningShare: 0.5 }))
+    for (const a of [owl, lark]) expect(a.id).toBe('steady-builder')
+    expect(ARCHETYPE_ORDER).not.toContain('night-owl' as ArchetypeId)
+    expect(ARCHETYPE_ORDER).not.toContain('early-bird' as ArchetypeId)
+  })
+
+  it('the Maintainer needs to own the repos, not just file issues elsewhere', () => {
+    expect(computeArchetype(input({ issuesOpened: 30, issuesClosed: 20, ownShare: 0.2 })).id).not.toBe('the-maintainer')
+    expect(computeArchetype(input({ issuesOpened: 6, issuesClosed: 4, ownShare: 0.9 })).id).not.toBe('the-maintainer')
+  })
+
   it('is deterministic', () => {
-    const a = computeArchetype(input({ nightShare: 0.4, weekendShare: 0.5, longestStreak: 50 }))
-    const b = computeArchetype(input({ nightShare: 0.4, weekendShare: 0.5, longestStreak: 50 }))
+    const a = computeArchetype(input({ newRepos: 9, weekendShare: 0.5, longestStreak: 50 }))
+    const b = computeArchetype(input({ newRepos: 9, weekendShare: 0.5, longestStreak: 50 }))
     expect(a).toEqual(b)
     const stats = computeStats(makeCollectedData(), { now: FIXTURE_NOW })
     expect(computeArchetype(stats)).toEqual(stats.archetype)
   })
 
   it('scores every archetype in [0, 1] in canonical order', () => {
-    const scores = scoreArchetypes(input({ nightShare: 0.5, reviews: 30, prs: 5 }))
+    const scores = scoreArchetypes(input({ newRepos: 8, reviews: 30, prs: 5 }))
     expect(scores.map((s) => s.id)).toEqual([...ARCHETYPE_ORDER])
     expect(ARCHETYPE_ORDER).toHaveLength(10)
     for (const s of scores) {
@@ -124,8 +154,8 @@ describe('computeArchetype', () => {
   })
 
   it('prefers the stronger signal, and breaks exact ties by canonical order', () => {
-    expect(computeArchetype(input({ nightShare: 0.6, weekendShare: 0.36 })).id).toBe('night-owl')
-    expect(computeArchetype(input({ weekendShare: 0.5, nightShare: 0.26 })).id).toBe('weekend-warrior')
+    expect(computeArchetype(input({ newRepos: 20, weekendShare: 0.36 })).id).toBe('the-pioneer')
+    expect(computeArchetype(input({ weekendShare: 0.5, newRepos: 7 })).id).toBe('weekend-warrior')
 
     const tied = input({ weekendShare: 0.35, prs: 20, merged: 16 })
     const qualifying = scoreArchetypes(tied).filter((s) => s.qualifies)

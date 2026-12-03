@@ -36,6 +36,11 @@ describe('parseHash', () => {
     expect(parseHash('#/demo?variant=boost', NOW)).toEqual({ name: 'demo', variant: 'boost' })
   })
 
+  it('parses the saved route and ignores extra segments', () => {
+    expect(parseHash('#/saved', NOW)).toEqual({ name: 'saved' })
+    expect(parseHash('#/saved/anything', NOW)).toEqual({ name: 'landing' })
+  })
+
   it('parses compare and repo routes, with and without names', () => {
     expect(parseHash('#/compare', NOW)).toEqual({ name: 'compare', year: 2026 })
     expect(parseHash('#/compare/octocat/torvalds?year=2024', NOW)).toEqual({
@@ -86,6 +91,7 @@ describe('routeHref / routeKey', () => {
       { name: 'demo', variant: 'light' },
       { name: 'results', username: 'octocat', year: 2023 },
       { name: 'demo', variant: 'boost' },
+      { name: 'saved' },
       { name: 'compare', year: 2024 },
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025 },
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025, demo: true },

@@ -14,13 +14,16 @@ import {
 
 const COMMITS_NOTE = 'Search only sees default-branch commits'
 const BOOST_NOTE = 'Exact count from GitHub'
+const STRICT_CALENDAR_NOTE = "Exact count from GitHub's contribution calendar, the same number your profile shows"
 
 function contributionsStat(data: CollectedData, calendar: CalendarStats): Stat<number> {
   const boosted = data.boost?.exactCounts?.contributions
-  if (boosted !== undefined) return exactStat(boosted, `${BOOST_NOTE}, including private contributions`)
+  if (boosted !== undefined) {
+    return exactStat(boosted, data.boost?.includesPrivate === false ? STRICT_CALENDAR_NOTE : `${BOOST_NOTE}, including private contributions`)
+  }
   if (data.calendar.days.length === 0) return unavailableStat(0, 'Your contribution calendar could not be loaded')
   if (calendar.source === 'search-fallback') {
-    return estimatedStat(calendar.total, 'Estimated from GitHub search because the contribution calendar was unavailable')
+    return estimatedStat(calendar.total, 'Estimated from public GitHub search results, so this is a lower bound')
   }
   return exactStat(calendar.total)
 }

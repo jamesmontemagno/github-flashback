@@ -6,6 +6,7 @@ import { useCountUp, useInView } from '../hooks.ts'
 import { Icon } from '../components/icons.tsx'
 import type { IconName } from '../components/icons.tsx'
 import { ProvChip, Quiet, Section } from './common.tsx'
+import { EstimateNote } from './ExactCalendar.tsx'
 
 const isUnavailable = (stat: Stat<number>) => stat.provenance === 'unavailable'
 const isApprox = (stat: Stat<number>) => stat.provenance === 'sampled' || stat.provenance === 'estimated'
@@ -257,6 +258,7 @@ function Highlights({ stats }: { stats: WrappedStats }) {
           </span>
         </li>
       </ul>
+      <EstimateNote stats={stats} />
 
       {facts.length > 0 && (
         <div className="wr-facts">

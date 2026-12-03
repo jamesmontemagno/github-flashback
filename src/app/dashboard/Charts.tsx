@@ -5,6 +5,7 @@ import { chronotypeLine } from '../../stats/copy.ts'
 import { formatDate, formatInt, formatPercent, hourLabel, plural, weekdayOf, WEEKDAY_NAMES, MONTH_NAMES } from '../fmt.ts'
 import { Icon } from '../components/icons.tsx'
 import { Quiet, Section } from './common.tsx'
+import { ExactCalendarPrompt, isEstimatedCalendar } from './ExactCalendar.tsx'
 
 const CELL = 12
 const GAP = 3
@@ -110,7 +111,11 @@ export function Heatmap({ stats }: { stats: WrappedStats }) {
     <div className="wr-heatmap">
       <div className="wr-heatmap__head">
         <p className="wr-heatmap__total">
-          <strong>{formatInt(calendar.total)}</strong> {plural(calendar.total, 'contribution')} in {stats.year}
+          <strong>
+            {isEstimatedCalendar(stats) ? '≈' : ''}
+            {formatInt(calendar.total)}
+          </strong>{' '}
+          {plural(calendar.total, 'contribution')} in {stats.year}
         </p>
         <div className="wr-heatmap__legend" aria-hidden="true">
           Less
@@ -266,15 +271,23 @@ export function HourlyChart({ stats }: { stats: WrappedStats }) {
 }
 
 export function CalendarSection({ stats }: { stats: WrappedStats }) {
+  const estimated = isEstimatedCalendar(stats)
   return (
     <Section
       id="calendar"
       eyebrow="Your year, square by square"
       title="The green wall."
-      lead="Every square is a day. The brighter it is, the busier you were."
+      lead={
+        estimated
+          ? 'Every square is a day. The brighter it is, the busier you were. These squares are estimated from public GitHub search results, so quiet days may look quieter than they were.'
+          : 'Every square is a day. The brighter it is, the busier you were.'
+      }
     >
       <div className="wr-card wr-heatmap-card">
         <Heatmap stats={stats} />
+        <ExactCalendarPrompt stats={stats} className="wr-exact--inline">
+          Want your real calendar? The exact one matches your profile graph day for day.
+        </ExactCalendarPrompt>
       </div>
     </Section>
   )

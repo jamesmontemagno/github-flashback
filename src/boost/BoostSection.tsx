@@ -9,7 +9,15 @@ import { routeHref } from '../app/router.ts'
 import type { Navigate } from '../app/router.ts'
 import type { BoostStats, CopilotStats, Stat, WrappedStats } from '../stats/types.ts'
 import { TokenPanel } from './TokenPanel.tsx'
-import { clearBoostToken, markBoostUnlock, peekBoostUnlock, requestTokenPanel, takeBoostUnlock } from './tokenStore.ts'
+import {
+  clearBoostToken,
+  markBoostUnlock,
+  peekBoostUnlock,
+  requestTokenPanel,
+  setIncludePrivate,
+  takeBoostUnlock,
+  useIncludePrivate,
+} from './tokenStore.ts'
 import './boost.css'
 
 export interface BoostSectionProps {
@@ -39,6 +47,9 @@ const isEmpty = (boost: BoostStats) =>
   !boost.reviewOutcomes &&
   !boost.discussions &&
   boost.reactionsReceived === undefined
+
+/** True when the run was limited to public data (Boost with "Include private contributions" off). */
+const isStrict = (boost: BoostStats) => boost.includesPrivate === false
 
 function revealChapter() {
   const el = document.getElementById('section-boost')
@@ -107,15 +118,32 @@ function PanelHead({ label, icon, stat }: { label: string; icon: IconName; stat:
   )
 }
 
-function LinesPanel({ added, deleted, year }: { added: number | undefined; deleted: number | undefined; year: number }) {
+function LinesPanel({
+  added,
+  deleted,
+  year,
+  strict,
+}: {
+  added: number | undefined
+  deleted: number | undefined
+  year: number
+  strict: boolean
+}) {
   const label = 'Lines changed'
+  const source = strict ? 'public pull requests' : 'pull requests'
   if (added === undefined || deleted === undefined) {
     return (
       <article className="wr-card wr-boost__panel">
         <PanelHead label={label} icon="code" stat={missing('GitHub did not return line counts for this token.')} />
         <p className="wr-tile__sub">
-          Line counts need access to your pull requests. A classic token with <code>repo</code>, or a fine-grained token with
-          Pull requests read access, brings them in.
+          {strict ? (
+            <>No line counts came back for your public pull requests this year.</>
+          ) : (
+            <>
+              Line counts need access to your pull requests. A classic token with <code>repo</code>, or a fine-grained token
+              with Pull requests read access, brings them in.
+            </>
+          )}
         </p>
       </article>
     )
@@ -125,7 +153,7 @@ function LinesPanel({ added, deleted, year }: { added: number | undefined; delet
   const net = added - deleted
   return (
     <article className="wr-card wr-boost__panel">
-      <PanelHead label={label} icon="code" stat={exact(`Added up from the pull requests you opened in ${year}.`)} />
+      <PanelHead label={label} icon="code" stat={exact(`Added up from the ${source} you opened in ${year}.`)} />
       <div className="wr-lines__nums">
         <span className="wr-lines__num wr-lines__num--add">
           <CountUp value={added} prefix="+" />
@@ -151,19 +179,23 @@ function LinesPanel({ added, deleted, year }: { added: number | undefined; delet
       </div>
       <p className="wr-tile__sub">
         Net {net >= 0 ? '+' : '−'}
-        {formatInt(Math.abs(net))} {plural(Math.abs(net), 'line')}, added up from the pull requests you opened in {year}.
+        {formatInt(Math.abs(net))} {plural(Math.abs(net), 'line')}, added up from the {source} you opened in {year}.
       </p>
     </article>
   )
 }
 
-function PrPanel({ pr }: { pr: BoostStats['biggestPr'] }) {
+function PrPanel({ pr, strict }: { pr: BoostStats['biggestPr']; strict: boolean }) {
   const label = 'Biggest pull request'
   if (!pr) {
     return (
       <article className="wr-card wr-boost__panel">
         <PanelHead label={label} icon="pr" stat={missing('GitHub did not return a pull request for this token.')} />
-        <p className="wr-tile__sub">No pull request came back. Private repositories only show up with repo access on the token.</p>
+        <p className="wr-tile__sub">
+          {strict
+            ? 'No public pull request came back for this year.'
+            : 'No pull request came back. Private repositories only show up with repo access on the token.'}
+        </p>
       </article>
     )
   }
@@ -254,48 +286,90 @@ function ReviewsPanel({ reviews }: { reviews: BoostStats['reviewOutcomes'] }) {
   )
 }
 
-function PremiumPanel({ premium }: { premium: CopilotStats['premium'] }) {
+function PremiumPanel({ premium, credits }: { premium: CopilotStats['premium']; credits?: CopilotStats['credits'] }) {
   const label = 'Copilot premium requests'
-  if (!premium) {
+  if (!premium && !credits) {
     return (
       <article className="wr-card wr-boost__panel">
         <PanelHead label={label} icon="bolt" stat={missing('Reported only for Copilot plans billed to your own account.')} />
         <p className="wr-tile__sub">
-          Nothing came back. GitHub shares premium request usage only for plans billed to your own account, and only with a
+          Nothing came back. GitHub shares Copilot usage only for plans billed to your own account, and only with a
           fine-grained token that has <strong>Plan: read</strong>. Seats managed by an organization or enterprise are not
           included.
         </p>
       </article>
     )
   }
-  const top = Math.max(1, ...premium.byModel.map((m) => m.requests))
+  const top = Math.max(1, ...(premium?.byModel.map((m) => m.requests) ?? []))
   return (
     <article className="wr-card wr-boost__panel">
-      <PanelHead label={label} icon="bolt" stat={exact('Reported by GitHub billing for plans billed to your own account.')} />
-      <div className="wr-boost__big">
-        <CountUp value={premium.totalRequests} />
-        <small>{premium.favoriteModel ? `mostly ${premium.favoriteModel}` : plural(premium.totalRequests, 'request')}</small>
-      </div>
-      {premium.byModel.length > 0 && (
-        <ul className="wr-prem__models" aria-label="Premium requests by model">
-          {premium.byModel.slice(0, 5).map((m, i) => (
+      <PanelHead
+        label={premium ? label : 'Copilot AI credits'}
+        icon="bolt"
+        stat={exact('Reported by GitHub billing for plans billed to your own account.')}
+      />
+      {premium && (
+        <>
+          <div className="wr-boost__big">
+            <CountUp value={premium.totalRequests} />
+            <small>{premium.favoriteModel ? `mostly ${premium.favoriteModel}` : plural(premium.totalRequests, 'request')}</small>
+          </div>
+          {premium.byModel.length > 0 && (
+            <ul className="wr-prem__models" aria-label="Premium requests by model">
+              {premium.byModel.slice(0, 5).map((m, i) => (
+                <li key={m.model}>
+                  <span title={m.model}>{m.model}</span>
+                  <span className="wr-bar" aria-hidden="true" style={{ ['--i' as string]: i }}>
+                    <i style={{ width: `${(m.requests / top) * 100}%` }} />
+                  </span>
+                  <b>{formatInt(m.requests)}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      {credits && <CreditsBlock credits={credits} />}
+    </article>
+  )
+}
+
+function formatCost(cost: number): string {
+  if (cost > 0 && cost < 0.01) return '<$0.01'
+  return `$${cost.toFixed(2)}`
+}
+
+/** Tokens and cost from the AI credit usage report; only rendered when GitHub returned some. */
+function CreditsBlock({ credits }: { credits: NonNullable<CopilotStats['credits']> }) {
+  const top = Math.max(0.0001, ...credits.byModel.map((m) => m.cost))
+  return (
+    <div className="wr-prem__credits">
+      <p className="wr-tile__sub">
+        <strong>AI credits:</strong> {formatInt(credits.tokensIn)} tokens in, {formatInt(credits.tokensOut)} tokens out,{' '}
+        {formatCost(credits.cost)} in all.
+      </p>
+      {credits.byModel.length > 0 && (
+        <ul className="wr-prem__models" aria-label="AI credit cost by model">
+          {credits.byModel.slice(0, 3).map((m, i) => (
             <li key={m.model}>
               <span title={m.model}>{m.model}</span>
               <span className="wr-bar" aria-hidden="true" style={{ ['--i' as string]: i }}>
-                <i style={{ width: `${(m.requests / top) * 100}%` }} />
+                <i style={{ width: `${(m.cost / top) * 100}%` }} />
               </span>
-              <b>{formatInt(m.requests)}</b>
+              <b>{formatCost(m.cost)}</b>
             </li>
           ))}
         </ul>
       )}
-    </article>
+    </div>
   )
 }
 
 function Numbers({ stats, mode, navigate }: BoostSectionProps) {
   const boost = stats.boost ?? {}
   const live = mode === 'live'
+  const strict = isStrict(boost)
+  const privateOn = useIncludePrivate()
   const checkToken = () => {
     requestTokenPanel()
     navigate({ name: 'landing' })
@@ -309,7 +383,15 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
             <span className="wr-boost__badge">
               <Icon name="bolt" size={12} /> Boost on
             </span>
-            <p>Counted with your read-only token. It lives in this tab only, and a reload forgets it.</p>
+            <p>
+              {strict
+                ? 'Counted with your read-only token, using public data only. It lives in this tab only, and a reload forgets it.'
+                : 'Counted with your read-only token. It lives in this tab only, and a reload forgets it.'}
+            </p>
+            <label className="wr-boost__private">
+              <input type="checkbox" checked={privateOn} onChange={(e) => setIncludePrivate(e.target.checked)} />
+              Include private contributions
+            </label>
             <button type="button" className="wr-link-button" onClick={clearBoostToken}>
               Forget token &amp; switch back to public
             </button>
@@ -330,29 +412,40 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
       {isEmpty(boost) ? (
         <>
           <Quiet>
-            GitHub did not return any extra numbers for this token. Check that it has <code>read:user</code> (plus{' '}
-            <code>repo</code> for private repositories), or try a different one.{' '}
+            {strict ? (
+              <>
+                GitHub did not return any extra numbers for public activity with this token. Check that it has{' '}
+                <code>read:user</code>, or try a different one.{' '}
+              </>
+            ) : (
+              <>
+                GitHub did not return any extra numbers for this token. Check that it has <code>read:user</code> (plus{' '}
+                <code>repo</code> for private repositories), or try a different one.{' '}
+              </>
+            )}
             <button type="button" className="wr-link-button" onClick={checkToken}>
               Check the token
             </button>
           </Quiet>
-          <PremiumPanel premium={stats.copilot.premium} />
+          <PremiumPanel premium={stats.copilot.premium} credits={stats.copilot.credits} />
         </>
       ) : (
         <>
           <ul className="wr-tiles" aria-label="Exact numbers">
-            <BoostTile
-              label="Private contributions"
-              icon="lock"
-              value={boost.privateContributions}
-              sub={
-                boost.privateContributions === 0
-                  ? 'Zero can also mean “Include private contributions on my profile” is switched off.'
-                  : 'Counted by GitHub. Names and details of private work are never shown.'
-              }
-              note="Needs “Include private contributions on my profile” to be on."
-              whyMissing="GitHub did not return a private contribution count. It needs read:user and the profile setting for private contributions."
-            />
+            {!strict && (
+              <BoostTile
+                label="Private contributions"
+                icon="lock"
+                value={boost.privateContributions}
+                sub={
+                  boost.privateContributions === 0
+                    ? 'Zero can also mean “Include private contributions on my profile” is switched off.'
+                    : 'Counted by GitHub. Names and details of private work are never shown.'
+                }
+                note="Needs “Include private contributions on my profile” to be on."
+                whyMissing="GitHub did not return a private contribution count. It needs read:user and the profile setting for private contributions."
+              />
+            )}
             <BoostTile
               label="Reactions received"
               icon="heart"
@@ -370,26 +463,27 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
           </ul>
 
           <div className="wr-boost__row">
-            <LinesPanel added={boost.linesAdded} deleted={boost.linesDeleted} year={stats.year} />
-            <PrPanel pr={boost.biggestPr} />
+            <LinesPanel added={boost.linesAdded} deleted={boost.linesDeleted} year={stats.year} strict={strict} />
+            <PrPanel pr={boost.biggestPr} strict={strict} />
           </div>
           <div className="wr-boost__row wr-boost__row--even">
             <ReviewsPanel reviews={boost.reviewOutcomes} />
-            <PremiumPanel premium={stats.copilot.premium} />
+            <PremiumPanel premium={stats.copilot.premium} credits={stats.copilot.credits} />
           </div>
         </>
       )}
 
       <p className="wr-boost__foot">
-        Boost only reads what the token can see, so these numbers describe the token owner’s account. Anything GitHub holds back
-        shows as n/a instead of a guess.
+        {strict
+          ? 'Boost only counts public activity right now. Turn on “Include private contributions” to add the rest. Anything GitHub holds back shows as n/a instead of a guess.'
+          : 'Boost only reads what the token can see, so these numbers describe the token owner’s account. Anything GitHub holds back shows as n/a instead of a guess.'}
       </p>
     </div>
   )
 }
 
 const ghosts: { icon: IconName; label: string }[] = [
-  { icon: 'lock', label: 'Private contributions' },
+  { icon: 'calendar', label: 'Exact contribution calendar' },
   { icon: 'code', label: 'Lines changed' },
   { icon: 'pr', label: 'Biggest pull request' },
   { icon: 'eye', label: 'Review outcomes' },

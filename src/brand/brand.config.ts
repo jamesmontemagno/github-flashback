@@ -25,10 +25,11 @@ export const brandConfig = {
     lockupWhite: `${BASE}brand/GitHub_Lockup_White.svg`,
     lockupBlack: `${BASE}brand/GitHub_Lockup_Black.svg`,
     /**
-     * Mascot art slot (Mona, pearl variant for Copilot). Leave null until Brand & Marketing Design
-     * approves + supplies files; renderers MUST handle null by drawing a graphic fallback.
+     * Mascot art slots. `monaPearl` is the Copilot 3D head GitHub Brand approved for this project (artwork from
+     * DanWahlin/agent-buddy `characters/copilot`; the animated face is drawn in render/copilotHead.ts). Renderers
+     * MUST still handle null by drawing a graphic fallback.
      */
-    monaPearl: null as string | null,
+    monaPearl: `${BASE}brand/copilot-head.png` as string | null,
     monaDefault: null as string | null,
   },
   fonts: {

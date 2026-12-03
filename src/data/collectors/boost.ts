@@ -1,21 +1,29 @@
 /**
  * Boost: exact numbers that need the visitor's own read-only token (exact contribution counts and calendar, private
- * activity, lines changed, review outcomes, Copilot premium requests...). Only called for authenticated runs. The
- * token is used for api.github.com requests only and is never stored, logged, or put in a warning or result.
+ * activity, lines changed, review outcomes, Copilot usage...). Only called for authenticated runs. The token is used
+ * for api.github.com requests only and is never stored, logged, or put in a warning or result.
  *
- * Everything is a handful of small GraphQL queries plus one billing REST call. Each piece runs on its own: a failed
+ * Everything is a handful of small GraphQL queries plus two billing REST calls. Each piece runs on its own: a failed
  * piece becomes a warning and a missing field, never a failed run (only a rejected token or a cancel propagates).
  * Anything computed from capped or partly hidden data is reported in `RawBoost.partial` so the numbers stay honest.
+ *
+ * Strictly public runs (`ctx.publicOnly`, the default for token runs) never ask for private contribution counts and
+ * keep only items that are provably in public repositories: a node whose visibility is missing or private is dropped
+ * (fail closed). The one exception is the contribution calendar, which GitHub itself builds from the visitor's own
+ * "Include private contributions on my profile" setting and shows on the public profile too.
  */
 import type { GraphQLIssue } from '../client.ts'
 import { utcDate, type DateSpan } from '../dates.ts'
-import { HttpError } from '../errors.ts'
+import { AbortedError, HttpError, InvalidTokenError, RateLimitError } from '../errors.ts'
 import { dig, isRecord, num, str } from '../json.ts'
 import type { CollectedData, RawBoost } from '../types.ts'
 import { normaliseDays, type JogruberCalendar } from './calendar.ts'
 import { attempt, type CollectContext } from './context.ts'
 
 const STEP = 'boost'
+
+/** The AI credit usage endpoint only exists in this API version. */
+const CREDITS_API_VERSION = '2026-03-10'
 
 const PR_PAGE_SIZE = 50
 const PR_MAX_PAGES = 6
@@ -88,19 +96,19 @@ const PRS_QUERY = collectionQuery(`pullRequestContributions(first:${PR_PAGE_SIZE
 
 const REVIEWS_QUERY = collectionQuery(`pullRequestReviewContributions(first:${LIST_PAGE_SIZE},after:$after){
   ${PAGE_INFO}
-  nodes{ pullRequestReview{ state } }
+  nodes{ pullRequestReview{ state } pullRequest{ repository{ isPrivate } } }
 }`)
 
 const ISSUES_QUERY = collectionQuery(`issueContributions(first:${LIST_PAGE_SIZE},after:$after){
   ${PAGE_INFO}
-  nodes{ issue{ reactions{ totalCount } } }
+  nodes{ issue{ reactions{ totalCount } repository{ isPrivate } } }
 }`)
 
 const DISCUSSIONS_STARTED_QUERY = `query($login:String!,$after:String){
   user(login:$login){
     repositoryDiscussions(first:${LIST_PAGE_SIZE},after:$after,orderBy:{field:CREATED_AT,direction:DESC}){
       ${PAGE_INFO}
-      nodes{ createdAt reactions{ totalCount } }
+      nodes{ createdAt reactions{ totalCount } repository{ isPrivate } }
     }
   }
 }`
@@ -109,7 +117,7 @@ const DISCUSSIONS_ANSWERED_QUERY = `query($login:String!,$after:String){
   user(login:$login){
     repositoryDiscussionComments(first:${LIST_PAGE_SIZE},after:$after,onlyAnswers:true){
       ${PAGE_INFO}
-      nodes{ createdAt }
+      nodes{ createdAt discussion{ repository{ isPrivate } } }
     }
   }
 }`
@@ -192,6 +200,29 @@ function coverage(readable: number, total: number, complete: boolean): { of: num
   return { of: readable, total: Math.max(total, readable) }
 }
 
+interface Screened {
+  nodes: unknown[]
+  /** Nodes set aside because they are in private repositories; they are not "missing", just not wanted. */
+  excluded: number
+}
+
+/**
+ * Strictly public runs keep only nodes whose repository is provably public (`isPrivate === false`). A node whose
+ * visibility is private is set aside and counted; one whose visibility is missing is dropped without being counted
+ * (so coverage reports it as unread). Other runs keep everything.
+ */
+function screen(ctx: CollectContext, nodes: unknown[], ...repositoryPath: string[]): Screened {
+  if (!ctx.publicOnly) return { nodes, excluded: 0 }
+  const kept: unknown[] = []
+  let excluded = 0
+  for (const node of nodes) {
+    const flag = dig(node, ...repositoryPath, 'isPrivate')
+    if (flag === false) kept.push(node)
+    else if (flag === true) excluded++
+  }
+  return { nodes: kept, excluded }
+}
+
 // ---------- summary: exact counts, calendar, previous year ----------
 
 interface Summary {
@@ -251,20 +282,23 @@ async function fetchSummary(ctx: CollectContext): Promise<Summary | null> {
   return result.data
 }
 
-function summaryPiece(summary: Summary, span: DateSpan): Piece {
+function summaryPiece(summary: Summary, span: DateSpan, publicOnly: boolean): Piece {
   const calendarDays = normaliseDays(summary.days, span)
   const contributions = calendarDays.reduce((total, day) => total + day.count, 0)
   return {
     fragment: {
       calendarDays,
       ...(summary.previousYearTotal !== null ? { previousYearTotal: summary.previousYearTotal } : {}),
-      exactCounts: {
-        contributions,
-        commits: summary.commits,
-        pullRequests: summary.pullRequests,
-        issues: summary.issues,
-        reviews: summary.reviews,
-      },
+      // The per-type totals include private-repository work, so strictly public runs keep only the calendar total.
+      exactCounts: publicOnly
+        ? { contributions }
+        : {
+            contributions,
+            commits: summary.commits,
+            pullRequests: summary.pullRequests,
+            issues: summary.issues,
+            reviews: summary.reviews,
+          },
     },
   }
 }
@@ -337,6 +371,8 @@ async function collectPullRequests(ctx: CollectContext): Promise<Piece> {
     PR_MAX_PAGES,
   )
   if (!paged) return EMPTY
+  const screened = screen(ctx, paged.nodes, 'pullRequest', 'repository')
+  const total = Math.max(0, paged.total - screened.excluded)
 
   let added = 0
   let deleted = 0
@@ -344,7 +380,7 @@ async function collectPullRequests(ctx: CollectContext): Promise<Piece> {
   let readable = 0
   let biggest: RawBoost['biggestPr']
   let biggestSize = 0
-  for (const node of paged.nodes) {
+  for (const node of screened.nodes) {
     const pr = dig(node, 'pullRequest')
     if (!isRecord(pr)) continue
     readable++
@@ -370,10 +406,10 @@ async function collectPullRequests(ctx: CollectContext): Promise<Piece> {
     }
   }
 
-  const partial = coverage(readable, paged.total, paged.complete)
+  const partial = coverage(readable, total, paged.complete)
   return {
     fragment: { linesAdded: added, linesDeleted: deleted, ...(biggest ? { biggestPr: biggest } : {}) },
-    reactions: { count: reactions, of: readable, total: Math.max(paged.total, readable) },
+    reactions: { count: reactions, of: readable, total: Math.max(total, readable) },
     ...(partial ? { partial: { pullRequests: partial } } : {}),
   }
 }
@@ -390,10 +426,11 @@ async function collectReviews(ctx: CollectContext): Promise<Piece> {
     LIST_MAX_PAGES,
   )
   if (!paged) return EMPTY
+  const screened = screen(ctx, paged.nodes, 'pullRequest', 'repository')
 
   const outcomes = { approved: 0, changesRequested: 0, commented: 0 }
   let readable = 0
-  for (const node of paged.nodes) {
+  for (const node of screened.nodes) {
     const state = str(dig(node, 'pullRequestReview', 'state'))
     if (state === null) continue
     readable++
@@ -401,7 +438,7 @@ async function collectReviews(ctx: CollectContext): Promise<Piece> {
     else if (state === 'CHANGES_REQUESTED') outcomes.changesRequested++
     else if (state === 'COMMENTED') outcomes.commented++
   }
-  const partial = coverage(readable, paged.total, paged.complete)
+  const partial = coverage(readable, Math.max(0, paged.total - screened.excluded), paged.complete)
   return { fragment: { reviewOutcomes: outcomes }, ...(partial ? { partial: { reviewOutcomes: partial } } : {}) }
 }
 
@@ -417,15 +454,17 @@ async function collectIssues(ctx: CollectContext): Promise<Piece> {
     LIST_MAX_PAGES,
   )
   if (!paged) return EMPTY
+  const screened = screen(ctx, paged.nodes, 'issue', 'repository')
   let reactions = 0
   let readable = 0
-  for (const node of paged.nodes) {
+  for (const node of screened.nodes) {
     const issue = dig(node, 'issue')
     if (!isRecord(issue)) continue
     readable++
     reactions += reactionCount(issue)
   }
-  return { fragment: {}, reactions: { count: reactions, of: readable, total: Math.max(paged.total, readable) } }
+  const total = Math.max(0, paged.total - screened.excluded)
+  return { fragment: {}, reactions: { count: reactions, of: readable, total: Math.max(total, readable) } }
 }
 
 // ---------- discussions ----------
@@ -465,9 +504,16 @@ async function collectDiscussions(ctx: CollectContext): Promise<Piece> {
   ])
   if (!started || !answered) return EMPTY
 
-  const startedInYear = started.nodes.filter((node) => inWindow(dig(node, 'createdAt'), ctx.span))
-  const answeredInYear = answered.nodes.filter((node) => inWindow(dig(node, 'createdAt'), ctx.span))
-  const hidden = [started, answered].reduce((sum, list) => sum + list.nodes.filter((node) => !isRecord(node)).length, 0)
+  const startedScreen = screen(ctx, started.nodes, 'repository')
+  const answeredScreen = screen(ctx, answered.nodes, 'discussion', 'repository')
+  const startedInYear = startedScreen.nodes.filter((node) => inWindow(dig(node, 'createdAt'), ctx.span))
+  const answeredInYear = answeredScreen.nodes.filter((node) => inWindow(dig(node, 'createdAt'), ctx.span))
+  // Nodes GitHub would not show (SAML) or, on strictly public runs, whose visibility could not be confirmed.
+  const unreadable = (list: Paged, screened: Screened): number =>
+    ctx.publicOnly
+      ? list.nodes.length - screened.nodes.length - screened.excluded
+      : list.nodes.filter((node) => !isRecord(node)).length
+  const hidden = unreadable(started, startedScreen) + unreadable(answered, answeredScreen)
   const readable = startedInYear.length + answeredInYear.length
   const complete = started.complete && answered.complete
   const partial = coverage(readable, readable + hidden, complete)
@@ -523,19 +569,80 @@ async function collectPremium(ctx: CollectContext): Promise<Premium | null> {
   return premium
 }
 
+// ---------- Copilot AI credits (billing REST, best effort) ----------
+
+type Credits = NonNullable<RawBoost['copilotCredits']>
+
+const roundTo = (value: number, places: number): number => {
+  const factor = 10 ** places
+  return Math.round(value * factor) / factor
+}
+
+export function parseCreditUsage(json: unknown): Credits | null {
+  const items = dig(json, 'usageItems')
+  if (!Array.isArray(items)) throw new TypeError('Expected AI credit usage items')
+  const byModel = new Map<string, { tokensIn: number; tokensOut: number; cost: number }>()
+  for (const item of items) {
+    if (!isRecord(item)) continue
+    const product = str(item.product)
+    if (product !== null && !/copilot/i.test(product)) continue
+    const tokensIn = num(item.tokenInput)
+    const tokensOut = num(item.tokenOutput)
+    const cost = num(item.grossAmount, num(item.netAmount))
+    if (tokensIn <= 0 && tokensOut <= 0 && cost <= 0) continue
+    const model = str(item.model) ?? str(item.sku) ?? 'Unknown model'
+    const entry = byModel.get(model) ?? { tokensIn: 0, tokensOut: 0, cost: 0 }
+    entry.tokensIn += tokensIn
+    entry.tokensOut += tokensOut
+    entry.cost += cost
+    byModel.set(model, entry)
+  }
+  const models = [...byModel].map(([model, entry]) => ({
+    model,
+    tokensIn: Math.round(entry.tokensIn),
+    tokensOut: Math.round(entry.tokensOut),
+    cost: roundTo(entry.cost, 2),
+  }))
+  if (models.length === 0) return null
+  models.sort((a, b) => b.cost - a.cost || b.tokensIn + b.tokensOut - (a.tokensIn + a.tokensOut))
+  return {
+    tokensIn: models.reduce((sum, entry) => sum + entry.tokensIn, 0),
+    tokensOut: models.reduce((sum, entry) => sum + entry.tokensOut, 0),
+    cost: roundTo(models.reduce((sum, entry) => sum + entry.cost, 0), 2),
+    byModel: models,
+  }
+}
+
+/**
+ * Optional extra: it only exists for personally billed Copilot plans, so an empty answer, a 400/403/404 or any other
+ * hiccup is a quiet `null` (no warning, no error). Only cancellation and a rejected token still propagate.
+ */
+async function collectCredits(ctx: CollectContext): Promise<Credits | null> {
+  const path = `/users/${encodeURIComponent(ctx.login)}/settings/billing/ai_credit/usage?year=${ctx.year}`
+  try {
+    return await ctx.client.get(path, parseCreditUsage, { step: STEP, cache: false, apiVersion: CREDITS_API_VERSION })
+  } catch (error) {
+    if (error instanceof AbortedError || error instanceof InvalidTokenError) throw error
+    if (error instanceof RateLimitError) ctx.noteRateLimited()
+    return null
+  }
+}
+
 // ---------- assembly ----------
 
 const sameLogin = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 
 export async function collectBoost(ctx: CollectContext): Promise<RawBoost> {
-  const [summary, privacy, pullRequests, reviews, issues, discussions, premium] = await Promise.all([
+  const [summary, privacy, pullRequests, reviews, issues, discussions, premium, credits] = await Promise.all([
     fetchSummary(ctx),
-    collectPrivate(ctx),
+    // Strictly public runs never ask for private contribution counts at all.
+    ctx.publicOnly ? Promise.resolve(EMPTY) : collectPrivate(ctx),
     collectPullRequests(ctx),
     collectReviews(ctx),
     collectIssues(ctx),
     collectDiscussions(ctx),
     collectPremium(ctx),
+    collectCredits(ctx),
   ])
 
   // Private activity and billing only make sense for the token's own account.
@@ -545,7 +652,7 @@ export async function collectBoost(ctx: CollectContext): Promise<RawBoost> {
   }
 
   const pieces: Piece[] = [privacy, pullRequests, reviews, issues, discussions]
-  if (summary) pieces.unshift(summaryPiece(summary, ctx.span))
+  if (summary) pieces.unshift(summaryPiece(summary, ctx.span, ctx.publicOnly))
 
   const boost: RawBoost = Object.assign({}, ...pieces.map((piece) => piece.fragment)) as RawBoost
   const partial: Coverage = Object.assign({}, ...pieces.map((piece) => piece.partial ?? {})) as Coverage
@@ -563,6 +670,8 @@ export async function collectBoost(ctx: CollectContext): Promise<RawBoost> {
   }
 
   boost.copilotPremium = premium
+  if (credits) boost.copilotCredits = credits
+  boost.includesPrivate = !ctx.publicOnly
   if (Object.keys(partial).length > 0) boost.partial = partial
   return boost
 }
@@ -577,8 +686,8 @@ export interface BoostMerge {
 }
 
 export function isEmptyBoost(boost: RawBoost): boolean {
-  const { copilotPremium, ...rest } = boost
-  return copilotPremium == null && Object.values(rest).every((value) => value === undefined)
+  const { copilotPremium, copilotCredits, includesPrivate: _includesPrivate, ...rest } = boost
+  return copilotPremium == null && copilotCredits == null && Object.values(rest).every((value) => value === undefined)
 }
 
 const sumCounts = (days: { count: number }[]): number => days.reduce((total, day) => total + day.count, 0)

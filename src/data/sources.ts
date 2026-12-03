@@ -37,21 +37,28 @@ export const dataSources: DataSourceNote[] = [
     id: 'calendar',
     stat: 'Contribution calendar: total, active days, streaks, busiest day/week/month, quiet stretch',
     source:
-      'The community "GitHub Contributions API" at github-contributions-api.jogruber.de. It is a third-party service, not GitHub: ' +
-      'your browser sends it your GitHub username (nothing else) to read your public contribution graph.',
-    query: 'GET https://github-contributions-api.jogruber.de/v4/{user}?y={year}',
+      'By default, GitHub\'s own APIs: the dates of the commits, pull requests and issues GitHub Search returns for you. ' +
+      'With a Boost token, GitHub\'s GraphQL contribution calendar, which is the same graph your profile shows. ' +
+      'Only if you choose "Use the exact calendar", the community service github-contributions-api.jogruber.de, which is not run by GitHub.',
+    query:
+      'GET /search/commits, /search/issues (default); GraphQL contributionsCollection.contributionCalendar (Boost); ' +
+      'GET https://github-contributions-api.jogruber.de/v4/{user}?y={year} (opt-in only)',
     caveat:
-      'This is the same graph you see on your profile, so it counts commits, pull requests, issues and reviews. ' +
-      `${PRIVATE_NOTE} If that service is down, we rebuild the calendar from the commits, pull requests and issues we could fetch ` +
-      'and say so: days will look quieter than they really were, and nothing is estimated or filled in.',
+      'The default calendar is an estimate and a lower bound: GitHub Search skips some activity (reviews, other branches, repositories it does not index), ' +
+      'so days can look quieter than they really were, and Wrapped says so wherever it shows these numbers. ' +
+      'The exact calendar counts commits, pull requests, issues and reviews the way your profile does. Choosing it sends your username to the ' +
+      'community service, so Wrapped asks first and only does it for that one lookup. ' +
+      `${PRIVATE_NOTE} The Boost calendar follows your own GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile.`,
   },
   {
     id: 'year-over-year',
-    stat: 'Change compared with last year',
-    source: 'The same contribution-calendar service, asked for the previous year.',
-    query: 'GET https://github-contributions-api.jogruber.de/v4/{user}?y={year-1}',
+    stat: 'Your years on GitHub and the change compared with last year',
+    source:
+      'Only the exact calendar (the opt-in community service, asked for each year since you joined). GitHub has no official per-year totals API that works without a token.',
+    query: 'GET https://github-contributions-api.jogruber.de/v4/{user}?y={year-1} (opt-in only)',
     caveat:
-      'The current year is only partly over, so it is compared against a full previous year. Hidden when last year could not be fetched.',
+      'Without the exact calendar these are not shown, rather than guessing. The current year is only partly over, ' +
+      'so it is compared against a full previous year. Hidden when last year could not be fetched.',
   },
   {
     id: 'commits',
@@ -203,10 +210,22 @@ export const dataSources: DataSourceNote[] = [
   {
     id: 'private-activity',
     stat: 'Private repositories and organizations',
-    source: 'Not available without signing in.',
+    source: 'Not available without a token, and left out of token runs unless you switch on "Include private contributions".',
     caveat:
       'Wrapped only looks at public data. If you do most of your work in private repositories, the numbers will understate it; ' +
-      'the contribution calendar may still include private activity if your profile shows it.',
+      'the contribution calendar may still include private activity if your profile shows it. ' +
+      'With a Boost token and that switch off, searches are limited to public repositories and nothing derived from private work is used. ' +
+      'With it on, private contribution counts, lines changed and review outcomes are added, and private repository names and pull request titles are still never shown.',
+  },
+  {
+    id: 'copilot-usage',
+    stat: 'Copilot premium requests, AI credits, tokens and cost (Boost only)',
+    source:
+      "GitHub's billing usage REST endpoints for the token owner, read with the fine-grained permission Plan: read.",
+    query: 'GET /users/{user}/settings/billing/premium_request/usage; GET /users/{user}/settings/billing/ai_credit/usage',
+    caveat:
+      'These only exist for personally billed Copilot plans. Seats managed by an organization or enterprise are not included, ' +
+      'so the section simply stays empty for them. They describe the account, not private repositories, so the private switch does not change them.',
   },
   {
     id: 'rate-limits',

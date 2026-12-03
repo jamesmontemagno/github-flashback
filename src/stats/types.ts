@@ -216,19 +216,31 @@ export interface CopilotStats {
     favoriteModel: string | null
     byModel: { model: string; requests: number }[]
   } | null
+  /**
+   * Boost + personally billed plans only: tokens and cost from the AI-credit usage report. Absent when GitHub has no
+   * such report for the account (organization or enterprise-managed seats), which is not an error.
+   */
+  credits?: {
+    tokensIn: number
+    tokensOut: number
+    /** USD, gross. */
+    cost: number
+    /** Most expensive first. */
+    byModel: { model: string; tokensIn: number; tokensOut: number; cost: number }[]
+  } | null
   archetype: { id: CopilotArchetypeId; title: string; tagline: string }
 }
 
 export type ArchetypeId =
-  | 'night-owl'
-  | 'early-bird'
   | 'weekend-warrior'
   | 'the-closer'
   | 'the-reviewer'
   | 'conversationalist'
-  | 'streak-machine'
+  | 'daily-driver'
   | 'polyglot'
   | 'open-source-wanderer'
+  | 'the-pioneer'
+  | 'the-maintainer'
   | 'steady-builder'
 
 /** Keys into the Wider Spectrum accent set in src/brand/colors.ts */
@@ -236,7 +248,7 @@ export type AccentKey = 'green' | 'blue' | 'indigo' | 'purple' | 'pink' | 'orang
 
 export interface Archetype {
   id: ArchetypeId
-  title: string // "The Night Owl"
+  title: string // "The Daily Driver"
   tagline: string // playful, kind
   /** 2-3 evidence bullets referencing real stats, e.g. "38% of commits after 10pm" */
   evidence: string[]
@@ -245,6 +257,11 @@ export interface Archetype {
 
 /** Only populated when the visitor supplied a token (Boost). Everything optional. */
 export interface BoostStats {
+  /**
+   * `false` when the run was strictly public (the visitor left "Include private contributions" off): nothing here
+   * comes from private repositories. `true` when private work may be included. Absent on results from before the toggle.
+   */
+  includesPrivate?: boolean
   privateContributions?: number
   linesAdded?: number
   linesDeleted?: number

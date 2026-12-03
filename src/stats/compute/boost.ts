@@ -18,6 +18,7 @@ export function hasBoostData(raw: RawBoost | null | undefined): raw is RawBoost 
     raw.discussions !== undefined ||
     isCount(raw.reactionsReceived) ||
     (raw.copilotPremium !== undefined && raw.copilotPremium !== null) ||
+    (raw.copilotCredits !== undefined && raw.copilotCredits !== null) ||
     (raw.exactCounts !== undefined && Object.values(raw.exactCounts).some(isCount)) ||
     (raw.calendarDays !== undefined && raw.calendarDays.length > 0)
   )
@@ -25,11 +26,15 @@ export function hasBoostData(raw: RawBoost | null | undefined): raw is RawBoost 
 
 export function computeBoost(raw: RawBoost | null): BoostStats | null {
   if (!hasBoostData(raw)) return null
+  // Strict public runs never collect private figures; dropping them here as well keeps that true for any stored or
+  // hand-built raw data, so nothing private can reach a card, the video or share text.
+  const strict = raw.includesPrivate === false
   const out: BoostStats = {}
-  if (isCount(raw.privateContributions)) out.privateContributions = raw.privateContributions
+  if (raw.includesPrivate !== undefined) out.includesPrivate = raw.includesPrivate
+  if (!strict && isCount(raw.privateContributions)) out.privateContributions = raw.privateContributions
   if (isCount(raw.linesAdded)) out.linesAdded = raw.linesAdded
   if (isCount(raw.linesDeleted)) out.linesDeleted = raw.linesDeleted
-  if (raw.biggestPr) {
+  if (raw.biggestPr && !(strict && raw.biggestPr.isPrivate === true)) {
     const { isPrivate, ...pr } = raw.biggestPr
     // Private repo names and PR titles must never reach a shareable surface (cards, video, screenshots).
     out.biggestPr = isPrivate === true ? { ...pr, title: PRIVATE_PR_TITLE, repo: '', url: '', isPrivate: true } : pr
@@ -53,8 +58,10 @@ const COVERAGE_ORDER: RawBoostCoverageKey[] = ['privateContributions', 'pullRequ
 /** One plain-language caveat per Boost figure that rests on capped or partly hidden data. */
 export function computeBoostNotes(raw: RawBoost | null | undefined): string[] {
   if (!hasBoostData(raw) || !raw.partial) return []
+  const strict = raw.includesPrivate === false
   const notes: string[] = []
   for (const key of COVERAGE_ORDER) {
+    if (strict && key === 'privateContributions') continue
     const part = raw.partial[key]
     if (!part) continue
     const subject = COVERAGE_SUBJECTS[key]

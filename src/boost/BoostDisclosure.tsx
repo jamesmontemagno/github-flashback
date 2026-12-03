@@ -40,7 +40,7 @@ export function BoostDisclosure() {
             </>
           ) : (
             <>
-              <strong>Want exact numbers?</strong> Add a read-only token — it stays in this tab.
+              <strong>Want exact numbers?</strong> Add a read-only token. It stays in this tab.
             </>
           )}
         </span>

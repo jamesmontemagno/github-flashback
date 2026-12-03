@@ -54,6 +54,8 @@ export interface RequestOptions {
   step?: string
   /** Set to false to skip the ETag cache for this request (default: cached for core requests). */
   cache?: boolean
+  /** Overrides `X-GitHub-Api-Version` for endpoints that only exist in a newer API version. */
+  apiVersion?: string
 }
 
 /** One entry of a GraphQL `errors` array (type and message only; GitHub never echoes credentials). */
@@ -219,7 +221,7 @@ export class GitHubClient {
     for (;;) {
       await this.waitForBudget(resource, options.step)
 
-      const headers: Record<string, string> = { Accept: accept, 'X-GitHub-Api-Version': API_VERSION }
+      const headers: Record<string, string> = { Accept: accept, 'X-GitHub-Api-Version': options.apiVersion ?? API_VERSION }
       if (this.token) headers.Authorization = `Bearer ${this.token}`
       if (cached) headers['If-None-Match'] = cached.etag
       if (body !== undefined) headers['Content-Type'] = 'application/json'

@@ -18,6 +18,7 @@ import type { NetworkId } from './intents.ts'
 import { copyImage, copyPlainText, detectCaps, nativeShare, pickStrategy, runPrimaryShare } from './flow.ts'
 import type { ShareCaps } from './flow.ts'
 import { clear as clearStore, getPrepared, getVersion, releaseUrls, setPrepared, subscribe, urlFor, videoKey } from './exportStore.ts'
+import { SaveOfflineButton } from '../offline/SaveOfflineButton.tsx'
 import './SharePanel.css'
 
 const THEME = 'dark' as const
@@ -365,6 +366,7 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
                 {zip ? `Building ${zip.done}/${zip.total}…` : 'All cards (ZIP)'}
               </Btn>
             </div>
+            <SaveOfflineButton stats={stats} />
           </div>
 
           <TextEditor text={text} defaultText={defaultText} onChange={setCustomText} link={link} />

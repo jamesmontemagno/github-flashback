@@ -23,6 +23,17 @@ export interface CollectOptions {
   year: number
   /** Optional read-only token (Boost). Memory only, never persisted or logged. */
   token?: string
+  /**
+   * Only meaningful with a token. Off (the default) keeps the run strictly public: searches are limited to public
+   * repositories and nothing derived from private repositories is collected. On adds private contribution counts,
+   * lines changed, review outcomes and so on.
+   */
+  includePrivate?: boolean
+  /**
+   * Opt-in, per run. Asks the community service github-contributions-api.jogruber.de (not run by GitHub, and it
+   * learns the username) for the exact calendar and per-year totals. Off means no request to it, ever.
+   */
+  exactCalendar?: boolean
   signal?: AbortSignal
   onProgress?: (p: CollectProgress) => void
   /** Injectable clock for tests. */
@@ -136,6 +147,11 @@ export type RawBoostCoverageKey = 'privateContributions' | 'pullRequests' | 'rev
 
 /** Exact numbers only available with a token (Boost). Everything optional. */
 export interface RawBoost {
+  /**
+   * True when this run was allowed to include private contributions. When false (strictly public) every figure
+   * below was read from public repositories only and the private-only fields are absent.
+   */
+  includesPrivate?: boolean
   privateContributions?: number
   linesAdded?: number
   linesDeleted?: number
@@ -156,6 +172,16 @@ export interface RawBoost {
   copilotPremium?: {
     totalRequests: number
     byModel: { model: string; requests: number }[]
+  } | null
+  /**
+   * AI credit usage (tokens and cost per model) for personally billed Copilot plans. Best effort: null or absent
+   * when unavailable (org or enterprise-managed seats), which is a quiet, normal case.
+   */
+  copilotCredits?: {
+    tokensIn: number
+    tokensOut: number
+    cost: number
+    byModel: { model: string; tokensIn: number; tokensOut: number; cost: number }[]
   } | null
   /** Exact totals from GraphQL contributionsCollection that supersede the search counts. */
   exactCounts?: Partial<{
@@ -218,7 +244,10 @@ export interface CollectedData {
   }
   copilot: RawCopilot
   boost: RawBoost | null
-  /** Per-year contribution totals (lifetime) from the third-party calendar service; absent when unavailable. */
+  /**
+   * Per-year contribution totals (lifetime) from the third-party calendar service. Only present when the visitor
+   * opted in to the exact calendar; GitHub has no official source for these, so otherwise it is null.
+   */
   history?: { year: number; total: number }[] | null
   /** Non-fatal problems ("calendar fallback used", "search rate limited for X"). Shown in Methodology. */
   warnings: string[]

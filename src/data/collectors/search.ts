@@ -32,6 +32,11 @@ export function searchPath(request: Pick<SearchRequest, 'kind' | 'terms' | 'perP
   return `/search/${request.kind}?${params.join('&')}`
 }
 
+/** Strictly public runs limit every search to public repositories, whatever the token could otherwise see. */
+export function scopedTerms(ctx: Pick<CollectContext, 'publicOnly'>, terms: string[]): string[] {
+  return ctx.publicOnly && !terms.includes('is:public') ? [...terms, 'is:public'] : terms
+}
+
 /** One Search API call. Items that do not parse are skipped rather than failing the whole page. */
 export function searchPage<T>(
   ctx: CollectContext,
@@ -39,7 +44,7 @@ export function searchPage<T>(
   parseItem: (item: unknown) => T | null,
 ): Promise<SearchPage<T>> {
   return ctx.client.get(
-    searchPath(request),
+    searchPath({ ...request, terms: scopedTerms(ctx, request.terms) }),
     (json) => {
       const root = expectRecord(json, 'search result')
       return {

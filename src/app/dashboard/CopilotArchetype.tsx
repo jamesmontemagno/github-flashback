@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { WrappedStats } from '../../stats/types.ts'
 import { accents } from '../../brand/colors.ts'
-import { drawPearlOrb } from '../../render/mascot.ts'
+import { drawMascot, drawPearlOrb, loadMascot } from '../../render/mascot.ts'
+import type { ImageSource } from '../../render/images.ts'
 import { themes } from '../../render/themes.ts'
 import { copilotLine } from '../../stats/copy.ts'
 import { formatInt, plural } from '../fmt.ts'
@@ -17,8 +18,9 @@ import '../styles/copilot.css'
 const FRAME_MS = 1000 / 30
 
 /**
- * The pearl orb is stand-in Mona-pearl art and is reserved for this chapter. It paints on a small canvas, only
- * animates while on screen, and holds a single still frame under reduced motion.
+ * The Copilot head is the approved 3D Copilot art (the pearl orb is the fallback if it fails to load) and is reserved
+ * for this chapter. It paints on a small canvas, only animates while on screen, and holds a single still frame under
+ * reduced motion.
  */
 function PearlOrb({ calm }: { calm: boolean }) {
   const [wrapRef, seen] = useInView<HTMLDivElement>({ threshold: 0.1 })
@@ -41,6 +43,17 @@ function PearlOrb({ calm }: { calm: boolean }) {
   }, [wrapRef])
 
   const animate = onScreen && !reduced
+  const [head, setHead] = useState<ImageSource | null>(null)
+
+  useEffect(() => {
+    let live = true
+    void loadMascot('pearl').then((img) => {
+      if (live) setHead(img)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(() => {
     const wrap = wrapRef.current
@@ -60,7 +73,8 @@ function PearlOrb({ calm }: { calm: boolean }) {
       }
       ctx.clearRect(0, 0, g.pixels, g.pixels)
       const frame = orbFrame(clock.current, calm)
-      drawPearlOrb(env, g.center, g.center, g.radius * frame.breath, { t: frame.t, glow: frame.glow })
+      if (head) drawMascot(env, 'pearl', g.center, g.center, g.radius * 2.2 * frame.breath, { image: head, t: frame.t, glow: frame.glow })
+      else drawPearlOrb(env, g.center, g.center, g.radius * frame.breath, { t: frame.t, glow: frame.glow })
     }
 
     const tick = (now: number) => {
@@ -79,7 +93,7 @@ function PearlOrb({ calm }: { calm: boolean }) {
       cancelAnimationFrame(raf)
       resize?.disconnect()
     }
-  }, [wrapRef, animate, calm])
+  }, [wrapRef, animate, calm, head])
 
   return (
     <div ref={wrapRef} className={`wr-cop__orb ${calm ? 'wr-cop__orb--calm' : ''} ${seen ? 'is-seen' : ''}`} aria-hidden="true">
@@ -218,15 +232,15 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
 }
 
 const archetypeIcons: Record<string, IconName> = {
-  'night-owl': 'moon',
-  'early-bird': 'sun',
   'weekend-warrior': 'calendar',
   'the-closer': 'check',
   'the-reviewer': 'eye',
   conversationalist: 'comment',
-  'streak-machine': 'flame',
+  'daily-driver': 'flame',
   polyglot: 'code',
   'open-source-wanderer': 'globe',
+  'the-pioneer': 'repo',
+  'the-maintainer': 'issue',
   'steady-builder': 'commit',
 }
 

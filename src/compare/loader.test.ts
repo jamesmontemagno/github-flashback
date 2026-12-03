@@ -27,7 +27,10 @@ function harness(behave: (options: CollectOptions) => Promise<void> | void = () 
   return { modules, calls }
 }
 
-async function run(h: Harness, extra: { a?: string; b?: string; token?: string | null; sides?: ('a' | 'b')[]; signal?: AbortSignal; year?: number } = {}) {
+async function run(
+  h: Harness,
+  extra: { a?: string; b?: string; token?: string | null; includePrivate?: boolean; sides?: ('a' | 'b')[]; signal?: AbortSignal; year?: number } = {},
+) {
   const events: LoaderEvent[] = []
   await runCompare({
     a: extra.a ?? 'mona',
@@ -36,7 +39,7 @@ async function run(h: Harness, extra: { a?: string; b?: string; token?: string |
     signal: extra.signal ?? new AbortController().signal,
     onEvent: (event) => events.push(event),
     ...(extra.sides ? { sides: extra.sides } : {}),
-    deps: { loadModules: async () => h.modules, getToken: () => extra.token ?? null },
+    deps: { loadModules: async () => h.modules, getToken: () => extra.token ?? null, getIncludePrivate: () => extra.includePrivate ?? false },
   })
   return events
 }
@@ -164,6 +167,25 @@ describe('token handling', () => {
     await run(h, { token: 'ghp_secret' })
     expect(peekCompareMemory('mona', 2025)).toBeUndefined()
     expect(peekCompareMemory('mona', 2025, true)).toBeDefined()
+  })
+
+  it('stays strictly public unless private contributions are switched on, and keeps the two apart', async () => {
+    const strict = harness()
+    await run(strict, { token: 'ghp_secret' })
+    expect(strict.calls.every((c) => c.includePrivate === false)).toBe(true)
+    expect(peekCompareMemory('mona', 2025, true, true)).toBeUndefined()
+
+    const open = harness()
+    await run(open, { token: 'ghp_secret', includePrivate: true })
+    expect(open.calls.map((c) => c.username)).toEqual(['mona', 'hubot'])
+    expect(open.calls.every((c) => c.includePrivate === true)).toBe(true)
+    expect(peekCompareMemory('mona', 2025, true, true)).toBeDefined()
+  })
+
+  it('ignores the private switch without a token', async () => {
+    const h = harness()
+    await run(h, { includePrivate: true })
+    expect(h.calls.every((c) => !('includePrivate' in c))).toBe(true)
   })
 
   it('scrubs the token from errors before they reach the UI', async () => {

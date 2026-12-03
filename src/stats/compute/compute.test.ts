@@ -69,7 +69,8 @@ describe('computeStats: provenance mapping', () => {
 
     const fallback = compute(makeCollectedData({ calendar: { source: 'search-fallback' } }))
     expect(fallback.totals.contributions.provenance).toBe('estimated')
-    expect(fallback.notes.join(' ')).toMatch(/calendar was unavailable/i)
+    expect(fallback.totals.contributions.note).toMatch(/lower bound/i)
+    expect(fallback.notes.join(' ')).toMatch(/Daily activity is estimated from public GitHub search results/i)
 
     const missing = compute(makeCollectedData({ calendar: { days: [] } }))
     expect(missing.totals.contributions).toMatchObject({ value: 0, provenance: 'unavailable' })

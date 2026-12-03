@@ -11,6 +11,7 @@ import {
 } from './errors.ts'
 import type { CollectedData, CollectOptions, CollectProgress, Counted } from './types.ts'
 import {
+  CALENDAR_HOST,
   createFakeClock,
   createMockGitHub,
   jsonResponse,
@@ -187,44 +188,24 @@ describe('collectAll: date range', () => {
 })
 
 describe('collectAll: calendar', () => {
-  it('normalises the jogruber calendar to every day, filling gaps and trimming the future', async () => {
-    const { collect } = setup()
-    const { calendar, warnings } = await collect()
+  const calendarHost = (call: RecordedCall) => call.url.hostname === CALENDAR_HOST
 
-    expect(calendar.source).toBe('jogruber')
-    expect(calendar.previousYearTotal).toBe(321)
+  it('never contacts the community calendar service by default, and says the calendar is estimated', async () => {
+    const { collect, github } = setup()
+    const { calendar, warnings, history } = await collect()
+
+    expect(github.calls.some(calendarHost)).toBe(false)
+    expect(github.calls.every((call) => call.url.hostname === 'api.github.com')).toBe(true)
+    expect(calendar.source).toBe('search-fallback')
+    expect(calendar.previousYearTotal).toBeNull()
+    expect(history).toBeNull()
     expect(calendar.days).toHaveLength(365)
-    expect(calendar.days[0]).toEqual({ date: '2025-01-01', count: 0, level: 0 })
-    expect(calendar.days.find((day) => day.date === '2025-01-02')).toEqual({ date: '2025-01-02', count: 3, level: 2 })
-    expect(calendar.days.find((day) => day.date === '2025-03-11')).toEqual({ date: '2025-03-11', count: 10, level: 4 })
-    expect(calendar.days.at(-1)).toEqual({ date: '2025-12-31', count: 4, level: 3 })
-    expect(calendar.days.some((day) => day.date.startsWith('2026'))).toBe(false)
-    expect(calendar.days.map((day) => day.date)).toEqual([...calendar.days.map((day) => day.date)].sort())
     expect(warnings).toEqual([])
   })
 
-  it('never sends the token to the calendar service', async () => {
-    const { collect, github } = setup()
-    await collect({ token: 'ghp_secret' })
-    const external = github.calls.filter((call) => call.url.hostname !== 'api.github.com')
-    // The year, the previous year and the one-request lifetime history (y=all).
-    expect(external).toHaveLength(3)
-    expect(external.every((call) => call.headers.get('authorization') === null)).toBe(true)
-  })
-
-  it('falls back to a calendar rebuilt from real dated events, with a warning', async () => {
-    const { collect } = setup({
-      mock: {
-        respond: (call) =>
-          call.url.hostname === 'github-contributions-api.jogruber.de' ? jsonResponse({ error: 'down' }, { status: 500 }) : undefined,
-      },
-    })
-    const { calendar, warnings } = await collect()
-
-    expect(calendar.source).toBe('search-fallback')
-    expect(calendar.previousYearTotal).toBeNull()
-    expect(calendar.days).toHaveLength(365)
-    expect(warnings.filter((warning) => warning.includes('jogruber'))).toHaveLength(1)
+  it('rebuilds the default calendar from real dated events, nothing invented', async () => {
+    const { collect } = setup()
+    const { calendar } = await collect()
 
     const active = calendar.days.filter((day) => day.count > 0)
     // Two commits, two PRs and one issue: nothing invented, nothing spread out.
@@ -239,16 +220,56 @@ describe('collectAll: calendar', () => {
     expect(calendar.days.filter((day) => day.count === 0).every((day) => day.level === 0)).toBe(true)
   })
 
+  it('normalises the opted-in calendar to every day, filling gaps and trimming the future', async () => {
+    const { collect, github } = setup()
+    const { calendar, warnings } = await collect({ exactCalendar: true })
+
+    expect(github.calls.some(calendarHost)).toBe(true)
+    expect(calendar.source).toBe('jogruber')
+    expect(calendar.previousYearTotal).toBe(321)
+    expect(calendar.days).toHaveLength(365)
+    expect(calendar.days[0]).toEqual({ date: '2025-01-01', count: 0, level: 0 })
+    expect(calendar.days.find((day) => day.date === '2025-01-02')).toEqual({ date: '2025-01-02', count: 3, level: 2 })
+    expect(calendar.days.find((day) => day.date === '2025-03-11')).toEqual({ date: '2025-03-11', count: 10, level: 4 })
+    expect(calendar.days.at(-1)).toEqual({ date: '2025-12-31', count: 4, level: 3 })
+    expect(calendar.days.some((day) => day.date.startsWith('2026'))).toBe(false)
+    expect(calendar.days.map((day) => day.date)).toEqual([...calendar.days.map((day) => day.date)].sort())
+    expect(warnings).toEqual([])
+  })
+
+  it('never sends the token to the calendar service, and a token run does not use it unless asked', async () => {
+    const asked = setup()
+    await asked.collect({ token: 'ghp_secret', exactCalendar: true })
+    const external = asked.github.calls.filter((call) => call.url.hostname !== 'api.github.com')
+    // The year, the previous year and the one-request lifetime history (y=all).
+    expect(external).toHaveLength(3)
+    expect(external.every((call) => call.headers.get('authorization') === null)).toBe(true)
+
+    const quiet = setup()
+    await quiet.collect({ token: 'ghp_secret' })
+    expect(quiet.github.calls.some(calendarHost)).toBe(false)
+  })
+
+  it('falls back to a calendar rebuilt from real dated events, with a warning, when the opted-in service is down', async () => {
+    const { collect } = setup({
+      mock: { respond: (call) => (calendarHost(call) ? jsonResponse({ error: 'down' }, { status: 500 }) : undefined) },
+    })
+    const { calendar, warnings } = await collect({ exactCalendar: true })
+
+    expect(calendar.source).toBe('search-fallback')
+    expect(calendar.previousYearTotal).toBeNull()
+    expect(calendar.days).toHaveLength(365)
+    expect(warnings.filter((warning) => warning.includes('jogruber'))).toHaveLength(1)
+  })
+
   it('keeps the primary calendar when only the previous-year lookup fails', async () => {
     const { collect } = setup({
       mock: {
         respond: (call) =>
-          call.url.hostname === 'github-contributions-api.jogruber.de' && call.url.searchParams.get('y') === '2024'
-            ? jsonResponse({}, { status: 500 })
-            : undefined,
+          calendarHost(call) && call.url.searchParams.get('y') === '2024' ? jsonResponse({}, { status: 500 }) : undefined,
       },
     })
-    const { calendar, warnings } = await collect()
+    const { calendar, warnings } = await collect({ exactCalendar: true })
     expect(calendar.source).toBe('jogruber')
     expect(calendar.previousYearTotal).toBeNull()
     expect(warnings).toEqual([])
@@ -329,7 +350,7 @@ describe('collectAll: graceful degradation', () => {
     expect(data.warnings.filter((entry) => entry.includes(warning))).toHaveLength(1)
     const others = Object.values(data.counts).filter((counted) => counted !== pick(data))
     expect(others.every((counted) => counted.ok)).toBe(true)
-    expect(data.calendar.source).toBe('jogruber')
+    expect(data.calendar.source).toBe('search-fallback')
   })
 
   it('keeps a partial commit total and flags it incomplete when only some chunks fail', async () => {
@@ -448,7 +469,7 @@ describe('collectAll: graceful degradation', () => {
     expect(Object.values(data.counts).filter((counted) => !counted.ok)).toHaveLength(8)
     expect(data.counts.newRepos.ok).toBe(true)
     expect(data.starsGiven.ok).toBe(true)
-    expect(data.calendar.source).toBe('jogruber')
+    expect(data.calendar.source).toBe('search-fallback')
     expect(data.warnings.some((warning) => warning.includes("rate limit"))).toBe(true)
   })
 })
@@ -461,17 +482,18 @@ describe('collectAll: Boost', () => {
     const data = await collect()
 
     expect(data.boost).toBeNull()
-    expect(data.calendar.source).toBe('jogruber')
+    expect(data.calendar.source).toBe('search-fallback')
     expect(fake.requests).toHaveLength(0)
     expect(github.apiCalls().every((call) => call.url.pathname !== '/graphql')).toBe(true)
     expect(data.warnings).toEqual([])
   })
 
-  it('upgrades a token run to exact counts, the GraphQL calendar and a previous-year total', async () => {
+  it('upgrades a token run with private contributions on to exact counts, private work and the GraphQL calendar', async () => {
     const { collect, fake, github } = setupBoost({ viewer: USERNAME, previousYearTotal: 1234 })
-    const data = await collect({ token: TOKEN })
+    const data = await collect({ token: TOKEN, includePrivate: true })
 
     expect(data.boost).toMatchObject({
+      includesPrivate: true,
       exactCounts: { commits: 50, issues: 6, pullRequests: 4, reviews: 5 },
       privateContributions: DEFAULT_EXPECTED.privateContributions,
       linesAdded: DEFAULT_EXPECTED.linesAdded,
@@ -491,9 +513,33 @@ describe('collectAll: Boost', () => {
 
     expect(fake.requests.length).toBeGreaterThan(0)
     expect(fake.requests.every((request) => request.headers.get('authorization') === `Bearer ${TOKEN}`)).toBe(true)
-    expect(github.calls.some((call) => call.url.hostname === 'github-contributions-api.jogruber.de')).toBe(true)
+    expect(github.calls.some((call) => call.url.hostname === CALENDAR_HOST)).toBe(false)
     const everything = JSON.stringify(data)
     expect(everything).not.toContain(TOKEN)
+  })
+
+  it('keeps a token run strictly public by default: no private figures, no private query, public-only searches', async () => {
+    const { collect, fake, github } = setupBoost({ viewer: USERNAME, privateReviews: 2, privateIssues: 3 })
+    const data = await collect({ token: TOKEN })
+
+    expect(fake.ofDocument('private')).toHaveLength(0)
+    expect(JSON.stringify(fake.requests.map((request) => request.variables))).not.toContain('restricted')
+    expect(github.searches().length).toBeGreaterThan(0)
+    expect(github.searches().every((call) => query(call).split(/\s+/).includes('is:public'))).toBe(true)
+
+    expect(data.boost?.includesPrivate).toBe(false)
+    expect(data.boost).not.toHaveProperty('privateContributions')
+    expect(data.boost?.exactCounts).toEqual({ contributions: expect.any(Number) })
+    // The private repository's pull request never feeds lines changed or the biggest pull request.
+    expect(data.boost?.biggestPr?.isPrivate).not.toBe(true)
+    expect(data.boost?.linesAdded).toBe(131)
+    expect(data.boost?.linesDeleted).toBe(51)
+    // Only public reviews count: three of the five are public.
+    expect(data.boost?.reviewOutcomes).toEqual({ approved: 3, changesRequested: 0, commented: 0 })
+    expect(data.calendar.source).toBe('graphql')
+    expect(github.calls.some((call) => call.url.hostname === CALENDAR_HOST)).toBe(false)
+    expect(data.warnings).toEqual([])
+    expect(JSON.stringify(data)).not.toContain(TOKEN)
   })
 
   it('counts Boost as one extra progress step, only for token runs', async () => {
@@ -508,7 +554,7 @@ describe('collectAll: Boost', () => {
 
   it('keeps the public calendar and counts, with one warning, when the token cannot see everything the public graph counts', async () => {
     const { collect } = setupBoost({ dayCount: (date) => (date === '2025-03-01' ? 1 : 0) })
-    const data = await collect({ token: TOKEN })
+    const data = await collect({ token: TOKEN, includePrivate: true, exactCalendar: true })
 
     expect(data.calendar.source).toBe('jogruber')
     expect(data.calendar.previousYearTotal).toBe(321)
@@ -524,7 +570,7 @@ describe('collectAll: Boost', () => {
     const data = await collect({ token: TOKEN })
 
     expect(data.boost).toBeNull()
-    expect(data.calendar.source).toBe('jogruber')
+    expect(data.calendar.source).toBe('search-fallback')
     expect(data.counts.commits.ok).toBe(true)
     expect(data.warnings.some((warning) => warning.startsWith("Couldn't get"))).toBe(true)
     expect(JSON.stringify(data)).not.toContain(TOKEN)
@@ -590,7 +636,24 @@ describe('collectAll: result cache', () => {
     const again = await second.collect()
     expect(again).toEqual(original)
     expect(second.github.calls).toHaveLength(0)
-    expect(second.progress.at(-1)).toMatchObject({ done: 12, total: 12 })
+    expect(second.progress.at(-1)).toMatchObject({ done: first.progress[0].total, total: first.progress[0].total })
+  })
+
+  it('keeps the estimated and the exact-calendar results apart', async () => {
+    const cache = freshCache()
+    const estimated = await setup({ deps: { cache } }).collect()
+    expect(estimated.calendar.source).toBe('search-fallback')
+
+    const exactRun = setup({ deps: { cache } })
+    const exact = await exactRun.collect({ exactCalendar: true })
+    expect(exactRun.github.calls.length).toBeGreaterThan(0)
+    expect(exact.calendar.source).toBe('jogruber')
+    expect((await cache.results.get(USERNAME, 2025))?.data.calendar.source).toBe('search-fallback')
+    expect((await cache.results.get(USERNAME, 2025, 'exact-calendar'))?.data.calendar.source).toBe('jogruber')
+
+    const again = setup({ deps: { cache } })
+    expect((await again.collect({ exactCalendar: true })).calendar.source).toBe('jogruber')
+    expect(again.github.calls).toHaveLength(0)
   })
 
   it('keeps past years for 24 hours', async () => {

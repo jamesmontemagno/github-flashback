@@ -39,7 +39,7 @@ const ARCHETYPES: Record<CopilotArchetypeId, Omit<CopilotArchetype, 'id'>> = {
     tagline: 'You hand Copilot the keys and it actually lands the plane.',
   },
   'reviewer-in-chief': {
-    title: 'The Reviewer-in-Chief',
+    title: 'The Review Captain',
     tagline: 'Every pull request of yours gets a second pair of very fast eyes.',
   },
   'pair-programmer': {
@@ -48,7 +48,7 @@ const ARCHETYPES: Record<CopilotArchetypeId, Omit<CopilotArchetype, 'id'>> = {
   },
   'copilot-curious': {
     title: 'Copilot-Curious',
-    tagline: 'You have dipped a toe in. The water is warm.',
+    tagline: "You've dipped a toe in. The water's warm.",
   },
   none: {
     title: 'Copilot is waiting for you',
@@ -95,6 +95,12 @@ function premiumStats(data: CollectedData): CopilotStats['premium'] {
   }
 }
 
+function creditStats(data: CollectedData): CopilotStats['credits'] {
+  const credits = data.boost?.copilotCredits
+  if (!credits) return null
+  return { ...credits, byModel: [...credits.byModel].sort((a, b) => b.cost - a.cost) }
+}
+
 function topAgentRepos(data: CollectedData): CopilotStats['topAgentRepos'] {
   const counts = new Map<string, { fullName: string; count: number }>()
   for (const pr of uniquePrs(data.copilot.codingAgentSample)) {
@@ -121,12 +127,14 @@ export function computeCopilot(data: CollectedData, totals: Totals, samples: Cle
     : unavailableStat(0)
 
   const premium = premiumStats(data)
+  const credits = creditStats(data)
   const detected =
     codingAgentPrs.value > 0 ||
     codingAgentPrsMerged.value > 0 ||
     reviewedByCopilot.value > 0 ||
     coAuthoredCommits.value > 0 ||
-    (premium?.totalRequests ?? 0) > 0
+    (premium?.totalRequests ?? 0) > 0 ||
+    (credits ? credits.tokensIn + credits.tokensOut + credits.cost > 0 : false)
 
   const archetype = classifyCopilot({
     agentPrs: codingAgentPrs.value,
@@ -144,6 +152,7 @@ export function computeCopilot(data: CollectedData, totals: Totals, samples: Cle
     coAuthoredCommits,
     topAgentRepos: topAgentRepos(data),
     premium,
+    ...(credits ? { credits } : {}),
     // A premium-only user is still "curious": signals exist even if none cleared an archetype bar.
     archetype: detected && archetype.id === 'none' ? copilotArchetypeFor('copilot-curious') : archetype,
   }

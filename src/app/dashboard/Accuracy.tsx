@@ -1,5 +1,6 @@
 import type { WrappedStats } from '../../stats/types.ts'
 import { Icon } from '../components/icons.tsx'
+import { ExactCalendarPrompt, isEstimatedCalendar } from './ExactCalendar.tsx'
 
 /** Native <details> keeps the section keyboard- and screen-reader-friendly with zero JS. */
 export function Accuracy({ stats }: { stats: WrappedStats }) {
@@ -23,9 +24,28 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
           </summary>
           <div className="wr-accuracy__body">
             <p>
-              Wrapped only reads <strong>public</strong> GitHub data. Totals come straight from GitHub&rsquo;s contribution
-              counts, so they are <strong>exact</strong>. Anything marked <em>≈ estimated</em> is extrapolated from a sample,
-              and <em>detected</em> means we spotted a signal (like a Copilot trailer) that GitHub does not count for us.
+              {stats.mode === 'boost' ? (
+                <>
+                  Wrapped reads <strong>public</strong> GitHub data, plus the extra numbers your own read-only token can see.
+                </>
+              ) : (
+                <>
+                  Wrapped only reads <strong>public</strong> GitHub data, straight from GitHub&rsquo;s own APIs.
+                </>
+              )}{' '}
+              {isEstimatedCalendar(stats) ? (
+                <>
+                  Your daily calendar is built from public search results, so it is an <strong>estimate</strong> and a lower
+                  bound: quiet days can look quieter than they were.{' '}
+                </>
+              ) : (
+                <>
+                  Your daily calendar and contribution total are <strong>exact</strong>, the same numbers your profile graph
+                  shows.{' '}
+                </>
+              )}
+              Anything marked <em>≈ estimated</em> is extrapolated from a sample, and <em>detected</em> means we spotted a
+              signal (like a Copilot trailer) that GitHub does not count for us.
             </p>
             {stats.notes.length > 0 ? (
               <ul className="wr-accuracy__notes">
@@ -36,6 +56,9 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
             ) : (
               <p className="wr-muted">No special caveats for this year.</p>
             )}
+            <ExactCalendarPrompt stats={stats}>
+              The exact calendar matches your profile graph and adds yearly totals. It is optional and asks first.
+            </ExactCalendarPrompt>
             <a className="wr-link-button" href="#/about">
               Read the full methodology <Icon name="arrow-right" size={16} />
             </a>

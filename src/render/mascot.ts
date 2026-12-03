@@ -1,13 +1,14 @@
 /**
- * Mascot slots. `brandConfig.assets.monaPearl / monaDefault` are null until Brand & Marketing Design approves art;
- * until then these helpers draw a tasteful graphic fallback (an abstract pearl orb / the Invertocat in a soft glow).
- * The pearl look is reserved for the Copilot / AI chapter.
+ * Mascot slots. The 'pearl' slot is the approved Copilot 3D head (`brandConfig.assets.monaPearl`, drawn with an animated
+ * face by copilotHead.ts); if it fails to load the abstract pearl orb is drawn instead. `monaDefault` is still null, so
+ * that slot draws the Invertocat in a soft glow. The pearl slot is reserved for the Copilot / AI chapter.
  */
 import { brandConfig } from '../brand/brand.config.ts'
 import { green, pearl } from '../brand/colors.ts'
 import { withAlpha } from './color.ts'
 import { type DrawEnv, withState } from './env.ts'
 import { drawImageContain, loadImage, type ImageSource } from './images.ts'
+import { drawCopilotHead } from './copilotHead.ts'
 import { drawLogo } from './logo.ts'
 import { drawGlow } from './shapes.ts'
 
@@ -125,6 +126,10 @@ export interface MascotOptions extends PearlOrbOptions {
  */
 export function drawMascot(env: DrawEnv, slot: MascotSlot, cx: number, cy: number, size: number, opts: MascotOptions = {}): void {
   const { ctx, theme } = env
+  if (opts.image && slot === 'pearl') {
+    drawCopilotHead(env, cx, cy, size, { image: opts.image, t: opts.t, glow: opts.glow, alpha: opts.alpha })
+    return
+  }
   if (opts.image) {
     const image = opts.image
     withState(ctx, () => {

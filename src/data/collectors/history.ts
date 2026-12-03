@@ -1,8 +1,9 @@
 /**
  * Lifetime contribution totals per year ("Your years on GitHub").
  *
- * Like the calendar this comes from the third-party github-contributions-api.jogruber.de service; it must stay
- * optional and never fail a run: `null` means "not available".
+ * GitHub has no official source for these without a token, so this comes from the third-party
+ * github-contributions-api.jogruber.de service and is ONLY fetched when the visitor opted in to the exact calendar
+ * (it learns the username). It must stay optional and never fail a run: `null` means "not available".
  *
  * `?y=all` answers with a `total` map of every year since the account was created ({"2019": 1715, ...}) in ONE
  * request (the day-by-day `contributions` array it ships alongside is ignored), so that is the primary path. If

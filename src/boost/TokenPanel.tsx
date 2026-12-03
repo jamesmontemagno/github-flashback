@@ -3,7 +3,14 @@ import type { FormEvent, ReactNode, Ref } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { classicTokenUrl, fineGrainedTokenUrl, TOKEN_SETTINGS_URL } from './links.ts'
-import { clearBoostToken, isPlausibleToken, setBoostToken, useHasBoostToken } from './tokenStore.ts'
+import {
+  clearBoostToken,
+  isPlausibleToken,
+  setBoostToken,
+  setIncludePrivate,
+  useHasBoostToken,
+  useIncludePrivate,
+} from './tokenStore.ts'
 import './boost.css'
 
 function Ext({ href, children }: { href: string; children: ReactNode }) {
@@ -16,13 +23,14 @@ function Ext({ href, children }: { href: string; children: ReactNode }) {
 }
 
 const adds: { icon: IconName; label: string }[] = [
-  { icon: 'lock', label: 'Private contributions' },
+  { icon: 'calendar', label: 'Exact contribution calendar' },
   { icon: 'code', label: 'Lines added and removed' },
   { icon: 'pr', label: 'Biggest pull request' },
   { icon: 'eye', label: 'Review outcomes' },
   { icon: 'comment', label: 'Discussions' },
   { icon: 'heart', label: 'Reactions received' },
   { icon: 'bolt', label: 'Copilot premium requests' },
+  { icon: 'lock', label: 'Private work, only if you allow it' },
 ]
 
 const safety: { icon: IconName; title: string; text: string }[] = [
@@ -63,9 +71,18 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
   const inputId = `${uid}-token`
   const messageId = `${uid}-message`
   const holding = useHasBoostToken()
+  const privateOn = useIncludePrivate()
+  // Before a token is stored the choice is only a pending preference; once one is held the store owns it.
+  const [pendingPrivate, setPendingPrivate] = useState(false)
+  const includePrivate = holding ? privateOn : pendingPrivate
   const [value, setValue] = useState('')
   const [shown, setShown] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const changePrivate = (next: boolean) => {
+    if (holding) setIncludePrivate(next)
+    else setPendingPrivate(next)
+  }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -81,12 +98,13 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
     setError(null)
     setValue('')
     setShown(false)
-    setBoostToken(candidate)
+    setBoostToken(candidate, { includePrivate })
     onSaved?.()
   }
 
   const forget = () => {
     clearBoostToken()
+    setPendingPrivate(false)
     setValue('')
     setError(null)
     onForgotten?.()
@@ -157,6 +175,29 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
         <p id={messageId} className={`wr-token__message ${error ? 'is-error' : ''}`} role="status" aria-live="polite">
           {error ?? ''}
         </p>
+
+        <div className="wr-token__private">
+          <label className="wr-token__toggle" htmlFor={`${uid}-private`}>
+            <input
+              id={`${uid}-private`}
+              type="checkbox"
+              checked={includePrivate}
+              onChange={(e) => changePrivate(e.target.checked)}
+              aria-describedby={`${uid}-private-note`}
+            />
+            <span>
+              <strong>Include private contributions</strong>
+              <span className="wr-token__toggle-state">{includePrivate ? 'On' : 'Off (default)'}</span>
+            </span>
+          </label>
+          <p id={`${uid}-private-note`} className="wr-token__toggle-note">
+            {includePrivate
+              ? 'On: private contributions and private-repository work count towards your numbers. Private repository names and pull request titles are never shown on cards, video or share text.'
+              : 'Off: Wrapped only uses numbers anyone could see on your profile. Nothing from private repositories is counted.'}{' '}
+            The contribution calendar follows your own GitHub profile setting, <em>Include private contributions on my
+            profile</em>, which GitHub applies to your public profile too.
+          </p>
+        </div>
       </form>
 
       {holding && (
@@ -191,13 +232,14 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
             </h4>
             <ul>
               <li>
-                <code>read:user</code> for your private contribution count. It only counts if{' '}
+                <code>read:user</code> for your private contribution count, used only when{' '}
+                <em>Include private contributions</em> is on. It only counts if{' '}
                 <em>Include private contributions on my profile</em> is switched on in your profile settings.
               </li>
               <li>
                 <code>repo</code> (optional) for lines changed, biggest pull request and review outcomes in private
-                repositories. GitHub has no read-only classic scope for this, so it is broad even though Wrapped only reads.
-                Skip it to stay on public repositories.
+                repositories, used only when <em>Include private contributions</em> is on. GitHub has no read-only classic
+                scope for this, so it is broad even though Wrapped only reads. Skip it to stay on public repositories.
               </li>
             </ul>
             <p className="wr-token__links">
@@ -211,12 +253,13 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
             </h4>
             <ul>
               <li>
-                Account permission <strong>Plan: read</strong> for Copilot premium requests. This only covers Copilot plans
-                billed to your personal account; a seat managed by an organization or enterprise is not included.
+                Account permission <strong>Plan: read</strong> for Copilot usage (premium requests, plus tokens and cost where
+                GitHub reports them). These numbers only exist for Copilot plans billed to your personal account; a seat
+                managed by an organization or enterprise is not included.
               </li>
               <li>
                 Repository permissions <strong>Pull requests</strong> and <strong>Discussions</strong>, read-only, for the
-                private repositories you pick.
+                private repositories you pick. Only needed when <em>Include private contributions</em> is on.
               </li>
               <li>It covers one owner (you or one organization), so totals can come out lower than with a classic token.</li>
             </ul>

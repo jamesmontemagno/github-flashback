@@ -14,6 +14,7 @@ export type BoostDocument =
   | 'discussionsStarted'
   | 'discussionsAnswered'
   | 'billing'
+  | 'credits'
 
 export interface BoostRequest {
   document: BoostDocument
@@ -58,8 +59,13 @@ export interface BoostFakeOptions {
   discussionsAnswered?: unknown[]
   /** GraphQL `errors` that come along with the default data, e.g. a SAML enforcement message. */
   errors?: Partial<Record<BoostDocument, { type: string; message: string }[]>>
+  /** The last N review / issue nodes belong to private repositories (the rest are public). */
+  privateReviews?: number
+  privateIssues?: number
   /** Replaces the billing response. */
   billing?: () => Response
+  /** Answers the AI credit usage endpoint; without it the endpoint is a 404, like a seat an organization pays for. */
+  credits?: () => Response
   /** Take over any request by returning a Response; return undefined for the default answer. */
   respond?: (request: BoostRequest) => Response | undefined
   /** Extra headers on every default GraphQL answer, e.g. rate-limit headers. */
@@ -97,12 +103,16 @@ const defaultDayCount = (_date: string, index: number): number => (index % 7 ===
 
 const REVIEW_STATES = ['APPROVED', 'APPROVED', 'APPROVED', 'CHANGES_REQUESTED', 'COMMENTED']
 const ISSUE_REACTIONS = [1, 0, 3, 0, 0, 2]
+const PUBLIC_REPOSITORY = { isPrivate: false }
 const STARTED = [
-  { createdAt: '2025-06-01T10:00:00Z', reactions: { totalCount: 4 } },
-  { createdAt: '2025-02-03T10:00:00Z', reactions: { totalCount: 1 } },
-  { createdAt: '2024-12-30T10:00:00Z', reactions: { totalCount: 9 } },
+  { createdAt: '2025-06-01T10:00:00Z', reactions: { totalCount: 4 }, repository: PUBLIC_REPOSITORY },
+  { createdAt: '2025-02-03T10:00:00Z', reactions: { totalCount: 1 }, repository: PUBLIC_REPOSITORY },
+  { createdAt: '2024-12-30T10:00:00Z', reactions: { totalCount: 9 }, repository: PUBLIC_REPOSITORY },
 ]
-const ANSWERED = [{ createdAt: '2025-05-05T10:00:00Z' }, { createdAt: '2023-01-01T10:00:00Z' }]
+const ANSWERED = [
+  { createdAt: '2025-05-05T10:00:00Z', discussion: { repository: PUBLIC_REPOSITORY } },
+  { createdAt: '2023-01-01T10:00:00Z', discussion: { repository: PUBLIC_REPOSITORY } },
+]
 
 function documentOf(query: string): BoostDocument | null {
   if (query.includes('viewer{')) return 'summary'
@@ -133,6 +143,8 @@ export function createBoostFake(options: BoostFakeOptions = {}) {
   const totals = options.totals ?? DEFAULT_TOTALS
   const shares = options.repoShares ?? DEFAULT_SHARES
   const pullRequests = options.pullRequests ?? DEFAULT_PULL_REQUESTS
+  const reviewStates = options.reviewStates ?? REVIEW_STATES
+  const issueReactions = options.issueReactions ?? ISSUE_REACTIONS
   const requests: BoostRequest[] = []
 
   const byRepository = (list: RepoShare[]) =>
@@ -213,7 +225,10 @@ export function createBoostFake(options: BoostFakeOptions = {}) {
           user: {
             contributionsCollection: {
               pullRequestReviewContributions: connection(
-                (options.reviewStates ?? REVIEW_STATES).map((state) => ({ pullRequestReview: { state } })),
+                reviewStates.map((state, index) => ({
+                  pullRequestReview: { state },
+                  pullRequest: { repository: { isPrivate: index >= reviewStates.length - (options.privateReviews ?? 0) } },
+                })),
                 query,
                 variables,
               ),
@@ -225,7 +240,12 @@ export function createBoostFake(options: BoostFakeOptions = {}) {
           user: {
             contributionsCollection: {
               issueContributions: connection(
-                (options.issueReactions ?? ISSUE_REACTIONS).map((count) => ({ issue: { reactions: { totalCount: count } } })),
+                issueReactions.map((count, index) => ({
+                  issue: {
+                    reactions: { totalCount: count },
+                    repository: { isPrivate: index >= issueReactions.length - (options.privateIssues ?? 0) },
+                  },
+                })),
                 query,
                 variables,
               ),
@@ -271,6 +291,9 @@ export function createBoostFake(options: BoostFakeOptions = {}) {
     } else if (method === 'GET' && url.pathname.endsWith('/settings/billing/premium_request/usage')) {
       request = { document: 'billing', method, url, headers, variables: {} }
       respond = options.billing ?? premiumUsage
+    } else if (method === 'GET' && url.pathname.endsWith('/settings/billing/ai_credit/usage') && options.credits) {
+      request = { document: 'credits', method, url, headers, variables: {} }
+      respond = options.credits
     } else {
       return undefined
     }

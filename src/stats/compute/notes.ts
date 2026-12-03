@@ -54,7 +54,7 @@ export function computeNotes(input: NotesInput): string[] {
 
   if (calendar.source === 'search-fallback') {
     notes.push(
-      'The contribution calendar was unavailable, so daily activity is estimated from public GitHub search results and leaves out private contributions.',
+      'Daily activity is estimated from public GitHub search results, so quiet days may be understated and private contributions are left out.',
     )
   } else if (calendar.days.length === 0) {
     notes.push('The contribution calendar could not be loaded, so calendar-based stats are empty.')
@@ -86,7 +86,11 @@ export function computeNotes(input: NotesInput): string[] {
   }
 
   if (data.boost) {
-    notes.push('Boost is on: exact counts and private activity come from your read-only token, which stays in memory only.')
+    notes.push(
+      data.boost.includesPrivate === false
+        ? 'Boost is on with private contributions left out: everything here comes from public repositories, and your read-only token stays in memory only.'
+        : 'Boost is on: exact counts and private activity come from your read-only token, which stays in memory only.',
+    )
     if (data.boost.copilotPremium === null) {
       notes.push("Copilot premium request usage isn't available for this account (for example, organization-billed seats).")
     }

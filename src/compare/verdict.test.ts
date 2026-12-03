@@ -49,7 +49,7 @@ describe('compareVerdict', () => {
       person({ login: 'hubot', name: 'Hubot', reviews: stat(200) }),
     )
     expect(lead.leader).toBe('a')
-    expect(lead.headline).toBe('Mona pulls ahead of Hubot on commits; Hubot out-reviewed everyone')
+    expect(lead.headline).toBe('Mona pulls ahead of Hubot on commits; Hubot out-reviewed Mona')
     expect(lead.highlights).toEqual({ a: 'commits', b: 'reviews' })
   })
 
@@ -74,8 +74,8 @@ describe('compareVerdict', () => {
     )
     expect(verdict.leader).toBe('tie')
     expect(verdict.headline).toBe('Neck and neck: Mona and Hubot split it 1 to 1')
-    expect(verdict.sub).toContain('Mona out-committed everyone')
-    expect(verdict.sub).toContain('Hubot out-reviewed everyone')
+    expect(verdict.sub).toContain('Mona out-committed Hubot')
+    expect(verdict.sub).toContain('Hubot out-reviewed Mona')
     expect(verdict.sub).toMatch(/dead heats?/)
   })
 

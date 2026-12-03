@@ -24,7 +24,11 @@ const STEPS: readonly StepDef[] = [
 ]
 
 /** Steps that only exist for some runs; everything else always runs. */
-const OPTIONAL_STEPS = new Set(['boost'])
+const OPTIONAL_STEPS: Record<string, 'boost' | 'exactCalendar'> = {
+  boost: 'boost',
+  calendar: 'exactCalendar',
+  history: 'exactCalendar',
+}
 
 function waitMessage(notice: WaitNotice): string | undefined {
   if (notice.seconds <= 0) return undefined
@@ -41,10 +45,16 @@ export class ProgressTracker {
   private readonly report: ((progress: CollectProgress) => void) | undefined
   private readonly steps: readonly StepDef[]
 
-  /** `boost` adds the token-only step to the narration; without it that step does not exist. */
-  constructor(report: ((progress: CollectProgress) => void) | undefined, options: { boost?: boolean } = {}) {
+  /**
+   * `boost` adds the token-only step to the narration; `exactCalendar` adds the two steps that only exist when the
+   * visitor opted in to the community calendar service. Without them those steps do not exist.
+   */
+  constructor(report: ((progress: CollectProgress) => void) | undefined, options: { boost?: boolean; exactCalendar?: boolean } = {}) {
     this.report = report
-    this.steps = STEPS.filter((step) => options.boost || !OPTIONAL_STEPS.has(step.id))
+    this.steps = STEPS.filter((step) => {
+      const needs = OPTIONAL_STEPS[step.id]
+      return needs === undefined || options[needs] === true
+    })
   }
 
   start(): void {

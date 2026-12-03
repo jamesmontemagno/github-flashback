@@ -17,15 +17,19 @@ Everything runs **in your browser**. There is no server, no account and no analy
 - Stats for any username and year: commits, pull requests, issues, reviews, languages, busiest day / month / hour, streaks, top repositories.
 - Copilot signals with provenance labels (`exact`, `sampled`, `detected`, `estimated`) so you can see how each number was obtained.
 - A dashboard with story sections, a **video studio** (13 scenes, synthesized soundtrack, 9:16 / 16:9 / 1:1, MP4 export), an **11-card gallery** in four sizes and five themes (PNG, copy, ZIP) and a **share panel**.
-- Resilient loading: rate-limit countdown, friendly 404, offline screen, fallback when the contributions calendar API is down, short result cache.
+- Resilient loading: rate-limit countdown, friendly 404, offline screen, a search-based calendar estimate when no exact calendar is available, short result cache.
+- **Save for offline:** one click builds a ZIP with a self-contained `index.html`, `wrapped.json`, every card as a PNG and your video if you already rendered it. Open it later with no network, or import it back on the landing page.
 - Accessibility: skip link, visible focus, reduced-motion support, text equivalents for charts, axe-checked.
 
 ### Phase 2
 
 | Feature | Where | What it does |
 | --- | --- | --- |
-| **Years on GitHub** | Dashboard, shown with 2+ years | Every year since you joined, side by side, with year chips, "versus last year", longest growth streak and a table view. Own video scene and card. |
-| **Boost** | Landing → "Want exact numbers?" | Paste a read-only token (kept **in memory only**) for exact totals including private counts, lines added/deleted, biggest pull request, review outcomes, discussions, reactions and Copilot premium requests where GitHub exposes them. Private repo names and PR titles are never shown. |
+| **Years on GitHub** | Dashboard, with 2+ years of data | Every year since you joined, side by side, with year chips, "versus last year", longest growth streak and a table view. Needs a token or the opt-in exact calendar. Own video scene and card. |
+| **Boost** | Landing → "Want exact numbers?" | Paste a read-only token (kept **in memory only**) for the official contribution calendar, discussions, reactions and Copilot premium requests, AI credits and cost where GitHub exposes them. A switch, **Include private contributions** (off by default, so a token run is still strictly public), adds private counts, lines added/deleted, biggest pull request and review outcomes. Private repo names and PR titles are never shown. |
+| **Exact calendar** | Dashboard → Years, for runs without a token | Opt-in button that fetches the full calendar and every year since you joined from a community API. It shows a disclosure first (the username is sent to a third party) and the choice is forgotten when you close the tab. |
+| **Save for offline** | Dashboard → Share → Link and files | Downloads `github-wrapped-<year>-<user>-offline.zip`: a standalone `index.html` with the data baked in, `wrapped.json`, PNGs for every card in landscape, square, portrait and story, and `video.mp4` if one was already rendered. The file holds every number on the page, so share it carefully. The token is never saved. |
+| **Open a saved Wrapped** | Landing | Pick or drop the ZIP (or its `wrapped.json`) to reopen the dashboard with no network calls. Only `wrapped.json` is read; it is size-limited and validated, never cached, and a reload asks for the file again. |
 | **Compare with a friend** | `#/compare/<a>/<b>?year=` | Head to head, round by round, with a playful verdict and a share card. `&demo=1` runs with no network. |
 | **Repo Wrapped** | `#/repo/<owner>/<name>?year=` | A repository's year: commits, contributors, issues, PRs, releases, stars gained (see limits), plus a share card. |
 | **README badge** | Dashboard → Badge | A self-contained SVG (card, wide or pill; light and dark) to commit to your `<user>/<user>` profile repo, with copy-paste snippets and a 3-step guide. |
@@ -50,9 +54,13 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 
 ## Privacy model
 
-- Data comes from `api.github.com` and, for the contribution calendar and the years chart, the **third-party** `github-contributions-api.jogruber.de` (it receives the username and year; a search-based fallback is used for the calendar if it is down).
+- Data comes from `api.github.com` only, by default. Without a token, the calendar, streaks and the years chart come from a search-derived lower bound (shown with "≈"); with a token, they come from GitHub's official GraphQL contribution calendar.
+- The **third-party** `github-contributions-api.jogruber.de` is contacted only if you press **Use the exact calendar**, after a disclosure that it receives the username and year. The choice is per run and in memory only, and a token is never sent to that host.
 - All stats are computed locally. Nothing is sent anywhere else, and there are no analytics.
 - **Boost token:** held in memory in this tab only. It is never written to storage, URLs or logs, is scrubbed from error messages and is sent only to `api.github.com`. Boost results are not cached or persisted, and token runs skip the shared cache. Close the tab and it is gone.
+- **Private contributions:** off by default. With the switch off, a token run uses public searches only and drops private and unknown-visibility items, so nothing private reaches the dashboard, cards, video or an offline ZIP.
+- **Copilot permissions:** the useful fine-grained permission is **Plan: read**, which powers premium-request and AI-credit usage. The *Copilot Requests* permission is for authenticating Copilot calls, adds no stats and is never requested. Enterprise- or org-managed seats usually have no personal usage data, so those cards show an empty state.
+- **Offline ZIP:** built in the browser, never uploaded. It contains the numbers shown on the page (including private counts if that switch was on), never the token.
 - **Copilot CLI import:** parsed in the browser. The export script emits aggregates only (counts, models, hours), never prompts, code, paths or session names. By default it is held in memory; "Remember on this device" is an opt-in that saves only the validated numbers to `localStorage`, with a **Forget** button.
 - **Badge:** generated locally. Nothing is uploaded; you commit the SVG yourself.
 - Stored locally: a short-lived cache in IndexedDB (`github-wrapped`; results 1 h for the current year, 24 h for past years). The About page has a **Clear cached data** button.
@@ -60,7 +68,8 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 
 ## Accuracy and limits
 
-- Public mode sees public activity only. Boost adds the private **counts** that GitHub reports for the token owner; SAML-protected orgs can hide activity, so numbers can be lower than github.com.
+- Public mode sees public activity only. With a token and **Include private contributions** on, Boost adds the private **counts** that GitHub reports for the token owner; SAML-protected orgs can hide activity, so numbers can be lower than github.com.
+- Without a token or the opt-in exact calendar, the calendar total and the busiest-day, streak and years numbers are a lower bound built from search results, and the Years chapter is an invitation to use the exact calendar.
 - Commit search covers default branches only, so counts can differ from the profile graph.
 - Search results are capped at 1,000 per query; large accounts are sampled and labelled as such. Boost reads at most 300 pull requests for line counts.
 - "Conversations joined" counts threads, not individual comments.
@@ -77,6 +86,7 @@ src/
   app/        shell, router (hash routes), screens (landing, loading, results, about, errors), dashboard, styles
   brand/      brand.config.ts: names, disclaimer flag, siteUrl, assets, mascot slots
   data/       GitHub + calendar clients, GraphQL, rate-limit handling, IndexedDB cache, fixtures
+  offline/    Save for offline ZIP (page, data, cards), saved-Wrapped import and viewer
   stats/      pure stat computation, Copilot detection, Boost + years computation
   boost/      token store (memory only), token panel, Boost section
   years/      year-history chart
@@ -134,7 +144,7 @@ Link previews use one generic image (`public/og-image.png`) because the site is 
 
 ## Brand layer
 
-`src/brand/brand.config.ts` is the single place for product name, disclaimer text, `showUnofficialDisclaimer` (now `false`), `siteUrl` and asset paths. Mascot slots (`monaDefault`, `monaPearl`) are `null` by default and render a graphic fallback; point them at approved artwork to swap it in. When the repo moves to the GitHub org, update `siteUrl` and the Pages variables (see the [launch checklist](docs/launch-checklist.md)).
+`src/brand/brand.config.ts` is the single place for product name, disclaimer text, `showUnofficialDisclaimer` (now `false`), `siteUrl` and asset paths. The Copilot head used on the Copilot chapter, cards and video (`public/brand/copilot-head.png`, drawn by `src/render/copilotHead.ts`) is the official 3D Copilot character from [DanWahlin/agent-buddy](https://github.com/DanWahlin/agent-buddy/tree/main/characters/copilot), used with Brand approval. Mona slots (`monaDefault`, `monaPearl`) are `null` by default and render a graphic fallback; point them at approved artwork to swap it in. When the repo moves to the GitHub org, update `siteUrl` and the Pages variables (see the [launch checklist](docs/launch-checklist.md)).
 
 ## MP4 export browser support
 
@@ -147,5 +157,5 @@ Link previews use one generic image (`public/og-image.png`) because the site is 
 ## Ideas for later
 
 - A Copilot CLI card and video scene (the import currently has its own dashboard chapter)
-- Self-hosting the contributions calendar so no third party sees usernames
+- Self-hosting the optional exact calendar so no third party ever sees usernames
 - Per-user link previews (needs a server, so out of scope for a static site)

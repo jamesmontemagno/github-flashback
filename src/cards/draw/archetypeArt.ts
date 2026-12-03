@@ -1,7 +1,7 @@
 import { type Rect, drawGlow, fillRoundRect, withAlpha } from '../../render/index.ts'
 import { hashSeed, mulberry32 } from '../../util/rng.ts'
 import type { ArchetypeId } from '../../stats/types.ts'
-import { type Frame, starPath } from './kit.ts'
+import { type Frame } from './kit.ts'
 
 type Cells = readonly string[]
 
@@ -23,8 +23,8 @@ function pixels(fr: Frame, rect: Rect, rows: Cells, accent: string, emptyAlpha =
   })
 }
 
-const MOON: Cells = ['....####....', '..###.......', '.###........', '.###..o.....', '####........', '####........', '####........', '.###.....o..', '.####.....##', '..#####..###', '....########', '......####..']
-const SUN: Cells = ['#....#....#', '.#...#...#.', '..#..o..#..', '...+###+...', '..+#####+..', '#o#######o#', '###########', '+++++++++++', '.o.o.o.o.o.']
+const SPROUT: Cells = ['.....o.o.....', '..##..#..##..', '.####.#.####.', '.####.#.####.', '..##..#..##..', '......#......', '......#......', '+++++++++++++', '+++++++++++++']
+const TRIAGE: Cells = ['##.##########', '##...........', '.............', '##.########..', '##...........', '.............', '##.#########.', '##...........']
 const CHECK: Cells = ['..........###', '.........###.', '........###..', '#......###...', '##....###....', '.##..###.....', '..######.....', '...####......', '....##.......']
 const STAIRS: Cells = ['.........###', '.........###', '......######', '......######', '...#########', '...#########', '######++++++', '######++++++']
 const BRICKS: Cells = ['..####..####..', '.####..####...', '####..####..##', '..####..####..', '.####o.####o..', '####o.####o.##']
@@ -82,25 +82,10 @@ function constellation(fr: Frame, rect: Rect, accent: string): void {
   })
 }
 
-function moonStars(fr: Frame, rect: Rect, accent: string): void {
-  pixels(fr, { x: rect.x, y: rect.y, w: rect.w * 0.8, h: rect.h }, MOON, accent)
-  const { env, theme } = fr
-  const rng = mulberry32(hashSeed('stars'))
-  for (let i = 0; i < 7; i++) {
-    env.ctx.fillStyle = withAlpha(theme.text, 0.55 + rng() * 0.4)
-    starPath(env.ctx, rect.x + rect.w * (0.55 + rng() * 0.45), rect.y + rect.h * (0.05 + rng() * 0.8), rect.w * (0.015 + rng() * 0.03))
-    env.ctx.fill()
-  }
-}
-
 /** One distinct motif per archetype, tinted with the archetype accent. */
 export function drawArchetypeArt(fr: Frame, id: ArchetypeId, rect: Rect, accent: string): void {
   drawGlow(fr.env, rect.x + rect.w / 2, rect.y + rect.h / 2, Math.max(rect.w, rect.h) * 0.62, accent, fr.theme.dark ? 0.32 : 0.2)
   switch (id) {
-    case 'night-owl':
-      return moonStars(fr, rect, accent)
-    case 'early-bird':
-      return pixels(fr, rect, SUN, accent)
     case 'weekend-warrior':
       return weekend(fr, rect, accent)
     case 'the-closer':
@@ -109,12 +94,16 @@ export function drawArchetypeArt(fr: Frame, id: ArchetypeId, rect: Rect, accent:
       return pixels(fr, rect, DIFF, accent)
     case 'conversationalist':
       return pixels(fr, rect, BUBBLES, accent)
-    case 'streak-machine':
+    case 'daily-driver':
       return pixels(fr, rect, STAIRS, accent)
     case 'polyglot':
       return venn(fr, rect)
     case 'open-source-wanderer':
       return constellation(fr, rect, accent)
+    case 'the-pioneer':
+      return pixels(fr, rect, SPROUT, accent)
+    case 'the-maintainer':
+      return pixels(fr, rect, TRIAGE, accent)
     default:
       return pixels(fr, rect, BRICKS, accent)
   }

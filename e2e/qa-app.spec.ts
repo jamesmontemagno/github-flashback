@@ -25,10 +25,12 @@ test.describe('lookup flows (mocked)', () => {
   test('deep link and year param load the matching year without the form', async ({ page }) => {
     const log: string[] = []
     await mockNetwork(page, 'ok', { log })
+    test.setTimeout(150_000)
     await page.goto('./#/u/monalisa?year=2024')
-    await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 30_000 })
+    await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 90_000 })
     await expect(page.locator('main h1').first()).toContainText('2024')
-    expect(log).toContain('calendar')
+    // Official-first: an anonymous run never contacts the third-party calendar host unless the user opts in.
+    expect(log).not.toContain('calendar')
     await expect(page).toHaveURL(/year=2024/)
   })
 

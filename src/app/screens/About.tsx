@@ -80,7 +80,7 @@ const legend: { tone: 'exact' | 'soft' | 'muted'; icon: IconName; chip: string; 
     icon: 'check',
     chip: 'Exact',
     title: 'Straight from GitHub',
-    text: 'A real total that GitHub or its contribution calendar reports. If you check it yourself, it matches.',
+    text: 'A real total that GitHub or its exact contribution calendar reports. If you check it yourself, it matches. The default calendar is an estimate until you choose the exact one.',
   },
   {
     tone: 'soft',
@@ -119,12 +119,12 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'globe',
     title: 'Who sees your username',
-    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity, and to the community service github-contributions-api.jogruber.de, a third party that reads your public contribution graph. Nobody else.',
+    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. Nobody else, unless you choose the optional “Use the exact calendar” button on a result. That one lookup also sends the username to github-contributions-api.jogruber.de, a community service that is not run by GitHub, and Wrapped asks you first.',
   },
   {
     icon: 'users',
     title: 'Compare and Repository Wrapped',
-    text: 'Compare loads two public profiles exactly the way a single Wrapped does, so both usernames go to the same two places. Repository Wrapped reads the public data of the repository you enter from api.github.com. Both run in your browser.',
+    text: 'Compare loads two public profiles exactly the way a single Wrapped does, so both usernames go to api.github.com and nowhere else. Repository Wrapped reads the public data of the repository you enter from api.github.com. Both run in your browser.',
   },
   {
     icon: 'clock',
@@ -134,12 +134,12 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'user',
     title: 'Public data by default',
-    text: 'Without a token we can only see what anyone can see on your public profile. That is what most of Wrapped is built from, and it needs no sign-in.',
+    text: 'Without a token we can only see what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Wrapped is built from, and it needs no sign-in. The daily calendar is then an estimate built from public search results and is labelled that way. An optional “Use the exact calendar” button swaps it for the real graph from a community service, after telling you what it sends.',
   },
   {
     icon: 'bolt',
     title: 'Boost: an optional read-only token',
-    text: 'If you want exact numbers that public data cannot show (private contribution counts, lines changed, your biggest pull request, review outcomes, discussions, reactions received and Copilot premium requests), you can paste a read-only token you create yourself. It lives only in this tab’s memory and is sent only to api.github.com. It never goes into a URL, local storage, a cache or a log, and a reload forgets it. You can forget it with one click, and revoke it any time in your GitHub settings. Boost describes the token owner’s own account, and the token’s rate limit is that person’s own allowance.',
+    text: 'If you want exact numbers that public data cannot show (the exact contribution calendar, discussions, reactions received and Copilot premium requests, AI credits and cost), you can paste a read-only token you create yourself. A switch, off by default, called “Include private contributions” decides whether private work counts too: with it off, only numbers anyone could see on your profile are used, and with it on, private contribution counts, lines changed, your biggest pull request and review outcomes are added. Private repository names and pull request titles are never shown either way. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub applies to your public profile too. The token lives only in this tab’s memory and is sent only to api.github.com. It never goes into a URL, local storage, a cache or a log, and a reload forgets it. You can forget it with one click, and revoke it any time in your GitHub settings. Boost describes the token owner’s own account, and the token’s rate limit is that person’s own allowance.',
   },
   {
     icon: 'lock',
@@ -216,7 +216,7 @@ export default function About({ section }: { section?: AboutSection }) {
           id="about-methodology"
           eyebrow="Methodology"
           title="Where every number comes from."
-          lead="Public GitHub APIs only. Here is each stat, its source and the fine print."
+          lead="Official GitHub APIs by default, GitHub's GraphQL when you add a token, and a community calendar service only if you opt in. Here is each stat, its source and the fine print."
         >
           <ol className="wr-sources">
             {dataSources.map((s) => (
@@ -350,10 +350,10 @@ export default function About({ section }: { section?: AboutSection }) {
               </a>{' '}
               and the{' '}
               <a href="https://github.com/grubersjoe/github-contributions-api" target="_blank" rel="noopener noreferrer">
-                third-party contributions service
+                community contributions service
                 <span className="wr-sr-only"> (opens in a new tab)</span>
               </a>{' '}
-              we use for the calendar.
+              behind the optional exact calendar.
             </p>
           </div>
           <div className="wr-about__cta">

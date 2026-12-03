@@ -91,7 +91,7 @@ export function ContributionWall() {
         <Icon name="flame" size={16} /> {stats.calendar.longestStreak.days}-day streak
       </div>
       <div className="wr-wall__chip wr-wall__chip--b">
-        <Icon name="moon" size={16} /> {stats.archetype.title}
+        <Icon name="sparkle" size={16} /> {stats.archetype.title}
       </div>
       <div className="wr-wall__chip wr-wall__chip--c">
         <Icon name="pr" size={16} /> {formatInt(stats.totals.pullRequests.value)} pull requests

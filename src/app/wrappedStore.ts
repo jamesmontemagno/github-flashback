@@ -7,7 +7,7 @@ import type { CollectProgress } from '../data/types.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { AbortedError } from '../data/errors.ts'
 import { classifyError, isAbort, isBoostKey } from './wrappedState.ts'
-import type { WrappedAction } from './wrappedState.ts'
+import type { RunOptions, WrappedAction } from './wrappedState.ts'
 
 export const CACHE_TTL_MS = 60 * 60 * 1000
 const STORAGE_PREFIX = 'wrapped:v1:'
@@ -19,6 +19,10 @@ export interface RunParams {
   onProgress: (progress: CollectProgress) => void
   /** True for a token-authenticated (Boost) run; the runner reads the token itself, just in time. */
   boost?: boolean
+  /** Token runs only. Absent or false means strictly public numbers. */
+  includePrivate?: boolean
+  /** Opt-in to the community calendar service for this run. Absent or false means no request to it. */
+  exactCalendar?: boolean
 }
 
 export type Runner = (params: RunParams) => Promise<WrappedStats>
@@ -131,8 +135,9 @@ export interface WrappedStore {
   /**
    * Subscribes to a (username, year) load, starting it if needed. Returns an unsubscribe function.
    * `boost` marks a token-authenticated run; its `key` must carry the boost marker (see `wrappedKey`).
+   * `options` are the per-run choices that the `key` must also encode.
    */
-  subscribe(key: string, username: string, year: number, listener: Listener, boost?: boolean): () => void
+  subscribe(key: string, username: string, year: number, listener: Listener, boost?: boolean, options?: RunOptions): () => void
   /** Forgets cached Boost results and keeps in-flight ones from being cached. Call whenever the token changes. */
   invalidateBoost(): void
 }
@@ -150,7 +155,7 @@ export function createWrappedStore(
     for (const listener of [...job.listeners]) listener(action)
   }
 
-  const start = (key: string, username: string, year: number, boost: boolean): Job => {
+  const start = (key: string, username: string, year: number, boost: boolean, options: RunOptions): Job => {
     const job: Job = {
       controller: new AbortController(),
       listeners: new Set(),
@@ -168,7 +173,15 @@ export function createWrappedStore(
     }
     void (async () => {
       try {
-        const stats = await run({ username, year, signal: job.controller.signal, onProgress, ...(boost ? { boost } : {}) })
+        const stats = await run({
+          username,
+          year,
+          signal: job.controller.signal,
+          onProgress,
+          ...(boost ? { boost } : {}),
+          ...(boost && options.includePrivate ? { includePrivate: true } : {}),
+          ...(options.exactCalendar ? { exactCalendar: true } : {}),
+        })
         if (job.controller.signal.aborted) throw new AbortedError()
         if (!boost || epoch === boostEpoch) cache.set(key, stats)
         settle()
@@ -189,13 +202,13 @@ export function createWrappedStore(
       // A new request must not latch onto a run that started under the previous token.
       for (const key of [...jobs.keys()]) if (isBoostKey(key)) jobs.delete(key)
     },
-    subscribe(key, username, year, listener, boost = false) {
+    subscribe(key, username, year, listener, boost = false, options = {}) {
       const cached = cache.get(key)
       if (cached) {
         listener({ type: 'success', key, stats: cached, fromCache: true })
         return () => {}
       }
-      const job = jobs.get(key) ?? start(key, username, year, boost)
+      const job = jobs.get(key) ?? start(key, username, year, boost, options)
       if (job.abortTimer) {
         clearTimeout(job.abortTimer)
         job.abortTimer = null

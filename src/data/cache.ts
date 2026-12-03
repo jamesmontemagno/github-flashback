@@ -15,8 +15,12 @@ const HTTP_STORE = 'http'
 const RESULT_STORE = 'results'
 const MAX_HTTP_ENTRIES = 150
 const MAX_RESULT_ENTRIES = 12
-/** Bump when the shape of parsed bodies or `CollectedData` changes so stale entries are ignored. */
-const CACHE_VERSION = 1
+/**
+ * Bump when the shape of parsed bodies or `CollectedData` changes so stale entries are ignored. Version 2: results
+ * saved before the exact calendar became opt-in were built from the community calendar service and must not be
+ * served as the default (estimated, GitHub-only) result.
+ */
+const CACHE_VERSION = 2
 
 const HOUR_MS = 3_600_000
 const CURRENT_YEAR_TTL_MS = HOUR_MS
@@ -54,9 +58,15 @@ export interface StoredResult {
   storedAt: number
 }
 
+/**
+ * Anonymous runs come in two flavours that must never be mixed up: the default one built from GitHub's own APIs,
+ * and the opt-in one that also asked the community calendar service for the exact calendar.
+ */
+export type ResultVariant = 'exact-calendar'
+
 export interface ResultCache {
-  get(username: string, year: number): Promise<StoredResult | undefined>
-  set(data: CollectedData, storedAt: number): Promise<void>
+  get(username: string, year: number, variant?: ResultVariant): Promise<StoredResult | undefined>
+  set(data: CollectedData, storedAt: number, variant?: ResultVariant): Promise<void>
 }
 
 export interface WrappedCache {
@@ -66,8 +76,8 @@ export interface WrappedCache {
   clear(): Promise<void>
 }
 
-export function resultKey(username: string, year: number): string {
-  return `${username.toLowerCase()}:${year}`
+export function resultKey(username: string, year: number, variant?: ResultVariant): string {
+  return `${username.toLowerCase()}:${year}${variant ? `:${variant}` : ''}`
 }
 
 export function resultTtlMs(year: number, now: Date): number {
@@ -268,12 +278,12 @@ export function createWrappedCache(options: CreateCacheOptions = {}): WrappedCac
       },
     },
     results: {
-      async get(username, year) {
-        const entry = await store.get(RESULT_STORE, resultKey(username, year))
+      async get(username, year, variant) {
+        const entry = await store.get(RESULT_STORE, resultKey(username, year, variant))
         return isResult(entry) ? { data: entry.data, storedAt: entry.storedAt } : undefined
       },
-      async set(data, storedAt) {
-        await store.set(RESULT_STORE, resultKey(data.username, data.year), { v: CACHE_VERSION, data, storedAt })
+      async set(data, storedAt, variant) {
+        await store.set(RESULT_STORE, resultKey(data.username, data.year, variant), { v: CACHE_VERSION, data, storedAt })
       },
     },
     clear: () => store.clear(),

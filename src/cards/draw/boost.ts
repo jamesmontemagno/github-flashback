@@ -181,7 +181,7 @@ export function drawBoost(env: RenderEnv, stats: WrappedStats, L: Layout): void 
   const area: Rect = { x: body.x, y: body.y + f(64), w: body.w, h: Math.max(0, body.h - f(64)) }
   if (!m || m.sections === 0) {
     panel(fr, { x: area.x, y: area.y, w: area.w, h: Math.min(area.h, f(300)) })
-    drawTextBlock(env, 'Private contributions, lines of code, your biggest pull request and review outcomes show up here in Boost mode.', { x: area.x + f(32), y: area.y + f(32), w: area.w - f(64), h: Math.min(area.h, f(300)) - f(64) }, { size: f(40), weight: 650, color: theme.textMuted }, { maxLines: 4, minSize: f(24), valign: 'middle' })
+    drawTextBlock(env, 'Lines of code, your biggest pull request and review outcomes show up here in Boost mode.', { x: area.x + f(32), y: area.y + f(32), w: area.w - f(64), h: Math.min(area.h, f(300)) - f(64) }, { size: f(40), weight: 650, color: theme.textMuted }, { maxLines: 4, minSize: f(24), valign: 'middle' })
     return
   }
   const stat = (value: number, label: string, aside: string | null, hero: boolean, dot: string) => ({ w: 1, draw: (r: Rect) => statTile(fr, r, value, label, aside, hero, dot) })

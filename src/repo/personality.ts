@@ -199,7 +199,7 @@ const cozyLibrary: Archetype = {
 
 const steadyBuilder: Archetype = {
   id: 'steady-builder',
-  name: 'The Steady Builder',
+  name: 'The Steady Hand',
   tagline: 'Show up, ship a bit, repeat.',
   accent: 'green',
   score: () => 1,

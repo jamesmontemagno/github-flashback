@@ -36,6 +36,8 @@ const paths = {
   wifi: 'M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 16a5 5 0 0 1 6.8 0M12 19.5h.01',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.6-4 3.4-6 7.5-6s6.9 2 7.5 6',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20',
+  download: 'M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14',
+  folder: 'M3.5 6.5h6l2 2.5h9v9.5h-17z',
 } as const
 
 export type IconName = keyof typeof paths

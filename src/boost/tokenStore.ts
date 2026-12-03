@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react'
 
 let token: string | null = null
+let includePrivate = false
 const listeners = new Set<() => void>()
 
 const notify = () => {
@@ -16,10 +17,13 @@ export function getBoostToken(): string | null {
   return token
 }
 
-export function setBoostToken(next: string | null): void {
+export function setBoostToken(next: string | null, options: { includePrivate?: boolean } = {}): void {
   const cleaned = next?.trim() || null
-  if (cleaned === token) return
+  // The private-contributions choice belongs to a token session: without a token it is always the safe default (off).
+  const nextPrivate = cleaned === null ? false : (options.includePrivate ?? includePrivate)
+  if (cleaned === token && nextPrivate === includePrivate) return
   token = cleaned
+  includePrivate = nextPrivate
   notify()
 }
 
@@ -41,6 +45,27 @@ export function useHasBoostToken(): boolean {
     () => token !== null,
     () => false,
   )
+}
+
+/*
+ * "Include private contributions": off by default, held in memory only and never alongside the token in any
+ * storage. It resets to off whenever the token is forgotten or the page reloads, and a lookup made with it on is a
+ * different job (and cache entry) from one made with it off.
+ */
+
+/** Whether the visitor allowed private contributions. Always false without a token. */
+export function getIncludePrivate(): boolean {
+  return token !== null && includePrivate
+}
+
+/** Flips the choice for the held token. Does nothing without one: pass it to `setBoostToken` when adding a token. */
+export function setIncludePrivate(next: boolean): void {
+  if (token === null) return
+  setBoostToken(token, { includePrivate: next })
+}
+
+export function useIncludePrivate(): boolean {
+  return useSyncExternalStore(subscribeBoostToken, getIncludePrivate, () => false)
 }
 
 /**

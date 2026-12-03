@@ -240,6 +240,22 @@ describe('Boost keys and the store', () => {
     expect(isBoostKey(wrappedKey('octocat', 2025))).toBe(false)
   })
 
+  it('keeps private-on and private-off token runs, and estimated and exact calendars, in separate jobs', () => {
+    const off = wrappedKey('octocat', 2025, true)
+    const on = wrappedKey('octocat', 2025, true, { includePrivate: true })
+    const exact = wrappedKey('octocat', 2025, false, { exactCalendar: true })
+    expect(on).toBe('octocat:2025:boost:private')
+    expect(on).not.toBe(off)
+    expect(exact).toBe('octocat:2025:exact')
+    expect(exact).not.toBe(wrappedKey('octocat', 2025))
+    expect(wrappedKey('octocat', 2025, true, { includePrivate: true, exactCalendar: true })).toBe('octocat:2025:boost:private:exact')
+    // Every token variant is still dropped when the token changes; none leaks into the public key.
+    expect([off, on].every(isBoostKey)).toBe(true)
+    expect(isBoostKey(exact)).toBe(false)
+    // Without a token the private choice is meaningless and cannot split a public result.
+    expect(wrappedKey('octocat', 2025, false, { includePrivate: true })).toBe(wrappedKey('octocat', 2025))
+  })
+
   it('tells the runner when a run is a Boost run', async () => {
     const seen: (boolean | undefined)[] = []
     const store = createWrappedStore(async ({ boost }) => {

@@ -38,7 +38,7 @@ import {
   splitRect,
   withAlpha,
 } from '../../render/index.ts'
-import type { loadAvatar } from '../../render/index.ts'
+import type { ImageSource, loadAvatar } from '../../render/index.ts'
 import { commentedThreadsLabel, chronotypeLine, copilotLine, provenanceLabel } from '../../stats/copy.ts'
 import { formatCompact, formatDurationHours, formatLongDate, formatNumber, formatPercent, monthName, plural, weekdayName } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
@@ -49,6 +49,8 @@ export type Img = Awaited<ReturnType<typeof loadAvatar>>
 export interface Assets {
   avatar: Img
   collaborators: Img[]
+  /** The Copilot head for the Copilot scene; null falls back to the pearl orb. */
+  mascot: ImageSource | null
 }
 
 export interface SceneCtx {
@@ -77,6 +79,15 @@ function body(L: Layout): Rect {
   const top = L.s(92)
   const bottom = L.s(L.tall ? 60 : 40)
   return { x: L.safe.x, y: L.safe.y + top, w: L.safe.w, h: L.safe.h - top - bottom }
+}
+
+/**
+ * Portrait only: how far to push a block of `usedH` px down so it sits centred in the body instead of hugging the top.
+ * Capped so sparse data (a one-row streak, two repos) never floats in the middle of nowhere.
+ */
+function vShift(L: Layout, b: Rect, usedH: number, maxPx = 200): number {
+  if (!L.tall) return 0
+  return clamp((b.h - usedH) / 2, 0, S(L)(maxPx))
 }
 
 function footnote(c: SceneCtx, text: string, alpha = 1): void {
@@ -264,7 +275,7 @@ function busiest(c: SceneCtx): void {
 }
 
 /* --------------------------------------------------------------- rhythm */
-const CHRONO: Record<string, string> = { 'night-owl': 'Night owl', 'early-bird': 'Early bird', daytime: 'Daytime coder', unknown: 'Mystery schedule' }
+const CHRONO: Record<string, string> = { 'night-owl': 'Night owl', 'early-bird': 'Early bird', daytime: 'Daytime coder', unknown: 'Still finding your rhythm' }
 
 function rhythm(c: SceneCtx): void {
   const { env, L, lt, stats } = c
@@ -338,8 +349,14 @@ function repos(c: SceneCtx): void {
   const isWide = wide(L)
   const list = stats.topRepos.slice(0, isWide ? 4 : L.tall ? 4 : 3)
   const listRect: Rect = isWide ? { x: b.x, y: b.y, w: b.w * 0.58, h: b.h } : { x: b.x, y: b.y, w: b.w, h: b.h * (L.tall ? 0.56 : 0.56) }
-  eyebrow(c, 'WHERE YOU SHIPPED', listRect.x, listRect.y + s(14), 0.1)
   const rowH = Math.min(s(L.tall ? 170 : 130), (listRect.h - s(56)) / Math.max(1, list.length) - s(14))
+  // Portrait: the side block follows the real end of the list, then the pair is centred in the body.
+  const collabN = Math.min(stats.collaborators.length, 5)
+  const sideGap = L.tall ? s(18) : 0
+  const sideTop = L.tall ? listRect.y + s(56) + list.length * (rowH + s(14)) + s(22) : listRect.y + listRect.h + s(16)
+  const sideH = collabN > 0 ? s(150) + sideGap + Math.min(s(54), b.w / (collabN * 2.4)) * 2 + s(36) : s(70)
+  if (L.tall) env.ctx.translate(0, vShift(L, b, sideTop + sideH - b.y))
+  eyebrow(c, 'WHERE YOU SHIPPED', listRect.x, listRect.y + s(14), 0.1)
   list.forEach((repo, i) => {
     const p = rv(lt, 0.1 + i * 0.3, 0.5)
     const r: Rect = { x: listRect.x + (1 - p) * s(60), y: listRect.y + s(56) + i * (rowH + s(14)), w: listRect.w, h: rowH }
@@ -353,20 +370,20 @@ function repos(c: SceneCtx): void {
     drawText(env, 'contributions', r.x + r.w - s(26), r.y + r.h * 0.74, { size: s(20), color: env.theme.textMuted, align: 'right', baseline: 'middle' }, { maxWidth: r.w * 0.25 })
     env.ctx.restore()
   })
-  const side: Rect = isWide ? { x: b.x + b.w * 0.62, y: b.y, w: b.w * 0.38, h: b.h } : { x: b.x, y: listRect.y + listRect.h + s(16), w: b.w, h: b.h - listRect.h - s(16) }
+  const side: Rect = isWide ? { x: b.x + b.w * 0.62, y: b.y, w: b.w * 0.38, h: b.h } : { x: b.x, y: sideTop, w: b.w, h: b.h - (sideTop - b.y) }
   const sx = side.x
   const oss = stats.prs.ossPullRequests.value
   const ossP = rv(lt, 1.9, 0.5)
   drawPill(env, oss > 0 ? `${formatNumber(oss)} open source ${plural(oss, 'PR')} · ${formatNumber(stats.prs.ossRepos.value)} ${plural(stats.prs.ossRepos.value, 'repo')}` : 'Your repos, your rules', sx, side.y + s(20), { size: s(24), alpha: ossP, dot: env.theme.accent, maxWidth: side.w })
   const collab = stats.collaborators.slice(0, isWide ? 4 : 5)
   if (collab.length > 0) {
-    eyebrow(c, 'TOP COLLABORATORS', sx, side.y + s(84), 2.2)
+    eyebrow(c, 'TOP COLLABORATORS', sx, side.y + s(84) + sideGap, 2.2)
     const ar = Math.min(s(54), side.w / (collab.length * 2.4))
     const slot = Math.min(side.w / collab.length, ar * 2.6)
     collab.forEach((p, i) => {
       const ap = pop(lt, 2.4 + i * 0.2, 0.45)
       const cx = sx + slot * i + slot / 2
-      const cy = side.y + s(150) + ar
+      const cy = side.y + s(150) + sideGap + ar
       env.ctx.save()
       env.ctx.translate(cx, cy)
       env.ctx.scale(Math.max(0.001, ap), Math.max(0.001, ap))
@@ -384,23 +401,39 @@ function streak(c: SceneCtx): void {
   const b = body(L)
   const isWide = wide(L)
   const st = stats.calendar.longestStreak
-  const hero: Rect = isWide ? { x: b.x, y: b.y, w: b.w * 0.5, h: b.h } : { x: b.x, y: b.y,   w: b.w, h: b.h * (L.tall ? 0.6 : 0.5) }
+  const hero: Rect = isWide ? { x: b.x, y: b.y, w: b.w * 0.5, h: b.h } : { x: b.x, y: b.y, w: b.w, h: b.h * (L.tall ? 0.6 : 0.5) }
   const al = isWide ? 'left' : 'center'
   const hx = isWide ? hero.x : hero.x + hero.w / 2
-  eyebrow(c, 'LONGEST STREAK', hx, hero.y + s(14), 0.1, al)
-  const p = easeOutExpo(progress(lt, 0.1, 1.4))
-  const hs = s(isWide ? 280 :   L.tall ? 230 : 230)
-    drawBigNumber(env, st.days, hx, hero.y + hero.h * (isWide ? 0.5 : 0.44), { size: hs, weight: 800, align: al, baseline: 'middle', gradient: true, progress: p, maxWidth: hero.w })
-  sub(c, st.days === 1 ? 'day in a row' : 'days in a row', hx, hero.y + hero.h * (isWide ? 0.5 : 0.44) + hs * 0.6, s(44), 1.2, al, hero.w, env.theme.text)
-  if (st.start && st.end) sub(c, `${formatLongDate(st.start)} → ${formatLongDate(st.end)}`, hx, hero.y + hero.h * (isWide ? 0.5 : 0.44) + hs * 0.6 + s(54), s(26), 1.5, al, hero.w)
-
-  const grid: Rect = isWide ? { x: b.x + b.w * 0.54, y: b.y + b.h * 0.3, w: b.w * 0.46, h: b.h * 0.34 } : { x: b.x, y: hero.y + hero.h + s(24), w: b.w, h: b.h * 0.16 }
+  const hs = s(isWide ? 280 : 230)
+  const numY = L.tall ? b.y + s(190) : hero.y + hero.h * (isWide ? 0.5 : 0.44)
+  const labelY = numY + hs * 0.6
   const cols = isWide ? 10 : 14
   const n = Math.min(cols * (isWide ? 6 : L.tall ? 5 : 3), Math.max(1, st.days))
-  const gap = s(10)
-  const cell = Math.min((grid.w - gap * (cols - 1)) / cols, (grid.h - gap * 4) / Math.ceil(n / cols))
   const rowsN = Math.ceil(n / cols)
-  const gw = cols * cell + (cols - 1) * gap
+  const gap = s(10)
+  // Portrait: squares are sized by width and the grid hugs the headline; the whole stack is then centred in the body.
+  const grid: Rect = isWide ? { x: b.x + b.w * 0.54, y: b.y + b.h * 0.3, w: b.w * 0.46, h: b.h * 0.34 } : L.tall ? { x: b.x, y: labelY + s(120), w: b.w, h: 0 } : { x: b.x, y: hero.y + hero.h + s(24), w: b.w, h: b.h * 0.16 }
+  // Short streaks get bigger squares (at least 7 slots wide) so a one-row grid doesn't look like a dotted line.
+  const slots = Math.max(7, Math.min(cols, n))
+  const cell = L.tall ? (grid.w - gap * (slots - 1)) / slots : Math.min((grid.w - gap * (cols - 1)) / cols, (grid.h - gap * 4) / rowsN)
+  if (L.tall) grid.h = rowsN * cell + (rowsN - 1) * gap
+  const yoy = stats.yearOverYear
+  const hasYoy = Boolean(yoy && yoy.deltaPct !== null)
+  const q = stats.calendar.quietestStretch
+  const hasQuiet = q.days > 0 && st.days > 0
+  // Landscape: the grid and its notes form one block centred beside the big number.
+  const wideGridH = rowsN * cell + (rowsN - 1) * gap
+  const wideBlockH = wideGridH + s(40) + (hasYoy ? s(74) : 0) + (hasQuiet ? s(44) : 0)
+  if (isWide) grid.y = b.y + Math.max(0, (b.h - wideBlockH) / 2)
+  if (L.tall) env.ctx.translate(0, vShift(L, b, grid.y + grid.h + s(26) + (hasYoy ? s(74) : 0) + (hasQuiet ? s(44) : 0) - b.y))
+
+  eyebrow(c, 'LONGEST STREAK', hx, b.y + s(14), 0.1, al)
+  const p = easeOutExpo(progress(lt, 0.1, 1.4))
+  drawBigNumber(env, st.days, hx, numY, { size: hs, weight: 800, align: al, baseline: 'middle', gradient: true, progress: p, maxWidth: hero.w })
+  sub(c, st.days === 1 ? 'day in a row' : 'days in a row', hx, labelY, s(44), 1.2, al, hero.w, env.theme.text)
+  if (st.start && st.end) sub(c, `${formatLongDate(st.start)} → ${formatLongDate(st.end)}`, hx, labelY + s(54), s(26), 1.5, al, hero.w)
+
+  const gw = Math.min(cols, n) * cell + (Math.min(cols, n) - 1) * gap
   const gx = isWide ? grid.x : grid.x + (grid.w - gw) / 2
   const lit = progress(lt, 0.5, 2.2) * n
   for (let i = 0; i < n; i++) {
@@ -408,9 +441,7 @@ function streak(c: SceneCtx): void {
     const heat = env.theme.heat[1 + ((i * 7 + c.seed) % 4)]
     fillRoundRect(env.ctx, { x: gx + (i % cols) * (cell + gap), y: grid.y + Math.floor(i / cols) * (cell + gap), w: cell, h: cell }, cell * 0.22, on > 0 ? withAlpha(heat, 0.25 + 0.75 * on) : withAlpha(env.theme.heat[0], 0.6))
   }
-  void rowsN
-  const aside: Rect = isWide ? { x: grid.x, y: b.y + b.h * 0.7, w: grid.w, h: b.h * 0.3 } : { x: b.x, y: grid.y + grid.h + s(10), w: b.w, h: b.y + b.h - grid.y - grid.h - s(10) }
-  const yoy = stats.yearOverYear
+  const aside: Rect = isWide ? { x: grid.x, y: grid.y + wideGridH + s(30), w: grid.w, h: b.y + b.h - (grid.y + wideGridH) } : { x: b.x, y: grid.y + grid.h + (L.tall ? s(26) : s(10)), w: b.w, h: b.y + b.h - grid.y - grid.h - s(10) }
   const ax = isWide ? aside.x : aside.x + aside.w / 2
   let ay = aside.y + s(10)
   const alP: 'left' | 'center' = isWide ? 'left' : 'center'
@@ -421,8 +452,7 @@ function streak(c: SceneCtx): void {
     drawPill(env, `${up ? '+' : '−'}${formatPercent(Math.abs(delta), 0)} vs ${yoy.previousYear}`, ax, ay, { size: s(34), weight: 800, align: alP === 'left' ? 'left' : 'center', alpha: clamp(pp, 0, 1), dot: up ? env.theme.accent : env.theme.textMuted, maxWidth: aside.w })
     ay += s(74)
   }
-  const q = stats.calendar.quietestStretch
-  if (q.days > 0 && stats.calendar.longestStreak.days > 0) sub(c, `Quietest stretch: ${formatNumber(q.days)} ${plural(q.days, 'day')} — even streaks need rest`, ax, ay + s(10), s(24), 2.6, alP, aside.w)
+  if (hasQuiet) sub(c, `Quietest stretch: ${formatNumber(q.days)} ${plural(q.days, 'day')}. Even streaks need rest.`, ax, ay + s(10), s(24), 2.6, alP, aside.w)
 }
 
 /* ------------------------------------------------------------------ prs */
@@ -441,13 +471,15 @@ function prs(c: SceneCtx): void {
   if (stats.commitText.topWord) facts.push({ label: 'FAVOURITE COMMIT WORD', value: `“${stats.commitText.topWord}”`, detail: stats.commitText.emoji.slice(0, 4).map((e) => e.emoji).join(' ') })
   else if (stats.commitText.emoji.length > 0) facts.push({ label: 'FAVOURITE COMMIT EMOJI', value: stats.commitText.emoji[0].emoji, detail: `${formatNumber(stats.commitText.emoji[0].count)} commits` })
   const shown = facts.slice(0, 4)
-  eyebrow(c, 'PULL REQUEST FACTS', b.x, b.y + s(14), 0.1)
   const area: Rect = { x: b.x, y: b.y + s(56), w: b.w, h: b.h - s(56) }
   const cols = isWide ? 2 : 1
   const rowsN = Math.ceil(shown.length / cols)
   const gap = s(20)
   const cw = (area.w - gap * (cols - 1)) / cols
   const ch = Math.min(s(250), (area.h - gap * (rowsN - 1)) / Math.max(1, rowsN))
+  const dy = vShift(L, b, s(56) + rowsN * ch + (rowsN - 1) * gap)
+  env.ctx.translate(0, dy)
+  eyebrow(c, 'PULL REQUEST FACTS', b.x, b.y + s(14), 0.1)
   shown.forEach((f, i) => {
     const pp = rv(lt, 0.1 + i * 0.35, 0.5)
     const r: Rect = { x: area.x + (i % cols) * (cw + gap), y: area.y + Math.floor(i / cols) * (ch + gap) + (1 - pp) * s(40), w: cw, h: ch }
@@ -459,6 +491,7 @@ function prs(c: SceneCtx): void {
     drawText(env, f.detail, r.x + s(30), r.y + ch * 0.8, { size: s(24), color: env.theme.textMuted, align: 'left', baseline: 'middle' }, { maxWidth: cw - s(60), minSize: s(14) })
     env.ctx.restore()
   })
+  env.ctx.translate(0, -dy)
   if (p.fastestMerge) footnote(c, 'Merge times are measured from PR open to merge', rv(lt, 2.0))
 }
 
@@ -476,7 +509,7 @@ function copilot(c: SceneCtx): void {
   env.ctx.save()
   env.ctx.translate(ox, oy)
   env.ctx.scale(Math.max(0.001, op), Math.max(0.001, op))
-  drawMascot(env, 'pearl', 0, 0, orbR * 2, { t: lt, glow: 1 })
+  drawMascot(env, 'pearl', 0, 0, orbR * 2.4, { image: c.assets.mascot, t: lt, glow: 1 })
   env.ctx.restore()
   drawConfetti(env, lt, c.seed + 11, { kind: 'twinkle', count: 26, origin: { x: ox, y: oy }, area: { x: b.x, y: b.y, w: b.w, h: b.h }, colors: [env.theme.accent, '#ffffff', env.theme.accentSoft], loop: true })
   const tx = isWide ? b.x + b.w * 0.52 : b.x + b.w / 2
@@ -486,7 +519,7 @@ function copilot(c: SceneCtx): void {
   if (!cp.detected) {
     eyebrow(c, 'YOUR YEAR WITH COPILOT', tx, ty, 0.5, al)
     headline(c, 'Copilot is waiting for you', tx, ty + s(80), s(isWide ? 74 : 84), 0.8, al, tw)
-    sub(c, 'No agent runs or reviews yet — a fresh chapter is one prompt away.', tx, ty + s(170), s(30), 1.2, al, tw)
+    sub(c, 'No agent runs or reviews yet. A fresh chapter is one prompt away.', tx, ty + s(170), s(30), 1.2, al, tw)
     drawPill(env, `Say hi in ${stats.year + 1}`, tx, ty + s(250), { size: s(30), weight: 700, align: isWide ? 'left' : 'center', alpha: rv(lt, 1.6, 0.5), dot: env.theme.accent, maxWidth: tw })
     return
   }
@@ -538,9 +571,17 @@ function archetype(c: SceneCtx): void {
     drawText(env, 'Your developer archetype is…', cx, b.y + b.h / 2, { size: s(isWide ? 54 : 58), weight: 700, align: 'center', baseline: 'middle', alpha: rv(lt, 0.1, 0.5) * (1 - progress(lt, reveal - 0.2, reveal)) }, { maxWidth: b.w })
     return
   }
-  drawGlow(env, cx, b.y + b.h * 0.3, s(isWide ? 300 : 420), env.theme.accent, 0.3 * easeOutCubic(progress(lt, reveal, reveal + 1)), 'gaussian')
-  drawConfetti(env, lt - reveal, c.seed + 5, { kind: 'burst', count: 70, origin: { x: cx, y: b.y + b.h * 0.34 }, colors: env.theme.chart, duration: 2.2 })
-  const ty = b.y + b.h * (isWide ? 0.3 : 0.3)
+  const ev = a.evidence.slice(0, 3)
+  const evOff = s(isWide ? 200 : 230)
+  const rowH = s(isWide ? 76 : 96)
+  const evGap = s(14)
+  // Stacked layouts: centre the title + evidence block vertically (never above the original anchor).
+  const baseTy = b.y + b.h * 0.3
+  const stackH = s(165) + evOff + ev.length * rowH + Math.max(0, ev.length - 1) * evGap
+  const ty = isWide ? baseTy : Math.min(baseTy + s(140), Math.max(baseTy, b.y + (b.h - stackH) / 2 + s(165)))
+  drawGlow(env, cx, ty, s(isWide ? 300 : 420), env.theme.accent, 0.3 * easeOutCubic(progress(lt, reveal, reveal + 1)), 'gaussian')
+  // Fan the confetti upward from the title so it never lands on the evidence rows below.
+  drawConfetti(env, lt - reveal, c.seed + 5, { kind: 'burst', count: 64, origin: { x: cx, y: ty - s(10) }, arc: { center: -Math.PI / 2, half: 1.35 }, spread: 900, gravity: 1100, colors: env.theme.chart, duration: 1.9 })
   eyebrow(c, 'YOU ARE', cx, ty - s(150), reveal + 0.1, 'center')
   env.ctx.save()
   env.ctx.translate(cx, ty)
@@ -549,13 +590,11 @@ function archetype(c: SceneCtx): void {
   drawText(env, a.title, 0, 0, { size: s(isWide ? 130 : 138), weight: 800, color: env.theme.accent, align: 'center', baseline: 'middle', alpha: clamp(rp, 0, 1) }, { maxWidth: (b.w * 0.96) / sc, minSize: s(40) })
   env.ctx.restore()
   sub(c, a.tagline, cx, ty + s(110), s(isWide ? 36 : 38), reveal + 0.5, 'center', b.w * 0.92, env.theme.text)
-  const ev = a.evidence.slice(0, 3)
-  const evTop = ty + s(isWide ? 200 : 230)
-  const rowH = s(isWide ? 76 : 96)
+  const evTop = ty + evOff
   ev.forEach((line, i) => {
     const pp = rv(lt, reveal + 1.0 + i * 0.4, 0.5)
     const w = Math.min(b.w, s(isWide ? 1100 : 940))
-    const r: Rect = { x: cx - w / 2 + (1 - pp) * s(50), y: evTop + i * (rowH + s(14)), w, h: rowH }
+    const r: Rect = { x: cx - w / 2 + (1 - pp) * s(50), y: evTop + i * (rowH + evGap), w, h: rowH }
     env.ctx.save()
     env.ctx.globalAlpha = pp
     drawCard(env, r, { radius: s(20) })

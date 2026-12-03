@@ -16,6 +16,11 @@ export interface CollectContext {
   warn: (message: string) => void
   /** Called whenever a rate limit made a collector give up on something. */
   noteRateLimited: () => void
+  /**
+   * True for a token run that must stay strictly public: every search is limited to public repositories
+   * (`is:public`) and nothing derived from private repositories is collected.
+   */
+  publicOnly: boolean
 }
 
 export function makeContext(
@@ -23,9 +28,10 @@ export function makeContext(
   login: string,
   year: number,
   span: DateSpan,
-  hooks: Pick<CollectContext, 'warn' | 'noteRateLimited'>,
+  hooks: Pick<CollectContext, 'warn' | 'noteRateLimited'> & { publicOnly?: boolean },
 ): CollectContext {
-  return { client, login, year, span, range: rangeQuery(span), ...hooks }
+  const { publicOnly = false, ...rest } = hooks
+  return { client, login, year, span, range: rangeQuery(span), publicOnly, ...rest }
 }
 
 export const failedCount = (): Counted => ({ total: 0, ok: false, incomplete: false })

@@ -34,6 +34,22 @@ describe('runPipeline', () => {
     setBoostToken(TOKEN)
     await runPipeline(base())
     expect(collectAll.mock.calls[0]?.[0]).not.toHaveProperty('token')
+    expect(collectAll.mock.calls[0]?.[0]).not.toHaveProperty('includePrivate')
+  })
+
+  it('keeps a Boost run strictly public unless private contributions were allowed', async () => {
+    setBoostToken(TOKEN)
+    await runPipeline({ ...base(), boost: true })
+    expect(collectAll.mock.calls[0]?.[0]).toMatchObject({ includePrivate: false })
+    await runPipeline({ ...base(), boost: true, includePrivate: true })
+    expect(collectAll.mock.calls[1]?.[0]).toMatchObject({ includePrivate: true })
+  })
+
+  it('only asks for the exact calendar when the run opted in', async () => {
+    await runPipeline(base())
+    expect(collectAll.mock.calls[0]?.[0]).not.toHaveProperty('exactCalendar')
+    await runPipeline({ ...base(), exactCalendar: true })
+    expect(collectAll.mock.calls[1]?.[0]).toMatchObject({ exactCalendar: true })
   })
 
   it('stops quietly when the token was forgotten before a Boost run began', async () => {

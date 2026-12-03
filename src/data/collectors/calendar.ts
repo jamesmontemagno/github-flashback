@@ -1,10 +1,13 @@
 /**
  * Contribution calendar.
  *
- * Primary source: github-contributions-api.jogruber.de, a THIRD-PARTY community service (not GitHub) that reads
- * the public contribution graph. It is the only practical way to get the exact per-day counts without a token,
- * and it receives the GitHub username (and nothing else: no token, no cookies) from the visitor's browser.
- * If it is down we fall back to a calendar rebuilt from the dated events we already fetched (see `fallbackDays`).
+ * Default source: a calendar rebuilt from the dated commits, pull requests and issues fetched from GitHub's own
+ * APIs (see `fallbackDays`). It is a lower bound: a day only shows what we actually saw on it.
+ *
+ * Opt-in source: github-contributions-api.jogruber.de, a THIRD-PARTY community service (not GitHub) that reads the
+ * public contribution graph, so it has the exact per-day counts. It receives the GitHub username (and nothing else:
+ * no token, no cookies) from the visitor's browser, so it is only ever called after the visitor chose "Use the exact
+ * calendar" for that run. A token's GraphQL calendar (`boost.ts`) is the other exact source.
  */
 import type { GitHubClient } from '../client.ts'
 import { eachDay, utcDate, type DateSpan } from '../dates.ts'

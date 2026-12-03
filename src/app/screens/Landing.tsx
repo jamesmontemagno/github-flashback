@@ -5,6 +5,7 @@ import { Icon } from '../components/icons.tsx'
 import type { IconName } from '../components/icons.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
 import { BoostDisclosure } from '../../boost/BoostDisclosure.tsx'
+import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { currentYear } from '../years.ts'
 import '../styles/landing.css'
 
@@ -80,6 +81,9 @@ export function Landing({ navigate }: { navigate: Navigate }) {
             </div>
             <div className="wr-rise" style={{ ['--i' as string]: 4 }}>
               <BoostDisclosure />
+            </div>
+            <div className="wr-hero__saved wr-rise" style={{ ['--i' as string]: 4 }}>
+              <OpenSaved onOpened={() => navigate({ name: 'saved' })} />
             </div>
             <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
               {trust.map((t) => (

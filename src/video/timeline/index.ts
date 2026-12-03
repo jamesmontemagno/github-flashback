@@ -44,7 +44,7 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
   const cues = buildCues(stats, scenes)
   const seed = hashSeed(`${stats.username}:${stats.year}`)
   const layout = makeLayout(dims)
-  const assets: Assets = { avatar: null, collaborators: [] }
+  const assets: Assets = { avatar: null, collaborators: [], mascot: null }
 
   /** Static background layer (gradient, dot grid, vignette) cached per theme; only the drifting glows are painted live. */
   const bgCache = new Map<Theme, ReturnType<typeof createSurface>>()
@@ -70,7 +70,9 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
     await Promise.allSettled([
       loadFonts(),
       loadLogo(),
-      loadMascot('pearl'),
+      loadMascot('pearl').then((img) => {
+        assets.mascot = img
+      }),
       loadAvatar(stats.profile.avatarUrl, { size: 320 }).then((img) => {
         assets.avatar = img
       }),

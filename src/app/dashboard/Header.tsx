@@ -38,7 +38,8 @@ export function jumpTo(id: string) {
 
 interface HeaderProps {
   stats: WrappedStats
-  mode: 'live' | 'demo'
+  /** `saved` is a copy opened from a file: no year picker and no live data. */
+  mode: 'live' | 'demo' | 'saved'
   navigate: Navigate
   variant?: SampleVariant
 }
@@ -59,7 +60,9 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
   return (
     <header className="wr-dash-head wr-container">
       <div className="wr-dash-head__top">
-        <span className="wr-eyebrow">{mode === 'demo' ? 'Demo · sample data' : `Your ${stats.year} Wrapped`}</span>
+        <span className="wr-eyebrow">
+          {mode === 'demo' ? 'Demo · sample data' : mode === 'saved' ? `Saved ${stats.year} Wrapped` : `Your ${stats.year} Wrapped`}
+        </span>
         {stats.isPartialYear && (
           <span className="wr-chip wr-chip--accent">
             <Icon name="calendar" size={14} />
@@ -84,8 +87,8 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
           <p className="wr-lead wr-dash-headline">{commitsHeadline(stats)}</p>
           {stats.isPartialYear && (
             <p className="wr-dash-partial">
-              {stats.year} is still in progress, so everything below covers January 1 through{' '}
-              {formatDate(stats.through, 'long')}.
+              {stats.year} {mode === 'saved' ? 'was still in progress when this copy was saved' : 'is still in progress'}, so everything
+              below covers January 1 through {formatDate(stats.through, 'long')}.
             </p>
           )}
         </div>
@@ -108,7 +111,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
               </Select>
             </FormControl>
           </div>
-        ) : (
+        ) : mode === 'saved' ? null : (
           <div className="wr-dash-variants" role="group" aria-label="Demo data variant">
             {demoVariants.map((v) => (
               <button

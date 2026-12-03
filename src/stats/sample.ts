@@ -114,12 +114,18 @@ function buildCalendar(year: number, scale: number, seed: number): CalendarStats
   }
 }
 
-const archetype: Archetype = {
-  id: 'night-owl',
-  title: 'The Night Owl',
-  tagline: 'The best commits happen when the rest of the world is asleep.',
-  evidence: ['34% of your commits landed after 10pm', 'Your peak hour was 11pm', 'You pushed code at 2:14am on a Tuesday'],
-  accent: 'purple',
+function archetypeFor(calendar: CalendarStats): Archetype {
+  return {
+    id: 'daily-driver',
+    title: 'The Daily Driver',
+    tagline: 'Day after day, the squares stay green.',
+    evidence: [
+      `Your longest streak was ${calendar.longestStreak.days} days in a row`,
+      `You showed up on ${calendar.activeDays} days this year`,
+      `Your busiest day was ${calendar.busiestDay?.count ?? 0} contributions in one go`,
+    ],
+    accent: 'green',
+  }
 }
 
 function copilotFor(variant: SampleVariant): CopilotStats {
@@ -162,7 +168,7 @@ function copilotFor(variant: SampleVariant): CopilotStats {
       : null,
     archetype: heavy
       ? { id: 'autopilot', title: 'The Autopilot', tagline: 'You hand Copilot the keys and it actually lands the plane.' }
-      : { id: 'copilot-curious', title: 'Copilot-Curious', tagline: 'You have dipped a toe in. The water is warm.' },
+      : { id: 'copilot-curious', title: 'Copilot-Curious', tagline: "You've dipped a toe in. The water's warm." },
   }
 }
 
@@ -230,8 +236,12 @@ export function sampleStats(variant: SampleVariant = 'heavy', year = 2025): Wrap
   }))
 
   const hourly = [
-    4, 3, 2, 1, 0, 0, 1, 3, 9, 14, 18, 20, 12, 16, 22, 24, 20, 14, 10, 12, 17, 21, 26, 15,
+    16, 11, 6, 2, 1, 0, 1, 3, 8, 13, 17, 18, 10, 14, 19, 20, 17, 12, 9, 12, 20, 30, 40, 34,
   ]
+  const hourlyTotal = hourly.reduce((a, b) => a + b, 0)
+  const nightHours = [22, 23, 0, 1, 2, 3, 4]
+  const morningHours = [5, 6, 7, 8]
+  const shareOf = (hours: number[]): number => Math.round((hours.reduce((s, h) => s + (hourly[h] ?? 0), 0) / hourlyTotal) * 100) / 100
 
   return {
     schemaVersion: 1,
@@ -277,10 +287,10 @@ export function sampleStats(variant: SampleVariant = 'heavy', year = 2025): Wrap
     yearHistory: yearHistoryFor(variant, year, previousTotal, contributions),
     timing: {
       hourly,
-      sampleSize: hourly.reduce((a, b) => a + b, 0) * 3,
-      peakHour: 22,
-      nightShare: 0.34,
-      morningShare: 0.08,
+      sampleSize: hourlyTotal * 3,
+      peakHour: hourly.indexOf(Math.max(...hourly)),
+      nightShare: shareOf(nightHours),
+      morningShare: shareOf(morningHours),
       chronotype: 'night-owl',
     },
     prs: {
@@ -322,7 +332,7 @@ export function sampleStats(variant: SampleVariant = 'heavy', year = 2025): Wrap
       { login: 'mojombo', avatarUrl: 'https://avatars.githubusercontent.com/u/1?v=4', interactions: 22 },
     ],
     copilot: copilotFor(variant),
-    archetype,
+    archetype: archetypeFor(calendar),
     boost: boosted ? boostSample : null,
     notes: ['Sample data for demonstration purposes only.'],
   }

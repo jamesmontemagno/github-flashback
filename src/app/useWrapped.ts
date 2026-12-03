@@ -1,6 +1,7 @@
 /** `useWrapped(username, year)`: loads a Wrapped through the shared job store and exposes a simple state machine. */
-import { useCallback, useEffect, useReducer, useState } from 'react'
-import { subscribeBoostToken, useHasBoostToken } from '../boost/tokenStore.ts'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { subscribeBoostToken, useHasBoostToken, useIncludePrivate } from '../boost/tokenStore.ts'
+import { useExactCalendarRequest } from './exactCalendar.ts'
 import { runPipeline } from './pipeline.ts'
 import { createResultCache, createWrappedStore } from './wrappedStore.ts'
 import type { WrappedStore } from './wrappedStore.ts'
@@ -27,26 +28,34 @@ export interface UseWrapped {
 
 /**
  * Pass `null` for username to stay idle (landing, demo and about routes). While a Boost token is held the load is
- * a separate, token-authenticated request, so adding or forgetting the token re-runs the same route.
+ * a separate, token-authenticated request, so adding or forgetting the token re-runs the same route. The same goes
+ * for the two per-run choices: allowing private contributions and opting in to the exact calendar each re-run the
+ * lookup under their own key.
  */
 export function useWrapped(username: string | null, year: number): UseWrapped {
   const [state, dispatch] = useReducer(wrappedReducer, initialWrappedState)
   const [attempt, setAttempt] = useState(0)
   const boost = useHasBoostToken()
+  const privateAllowed = useIncludePrivate()
+  const exactCalendar = useExactCalendarRequest(username, year)
+  const options = useMemo(
+    () => ({ includePrivate: boost && privateAllowed, exactCalendar }),
+    [boost, privateAllowed, exactCalendar],
+  )
 
   useEffect(() => {
     if (!username) {
       dispatch({ type: 'reset' })
       return
     }
-    const key = wrappedKey(username, year, boost)
-    return getStore().subscribe(key, username, year, dispatch, boost)
-  }, [username, year, attempt, boost])
+    const key = wrappedKey(username, year, boost, options)
+    return getStore().subscribe(key, username, year, dispatch, boost, options)
+  }, [username, year, attempt, boost, options])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
   // A stale result from the previous (user, year, mode) must never flash while the next one starts.
-  const expectedKey = username ? wrappedKey(username, year, boost) : null
+  const expectedKey = username ? wrappedKey(username, year, boost, options) : null
   const effective: WrappedState =
     expectedKey && state.status !== 'idle' && state.key !== expectedKey
       ? { status: 'loading', key: expectedKey, progress: null }
