@@ -220,18 +220,10 @@ describe('buildYearsModel', () => {
     expect(model.peak.total).toBe(Math.max(...model.entries.map((e) => e.total)))
   })
 
-  it('links every year but the one on screen to its own results page', () => {
-    const model = buildYearsModel(sampleStats('heavy'))!
-    const selected = model.chips.find((chip) => chip.isSelected)!
-    expect(selected).toMatchObject({ year: 2025, href: null })
-    expect(model.chips.filter((chip) => chip.href === null)).toHaveLength(1)
-    expect(model.chips.find((chip) => chip.year === 2020)?.href).toBe('#/u/octocat?year=2020')
-  })
-
-  it('skips years the router cannot open, but never the selected one', () => {
+  it('keeps every year on screen, including ones the router could not open', () => {
     const early: YearHistoryEntry[] = [{ year: 2007, total: 5 }, { year: 2008, total: 9 }, { year: 2025, total: 50 }]
     const model = buildYearsModel(statsWith(early))!
-    expect(model.chips.map((chip) => chip.year)).toEqual([2008, 2025])
+    expect(model.entries.map((entry) => entry.year)).toEqual([2007, 2008, 2025])
     expect(model.rows.map((row) => row.year)).toEqual([2025, 2008, 2007])
   })
 
@@ -248,7 +240,7 @@ describe('buildYearsModel', () => {
     const stats = statsWith(history([10, 40, 25], 2024), { year: 2026, generatedAt: '2026-04-01T10:00:00Z', isPartialYear: true })
     const model = buildYearsModel(stats)!
     expect(model.inProgressYear).toBe(2026)
-    expect(model.chips.find((chip) => chip.year === 2026)?.isInProgress).toBe(true)
+    expect(model.rows[0]).toMatchObject({ year: 2026, isInProgress: true })
     expect(model.growth?.kind).toBe('partial')
     expect(model.peak).toMatchObject({ year: 2025, isInProgress: false })
     expect(model.description).toContain('2026 is still in progress.')

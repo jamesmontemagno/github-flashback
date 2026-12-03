@@ -32,6 +32,13 @@ test.describe('lookup flows (mocked)', () => {
     // Official-first: an anonymous run never contacts the third-party calendar host unless the user opts in.
     expect(log).not.toContain('calendar')
     await expect(page).toHaveURL(/year=2024/)
+
+    // The year is fixed on the results page; Start over returns to the form to pick settings again.
+    await expect(page.locator('#dash-year')).toHaveCount(0)
+    await expect(page.locator('#section-years a[href*="year="]')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Start over' }).click()
+    await expect(page).toHaveURL(/#\/$/)
+    await expect(page.getByRole('textbox', { name: 'GitHub username' }).first()).toBeVisible()
   })
 
   test('unknown user shows the not-found screen with a working form', async ({ page }) => {

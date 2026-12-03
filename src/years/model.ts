@@ -1,18 +1,7 @@
 /** View model for "Your years on GitHub": everything the chapter says, derived once from `WrappedStats`. */
 import type { WrappedStats, YearHistoryEntry } from '../stats/types.ts'
-import { routeHref } from '../app/router.ts'
-import { normalizeYear } from '../app/years.ts'
 import { formatDate, formatInt, plural } from '../app/fmt.ts'
 import { peakOf } from './chart.ts'
-
-export interface YearChip {
-  year: number
-  total: number
-  isSelected: boolean
-  isInProgress: boolean
-  /** `null` for the selected year and for years the router cannot open. */
-  href: string | null
-}
 
 export interface YearRow {
   year: number
@@ -63,7 +52,6 @@ export interface YearsModel {
   joined: string | null
   growth: Growth | null
   streak: GrowthStreak | null
-  chips: YearChip[]
   /** Newest first. */
   rows: YearRow[]
   description: string
@@ -254,21 +242,6 @@ export function buildYearsModel(stats: WrappedStats): YearsModel | null {
   const yearsOnGitHub = wholeYearsBetween(stats.profile.createdAt, stats.generatedAt)
   const joined = parseTime(stats.profile.createdAt) === null ? null : formatDate(stats.profile.createdAt, 'long')
 
-  const chips = entries.flatMap<YearChip>((entry) => {
-    const isSelected = entry.year === selectedYear
-    const routable = normalizeYear(entry.year) !== null
-    if (!isSelected && !routable) return []
-    return [
-      {
-        year: entry.year,
-        total: entry.total,
-        isSelected,
-        isInProgress: entry.year === inProgressYear,
-        href: isSelected || !login ? null : routeHref({ name: 'results', username: login, year: entry.year }),
-      },
-    ]
-  })
-
   const rows = entries
     .map<YearRow>((entry, index) => ({
       year: entry.year,
@@ -298,7 +271,6 @@ export function buildYearsModel(stats: WrappedStats): YearsModel | null {
     joined,
     growth: growthFor(entries, selectedYear, inProgressYear, stats.yearOverYear),
     streak: longestGrowthStreak(entries, inProgressYear),
-    chips,
     rows,
     description: describeYears(partial),
   }

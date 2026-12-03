@@ -76,26 +76,22 @@ describe('YearsSection', () => {
     expect(rows[0]?.querySelector('td')?.textContent).toBe(latest.toLocaleString('en-US'))
   })
 
-  it('switches years with plain links, marking the one on screen', async () => {
+  it('has no way to open another year: the numbers are for reading only', async () => {
     await mount(sampleStats('heavy'))
-    const links = [...host.querySelectorAll<HTMLAnchorElement>('.wr-years__chips a')]
-    expect(links).toHaveLength(14)
-    expect(links.find((a) => a.textContent === '2020')?.getAttribute('href')).toBe('#/u/octocat?year=2020')
-    const current = host.querySelector('.wr-years__chips [aria-current="page"]')
-    expect(current?.textContent).toBe('2025')
-    expect(current?.tagName).toBe('SPAN')
-    expect(host.querySelectorAll('[aria-current]')).toHaveLength(1)
+    expect(host.querySelectorAll('a')).toHaveLength(0)
+    expect(host.querySelector('.wr-years__jump')).toBeNull()
+    expect(host.querySelectorAll('.wr-years__col.is-selected')).toHaveLength(1)
   })
 
-  it('points a quieter selected year at the biggest one', async () => {
+  it('lets a quieter selected year sit next to the biggest one without linking to it', async () => {
     const base = sampleStats('heavy', 2025)
     const stats = { ...base, year: 2020 }
     await mount(stats)
     const peak = host.querySelector('.wr-years__call--peak')
     const peakYear = stats.yearHistory!.reduce((best, entry) => (entry.total >= best.total ? entry : best)).year
     expect(peak?.textContent).toContain(String(peakYear))
-    expect(peak?.querySelector('a')?.getAttribute('href')).toBe(`#/u/octocat?year=${peakYear}`)
-    expect(host.querySelector('.wr-years__chips [aria-current="page"]')?.textContent).toBe('2020')
+    expect(peak?.querySelector('a')).toBeNull()
+    expect(host.querySelector('.wr-years__col.is-selected')).not.toBeNull()
   })
 
   it('celebrates the biggest year and says how long you have been here', async () => {
@@ -116,7 +112,7 @@ describe('YearsSection', () => {
     }
     await mount(stats)
     expect(host.querySelector('.wr-years__col.is-live')).not.toBeNull()
-    expect(host.querySelector('.wr-years__chips [aria-current="page"]')?.textContent).toContain('so far')
+    expect(host.querySelector('.wr-years__table tbody tr.is-selected')?.textContent).toContain('so far')
     expect(host.querySelector('figcaption')?.textContent).toContain('2026 is still in progress')
     expect(host.querySelector('svg[role="img"]')?.getAttribute('aria-label')).toContain('2026 is still in progress.')
   })

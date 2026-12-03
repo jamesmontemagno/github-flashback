@@ -73,23 +73,6 @@
   font-weight: 600;
 }
 
-.wr-years__open,
-.wr-years__call-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3em;
-  color: var(--text-accent);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.wr-years__open:hover,
-.wr-years__call-link:hover {
-  color: var(--gh-green-2);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 /* Chart */
 .wr-years__frame {
   width: 100%;
@@ -220,68 +203,13 @@
     linear-gradient(var(--gh-green-5), var(--heat-1));
 }
 
-/* Year chips */
-.wr-years__jump {
-  display: grid;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
-}
-
-.wr-years__label {
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.wr-years__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.wr-years__chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5em;
-  min-width: 4rem;
-  min-height: 40px;
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--gh-gray-3) 6%, transparent);
-  color: var(--text-default);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-decoration: none;
-  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-a.wr-years__chip:hover {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--gh-green-2);
-}
-
-.wr-years__chip.is-current {
-  border-color: var(--gh-green-3);
-  background: var(--gh-green-3);
-  color: var(--text-on-green);
-}
-
+/* In-progress marker, used by the table */
 .wr-years__so-far {
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
-}
-
-.wr-years__chip.is-current .wr-years__so-far {
-  color: inherit;
-  opacity: 0.8;
 }
 
 .wr-years__table .wr-years__so-far {
@@ -435,8 +363,7 @@ a.wr-years__chip:hover {
   letter-spacing: -0.03em;
 }
 
-.wr-years__call-chip,
-.wr-years__call-link {
+.wr-years__call-chip {
   margin-top: auto;
 }
 
@@ -486,10 +413,5 @@ a.wr-years__chip:hover {
 
   .wr-years__readout {
     width: 100%;
-  }
-
-  .wr-years__chip {
-    min-width: 3.5rem;
-    padding: 0 var(--space-3);
   }
 }

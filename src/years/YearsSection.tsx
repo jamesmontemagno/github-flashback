@@ -48,7 +48,7 @@ export function YearsSection({ stats }: { stats: WrappedStats }) {
       id="years"
       eyebrow="Your years on GitHub"
       title="Look how far you’ve come."
-      lead="Every year since you first showed up, side by side. Pick one to see its whole story."
+      lead="Every year since you first showed up, side by side. Tap a bar to see its numbers."
     >
       <div className="wr-years">
         <YearsChart model={model} />
@@ -62,7 +62,6 @@ function Readout({ model, year }: { model: YearsModel; year: number }) {
   const entry = model.entries.find((e) => e.year === year)
   if (!entry) return null
   const rank = rankOf(model.entries, year)
-  const href = model.chips.find((chip) => chip.year === year)?.href ?? null
   return (
     <p className="wr-years__readout">
       <strong>{year}</strong>
@@ -71,12 +70,6 @@ function Readout({ model, year }: { model: YearsModel; year: number }) {
         {year === model.inProgressYear ? ' so far' : ''}
       </span>
       {entry.total > 0 && <span className="wr-years__rank">{rank === 1 ? 'Your busiest year' : `${ordinal(rank)} busiest`}</span>}
-      {href && (
-        <a className="wr-years__open" href={href}>
-          Open {year}
-          <Icon name="arrow-right" size={14} />
-        </a>
-      )}
     </p>
   )
 }
@@ -211,42 +204,6 @@ function YearsChart({ model }: { model: YearsModel }) {
         )}
       </ul>
 
-      <nav className="wr-years__jump" aria-labelledby={`${uid}-jump`}>
-        <p id={`${uid}-jump`} className="wr-years__label">
-          Jump to a year
-        </p>
-        <ul className="wr-years__chips">
-          {model.chips.map((chip) => {
-            const body = (
-              <>
-                {chip.year}
-                {chip.isInProgress && <span className="wr-years__so-far">so far</span>}
-              </>
-            )
-            return (
-              <li key={chip.year}>
-                {chip.href ? (
-                  <a
-                    className="wr-years__chip"
-                    href={chip.href}
-                    onPointerEnter={() => setHover(chip.year)}
-                    onPointerLeave={() => setHover(null)}
-                    onFocus={() => setHover(chip.year)}
-                    onBlur={() => setHover(null)}
-                  >
-                    {body}
-                  </a>
-                ) : (
-                  <span className="wr-years__chip is-current" aria-current={chip.isSelected ? 'page' : undefined}>
-                    {body}
-                  </span>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-      </nav>
-
       <details className="wr-years__details">
         <summary>
           <Icon name="chevron" size={16} />
@@ -304,7 +261,6 @@ function CalloutCard({ icon, callout, children }: { icon: IconName; callout: Cal
 
 function Callouts({ model }: { model: YearsModel }) {
   const { peak } = model
-  const peakHref = model.chips.find((chip) => chip.year === peak.year)?.href ?? null
   const peakSub = `${formatInt(peak.total)} ${plural(peak.total, 'contribution')}${peak.isInProgress ? ' so far, and counting.' : '.'}`
   const growth = model.growth ? growthCallout(model.growth) : null
   const growthIcon: IconName = growth?.tone === 'down' ? 'arrow-down' : growth?.tone === 'flat' ? 'check' : 'arrow-up-right'
@@ -318,18 +274,11 @@ function Callouts({ model }: { model: YearsModel }) {
         </span>
         <span className="wr-years__call-value">{peak.year}</span>
         <p className="wr-years__call-sub">{peakSub}</p>
-        {peak.isSelected ? (
+        {peak.isSelected && (
           <span className="wr-chip wr-chip--accent wr-years__call-chip">
             <Icon name="sparkle" size={14} />
             The year you’re viewing
           </span>
-        ) : (
-          peakHref && (
-            <a className="wr-years__call-link" href={peakHref}>
-              See {peak.year}
-              <Icon name="arrow-right" size={14} />
-            </a>
-          )
         )}
       </li>
       <CalloutCard icon="calendar" callout={ageCallout(model)} />

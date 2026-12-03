@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { FormControl, Select } from '@primer/react-brand/esm'
 import type { Navigate } from '../router.ts'
 import { demoVariants } from '../router.ts'
 import type { SampleVariant } from '../../stats/sample.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { commitsHeadline } from '../../stats/copy.ts'
 import { formatDate } from '../fmt.ts'
-import { yearOptions } from '../years.ts'
 import { Icon } from '../components/icons.tsx'
 import { ExternalLink, Face } from './common.tsx'
 
@@ -38,7 +36,7 @@ export function jumpTo(id: string) {
 
 interface HeaderProps {
   stats: WrappedStats
-  /** `saved` is a copy opened from a file: no year picker and no live data. */
+  /** `saved` is a copy opened from a file: no live data. */
   mode: 'live' | 'demo' | 'saved'
   navigate: Navigate
   variant?: SampleVariant
@@ -54,8 +52,6 @@ const variantLabels: Record<SampleVariant, string> = {
 export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps) {
   const { profile } = stats
   const display = profile.name?.trim() || profile.login
-  const years = yearOptions()
-  const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
 
   return (
     <header className="wr-dash-head wr-container">
@@ -95,23 +91,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
       </div>
 
       <div className="wr-dash-controls">
-        {mode === 'live' ? (
-          <div className="wr-dash-year">
-            <FormControl id="dash-year">
-              <FormControl.Label>Year</FormControl.Label>
-              <Select
-                value={String(stats.year)}
-                onChange={(e) => navigate({ name: 'results', username: stats.username, year: Number(e.target.value) })}
-              >
-                {yearList.map((y) => (
-                  <Select.Option key={y} value={String(y)}>
-                    {y}
-                  </Select.Option>
-                ))}
-              </Select>
-            </FormControl>
-          </div>
-        ) : mode === 'saved' ? null : (
+        {mode === 'demo' && (
           <div className="wr-dash-variants" role="group" aria-label="Demo data variant">
             {demoVariants.map((v) => (
               <button
@@ -126,9 +106,10 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
             ))}
           </div>
         )}
+        {/* The year is fixed once a Wrapped is made; starting over is how people change it. */}
         <button type="button" className="wr-button" onClick={() => navigate({ name: 'landing' })}>
-          <Icon name="search" size={16} />
-          {mode === 'demo' ? 'Use my username' : 'Try someone else'}
+          <Icon name={mode === 'demo' ? 'search' : 'refresh'} size={16} />
+          {mode === 'demo' ? 'Use my username' : 'Start over'}
         </button>
       </div>
     </header>
