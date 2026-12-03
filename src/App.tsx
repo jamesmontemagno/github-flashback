@@ -1,0 +1,69 @@
+import { lazy, Suspense, useEffect, useRef } from 'react'
+import type { MouseEvent } from 'react'
+import { ErrorBoundary } from './app/components/ErrorBoundary.tsx'
+import { SiteFooter, SiteHeader } from './app/components/SiteChrome.tsx'
+import { routeKey, useHashRoute } from './app/router.ts'
+import { Landing } from './app/screens/Landing.tsx'
+import { PageFallback, CrashScreen } from './app/screens/Fallbacks.tsx'
+import { EasterEggs } from './easter/EasterEggs.tsx'
+
+const About = lazy(() => import('./app/screens/About.tsx'))
+const CompareScreen = lazy(() => import('./compare/CompareScreen.tsx'))
+const DemoScreen = lazy(() => import('./app/screens/DemoScreen.tsx'))
+const RepoScreen = lazy(() => import('./repo/RepoScreen.tsx'))
+const ResultsScreen = lazy(() => import('./app/screens/ResultsScreen.tsx'))
+
+function App() {
+  const { route, navigate } = useHashRoute()
+  const mainRef = useRef<HTMLElement>(null)
+  const key = routeKey(route)
+  const firstRender = useRef(true)
+
+  // New page: back to the top and hand focus to <main> so screen readers announce the change.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    mainRef.current?.focus({ preventScroll: true })
+  }, [key])
+
+  // A plain #main link would be read as a route by the hash router, so the skip link focuses it directly.
+  const skip = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault()
+    mainRef.current?.focus()
+    mainRef.current?.scrollIntoView()
+  }
+
+  return (
+    <>
+      <a className="wr-skip-link" href="#main" onClick={skip}>
+        Skip to main content
+      </a>
+      <SiteHeader route={route} />
+      <main id="main" className="wr-main" tabIndex={-1} ref={mainRef}>
+        <ErrorBoundary resetKey={key} fallback={(reset) => <CrashScreen onReset={reset} navigate={navigate} />}>
+          <Suspense fallback={<PageFallback />}>
+            {route.name === 'landing' && <Landing navigate={navigate} />}
+            {route.name === 'about' && <About section={route.section} />}
+            {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
+            {route.name === 'results' && (
+              <ResultsScreen username={route.username} year={route.year} navigate={navigate} />
+            )}
+            {route.name === 'compare' && (
+              <CompareScreen a={route.a} b={route.b} year={route.year} demo={route.demo} navigate={navigate} />
+            )}
+            {route.name === 'repo' && (
+              <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={navigate} />
+            )}
+          </Suspense>
+        </ErrorBoundary>
+      </main>
+      <SiteFooter />
+      <EasterEggs route={route} />
+    </>
+  )
+}
+
+export default App

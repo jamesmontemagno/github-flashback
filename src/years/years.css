@@ -1,0 +1,495 @@
+/* ───────── Your years on GitHub ───────── */
+.wr-years {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.wr-years__chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-5);
+  overflow: hidden;
+  border-color: var(--accent-line);
+  background:
+    radial-gradient(60% 120% at 100% 0%, color-mix(in srgb, var(--gh-green-4) 16%, transparent), transparent 62%),
+    var(--surface-raised);
+}
+
+.wr-years__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+}
+
+.wr-years__hero {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.wr-years__total {
+  color: var(--gh-green-2);
+  font-size: clamp(2.75rem, 1.2rem + 5.6vw, 5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-stretch: 108%;
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-years__since {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.wr-years__readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--gh-gray-6) 55%, transparent);
+  color: var(--text-default);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-years__readout strong {
+  color: var(--text-strong);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  font-stretch: 106%;
+}
+
+.wr-years__rank {
+  color: var(--gh-green-2);
+  font-weight: 600;
+}
+
+.wr-years__open,
+.wr-years__call-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--text-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.wr-years__open:hover,
+.wr-years__call-link:hover {
+  color: var(--gh-green-2);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Chart */
+.wr-years__frame {
+  width: 100%;
+  min-width: 0;
+}
+
+.wr-years__svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-years__grid {
+  stroke: var(--border-subtle);
+  stroke-dasharray: 2 5;
+}
+
+.wr-years__base {
+  stroke: var(--border-strong);
+}
+
+.wr-years__svg text {
+  pointer-events: none;
+}
+
+.wr-years__tick,
+.wr-years__year {
+  fill: var(--text-subtle);
+  font-size: 12px;
+}
+
+.wr-years__year {
+  transition: fill var(--dur-fast) var(--ease-out);
+}
+
+.wr-years__col.is-selected .wr-years__year {
+  fill: var(--gh-green-2);
+  font-weight: 700;
+}
+
+.wr-years__col.is-active .wr-years__year {
+  fill: var(--text-strong);
+}
+
+.wr-years__hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.wr-years__col.is-active .wr-years__hit {
+  fill: color-mix(in srgb, var(--gh-green-4) 8%, transparent);
+}
+
+.wr-years__shape {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+
+.wr-years__bar {
+  transition: filter var(--dur) var(--ease-out);
+}
+
+.wr-years__col.is-active .wr-years__bar {
+  filter: brightness(1.4) saturate(1.1);
+}
+
+.wr-years__col.is-selected .wr-years__bar {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--gh-green-4) 60%, transparent));
+}
+
+.wr-years__value {
+  pointer-events: none;
+}
+
+.wr-years__value text {
+  fill: var(--text-strong);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wr-years__col.is-selected .wr-years__value text,
+.wr-years__col.is-peak .wr-years__value text {
+  fill: var(--gh-green-2);
+}
+
+.wr-years__star {
+  fill: var(--gh-green-3);
+  stroke: var(--gh-green-3);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+/* Legend */
+.wr-years__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-top: calc(var(--space-2) * -1);
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.wr-years__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wr-years__swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px 4px 2px 2px;
+  background: linear-gradient(var(--gh-green-5), var(--heat-1));
+}
+
+.wr-years__swatch.is-selected {
+  background: linear-gradient(var(--gh-green-3), var(--gh-green-4));
+}
+
+.wr-years__swatch.is-live {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--surface-raised) 60%, transparent) 3px 5px),
+    linear-gradient(var(--gh-green-5), var(--heat-1));
+}
+
+/* Year chips */
+.wr-years__jump {
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.wr-years__label {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.wr-years__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.wr-years__chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-width: 4rem;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--gh-gray-3) 6%, transparent);
+  color: var(--text-default);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+a.wr-years__chip:hover {
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--gh-green-2);
+}
+
+.wr-years__chip.is-current {
+  border-color: var(--gh-green-3);
+  background: var(--gh-green-3);
+  color: var(--text-on-green);
+}
+
+.wr-years__so-far {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.wr-years__chip.is-current .wr-years__so-far {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.wr-years__table .wr-years__so-far {
+  margin-left: var(--space-2);
+}
+
+/* Data table */
+.wr-years__details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  color: var(--text-accent);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.wr-years__details summary::-webkit-details-marker {
+  display: none;
+}
+
+.wr-years__details summary svg {
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.wr-years__details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.wr-years__table-wrap {
+  max-height: 22rem;
+  margin-top: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.wr-years__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-years__table th,
+.wr-years__table td {
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: right;
+}
+
+.wr-years__table th:first-child {
+  text-align: left;
+}
+
+.wr-years__table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-overlay);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.wr-years__table tbody th {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.wr-years__table tr:last-child > * {
+  border-bottom: 0;
+}
+
+.wr-years__table tr.is-selected > * {
+  background: var(--accent-soft);
+}
+
+.wr-years__note {
+  color: var(--text-subtle);
+  font-size: var(--fs-micro);
+  line-height: 1.5;
+}
+
+/* Callouts */
+.wr-years__callouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr));
+  gap: var(--space-4);
+}
+
+.wr-years__call {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.wr-years__call-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.wr-years__call-label svg {
+  color: var(--text-accent);
+}
+
+.wr-years__call-value {
+  color: var(--text-strong);
+  font-size: clamp(1.9rem, 1.3rem + 1.8vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-stretch: 106%;
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-years__call.is-up .wr-years__call-value {
+  color: var(--gh-green-2);
+}
+
+.wr-years__call.is-down .wr-years__call-value {
+  color: var(--gh-blue-1);
+}
+
+.wr-years__call.is-down .wr-years__call-label svg {
+  color: var(--gh-blue-1);
+}
+
+.wr-years__call-sub {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.wr-years__call--peak {
+  border-color: var(--accent-line);
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--gh-green-4) 24%, transparent), transparent 66%),
+    var(--surface-raised);
+}
+
+.wr-years__call--peak .wr-years__call-value {
+  color: var(--gh-green-2);
+  font-size: clamp(2.5rem, 1.5rem + 3vw, 4rem);
+  letter-spacing: -0.03em;
+}
+
+.wr-years__call-chip,
+.wr-years__call-link {
+  margin-top: auto;
+}
+
+/* Growth reveal */
+@media (prefers-reduced-motion: no-preference) {
+  .wr-years__chart:not(.is-in) .wr-years__shape {
+    transform: scaleY(0);
+  }
+
+  .wr-years__chart:not(.is-in) .wr-years__value {
+    opacity: 0;
+  }
+
+  .wr-years__chart.is-in .wr-years__shape {
+    animation: wr-years-grow 0.95s var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 55ms + 150ms);
+  }
+
+  .wr-years__chart.is-in .wr-years__value {
+    animation: wr-years-fade 0.5s var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * 55ms + 850ms);
+  }
+}
+
+@keyframes wr-years-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes wr-years-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .wr-years__chart {
+    padding: var(--space-4);
+  }
+
+  .wr-years__readout {
+    width: 100%;
+  }
+
+  .wr-years__chip {
+    min-width: 3.5rem;
+    padding: 0 var(--space-3);
+  }
+}

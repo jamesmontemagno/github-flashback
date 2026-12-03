@@ -1,0 +1,97 @@
+/** Shared brand chrome for cards and video frames: header (lockup + label), footer, eyebrow label. */
+import { brandConfig } from '../brand/brand.config.ts'
+import { type DrawEnv, withState } from './env.ts'
+import type { Layout, Rect } from './layout.ts'
+import { drawLockup } from './logo.ts'
+import { drawChip, roundRect } from './shapes.ts'
+import { drawText, measureText } from './text.ts'
+
+export interface HeaderOptions {
+  /** Right-aligned chip text, e.g. "Wrapped 2025". Defaults to the product name. */
+  label?: string
+  /** Lockup height in design units (1080-based, default 34). */
+  logoUnits?: number
+  /** Opacity multiplier for reveals. */
+  alpha?: number
+}
+
+/**
+ * Brand header on the top edge of `layout.safe`: official Lockup (Invertocat + GitHub) at the left, a label chip at
+ * the right. Respects the social-UI safe band on tall formats. Returns the header rect.
+ */
+export function drawBrandHeader(env: DrawEnv, layout: Layout, opts: HeaderOptions = {}): Rect {
+  const { safe, s } = layout
+  const logoH = s(opts.logoUnits ?? 34)
+  const lockup = drawLockup(env, safe.x, safe.y, logoH, { alpha: opts.alpha })
+  const label = opts.label ?? brandConfig.productName.replace(/^GitHub\s+/i, '')
+  const size = s(20)
+  const padY = size * 0.55
+  const chipH = size + padY * 2
+  const chip = drawChip(env, label, safe.x + safe.w, safe.y + (logoH - chipH) / 2, { size, align: 'right', weight: 600, padY, alpha: opts.alpha, maxWidth: safe.w - lockup.rect.w - s(24) })
+  return { x: safe.x, y: safe.y, w: safe.w, h: Math.max(logoH, chip.h) }
+}
+
+export interface FooterOptions {
+  /** Left text (e.g. `@octocat`). */
+  left?: string
+  /** Right text (default the product hashtag). */
+  right?: string
+  /** Font size in design units (default 22). */
+  sizeUnits?: number
+  alpha?: number
+}
+
+/**
+ * One-line footer whose baseline sits on the bottom edge of `layout.safe`. Left and right texts never overlap; the
+ * left one shrinks first. Returns the footer rect.
+ */
+export function drawBrandFooter(env: DrawEnv, layout: Layout, opts: FooterOptions = {}): Rect {
+  const { theme } = env
+  const { safe, s } = layout
+  const size = s(opts.sizeUnits ?? 22)
+  const right = opts.right ?? brandConfig.hashtag
+  const rightW = right ? measureText(env, right, { size, weight: 600 }) : 0
+  const y = safe.y + safe.h
+  if (right) drawText(env, right, safe.x + safe.w, y, { size, weight: 600, color: theme.textMuted, align: 'right', alpha: opts.alpha })
+  if (opts.left) {
+    drawText(env, opts.left, safe.x, y, { size, weight: 600, color: theme.textMuted, alpha: opts.alpha }, { maxWidth: Math.max(0, safe.w - rightW - s(24)), minSize: size * 0.7 })
+  }
+  return { x: safe.x, y: y - size, w: safe.w, h: size * 1.25 }
+}
+
+export interface EyebrowOptions {
+  size?: number
+  align?: 'left' | 'center' | 'right'
+  color?: string
+  /** Leading accent square (default true). */
+  marker?: boolean
+  maxWidth?: number
+  alpha?: number
+}
+
+/**
+ * Small uppercase mono label with an accent marker, used above headlines ("YOUR YEAR IN CODE"). `y` is the vertical
+ * centre of the label. Returns its bounding rect.
+ */
+export function drawEyebrow(env: DrawEnv, text: string, x: number, y: number, opts: EyebrowOptions = {}): Rect {
+  const { ctx, theme } = env
+  const size = opts.size ?? 24
+  const label = text.toUpperCase()
+  const marker = opts.marker !== false ? size * 0.62 : 0
+  const gap = marker ? size * 0.55 : 0
+  const w = measureText(env, label, { size, weight: 600, family: 'mono' })
+  const maxW = opts.maxWidth ?? Infinity
+  const total = Math.min(w + marker + gap, maxW)
+  const left = opts.align === 'center' ? x - total / 2 : opts.align === 'right' ? x - total : x
+  if (marker) {
+    withState(ctx, () => {
+      ctx.globalAlpha *= opts.alpha ?? 1
+      ctx.beginPath()
+      roundRect(ctx, left, y - marker / 2, marker, marker, marker * 0.22)
+      ctx.fillStyle = theme.accent
+      ctx.fill()
+    })
+  }
+  const t = drawText(env, label, left + marker + gap, y, { size, weight: 600, family: 'mono', color: opts.color ?? theme.accent, baseline: 'middle', alpha: opts.alpha }, { maxWidth: Math.max(0, total - marker - gap), minSize: size * 0.7 })
+  return { x: left, y: y - size / 2, w: marker + gap + t.width, h: size }
+}

@@ -1,0 +1,468 @@
+import { describe, expect, it } from 'vitest'
+import { createFakeClock, jsonResponse, searchBody, type RecordedCall } from '../data/__fixtures__/mockGitHub.ts'
+import type { WrappedCache } from '../data/cache.ts'
+import { AbortedError, InvalidTokenError, NetworkError, RateLimitError } from '../data/errors.ts'
+import { collectRepo, collectRepoRaw, REPO_REQUEST_BUDGET, REPO_STEPS, type RepoProgress } from './collect.ts'
+import { RepoNotFoundError } from './errors.ts'
+
+const NOW = new Date('2026-02-10T12:00:00Z')
+const SLUG = '/repos/acme/widgets'
+
+const iso = (ms: number): string => new Date(ms).toISOString()
+const DAY = 86_400_000
+
+function repoBody(overrides: Record<string, unknown> = {}) {
+  return {
+    name: 'widgets',
+    owner: { login: 'acme', avatar_url: 'https://avatars.githubusercontent.com/u/1' },
+    description: 'Widgets for everyone',
+    stargazers_count: 120,
+    forks_count: 12,
+    language: 'Go',
+    license: { spdx_id: 'MIT', name: 'MIT License' },
+    created_at: '2019-05-04T10:00:00Z',
+    archived: false,
+    fork: false,
+    size: 4200,
+    ...overrides,
+  }
+}
+
+/** 90 stars before 2025 and 30 during it. */
+const starTimes = (): string[] => {
+  const early = Array.from({ length: 90 }, (_, i) => iso(Date.parse('2020-01-01T00:00:00Z') + i * 15 * DAY))
+  const during = Array.from({ length: 30 }, (_, i) => iso(Date.parse('2025-01-05T00:00:00Z') + i * 10 * DAY))
+  return [...early, ...during]
+}
+
+/** GitHub's star history: Sunday-first calendar weeks with per-day counts, newest first, back to the creation week. */
+function starHistory(starDates: string[]) {
+  const perDay = new Map<number, number>()
+  for (const date of starDates) {
+    const day = Math.floor(Date.parse(date) / DAY)
+    perDay.set(day, (perDay.get(day) ?? 0) + 1)
+  }
+  const weeks: { week: number; total: number; days: number[] }[] = []
+  for (let start = Date.parse('2026-02-08T00:00:00Z'); start >= Date.parse('2019-04-28T00:00:00Z'); start -= 7 * DAY) {
+    const days = Array.from({ length: 7 }, (_, d) => perDay.get(start / DAY + d) ?? 0)
+    weeks.push({ week: start / 1000, total: days.reduce((a, b) => a + b, 0), days })
+  }
+  return weeks
+}
+
+/** A year of weekly entries ending in the week of `NOW`, the shape `stats/commit_activity` answers with. */
+function commitActivity() {
+  const lastSunday = Date.parse('2026-02-08T00:00:00Z') / 1000
+  return Array.from({ length: 52 }, (_, i) => {
+    const week = lastSunday - (51 - i) * 7 * 86_400
+    const days = [0, 2, 1, 0, 3, 0, 0]
+    return { week, total: days.reduce((a, b) => a + b, 0), days }
+  })
+}
+
+const contributorStats = () => [
+  { author: { login: 'ana', avatar_url: 'https://a.test/ana', type: 'User' }, weeks: [{ w: Date.parse('2025-03-02T00:00:00Z') / 1000, c: 40 }] },
+  { author: { login: 'ben', avatar_url: 'https://a.test/ben', type: 'User' }, weeks: [{ w: Date.parse('2025-03-09T00:00:00Z') / 1000, c: 7 }] },
+]
+
+const dated = (createdAt: string, closedAt: string) => ({ created_at: createdAt, closed_at: closedAt, pull_request: { merged_at: closedAt } })
+
+interface World {
+  /** Statistics endpoints: a body, or a status for every attempt ('202' keeps GitHub "computing"). */
+  stats?: Partial<Record<'commit_activity' | 'contributors' | 'punch_card', unknown | { status: number }>>
+  repo?: Response | Record<string, unknown>
+  /** Runs first; return a Response to take over a request. */
+  respond?: (call: RecordedCall) => Response | undefined
+  searchTotals?: Partial<Record<'prs' | 'merged' | 'unmerged' | 'issues' | 'closedIssues' | 'commits', number>>
+  starDates?: string[]
+}
+
+function createWorld(world: World = {}) {
+  const calls: RecordedCall[] = []
+  const clock = createFakeClock('2026-02-10T12:00:00Z')
+  let searching = 0
+  let maxSearching = 0
+  const totals = { prs: 40, merged: 30, unmerged: 4, issues: 25, closedIssues: 20, commits: 300, ...world.searchTotals }
+  const history = starHistory(world.starDates ?? starTimes())
+
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = new URL(input instanceof Request ? input.url : String(input))
+    const call: RecordedCall = { url, headers: new Headers(init?.headers) }
+    calls.push(call)
+    const taken = world.respond?.(call)
+    if (taken) return taken
+    const path = url.pathname.toLowerCase()
+
+    if (path.startsWith('/search/')) {
+      searching++
+      maxSearching = Math.max(maxSearching, searching)
+      await Promise.resolve()
+      searching--
+      const q = url.searchParams.get('q') ?? ''
+      if (path === '/search/commits') return jsonResponse(searchBody(totals.commits))
+      if (q.includes('is:pr is:merged')) {
+        const items = Array.from({ length: 30 }, (_, i) => dated(iso(Date.parse('2025-04-01T00:00:00Z') + i * DAY), iso(Date.parse('2025-04-01T00:00:00Z') + i * DAY + 6 * 3_600_000)))
+        return jsonResponse(searchBody(totals.merged, items))
+      }
+      if (q.includes('is:pr is:unmerged')) return jsonResponse(searchBody(totals.unmerged))
+      if (q.includes('is:pr')) return jsonResponse(searchBody(totals.prs))
+      if (q.includes('is:issue closed:')) {
+        const items = Array.from({ length: 10 }, (_, i) => dated(iso(Date.parse('2025-05-01T00:00:00Z') + i * DAY), iso(Date.parse('2025-05-03T00:00:00Z') + i * DAY)))
+        return jsonResponse(searchBody(totals.closedIssues, items))
+      }
+      return jsonResponse(searchBody(totals.issues))
+    }
+
+    if (path === SLUG) {
+      if (world.repo instanceof Response) return world.repo
+      return jsonResponse(repoBody(world.repo))
+    }
+    const stat = /\/stats\/(commit_activity|contributors|punch_card)$/.exec(path)
+    if (stat) {
+      const kind = stat[1] as 'commit_activity' | 'contributors' | 'punch_card'
+      const configured = world.stats?.[kind]
+      if (configured && typeof configured === 'object' && 'status' in configured) {
+        const status = (configured as { status: number }).status
+        return status === 204 ? new Response(null, { status }) : jsonResponse({}, { status })
+      }
+      if (configured !== undefined) return jsonResponse(configured)
+      if (kind === 'commit_activity') return jsonResponse(commitActivity())
+      if (kind === 'contributors') return jsonResponse(contributorStats())
+      return jsonResponse([[1, 14, 20], [3, 10, 30], [3, 22, 5]])
+    }
+    if (path === `${SLUG}/contributors`) return jsonResponse([{ login: 'amy', avatar_url: null, type: 'User', contributions: 90 }])
+    if (path === `${SLUG}/languages`) return jsonResponse({ Go: 9000, Shell: 1000 })
+    if (path === `${SLUG}/releases`) {
+      return jsonResponse([
+        { tag_name: 'v2.0.0', name: 'Two', published_at: '2025-09-01T00:00:00Z', prerelease: false, draft: false, html_url: 'https://github.com/acme/widgets/releases/v2.0.0' },
+        { tag_name: 'v1.0.0', name: '', published_at: '2025-02-01T00:00:00Z', prerelease: false, draft: false, html_url: 'https://github.com/acme/widgets/releases/v1.0.0' },
+        { tag_name: 'v0.0.1', name: 'draft', published_at: '2025-01-01T00:00:00Z', prerelease: false, draft: true, html_url: '' },
+      ])
+    }
+    if (path === `${SLUG}/forks`) return jsonResponse([{ created_at: '2025-06-01T00:00:00Z' }, { created_at: '2024-06-01T00:00:00Z' }])
+    if (path === `${SLUG}/stargazers/history`) {
+      const page = Number(url.searchParams.get('page') ?? '1')
+      const size = Number(url.searchParams.get('per_page') ?? '30')
+      return jsonResponse(history.slice((page - 1) * size, page * size))
+    }
+    return jsonResponse({ message: 'Not Found' }, { status: 404 })
+  }) as typeof fetch
+
+  const apiCalls = (needle: string): RecordedCall[] => calls.filter((c) => c.url.pathname.toLowerCase().includes(needle))
+  return { fetch: fetchImpl, calls, clock, apiCalls, maxSearching: () => maxSearching }
+}
+
+type Env = ReturnType<typeof createWorld>
+const deps = (env: Env) => ({ fetch: env.fetch, sleep: env.clock.sleep, clock: env.clock.now, cache: null })
+const base = { owner: 'acme', repo: 'widgets', year: 2025, now: NOW }
+
+describe('collectRepo: a typical past year', () => {
+  it('stays within the request budget and runs the search lane strictly one request at a time', async () => {
+    const env = createWorld()
+    const stats = await collectRepo(base, deps(env))
+    const searches = env.apiCalls('/search/')
+
+    expect(searches).toHaveLength(REPO_REQUEST_BUDGET.search)
+    expect(env.maxSearching()).toBe(1)
+    expect(env.calls.length).toBe(stats.budget.requests)
+    expect(stats.budget.requests).toBeLessThanOrEqual(REPO_REQUEST_BUDGET.typical)
+    expect(stats.budget.requests).toBeLessThanOrEqual(REPO_REQUEST_BUDGET.worst)
+    expect(stats.budget.authenticated).toBe(false)
+    expect(searches.every((c) => (c.url.searchParams.get('q') ?? '').includes('repo:acme/widgets'))).toBe(true)
+    expect(searches.some((c) => c.url.pathname === '/search/commits')).toBe(true)
+    expect(stats.warnings).toEqual([])
+  })
+
+  it('fills the report from the answers', async () => {
+    const stats = await collectRepo(base, deps(createWorld()))
+    expect(stats.repo).toMatchObject({ fullName: 'acme/widgets', stars: 120, forks: 12, language: 'Go', license: 'MIT', archived: false })
+    expect(stats.totals.pullRequestsOpened).toMatchObject({ provenance: 'exact', value: 40 })
+    expect(stats.totals.pullRequestsMerged.value).toBe(30)
+    expect(stats.totals.pullRequestsClosedUnmerged.value).toBe(4)
+    expect(stats.totals.issuesOpened.value).toBe(25)
+    expect(stats.totals.issuesClosed.value).toBe(20)
+    expect(stats.totals.commits.value).toBe(300)
+    expect(stats.totals.releases.value).toBe(2)
+    expect(stats.releases.value.map((r) => r.tag)).toEqual(['v1.0.0', 'v2.0.0'])
+    expect(stats.languages.value.map((l) => l.name)).toEqual(['Go', 'Shell'])
+    expect(stats.people.contributors.value.map((c) => c.login)).toEqual(['ana', 'ben'])
+    expect(stats.speed.medianMergeHours).toMatchObject({ value: 6, provenance: 'exact' })
+    expect(stats.totals.forksGained).toMatchObject({ value: 1 })
+    expect(stats.demo).toBe(false)
+  })
+
+  it('calls the merge speed a sample when more PRs were merged than were read', async () => {
+    const stats = await collectRepo(base, deps(createWorld({ searchTotals: { merged: 214 } })))
+    expect(stats.totals.pullRequestsMerged.value).toBe(214)
+    expect(stats.speed.medianMergeHours).toMatchObject({ value: 6, provenance: 'sampled' })
+    expect(stats.speed.medianMergeHours.note).toMatch(/sample of 30 of 214/)
+  })
+
+  it('uses the canonical name GitHub returns after a rename or a casing difference', async () => {
+    const env = createWorld()
+    await collectRepo({ ...base, owner: 'Acme', repo: 'Widgets' }, deps(env))
+    const paths = env.calls.filter((c) => c.url.pathname.startsWith('/repos/')).map((c) => c.url.pathname)
+    expect(paths[0]).toBe('/repos/Acme/Widgets')
+    expect(paths.slice(1).every((p) => p.startsWith(`${SLUG}/`))).toBe(true)
+    expect(env.apiCalls('/search/').every((c) => (c.url.searchParams.get('q') ?? '').includes('repo:acme/widgets'))).toBe(true)
+  })
+
+  it('reports progress per step, never going backwards, and finishes every step', async () => {
+    const seen: RepoProgress[] = []
+    await collectRepo({ ...base, onProgress: (p) => seen.push(p) }, deps(createWorld()))
+    const done = seen.map((p) => p.done)
+    expect(done).toEqual([...done].sort((a, b) => a - b))
+    const last = seen.at(-1)!
+    expect(last.total).toBe(REPO_STEPS.length)
+    expect(last.done).toBe(REPO_STEPS.length)
+    expect([...last.finished].sort()).toEqual(REPO_STEPS.map((s) => s.id).sort())
+  })
+})
+
+describe('collectRepo: the current year', () => {
+  it('reads daily commit activity and skips the commit search', async () => {
+    const env = createWorld()
+    const stats = await collectRepo({ ...base, year: 2026 }, deps(env))
+    expect(env.apiCalls('/stats/commit_activity')).toHaveLength(1)
+    expect(env.apiCalls('/search/commits')).toHaveLength(0)
+    expect(env.apiCalls('/search/')).toHaveLength(REPO_REQUEST_BUDGET.search - 1)
+    expect(stats.isPartialYear).toBe(true)
+    expect(stats.through).toBe('2026-02-10')
+    expect(stats.activity.busiestDay.provenance).toBe('exact')
+    expect(stats.totals.commits.provenance).toBe('exact')
+  })
+})
+
+describe('collectRepo: statistics that GitHub is still computing', () => {
+  it('retries a 202 with a growing pause, then uses the result', async () => {
+    let attempts = 0
+    const respond = (call: RecordedCall): Response | undefined => {
+      if (!call.url.pathname.endsWith('/stats/contributors')) return undefined
+      attempts++
+      return attempts < 3 ? jsonResponse({}, { status: 202 }) : jsonResponse(contributorStats())
+    }
+    const env = createWorld({ respond })
+    const stats = await collectRepo(base, deps(env))
+    expect(attempts).toBe(3)
+    expect(env.clock.sleeps.filter((ms) => ms >= 2_000)).toEqual([2_000, 4_000])
+    expect(stats.people.contributors.provenance).not.toBe('unavailable')
+    expect(stats.warnings).toEqual([])
+  })
+
+  it('gives up after a bounded number of tries and falls back to the all-time contributor list', async () => {
+    const env = createWorld({ stats: { contributors: { status: 202 } } })
+    const stats = await collectRepo(base, deps(env))
+    expect(env.apiCalls('/stats/contributors')).toHaveLength(4)
+    expect(env.clock.sleeps.filter((ms) => ms >= 2_000)).toEqual([2_000, 4_000, 6_000])
+    expect(env.apiCalls(`${SLUG}/contributors`).filter((c) => !c.url.pathname.includes('/stats/'))).toHaveLength(1)
+    expect(stats.people.scope).toBe('all-time')
+    expect(stats.people.contributors.value.map((c) => c.login)).toEqual(['amy'])
+    expect(stats.totals.contributors.provenance).toBe('unavailable')
+    expect(stats.warnings.some((w) => /still computing/.test(w))).toBe(true)
+  })
+
+  it('degrades the daily rhythm to n/a after two retries', async () => {
+    const env = createWorld({ stats: { punch_card: { status: 202 } } })
+    const stats = await collectRepo(base, deps(env))
+    expect(env.apiCalls('/stats/punch_card')).toHaveLength(3)
+    expect(stats.activity.hours.provenance).toBe('unavailable')
+    expect(stats.activity.busiestHour.provenance).toBe('unavailable')
+    expect(stats.warnings.some((w) => /daily rhythm/.test(w))).toBe(true)
+    expect(stats.totals.commits.value).toBe(300)
+  })
+
+  it('treats 204 (no data) as an empty list, not an error', async () => {
+    const env = createWorld({ stats: { contributors: { status: 204 } } })
+    const stats = await collectRepo(base, deps(env))
+    expect(stats.people.contributors.value).toEqual([])
+    expect(stats.warnings).toEqual([])
+    expect(env.apiCalls('/stats/contributors')).toHaveLength(1)
+  })
+})
+
+describe('collectRepo: stars gained', () => {
+  it('reads the year from two pages of GitHub’s star history, never the stargazer list', async () => {
+    const env = createWorld()
+    const stats = await collectRepo(base, deps(env))
+    const pages = env.apiCalls('/stargazers')
+    expect(pages.map((c) => c.url.pathname.endsWith('/stargazers/history'))).toEqual([true, true])
+    expect(pages.map((c) => c.url.searchParams.get('page')).sort()).toEqual(['1', '2'])
+    expect(pages.every((c) => c.url.searchParams.get('per_page') === '30')).toBe(true)
+    expect(stats.totals.starsGained).toMatchObject({ provenance: 'exact', value: 30 })
+  })
+
+  it('needs a single page for the current year and does not skip huge repositories', async () => {
+    const env = createWorld({ repo: { stargazers_count: 250_000 }, starDates: ['2026-01-03T10:00:00Z', '2026-02-09T10:00:00Z', '2025-12-31T10:00:00Z'] })
+    const stats = await collectRepo({ ...base, year: 2026 }, deps(env))
+    expect(env.apiCalls('/stargazers')).toHaveLength(1)
+    expect(stats.totals.starsGained).toMatchObject({ provenance: 'exact', value: 2 })
+    expect(stats.repo.stars).toBe(250_000)
+  })
+
+  it('shows n/a with a warning when GitHub refuses the history, and keeps the rest of the report', async () => {
+    const env = createWorld({ respond: (call) => (call.url.pathname.endsWith('/stargazers/history') ? jsonResponse({ message: 'Not Found' }, { status: 404 }) : undefined) })
+    const stats = await collectRepo(base, deps(env))
+    expect(stats.totals.starsGained.provenance).toBe('unavailable')
+    expect(stats.warnings.some((w) => /stars gained/.test(w))).toBe(true)
+    expect(stats.totals.commits.value).toBe(300)
+  })
+
+  it('shows n/a when the history does not line up with the year', async () => {
+    const env = createWorld({ respond: (call) => (call.url.pathname.endsWith('/stargazers/history') ? jsonResponse([]) : undefined) })
+    const stats = await collectRepo(base, deps(env))
+    expect(env.apiCalls('/stargazers').length).toBeLessThanOrEqual(REPO_REQUEST_BUDGET.worst)
+    expect(stats.totals.starsGained.provenance).toBe('unavailable')
+  })
+
+  it('does not look for stars or forks of a repository that has none', async () => {
+    const env = createWorld({ repo: { stargazers_count: 0, forks_count: 0 } })
+    const stats = await collectRepo(base, deps(env))
+    expect(env.apiCalls('/stargazers')).toHaveLength(0)
+    expect(env.apiCalls('/forks')).toHaveLength(0)
+    expect(stats.totals.starsGained).toMatchObject({ value: 0 })
+    expect(stats.totals.forksGained).toMatchObject({ value: 0 })
+  })
+})
+
+describe('collectRepo: special repositories', () => {
+  it('fails friendly for a missing or private repository after exactly one request', async () => {
+    const env = createWorld({ repo: jsonResponse({ message: 'Not Found' }, { status: 404 }) })
+    await expect(collectRepo(base, deps(env))).rejects.toBeInstanceOf(RepoNotFoundError)
+    expect(env.calls).toHaveLength(1)
+  })
+
+  it('rejects names that cannot be repositories without touching the network', async () => {
+    const env = createWorld()
+    await expect(collectRepo({ ...base, owner: '-nope-' }, deps(env))).rejects.toBeInstanceOf(RepoNotFoundError)
+    await expect(collectRepo({ ...base, repo: 'a/b' }, deps(env))).rejects.toBeInstanceOf(RepoNotFoundError)
+    expect(env.calls).toHaveLength(0)
+  })
+
+  it('reports an empty repository without asking for statistics', async () => {
+    const env = createWorld({ repo: { size: 0, stargazers_count: 0, forks_count: 0, created_at: '2025-11-01T00:00:00Z' } })
+    const stats = await collectRepo(base, deps(env))
+    expect(stats.repo.isEmpty).toBe(true)
+    expect(env.apiCalls('/stats/')).toHaveLength(0)
+    expect(env.apiCalls('/search/commits')).toHaveLength(0)
+    expect(stats.totals.commits).toMatchObject({ value: 0 })
+    expect(stats.warnings).toEqual([])
+  })
+
+  it('stops after one request when the repository was created after the year', async () => {
+    const env = createWorld({ repo: { created_at: '2026-01-05T00:00:00Z' } })
+    const stats = await collectRepo({ ...base, year: 2024 }, deps(env))
+    expect(env.calls).toHaveLength(1)
+    expect(stats.notYetCreated).toBe(true)
+    expect(stats.budget.requests).toBe(1)
+  })
+
+  it('handles archived repositories and forks as ordinary ones', async () => {
+    const stats = await collectRepo(base, deps(createWorld({ repo: { archived: true, fork: true } })))
+    expect(stats.repo).toMatchObject({ archived: true, isFork: true })
+    expect(stats.personality.id).toBe('finished-classic')
+  })
+})
+
+describe('collectRepo: limits and failures', () => {
+  const limited = (resetInSeconds: number): Response =>
+    jsonResponse(
+      { message: 'API rate limit exceeded for 203.0.113.7.' },
+      { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-limit': '60', 'x-ratelimit-reset': String(Math.floor(NOW.getTime() / 1000) + resetInSeconds) } },
+    )
+
+  it('surfaces a rate limit on the first request with the reset time', async () => {
+    const env = createWorld({ repo: limited(3_000) })
+    const error = await collectRepo(base, deps(env)).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(RateLimitError)
+    expect((error as RateLimitError).resetAt).toBe(Math.floor(NOW.getTime() / 1000) + 3_000)
+    expect((error as RateLimitError).authenticated).toBe(false)
+  })
+
+  it('returns a partial report with an honest warning when the limit hits mid-run', async () => {
+    const respond = (call: RecordedCall): Response | undefined => {
+      const path = call.url.pathname.toLowerCase()
+      return path === SLUG || path.startsWith('/search/') ? undefined : limited(3_000)
+    }
+    const env = createWorld({ respond })
+    const stats = await collectRepo(base, deps(env))
+    expect(stats.budget.rateLimitedUntil).toBe(Math.floor(NOW.getTime() / 1000) + 3_000)
+    expect(stats.warnings.some((w) => /rate limit cut this report short/.test(w))).toBe(true)
+    expect(stats.totals.pullRequestsMerged.provenance).toBe('exact')
+    expect(stats.people.contributors.provenance).toBe('unavailable')
+    expect(stats.languages.provenance).toBe('unavailable')
+  })
+
+  it('maps a dropped connection to NetworkError and a bad token to InvalidTokenError', async () => {
+    const offline = { ...deps(createWorld()), fetch: (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch }
+    await expect(collectRepo(base, offline)).rejects.toBeInstanceOf(NetworkError)
+    const env = createWorld({ repo: jsonResponse({ message: 'Bad credentials' }, { status: 401 }) })
+    await expect(collectRepo({ ...base, token: 'ghp_not_real' }, deps(env))).rejects.toBeInstanceOf(InvalidTokenError)
+  })
+
+  it('honours an already aborted signal without sending anything', async () => {
+    const env = createWorld()
+    const controller = new AbortController()
+    controller.abort()
+    await expect(collectRepo({ ...base, signal: controller.signal }, deps(env))).rejects.toBeInstanceOf(AbortedError)
+    expect(env.calls).toHaveLength(0)
+  })
+
+  it('stops with AbortedError when cancelled mid-run', async () => {
+    const controller = new AbortController()
+    const respond = (call: RecordedCall): Response | undefined => {
+      if (call.url.pathname.toLowerCase() !== SLUG) return undefined
+      queueMicrotask(() => controller.abort())
+      return jsonResponse(repoBody())
+    }
+    const env = createWorld({ respond })
+    await expect(collectRepo({ ...base, signal: controller.signal }, deps(env))).rejects.toBeInstanceOf(AbortedError)
+  })
+})
+
+describe('collectRepo: tokens', () => {
+  const spyCache = (): { cache: WrappedCache; touched: () => number } => {
+    let count = 0
+    const cache: WrappedCache = {
+      http: {
+        get: () => {
+          count++
+          return Promise.resolve(undefined)
+        },
+        set: () => {
+          count++
+          return Promise.resolve()
+        },
+      },
+      results: { get: () => Promise.resolve(undefined), set: () => Promise.resolve() },
+      clear: () => Promise.resolve(),
+    }
+    return { cache, touched: () => count }
+  }
+
+  it('sends the token only when given, never caches with it, and never puts it in the report', async () => {
+    const anonymous = createWorld()
+    const spyAnonymous = spyCache()
+    await collectRepo(base, { ...deps(anonymous), cache: spyAnonymous.cache })
+    expect(anonymous.calls.every((c) => c.headers.get('authorization') === null)).toBe(true)
+    expect(spyAnonymous.touched()).toBeGreaterThan(0)
+
+    const env = createWorld()
+    const spy = spyCache()
+    const stats = await collectRepo({ ...base, token: 'ghp_secret_value' }, { ...deps(env), cache: spy.cache })
+    expect(env.calls.every((c) => c.headers.get('authorization') === 'Bearer ghp_secret_value')).toBe(true)
+    expect(env.calls.every((c) => !c.url.href.includes('ghp_secret_value'))).toBe(true)
+    expect(spy.touched()).toBe(0)
+    expect(stats.budget.authenticated).toBe(true)
+    expect(JSON.stringify(stats)).not.toContain('ghp_secret_value')
+  })
+})
+
+describe('collectRepoRaw', () => {
+  it('returns plain, JSON-safe data with the provenance of every search', async () => {
+    const raw = await collectRepoRaw(base, deps(createWorld()))
+    expect(JSON.parse(JSON.stringify(raw))).toEqual(raw)
+    expect(raw.mergedSample).toHaveLength(30)
+    expect(raw.prsMerged).toEqual({ total: 30, incomplete: false })
+    expect(raw.commitActivity).toBeNull()
+  })
+})

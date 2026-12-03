@@ -1,0 +1,29 @@
+{
+  "total_count": 12,
+  "incomplete_results": false,
+  "items": [
+    {
+      "number": 901,
+      "title": "RFC: a friendlier API",
+      "html_url": "https://github.com/octo-org/platform/issues/901",
+      "repository_url": "https://api.github.com/repos/octo-org/platform",
+      "state": "open",
+      "comments": 87,
+      "created_at": "2025-02-20T15:00:00Z",
+      "closed_at": null,
+      "user": { "login": "hubot", "avatar_url": "https://avatars.githubusercontent.com/u/480938?v=4" }
+    },
+    {
+      "number": 77,
+      "title": "Bump vite",
+      "html_url": "https://github.com/octo-org/platform/pull/77",
+      "repository_url": "https://api.github.com/repos/octo-org/platform",
+      "state": "closed",
+      "comments": 3,
+      "created_at": "2025-07-07T07:00:00Z",
+      "closed_at": "2025-07-08T07:00:00Z",
+      "user": { "login": "dependabot[bot]", "avatar_url": "https://avatars.githubusercontent.com/in/29110?v=4" },
+      "pull_request": { "merged_at": "2025-07-08T07:00:00Z" }
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+/* Copilot chapter: pearl orb + zero-state pill. The pearl look is reserved for AI themes. */
+.wr-cop {
+  --cop-pad: clamp(var(--space-5), 4vw, var(--space-8));
+}
+
+.wr-cop .wr-cop__head {
+  position: relative;
+  z-index: 1;
+}
+
+.wr-cop .wr-cop__badge--quiet {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--pearl-a) 60%, transparent);
+  background: transparent;
+  color: #e3e9ff;
+}
+
+/* Mobile: a smaller orb sits above the title, in flow. */
+.wr-cop__orb {
+  position: relative;
+  z-index: 0;
+  width: 168px;
+  aspect-ratio: 1;
+  margin: -34px 0 -56px -48px;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.wr-cop__orb.is-seen {
+  opacity: 1;
+}
+
+.wr-cop__orb canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.wr-cop__orb--calm {
+  width: 148px;
+  margin: -28px 0 -48px -42px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wr-cop__orb {
+    transition: opacity 900ms var(--ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-cop__orb {
+    opacity: 1;
+  }
+}
+
+/* Desktop: top-right of the card, with the title column kept clear of it. */
+@media (min-width: 860px) {
+  .wr-cop__orb {
+    position: absolute;
+    width: 300px;
+    margin: 0;
+    top: calc(var(--cop-pad) - 70px);
+    right: calc(var(--cop-pad) - 70px);
+  }
+
+  .wr-cop__orb--calm {
+    width: 252px;
+    margin: 0;
+    top: calc(var(--cop-pad) - 54px);
+    right: calc(var(--cop-pad) - 54px);
+  }
+
+  .wr-cop .wr-cop__head {
+    padding-inline-end: 200px;
+  }
+
+  .wr-cop--empty .wr-cop__head {
+    padding-inline-end: 170px;
+  }
+}

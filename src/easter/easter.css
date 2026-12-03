@@ -1,0 +1,219 @@
+/* Easter eggs: the toast and Mona's cameo. The confetti canvas styles itself (see confetti.ts). */
+
+/* Keeps rapid taps on the footer Invertocat from selecting it, dragging it or zooming the page. */
+.wr-footer img.wr-invertocat,
+.wr-footer img[src*='Invertocat'] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* ───────── Toast ───────── */
+.wr-egg-toast {
+  position: fixed;
+  z-index: 1100;
+  left: 0;
+  right: 0;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  margin-inline: auto;
+  width: max-content;
+  max-width: min(34rem, calc(100vw - 2rem));
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  padding: 0.5rem 0.5rem 0.5rem 1.125rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  color: var(--text-strong);
+  font-size: var(--fs-small);
+  font-weight: 550;
+  line-height: 1.45;
+  animation: wr-egg-toast-in var(--dur) var(--ease-out) both;
+}
+
+.wr-egg-toast[data-leaving='true'] {
+  animation: wr-egg-toast-out 200ms var(--ease-out) both;
+}
+
+.wr-egg-toast__text {
+  text-wrap: balance;
+}
+
+.wr-egg-toast__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.wr-egg-toast__close:hover {
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+
+.wr-egg-toast__close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-pill);
+}
+
+@keyframes wr-egg-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wr-egg-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ───────── Mona cameo ───────── */
+.wr-mona {
+  --wr-mona-size: 128px;
+  position: fixed;
+  right: 0;
+  bottom: clamp(1.25rem, 8vh, 4.5rem);
+  z-index: 1095;
+  display: grid;
+  justify-items: end;
+  pointer-events: none;
+  /* Clips the orb at the screen edge so she looks like she is peeking round it. */
+  overflow: clip;
+  animation: wr-mona-in 560ms var(--ease-spring) both;
+}
+
+.wr-mona[data-leaving='true'] {
+  animation: wr-mona-out 420ms var(--ease-out) both;
+}
+
+.wr-mona__bubble {
+  position: relative;
+  max-width: 13rem;
+  margin-right: 0.75rem;
+  margin-bottom: calc(var(--wr-mona-size) * -0.2);
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  color: var(--text-strong);
+  font-size: var(--fs-small);
+  font-weight: 550;
+  line-height: 1.4;
+  text-wrap: balance;
+  opacity: 0;
+  animation: wr-mona-bubble 320ms var(--ease-out) 480ms both;
+}
+
+.wr-mona__bubble::after {
+  content: '';
+  position: absolute;
+  right: 1.25rem;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  border: solid var(--accent-line);
+  border-width: 0 1px 1px 0;
+  background: var(--surface-overlay);
+  transform: rotate(45deg);
+}
+
+.wr-mona__orb {
+  width: var(--wr-mona-size);
+  height: var(--wr-mona-size);
+  margin-right: calc(var(--wr-mona-size) * -0.39);
+  transform-origin: 50% 75%;
+  animation: wr-mona-bob 1.9s ease-in-out infinite;
+}
+
+.wr-mona__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes wr-mona-in {
+  from {
+    opacity: 0;
+    transform: translateX(105%);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes wr-mona-out {
+  to {
+    opacity: 0;
+    transform: translateX(105%);
+  }
+}
+
+@keyframes wr-mona-bubble {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes wr-mona-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(4deg);
+  }
+}
+
+@media (max-width: 720px) {
+  .wr-mona {
+    --wr-mona-size: 112px;
+    bottom: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-egg-toast,
+  .wr-egg-toast[data-leaving='true'],
+  .wr-mona,
+  .wr-mona[data-leaving='true'],
+  .wr-mona__orb {
+    animation: none;
+  }
+
+  .wr-egg-toast[data-leaving='true'],
+  .wr-mona[data-leaving='true'] {
+    opacity: 0;
+  }
+
+  .wr-mona__bubble {
+    animation: none;
+    opacity: 1;
+  }
+}

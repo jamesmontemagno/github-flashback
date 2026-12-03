@@ -1,0 +1,413 @@
+/**
+ * The compare card: two people, one scoreboard, one playful verdict. Drawn with the same render primitives and themes
+ * as the single-profile cards, but with its own frame because `beginFrame` is built around one profile.
+ */
+import { canvasToPng } from '../cards/png.ts'
+import { denoiseSmoothRegions } from '../cards/denoise.ts'
+import {
+  type ImageSizeId,
+  type ImageSource,
+  type Layout,
+  type Rect,
+  type RenderEnv,
+  type TextStyle,
+  type Theme,
+  type ThemeId,
+  createSurface,
+  drawAvatar,
+  drawBackground,
+  drawCard,
+  drawChip,
+  drawLockup,
+  drawText,
+  drawTextBlock,
+  fillRoundRect,
+  imageSizes,
+  loadAvatar,
+  loadFonts,
+  loadLogo,
+  makeLayout,
+  measureText,
+  surfaceEnv,
+  themes,
+  withAlpha,
+  withState,
+  wrapText,
+} from '../render/index.ts'
+import type { WrappedStats } from '../stats/types.ts'
+import { formatShortDate } from '../stats/format.ts'
+import { compareAlt } from './copy.ts'
+import type { CompareRow, RowId, Side } from './rows.ts'
+import { compareVerdict, type Verdict } from './verdict.ts'
+
+export type CompareCardSize = Extract<ImageSizeId, 'landscape' | 'square'>
+
+export const compareCardSizes: readonly CompareCardSize[] = ['landscape', 'square']
+
+export const compareCardSizeLabels: Record<CompareCardSize, string> = { landscape: 'Landscape', square: 'Square' }
+
+/** Rows that fit the scoreboard at each size, in display order. */
+const CARD_ROWS: Record<CompareCardSize, readonly RowId[]> = {
+  landscape: ['commits', 'prs-merged', 'reviews', 'active-days', 'streak'],
+  square: ['commits', 'prs-merged', 'reviews', 'conversations', 'active-days', 'streak'],
+}
+
+const SHORT_LABEL: Partial<Record<RowId, string>> = {
+  commits: 'Commits',
+  'prs-merged': 'PRs merged',
+  reviews: 'Reviews',
+  conversations: 'Conversations',
+  'active-days': 'Active days',
+  streak: 'Longest streak',
+}
+
+export interface CompareCardAssets {
+  a: ImageSource | null
+  b: ImageSource | null
+}
+
+export interface CompareCardOptions {
+  a: WrappedStats
+  b: WrappedStats
+  verdict?: Verdict
+  size: CompareCardSize
+  theme: ThemeId
+  /** Output scale vs the exact pixels (default 1). Use < 1 for previews. */
+  scale?: number
+  /** Return an HTMLCanvasElement (for display) instead of an OffscreenCanvas. */
+  dom?: boolean
+}
+
+export interface RenderedCompareCard {
+  canvas: HTMLCanvasElement | OffscreenCanvas
+  /** Always encodes the full-resolution PNG, even when this render was a preview. */
+  blob(): Promise<Blob>
+  alt: string
+  width: number
+  height: number
+}
+
+/** Cards in the compare preview and export share the filename shape of the single-profile cards. */
+export function compareFileName(a: WrappedStats, b: WrappedStats, size: CompareCardSize): string {
+  const safe = (s: string): string => s.toLowerCase().replace(/[^a-z0-9-]/g, '')
+  return `github-wrapped-${a.year}-${safe(a.username)}-vs-${safe(b.username)}-${size}.png`
+}
+
+/** Painted at a quarter of the resolution and upscaled: keeps gradients smooth so exported PNGs stay small. */
+function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }): void {
+  const { ctx, size, theme } = env
+  const low = createSurface(size.width, size.height, { dpr: 0.25, opaque: true })
+  drawBackground(surfaceEnv(low, theme), { dots: 0, glow: 1, grain: 0 })
+  withState(ctx, () => {
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(low.canvas as CanvasImageSource, 0, 0, size.width, size.height)
+  })
+  const dots = theme.dark ? 0.45 : 0.32
+  const u = Math.min(size.width, size.height) / 1080
+  const step = 36 * u
+  const radius = Math.max(0.8, 1.6 * u)
+  const maxD = Math.hypot(Math.max(dotFocus.x, size.width - dotFocus.x), Math.max(dotFocus.y, size.height - dotFocus.y))
+  const buckets = 5
+  const paths: Path2D[] = Array.from({ length: buckets }, () => new Path2D())
+  for (let y = step / 2; y < size.height; y += step) {
+    for (let x = step / 2; x < size.width; x += step) {
+      const k = Math.max(0, 1 - Math.hypot(x - dotFocus.x, y - dotFocus.y) / maxD) ** 1.4
+      const p = paths[Math.min(buckets - 1, Math.floor(k * buckets))]
+      if (p) {
+        p.moveTo(x + radius, y)
+        p.arc(x, y, radius, 0, Math.PI * 2)
+      }
+    }
+  }
+  withState(ctx, () => {
+    const base = theme.dark ? '#FFFFFF' : '#101411'
+    paths.forEach((p, i) => {
+      ctx.fillStyle = withAlpha(base, dots * ((i + 1) / buckets) * 0.6)
+      ctx.fill(p)
+    })
+  })
+}
+
+interface Palette {
+  lead: string
+  other: string
+  tie: string
+  track: string
+}
+
+const paletteFor = (theme: Theme): Palette => ({
+  lead: theme.accent,
+  other: withAlpha(theme.text, 0.3),
+  tie: withAlpha(theme.accentSoft, 0.75),
+  track: withAlpha(theme.text, 0.08),
+})
+
+interface Metrics {
+  landscape: boolean
+  avatarR: number
+  nameSize: number
+  loginSize: number
+  pillW: number
+  pillH: number
+  scoreSize: number
+  captionSize: number
+  verdictSize: number
+  verdictH: number
+  verdictLines: number
+  stripH: number
+  gap: number
+  valueSize: number
+  labelSize: number
+  barH: number
+  valueW: number
+  labelW: number
+  padX: number
+  padY: number
+}
+
+const metricsFor = (size: CompareCardSize): Metrics =>
+  size === 'landscape'
+    ? {
+        landscape: true,
+        avatarR: 42,
+        nameSize: 32,
+        loginSize: 20,
+        pillW: 168,
+        pillH: 84,
+        scoreSize: 38,
+        captionSize: 14,
+        verdictSize: 31,
+        verdictH: 76,
+        verdictLines: 2,
+        stripH: 86,
+        gap: 14,
+        valueSize: 26,
+        labelSize: 15,
+        barH: 14,
+        valueW: 118,
+        labelW: 190,
+        padX: 26,
+        padY: 8,
+      }
+    : {
+        landscape: false,
+        avatarR: 64,
+        nameSize: 46,
+        loginSize: 27,
+        pillW: 232,
+        pillH: 124,
+        scoreSize: 58,
+        captionSize: 19,
+        verdictSize: 46,
+        verdictH: 166,
+        verdictLines: 3,
+        stripH: 130,
+        gap: 26,
+        valueSize: 37,
+        labelSize: 20,
+        barH: 20,
+        valueW: 132,
+        labelW: 0,
+        padX: 34,
+        padY: 10,
+      }
+
+function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats, m: Metrics): Rect {
+  const { theme } = env
+  const k = m.landscape ? 1.55 : 1
+  const f = (units: number): number => L.s(units * k)
+  const { safe } = L
+  const logoH = f(36)
+  const chipSize = f(24)
+  const footerSize = f(26)
+  drawLockup(env, safe.x, safe.y, logoH)
+  const chipY = safe.y + (logoH - chipSize * 1.8) / 2
+  const year = drawChip(env, `Wrapped ${a.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
+  if (a.isPartialYear || b.isPartialYear) {
+    drawChip(env, `Through ${formatShortDate(a.isPartialYear ? a.through : b.through)}`, year.x - f(12), chipY, {
+      size: chipSize,
+      align: 'right',
+      dot: theme.accent,
+      fill: null,
+      border: theme.cardBorder,
+      maxWidth: safe.w * 0.4,
+    })
+  }
+  const footerY = safe.y + safe.h
+  const tag = '#GitHubWrapped'
+  const tagW = measureText(env, tag, { size: footerSize, weight: 600 })
+  drawText(env, tag, safe.x + safe.w, footerY, { size: footerSize, weight: 600, color: theme.textMuted, align: 'right' })
+  drawText(
+    env,
+    `@${a.username} vs @${b.username}`,
+    safe.x,
+    footerY,
+    { size: footerSize, weight: 650, color: theme.text, alpha: 0.9 },
+    { maxWidth: Math.max(0, safe.w - tagW - f(28)), minSize: footerSize * 0.7 },
+  )
+  const top = safe.y + logoH + f(30)
+  const bottom = footerY - footerSize * 1.25 - f(20)
+  return { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
+}
+
+function drawProfile(env: RenderEnv, stats: WrappedStats, name: string, img: ImageSource | null, side: Side, body: Rect, cy: number, m: Metrics): void {
+  const { theme } = env
+  const left = side === 'a'
+  const cx = left ? body.x + m.avatarR : body.x + body.w - m.avatarR
+  drawAvatar(env, img, cx, cy, m.avatarR, { monogram: stats.profile.name || stats.profile.login || stats.username })
+  const textX = left ? cx + m.avatarR + m.gap : cx - m.avatarR - m.gap
+  const maxW = body.w / 2 - m.pillW / 2 - m.avatarR * 2 - m.gap * 2
+  const login = `@${stats.profile.login || stats.username}`
+  const showLogin = name !== login
+  const align = left ? 'left' : 'right'
+  drawText(env, name, textX, showLogin ? cy - m.nameSize * 0.32 : cy, { size: m.nameSize, weight: 700, align, baseline: 'middle' }, { maxWidth: maxW, minSize: m.nameSize * 0.6 })
+  if (showLogin) {
+    drawText(env, login, textX, cy + m.nameSize * 0.62, { size: m.loginSize, weight: 550, family: 'mono', color: theme.textMuted, align, baseline: 'middle' }, { maxWidth: maxW, minSize: m.loginSize * 0.7 })
+  }
+}
+
+function drawScore(env: RenderEnv, verdict: Verdict, cx: number, cy: number, m: Metrics): void {
+  const { theme } = env
+  const rect: Rect = { x: cx - m.pillW / 2, y: cy - m.pillH / 2, w: m.pillW, h: m.pillH }
+  drawCard(env, rect, { radius: m.pillH * 0.3 })
+  const { tally, leader } = verdict
+  const numberY = cy - m.pillH * 0.12
+  const lit = (side: Side): string => (leader === side ? theme.accent : theme.text)
+  drawText(env, String(tally.a), cx - m.scoreSize * 0.55, numberY, { size: m.scoreSize, weight: 800, color: lit('a'), align: 'right', baseline: 'middle' })
+  drawText(env, '–', cx, numberY, { size: m.scoreSize, weight: 500, color: theme.textMuted, align: 'center', baseline: 'middle' })
+  drawText(env, String(tally.b), cx + m.scoreSize * 0.55, numberY, { size: m.scoreSize, weight: 800, color: lit('b'), align: 'left', baseline: 'middle' })
+  drawText(env, 'ROUNDS WON', cx, cy + m.pillH * 0.3, { size: m.captionSize, weight: 600, family: 'mono', color: theme.textMuted, align: 'center', baseline: 'middle' }, { maxWidth: m.pillW - 16, minSize: m.captionSize * 0.7 })
+}
+
+function drawBar(env: RenderEnv, track: Rect, share: number, anchor: 'left' | 'right', fill: string, palette: Palette, barH: number): void {
+  const { ctx } = env
+  fillRoundRect(ctx, track, barH / 2, palette.track)
+  if (!(share > 0)) return
+  const w = Math.min(track.w, Math.max(barH, track.w * share))
+  const rect: Rect = { x: anchor === 'left' ? track.x : track.x + track.w - w, y: track.y, w, h: track.h }
+  fillRoundRect(ctx, rect, barH / 2, fill)
+}
+
+function drawRow(env: RenderEnv, row: CompareRow, label: string, area: Rect, palette: Palette, m: Metrics): void {
+  const { theme } = env
+  const cx = area.x + area.w / 2
+  const stacked = !m.landscape
+  const barCy = stacked ? area.y + area.h * 0.7 : area.y + area.h / 2
+  const gutter = m.landscape ? 12 : 14
+  const inner = m.valueW + gutter
+  const leftEnd = stacked ? cx - gutter / 2 : cx - m.labelW / 2 - gutter
+  const rightStart = stacked ? cx + gutter / 2 : cx + m.labelW / 2 + gutter
+  const trackFor = (x0: number, x1: number): Rect => ({ x: x0, y: barCy - m.barH / 2, w: Math.max(0, x1 - x0), h: m.barH })
+  const leftTrack = trackFor(area.x + inner, leftEnd)
+  const rightTrack = trackFor(rightStart, area.x + area.w - inner)
+  const colour = (side: Side): string => (row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead : palette.other)
+
+  drawBar(env, leftTrack, row.a.share, 'right', colour('a'), palette, m.barH)
+  drawBar(env, rightTrack, row.b.share, 'left', colour('b'), palette, m.barH)
+
+  const valueColour = (side: Side): string => (row.edge === side ? theme.accent : theme.text)
+  const value = (side: Side, x: number, align: 'left' | 'right'): void => {
+    const data = side === 'a' ? row.a : row.b
+    drawText(
+      env,
+      data.display,
+      x,
+      barCy,
+      { size: m.valueSize, weight: 750, color: data.available ? valueColour(side) : theme.textMuted, align, baseline: 'middle' },
+      { maxWidth: m.valueW, minSize: m.valueSize * 0.6 },
+    )
+  }
+  value('a', area.x, 'left')
+  value('b', area.x + area.w, 'right')
+
+  const labelY = stacked ? area.y + area.h * 0.22 : area.y + area.h / 2
+  drawText(env, label.toUpperCase(), cx, labelY, { size: m.labelSize, weight: 600, family: 'mono', color: theme.textMuted, align: 'center', baseline: 'middle' }, { maxWidth: stacked ? area.w * 0.6 : m.labelW, minSize: m.labelSize * 0.7 })
+}
+
+/** Narrows a two-line headline to its tightest width so the second line is never a lone orphan word. */
+function balancedRect(env: RenderEnv, text: string, rect: Rect, style: TextStyle): Rect {
+  if (wrapText(env, text, rect.w, style).length !== 2) return rect
+  let lo = rect.w * 0.45
+  let hi = rect.w
+  for (let i = 0; i < 10; i++) {
+    const mid = (lo + hi) / 2
+    if (wrapText(env, text, mid, style).length <= 2) hi = mid
+    else lo = mid
+  }
+  const w = Math.min(rect.w, hi + 10)
+  return { ...rect, x: rect.x + (rect.w - w) / 2, w }
+}
+
+/** Synchronous drawing; every async asset (fonts, logo, avatars) must be ready before this is called. */
+export function drawCompareCard(env: RenderEnv, a: WrappedStats, b: WrappedStats, verdict: Verdict, assets: CompareCardAssets, size: CompareCardSize): void {
+  const L = makeLayout(env.size)
+  const m = metricsFor(size)
+  const palette = paletteFor(env.theme)
+  drawSmoothBackground(env, { x: env.size.width * 0.9, y: env.size.height * 0.08 })
+  const body = drawHeader(env, L, a, b, m)
+
+  const stripCy = body.y + m.stripH / 2
+  drawProfile(env, a, verdict.names.a, assets.a, 'a', body, stripCy, m)
+  drawProfile(env, b, verdict.names.b, assets.b, 'b', body, stripCy, m)
+  drawScore(env, verdict, body.x + body.w / 2, stripCy, m)
+
+  const verdictY = body.y + m.stripH + m.gap
+  const verdictStyle = { size: m.verdictSize, weight: 700, align: 'center' as const, color: env.theme.text }
+  const verdictText = `${verdict.headline}.`
+  drawTextBlock(
+    env,
+    verdictText,
+    balancedRect(env, verdictText, { x: body.x, y: verdictY, w: body.w, h: m.verdictH }, verdictStyle),
+    verdictStyle,
+    { maxLines: m.verdictLines, lineHeight: 1.16, valign: 'middle', minSize: m.verdictSize * 0.72 },
+  )
+
+  const panelY = verdictY + m.verdictH + m.gap
+  const panel: Rect = { x: body.x, y: panelY, w: body.w, h: Math.max(0, body.y + body.h - panelY) }
+  drawCard(env, panel, { radius: Math.min(26, panel.h * 0.1) })
+  const ids = CARD_ROWS[size]
+  const rows = ids.map((id) => verdict.rows.find((r) => r.id === id)).filter((r): r is CompareRow => Boolean(r))
+  if (rows.length === 0) return
+  const inner: Rect = { x: panel.x + m.padX, y: panel.y + m.padY, w: panel.w - m.padX * 2, h: panel.h - m.padY * 2 }
+  const rowH = inner.h / rows.length
+  rows.forEach((row, i) => {
+    drawRow(env, row, SHORT_LABEL[row.id] ?? row.label, { x: inner.x, y: inner.y + i * rowH, w: inner.w, h: rowH }, palette, m)
+  })
+}
+
+async function loadCardAssets(a: WrappedStats, b: WrappedStats): Promise<CompareCardAssets> {
+  const [ia, ib] = await Promise.all([
+    loadAvatar(a.profile.avatarUrl, { size: 512 }).catch(() => null),
+    loadAvatar(b.profile.avatarUrl, { size: 512 }).catch(() => null),
+    loadFonts(),
+    loadLogo().catch(() => undefined),
+  ])
+  return { a: ia, b: ib }
+}
+
+function paint(opts: CompareCardOptions, verdict: Verdict, assets: CompareCardAssets, scale: number, dom: boolean): HTMLCanvasElement | OffscreenCanvas {
+  const { width, height } = imageSizes[opts.size]
+  const surface = createSurface(width, height, { dpr: scale, opaque: true, dom })
+  drawCompareCard(surfaceEnv(surface, themes[opts.theme]), opts.a, opts.b, verdict, assets, opts.size)
+  return surface.canvas
+}
+
+export async function renderCompareCard(opts: CompareCardOptions): Promise<RenderedCompareCard> {
+  const verdict = opts.verdict ?? compareVerdict(opts.a, opts.b)
+  const assets = await loadCardAssets(opts.a, opts.b)
+  const scale = opts.scale && opts.scale > 0 ? opts.scale : 1
+  const canvas = paint(opts, verdict, assets, scale, opts.dom ?? false)
+  const { width, height } = imageSizes[opts.size]
+  return {
+    canvas,
+    width,
+    height,
+    alt: compareAlt(verdict, opts.a.year, CARD_ROWS[opts.size].flatMap((id) => verdict.rows.filter((r) => r.id === id))),
+    blob: async () => {
+      const full = scale === 1 ? canvas : paint(opts, verdict, assets, 1, false)
+      denoiseSmoothRegions(full)
+      return canvasToPng(full)
+    },
+  }
+}

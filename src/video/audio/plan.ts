@@ -1,0 +1,399 @@
+/**
+ * Soundtrack planner (pure): turns { seed, scenes, cues, duration } into plain note/drum/FX events.
+ * No WebAudio in here, so it is deterministic and unit-testable. The renderer just plays this plan.
+ */
+import { mulberry32 } from '../../util/rng.ts'
+import type { Rng } from '../../util/rng.ts'
+import type { AudioCue, AudioCueKind, SoundtrackInput } from '../types.ts'
+import { intensityAt, sceneAt, sceneIntensities } from './intensity.ts'
+import { SPARKLE_STEPS, STEPS_PER_BAR, buildBassPattern, buildMotif } from './motif.ts'
+import type {
+  BarPlan,
+  DrumEvent,
+  DuckPoint,
+  NoteEvent,
+  PadEvent,
+  ResolvedCue,
+  SoundtrackDescription,
+  SoundtrackPlan,
+  SweepEvent,
+} from './planTypes.ts'
+import {
+  bassMidi,
+  buildChord,
+  chooseKey,
+  chooseProgression,
+  chordLadder,
+  progressionChords,
+  tonicChord,
+  voiceChord,
+} from './theory.ts'
+import type { ChordSpec } from './theory.ts'
+
+/** Intensity thresholds at which layers enter. */
+export const LAYER = {
+  bass: 0.32,
+  kickHalf: 0.3,
+  kickFull: 0.45,
+  hatOffbeat: 0.38,
+  hatOpen: 0.5,
+  fill: 0.55,
+  clap: 0.6,
+  hat16: 0.7,
+} as const
+
+export const TEMPO_RANGE = { min: 100, max: 120 } as const
+
+export const DEFAULT_CUE_DURATION: Readonly<Record<AudioCueKind, number>> = {
+  whoosh: 0.9,
+  hit: 1.6,
+  tick: 0.1,
+  chime: 1.8,
+  sparkle: 1.1,
+  riser: 2,
+  pop: 0.15,
+  finale: 4,
+}
+
+const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n))
+const mod = (n: number, m: number): number => ((n % m) + m) % m
+
+/** Independent seeded stream per musical layer, so tweaking one layer never reshuffles another. */
+export function layerStream(seed: number, salt: number): Rng {
+  return mulberry32((seed ^ Math.imul(salt + 1, 0x9e3779b1)) >>> 0)
+}
+
+export function resolveCues(cues: readonly AudioCue[], duration: number): ResolvedCue[] {
+  return cues
+    .filter((c) => Number.isFinite(c.t) && c.t >= 0 && c.t < duration)
+    .map((c) => ({
+      t: c.t,
+      kind: c.kind,
+      intensity: clamp(c.intensity ?? 0.7, 0, 1),
+      duration: c.duration !== undefined && c.duration > 0 ? c.duration : DEFAULT_CUE_DURATION[c.kind],
+    }))
+    .sort((a, b) => a.t - b.t)
+}
+
+/** The big downbeat the piece is aligned to: first finale cue, else start of the last scene, else 88% in. */
+export function findAnchor(
+  cues: readonly ResolvedCue[],
+  scenes: readonly { start: number }[],
+  duration: number,
+): number {
+  const finale = cues.find((c) => c.kind === 'finale')
+  if (finale) return finale.t
+  const last = scenes[scenes.length - 1]
+  if (last && last.start > 0.5) return last.start
+  return duration * 0.88
+}
+
+/** Distance in beats (0..0.5) from `dt` seconds to the nearest beat. */
+export function beatPhaseError(dt: number, beat: number): number {
+  const x = dt / beat
+  return Math.abs(x - Math.round(x))
+}
+
+/**
+ * Tempo from the seed, nudged toward whichever tempo in 100..120 bpm lands scene cuts closest to beats
+ * (measured against the anchor downbeat), so musical changes line up with visual ones.
+ */
+export function chooseTempo(seed: number, sceneStarts: readonly number[], anchorT: number): number {
+  const rng = layerStream(seed, 0)
+  let best: number = TEMPO_RANGE.min
+  let bestScore = Infinity
+  for (let bpm = TEMPO_RANGE.min; bpm <= TEMPO_RANGE.max; bpm++) {
+    const beat = 60 / bpm
+    const jitter = rng()
+    let err = 0
+    for (const start of sceneStarts) err += beatPhaseError(start - anchorT, beat)
+    const score = (sceneStarts.length > 0 ? err / sceneStarts.length : 0) + jitter * 0.09
+    if (score < bestScore) {
+      bestScore = score
+      best = bpm
+    }
+  }
+  return best
+}
+
+export interface DuckHit {
+  t: number
+  /** gain at the bottom of the dip, 0..1 */
+  trough: number
+}
+
+/** Breakpoints (linear ramps) for the sidechain-style ducking bus; times are strictly increasing. */
+export function buildDuckEnvelope(hits: readonly DuckHit[], release: number): DuckPoint[] {
+  const points: DuckPoint[] = []
+  let lastT = -Infinity
+  for (const hit of [...hits].sort((a, b) => a.t - b.t)) {
+    const pre = hit.t - 0.004
+    const low = hit.t + 0.012
+    const up = hit.t + Math.max(0.05, release)
+    if (pre <= lastT) continue
+    points.push({ t: Math.max(0, pre), gain: 1 }, { t: low, gain: hit.trough }, { t: up, gain: 1 })
+    lastT = up
+  }
+  return points
+}
+
+export function activeLayers(intensity: number, copilot = false): string[] {
+  const layers = ['pad', 'arp']
+  if (intensity >= LAYER.bass) layers.push('bass')
+  if (intensity >= LAYER.kickHalf) layers.push(intensity >= LAYER.kickFull ? 'kick' : 'kick-half')
+  if (intensity >= LAYER.hatOffbeat) layers.push('hats')
+  if (intensity >= LAYER.clap) layers.push('clap')
+  if (intensity >= LAYER.hat16) layers.push('hats-16th')
+  if (copilot) layers.push('sparkle')
+  return layers
+}
+
+const isCopilot = (id: string): boolean => id.toLowerCase().includes('copilot')
+
+export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
+  const duration = Math.max(1, input.duration)
+  const scenes = [...input.scenes].sort((a, b) => a.start - b.start)
+  const sceneLevels = sceneIntensities(scenes)
+  const intensity = (t: number): number => intensityAt(scenes, sceneLevels, t)
+  const cues = resolveCues(input.cues, duration)
+  const anchorT = findAnchor(cues, scenes, duration)
+
+  const bpm = chooseTempo(
+    input.seed,
+    scenes.slice(1).map((s) => s.start),
+    anchorT,
+  )
+  const beat = 60 / bpm
+  const barDuration = beat * 4
+  const stepDur = beat / 4
+
+  const template = chooseProgression(layerStream(input.seed, 1))
+  const key = chooseKey(layerStream(input.seed, 2), template.mode)
+  const chords = progressionChords(template, key)
+  const tonic = tonicChord(key)
+
+  // Bar grid aligned so the anchor lands exactly on a downbeat.
+  const origin = mod(anchorT, barDuration)
+  const firstBar = origin > 1e-6 ? -1 : 0
+  const anchorBar = Math.round((anchorT - origin) / barDuration)
+
+  const bars: BarPlan[] = []
+  let previousVoicing: number[] | null = null
+  for (let k = firstBar; ; k++) {
+    const start = origin + k * barDuration
+    if (start >= duration) break
+    const chord: ChordSpec = k >= anchorBar ? tonic : (chords[mod(k - anchorBar, chords.length)] as ChordSpec)
+    const voicing = voiceChord(chord, previousVoicing)
+    previousVoicing = voicing
+    bars.push({ index: k, start, chord, voicing, bassMidi: bassMidi(chord.rootPc) })
+  }
+
+  const motif = buildMotif(layerStream(input.seed, 3))
+  const bassPattern = buildBassPattern(layerStream(input.seed, 4))
+  const rngDrums = layerStream(input.seed, 5)
+  const rngHuman = layerStream(input.seed, 6)
+  const rngSparkle = layerStream(input.seed, 7)
+
+  const pads: PadEvent[] = []
+  const arp: NoteEvent[] = []
+  const sparkle: NoteEvent[] = []
+  const bass: NoteEvent[] = []
+  const drums: DrumEvent[] = []
+
+  const breakStart = anchorT - 2 * beat
+  const hasBreak = anchorT > 8 * beat
+  const eps = 1e-6
+
+  for (const bar of bars) {
+    const barEnd = bar.start + barDuration
+    const padStart = Math.max(0, bar.start)
+    if (barEnd - padStart >= 0.25) {
+      const level = intensity((padStart + barEnd) / 2)
+      pads.push({
+        t: padStart,
+        dur: barEnd - padStart + 0.5,
+        notes: bar.voicing,
+        level: 0.7 + 0.3 * level,
+        brightness: level,
+      })
+    }
+
+    const ladder = chordLadder(bar.chord, 8, 60)
+    const sparkleLadder = chordLadder(bar.chord, 12, 72)
+    const phraseBar = mod(bar.index - anchorBar, 4)
+    const bassSteps: { t: number; step: number }[] = []
+
+    for (let s = 0; s < STEPS_PER_BAR; s++) {
+      const t = bar.start + s * stepDur
+      if (t < -eps || t >= duration) continue
+      const i = intensity(t)
+      const inBreak = hasBreak && t >= breakStart - eps && t < anchorT - eps
+      const beatStep = s % 4 === 0
+      const beatIndex = Math.floor(s / 4)
+
+      // Arpeggio pluck: more of the motif's steps join in as intensity rises.
+      const density = clamp(0.1 + i * 1.1, 0, 1)
+      if ((motif.priority[s] as number) <= density) {
+        const idx = motif.ladderIndex[s] as number
+        const vel = (beatStep ? 0.9 : 0.7) * (0.5 + 0.5 * i) * (0.9 + rngHuman() * 0.2)
+        const pan = clamp((idx / 7) * 1.1 - 0.55 + (rngHuman() - 0.5) * 0.2, -0.8, 0.8)
+        const tt = Math.max(0, t + (rngHuman() - 0.5) * 0.008)
+        arp.push({ t: tt, dur: stepDur * (beatStep ? 2.4 : 1.6), midi: ladder[idx] as number, vel, pan })
+        if (i >= 0.85 && beatStep) {
+          arp.push({ t: tt, dur: stepDur * 2, midi: (ladder[idx] as number) + 12, vel: vel * 0.4, pan: -pan })
+        }
+      }
+
+      if (i >= LAYER.bass && !inBreak && (bassPattern[s]?.priority ?? 1) <= clamp(0.25 + (i - LAYER.bass) * 1.3, 0, 1)) {
+        bassSteps.push({ t, step: s })
+      }
+
+      if (!inBreak) {
+        const full = i >= LAYER.kickFull
+        if (beatStep && (full || (i >= LAYER.kickHalf && beatIndex % 2 === 0))) {
+          drums.push({ t, kind: 'kick', vel: (beatIndex === 0 ? 0.95 : 0.85) + 0.05 * i, pan: 0 })
+        }
+        if (i >= LAYER.hatOffbeat && s % 4 === 2) {
+          drums.push({
+            t,
+            kind: i >= LAYER.hatOpen ? 'openHat' : 'hat',
+            vel: 0.45 + rngDrums() * 0.1,
+            pan: 0.25 + rngDrums() * 0.2,
+          })
+        }
+        if (i >= LAYER.hat16 && s % 2 === 1) {
+          drums.push({
+            t,
+            kind: 'hat',
+            vel: (s % 4 === 1 ? 0.2 : 0.3) * (0.8 + rngDrums() * 0.4),
+            pan: (rngDrums() - 0.5) * 0.6,
+          })
+        }
+        if (i >= LAYER.clap && s % 8 === 4) {
+          drums.push({ t, kind: 'clap', vel: 0.55 + 0.2 * i, pan: 0 })
+        }
+        if (phraseBar === 3 && i >= LAYER.fill && i < LAYER.hat16 && s >= 12) {
+          drums.push({ t, kind: 'hat', vel: 0.22 + (s - 12) * 0.1, pan: (rngDrums() - 0.5) * 0.4 })
+        }
+      } else if (t >= anchorT - beat - eps) {
+        // Hat roll into the downbeat while kick and bass drop out.
+        drums.push({ t, kind: 'hat', vel: 0.3 + 0.18 * (s % 4), pan: (rngDrums() - 0.5) * 0.4 })
+      }
+
+      const scene = sceneAt(scenes, t)
+      if (scene && isCopilot(scene.id) && SPARKLE_STEPS.includes(s)) {
+        const idx = mod(s * 3 + bar.index, sparkleLadder.length)
+        sparkle.push({
+          t,
+          dur: 0.3,
+          midi: sparkleLadder[idx] as number,
+          vel: 0.4 + rngSparkle() * 0.25,
+          pan: s % 2 === 0 ? -0.55 : 0.55,
+        })
+      }
+    }
+
+    bassSteps.forEach((entry, n) => {
+      const next = bassSteps[n + 1]
+      const gapSteps = next ? Math.round((next.t - entry.t) / stepDur) : STEPS_PER_BAR - entry.step
+      const interval = (bassPattern[entry.step] as { interval: number }).interval
+      bass.push({
+        t: entry.t,
+        dur: Math.min(gapSteps, 3) * stepDur * 0.9,
+        midi: bar.bassMidi + interval,
+        vel: 0.85,
+        pan: 0,
+      })
+    })
+  }
+
+  if (anchorT < duration - 0.5) {
+    drums.push({ t: anchorT, kind: 'crash', vel: 1, pan: 0 }, { t: anchorT, kind: 'clap', vel: 0.9, pan: 0 })
+  }
+
+  const sweeps: SweepEvent[] = []
+  scenes.forEach((scene, idx) => {
+    if (idx === 0) return
+    const previous = scenes[idx - 1]
+    if (!previous) return
+    const dur = Math.min(beat * 4, (previous.end - previous.start) * 0.5)
+    if (dur < 0.5) return
+    sweeps.push({ t: Math.max(0, scene.start - dur), dur, level: 0.5 + 0.5 * (sceneLevels[idx] as number) })
+  })
+
+  const kicks = drums.filter((d) => d.kind === 'kick')
+  const duck = buildDuckEnvelope(
+    kicks.map((k) => ({ t: k.t, trough: clamp(0.82 - 0.4 * intensity(k.t), 0.4, 0.85) })),
+    beat * 0.42,
+  )
+
+  const byTime = <T extends { t: number }>(a: T, b: T): number => a.t - b.t
+  return {
+    seed: input.seed,
+    duration,
+    bpm,
+    beat,
+    barDuration,
+    anchorT,
+    key,
+    progressionId: template.id,
+    bars,
+    pads: pads.sort(byTime),
+    arp: arp.sort(byTime),
+    sparkle: sparkle.sort(byTime),
+    bass: bass.sort(byTime),
+    drums: drums.sort(byTime),
+    sweeps: sweeps.sort(byTime),
+    duck,
+    cues,
+    sceneLevels,
+    scenes: scenes.map((s) => ({ id: s.id, start: s.start, end: s.end })),
+  }
+}
+
+export function chordAtTime(plan: SoundtrackPlan, t: number): ChordSpec {
+  let current: BarPlan | undefined = plan.bars[0]
+  for (const bar of plan.bars) {
+    if (bar.start <= t + 1e-9) current = bar
+    else break
+  }
+  return current ? current.chord : buildChord(plan.key.rootPc, 'maj')
+}
+
+export function planIntensityAt(plan: SoundtrackPlan, t: number): number {
+  return intensityAt(plan.scenes, plan.sceneLevels, t)
+}
+
+export function describeSoundtrack(input: SoundtrackInput): SoundtrackDescription {
+  const plan = planSoundtrack(input)
+  const chordSymbols: string[] = []
+  for (const bar of plan.bars) {
+    if (!chordSymbols.includes(bar.chord.symbol)) chordSymbols.push(bar.chord.symbol)
+  }
+  return {
+    bpm: plan.bpm,
+    key: plan.key.name,
+    progression: plan.progressionId,
+    chords: chordSymbols,
+    anchorT: plan.anchorT,
+    sections: plan.scenes.map((scene, idx) => {
+      const mid = (scene.start + scene.end) / 2
+      return {
+        id: scene.id,
+        start: scene.start,
+        end: scene.end,
+        intensity: plan.sceneLevels[idx] as number,
+        layers: activeLayers(planIntensityAt(plan, mid), isCopilot(scene.id)),
+      }
+    }),
+    counts: {
+      pads: plan.pads.length,
+      arp: plan.arp.length,
+      sparkle: plan.sparkle.length,
+      bass: plan.bass.length,
+      drums: plan.drums.length,
+      sweeps: plan.sweeps.length,
+      cues: plan.cues.length,
+    },
+  }
+}

@@ -1,0 +1,36 @@
+/** The one friendly line for curious people with DevTools open. Fires once per page load, never in tests. */
+import { gray, githubGreen } from '../brand/colors.ts'
+
+export const REPO_URL = 'https://github.com/jamesmontemagno/wrapped'
+
+const FLAG = Symbol.for('github-wrapped.easter.hello')
+
+const BADGE_STYLE = `background:${githubGreen};color:${gray[6]};font-weight:700;padding:2px 8px;border-radius:999px`
+
+export interface HelloOptions {
+  mode?: string
+  log?: (...args: unknown[]) => void
+  /** Where the once-only flag lives; surviving HMR reloads of this module. */
+  scope?: object
+}
+
+/** Returns true when the message was printed. */
+export function sayHello(options: HelloOptions = {}): boolean {
+  const mode = options.mode ?? import.meta.env.MODE
+  if (mode === 'test') return false
+  const scope = (options.scope ?? globalThis) as Record<symbol, unknown>
+  if (scope[FLAG]) return false
+  scope[FLAG] = true
+
+  const log = options.log ?? ((...args: unknown[]) => console.info(...args))
+  log(
+    [
+      '%cGitHub Wrapped%c Hello, curious developer! 👋',
+      `It's open source: ${REPO_URL}`,
+      'Psst — this site never phones home. No analytics, no tracking. Try ↑↑↓↓←→←→BA.',
+    ].join('\n'),
+    BADGE_STYLE,
+    'color:inherit',
+  )
+  return true
+}

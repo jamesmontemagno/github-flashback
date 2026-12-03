@@ -1,0 +1,256 @@
+import { useId, useState } from 'react'
+import type { FormEvent, ReactNode, Ref } from 'react'
+import { Icon } from '../app/components/icons.tsx'
+import type { IconName } from '../app/components/icons.tsx'
+import { classicTokenUrl, fineGrainedTokenUrl, TOKEN_SETTINGS_URL } from './links.ts'
+import { clearBoostToken, isPlausibleToken, setBoostToken, useHasBoostToken } from './tokenStore.ts'
+import './boost.css'
+
+function Ext({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+      <span className="wr-sr-only"> (opens in a new tab)</span>
+    </a>
+  )
+}
+
+const adds: { icon: IconName; label: string }[] = [
+  { icon: 'lock', label: 'Private contributions' },
+  { icon: 'code', label: 'Lines added and removed' },
+  { icon: 'pr', label: 'Biggest pull request' },
+  { icon: 'eye', label: 'Review outcomes' },
+  { icon: 'comment', label: 'Discussions' },
+  { icon: 'heart', label: 'Reactions received' },
+  { icon: 'bolt', label: 'Copilot premium requests' },
+]
+
+const safety: { icon: IconName; title: string; text: string }[] = [
+  {
+    icon: 'lock',
+    title: 'Stays in this tab',
+    text: 'Held in memory only. It is never saved, never put in a link, and a reload forgets it.',
+  },
+  {
+    icon: 'globe',
+    title: 'Goes to GitHub, nowhere else',
+    text: 'This is a static site with no backend. Requests go from your browser straight to api.github.com.',
+  },
+  {
+    icon: 'refresh',
+    title: 'Yours to revoke',
+    text: 'Pick a short expiry and delete the token on GitHub whenever you like.',
+  },
+]
+
+export interface TokenPanelProps {
+  /** Called right after a token was stored (in memory). */
+  onSaved?: () => void
+  /** Called right after the token was forgotten. */
+  onForgotten?: () => void
+  /** Lets a parent move focus into the field (e.g. after a rejected token). */
+  inputRef?: Ref<HTMLInputElement>
+  /** Skips the intro paragraph and the "what you get" chips when the surrounding card already says it. */
+  compact?: boolean
+}
+
+/**
+ * Token entry for Boost. The pasted value lives in this component's state only until it is handed to the
+ * memory-only token store, and it is cleared from the field the moment it is accepted.
+ */
+export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: TokenPanelProps) {
+  const uid = useId()
+  const inputId = `${uid}-token`
+  const messageId = `${uid}-message`
+  const holding = useHasBoostToken()
+  const [value, setValue] = useState('')
+  const [shown, setShown] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const candidate = value.trim()
+    if (!candidate) {
+      setError('Paste a token first.')
+      return
+    }
+    if (!isPlausibleToken(candidate)) {
+      setError('That does not look like a GitHub token. It is one unbroken string, usually starting with ghp_ or github_pat_.')
+      return
+    }
+    setError(null)
+    setValue('')
+    setShown(false)
+    setBoostToken(candidate)
+    onSaved?.()
+  }
+
+  const forget = () => {
+    clearBoostToken()
+    setValue('')
+    setError(null)
+    onForgotten?.()
+  }
+
+  return (
+    <div className="wr-token">
+      {!compact && (
+        <div className="wr-token__intro">
+          <p>
+            Public data cannot see everything. A read-only token that <strong>you</strong> create lets Wrapped add exact
+            numbers where GitHub allows it:
+          </p>
+          <ul className="wr-token__adds" aria-label="What Boost adds">
+            {adds.map((a) => (
+              <li key={a.label} className="wr-chip">
+                <Icon name={a.icon} size={14} />
+                {a.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <form className="wr-token__form" onSubmit={submit} noValidate>
+        <label className="wr-token__label" htmlFor={inputId}>
+          GitHub token
+        </label>
+        <div className="wr-token__row">
+          <div className="wr-token__field">
+            <input
+              ref={inputRef}
+              id={inputId}
+              type={shown ? 'text' : 'password'}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value)
+                if (error) setError(null)
+              }}
+              placeholder="ghp_… or github_pat_…"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
+              data-form-type="other"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={messageId}
+            />
+            <button
+              type="button"
+              className="wr-token__eye"
+              onClick={() => setShown((s) => !s)}
+              aria-pressed={shown}
+              aria-label={shown ? 'Hide token' : 'Show token'}
+            >
+              <Icon name="eye" size={18} />
+            </button>
+          </div>
+          <button type="submit" className="wr-button wr-button--primary wr-token__submit">
+            <Icon name="bolt" size={16} />
+            {holding ? 'Replace token' : 'Use this token'}
+          </button>
+        </div>
+        <p id={messageId} className={`wr-token__message ${error ? 'is-error' : ''}`} role="status" aria-live="polite">
+          {error ?? ''}
+        </p>
+      </form>
+
+      {holding && (
+        <p className="wr-token__active">
+          <Icon name="check" size={16} />
+          <span>A token is active in this tab.</span>
+          <button type="button" className="wr-link-button" onClick={forget}>
+            Forget token
+          </button>
+        </p>
+      )}
+
+      <ul className="wr-token__safety">
+        {safety.map((s) => (
+          <li key={s.title}>
+            <Icon name={s.icon} size={16} />
+            <span>
+              <strong>{s.title}.</strong> {s.text}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <details className="wr-token__more">
+        <summary>
+          Which permissions does it need? <Icon name="chevron" size={16} />
+        </summary>
+        <div className="wr-token__kinds">
+          <section className="wr-token__kind" aria-labelledby={`${uid}-classic`}>
+            <h4 id={`${uid}-classic`}>
+              Classic token <span className="wr-tag wr-tag--accent">most numbers</span>
+            </h4>
+            <ul>
+              <li>
+                <code>read:user</code> for your private contribution count. It only counts if{' '}
+                <em>Include private contributions on my profile</em> is switched on in your profile settings.
+              </li>
+              <li>
+                <code>repo</code> (optional) for lines changed, biggest pull request and review outcomes in private
+                repositories. GitHub has no read-only classic scope for this, so it is broad even though Wrapped only reads.
+                Skip it to stay on public repositories.
+              </li>
+            </ul>
+            <p className="wr-token__links">
+              <Ext href={classicTokenUrl()}>Create a token with read:user</Ext>
+              <Ext href={classicTokenUrl({ repo: true })}>…or with read:user and repo</Ext>
+            </p>
+          </section>
+          <section className="wr-token__kind" aria-labelledby={`${uid}-fine`}>
+            <h4 id={`${uid}-fine`}>
+              Fine-grained token <span className="wr-tag">least privilege</span>
+            </h4>
+            <ul>
+              <li>
+                Account permission <strong>Plan: read</strong> for Copilot premium requests. This only covers Copilot plans
+                billed to your personal account; a seat managed by an organization or enterprise is not included.
+              </li>
+              <li>
+                Repository permissions <strong>Pull requests</strong> and <strong>Discussions</strong>, read-only, for the
+                private repositories you pick.
+              </li>
+              <li>It covers one owner (you or one organization), so totals can come out lower than with a classic token.</li>
+            </ul>
+            <p className="wr-token__links">
+              <Ext href={fineGrainedTokenUrl()}>Create a fine-grained token</Ext>
+            </p>
+          </section>
+        </div>
+        <p className="wr-token__note">
+          Both links open GitHub with the name and permissions filled in, and you confirm there. Pick a short expiry, then
+          revoke it any time at <Ext href={TOKEN_SETTINGS_URL}>github.com/settings/tokens</Ext>.
+        </p>
+      </details>
+
+      <details className="wr-token__more">
+        <summary>
+          What Boost cannot do <Icon name="chevron" size={16} />
+        </summary>
+        <ul className="wr-token__cant">
+          <li>
+            It cannot see anyone else’s private activity. A token only shows what its owner can see, so Boost is meant for{' '}
+            <strong>your own</strong> Wrapped.
+          </li>
+          <li>It cannot change anything: Wrapped only sends read queries, and only to api.github.com.</li>
+          <li>
+            When GitHub withholds a number (a plan type, a profile setting, an organization policy), that card says so
+            instead of guessing.
+          </li>
+          <li>
+            There is no “Sign in with GitHub” button on purpose: signing in with OAuth needs a server to keep a secret, and
+            this site has none.
+          </li>
+        </ul>
+      </details>
+    </div>
+  )
+}

@@ -1,0 +1,200 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { NetworkError, RateLimitError, UserNotFoundError } from '../data/errors.ts'
+import type { CollectedData, CollectOptions } from '../data/types.ts'
+import { clearCompareMemory, compareProgressLabel, countUncached, peekCompareMemory, runCompare } from './loader.ts'
+import type { LoaderEvent, LoaderModules } from './loader.ts'
+import { person } from './testing.ts'
+
+afterEach(() => clearCompareMemory())
+
+const fakeData = (username: string): CollectedData => ({ username }) as unknown as CollectedData
+
+interface Harness {
+  modules: LoaderModules
+  calls: CollectOptions[]
+}
+
+function harness(behave: (options: CollectOptions) => Promise<void> | void = () => undefined): Harness {
+  const calls: CollectOptions[] = []
+  const modules: LoaderModules = {
+    collectAll: async (options) => {
+      calls.push(options)
+      await behave(options)
+      return fakeData(options.username)
+    },
+    computeStats: (data) => person({ login: (data as unknown as { username: string }).username }),
+  }
+  return { modules, calls }
+}
+
+async function run(h: Harness, extra: { a?: string; b?: string; token?: string | null; sides?: ('a' | 'b')[]; signal?: AbortSignal; year?: number } = {}) {
+  const events: LoaderEvent[] = []
+  await runCompare({
+    a: extra.a ?? 'mona',
+    b: extra.b ?? 'hubot',
+    year: extra.year ?? 2025,
+    signal: extra.signal ?? new AbortController().signal,
+    onEvent: (event) => events.push(event),
+    ...(extra.sides ? { sides: extra.sides } : {}),
+    deps: { loadModules: async () => h.modules, getToken: () => extra.token ?? null },
+  })
+  return events
+}
+
+const types = (events: LoaderEvent[]) => events.map((e) => `${e.type}:${e.side}`)
+
+describe('runCompare', () => {
+  it('loads the two sides one after the other', async () => {
+    const order: string[] = []
+    const h = harness(async (o) => {
+      order.push(`start ${o.username}`)
+      await Promise.resolve()
+      order.push(`end ${o.username}`)
+    })
+    const events = await run(h)
+    expect(order).toEqual(['start mona', 'end mona', 'start hubot', 'end hubot'])
+    expect(types(events)).toEqual(['start:a', 'ready:a', 'start:b', 'ready:b'])
+  })
+
+  it('forwards progress for the right side', async () => {
+    const h = harness((o) => o.onProgress?.({ step: 'commits', label: 'x', done: 1, total: 4 }))
+    const events = await run(h)
+    expect(events.filter((e) => e.type === 'progress').map((e) => e.side)).toEqual(['a', 'b'])
+  })
+
+  it('keeps loading the other side when one fails, with a classified error', async () => {
+    const h = harness((o) => {
+      if (o.username === 'mona') throw new UserNotFoundError('mona')
+    })
+    const events = await run(h)
+    expect(types(events)).toEqual(['start:a', 'error:a', 'start:b', 'ready:b'])
+    const failure = events.find((e) => e.type === 'error')
+    expect(failure && failure.type === 'error' && failure.error.kind).toBe('not-found')
+  })
+
+  it('reports rate limits and network failures per side', async () => {
+    const h = harness((o) => {
+      if (o.username === 'mona') throw new RateLimitError(1_800_000_000, false)
+      throw new NetworkError('offline')
+    })
+    const events = await run(h)
+    const kinds = events.filter((e) => e.type === 'error').map((e) => (e.type === 'error' ? e.error.kind : ''))
+    expect(kinds).toEqual(['rate-limit', 'network'])
+  })
+
+  it('retries just the requested side', async () => {
+    const h = harness()
+    const events = await run(h, { sides: ['b'] })
+    expect(types(events)).toEqual(['start:b', 'ready:b'])
+    expect(h.calls.map((c) => c.username)).toEqual(['hubot'])
+  })
+
+  it('stops quietly when aborted: no error events', async () => {
+    const controller = new AbortController()
+    const h = harness(() => {
+      controller.abort()
+      throw new DOMException('Aborted', 'AbortError')
+    })
+    const events = await run(h, { signal: controller.signal })
+    expect(events.filter((e) => e.type === 'error')).toEqual([])
+    expect(h.calls).toHaveLength(1)
+  })
+
+  it('does not start at all when already aborted', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const h = harness()
+    expect(await run(h, { signal: controller.signal })).toEqual([])
+    expect(h.calls).toEqual([])
+  })
+
+  it('reports a module-load failure on every requested side', async () => {
+    const events: LoaderEvent[] = []
+    await runCompare({
+      a: 'mona',
+      b: 'hubot',
+      year: 2025,
+      signal: new AbortController().signal,
+      onEvent: (e) => events.push(e),
+      deps: {
+        loadModules: async () => {
+          throw new TypeError('Failed to fetch dynamically imported module')
+        },
+        getToken: () => null,
+      },
+    })
+    expect(types(events)).toEqual(['error:a', 'error:b'])
+  })
+
+  it('remembers finished profiles for this tab so a retry or revisit is free', async () => {
+    const h = harness()
+    await run(h)
+    expect(peekCompareMemory('Mona', 2025)).toBeDefined()
+    const again = await run(h)
+    expect(h.calls).toHaveLength(2)
+    expect(types(again)).toEqual(['ready:a', 'ready:b'])
+    await run(h, { year: 2024 })
+    expect(h.calls).toHaveLength(4)
+  })
+
+  it('does not remember failures', async () => {
+    const h = harness((o) => {
+      if (o.username === 'mona') throw new NetworkError('offline')
+    })
+    await run(h)
+    expect(peekCompareMemory('mona', 2025)).toBeUndefined()
+    expect(peekCompareMemory('hubot', 2025)).toBeDefined()
+  })
+})
+
+describe('token handling', () => {
+  it('passes the token to the collector only when there is one', async () => {
+    const without = harness()
+    await run(without)
+    expect(without.calls.every((c) => !('token' in c))).toBe(true)
+
+    clearCompareMemory()
+    const withToken = harness()
+    await run(withToken, { token: 'ghp_secret' })
+    expect(withToken.calls.every((c) => c.token === 'ghp_secret')).toBe(true)
+  })
+
+  it('keeps token-backed results apart from public ones, in memory only', async () => {
+    const h = harness()
+    await run(h, { token: 'ghp_secret' })
+    expect(peekCompareMemory('mona', 2025)).toBeUndefined()
+    expect(peekCompareMemory('mona', 2025, true)).toBeDefined()
+  })
+
+  it('scrubs the token from errors before they reach the UI', async () => {
+    const h = harness(() => {
+      throw new Error('Bad credentials for ghp_secret')
+    })
+    const events = await run(h, { token: 'ghp_secret' })
+    const failure = events.find((e) => e.type === 'error')
+    expect(failure && failure.type === 'error' && failure.error.message).toBe('Bad credentials for [token]')
+  })
+})
+
+describe('countUncached', () => {
+  it('skips profiles that are cached in memory or on disk', async () => {
+    const isCached = vi.fn(async (login: string) => login === 'hubot')
+    expect(await countUncached(['mona', 'hubot'], 2025, { isCached, getToken: () => null })).toBe(1)
+    await run(harness(), { a: 'mona', b: 'octocat' })
+    expect(await countUncached(['mona', 'octocat'], 2025, { isCached: async () => false, getToken: () => null })).toBe(0)
+  })
+
+  it('never trusts the shared cache for token-backed runs', async () => {
+    const isCached = vi.fn(async () => true)
+    expect(await countUncached(['mona', 'hubot'], 2025, { isCached, getToken: () => 'ghp_secret' })).toBe(2)
+    expect(isCached).not.toHaveBeenCalled()
+  })
+})
+
+describe('compareProgressLabel', () => {
+  it('uses neutral third-person labels', () => {
+    expect(compareProgressLabel(null)).toBe('Getting ready')
+    expect(compareProgressLabel({ step: 'reviews' })).toBe('Counting reviews')
+    expect(compareProgressLabel({ step: 'mystery' })).toBe('Working on it')
+  })
+})

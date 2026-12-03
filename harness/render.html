@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Render core harness</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; padding: 24px; background: #0b0d0c; color: #9ba19d; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+      h1 { margin: 0 0 4px; font: 600 14px ui-monospace, monospace; color: #e6e9e7; }
+      #status { margin-bottom: 16px; }
+      #root { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+      figure { margin: 0; }
+      figcaption { margin: 0 0 6px; }
+      canvas { display: block; border-radius: 6px; outline: 1px solid #ffffff1a; }
+      .row { display: flex; gap: 20px; align-items: flex-end; width: 100%; }
+    </style>
+  </head>
+  <body>
+    <h1>Render core harness</h1>
+    <div id="status">loading…</div>
+    <div id="root"></div>
+    <script type="module" src="./render.ts"></script>
+  </body>
+</html>

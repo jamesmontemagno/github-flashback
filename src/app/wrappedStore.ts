@@ -1,0 +1,219 @@
+/**
+ * Job store behind `useWrapped`: de-duplicates in-flight requests (React StrictMode mounts effects twice, and
+ * unauthenticated GitHub only allows 60 requests/hour), fans progress out to subscribers, aborts when the last
+ * subscriber leaves, and memoises finished results in memory + localStorage for about an hour.
+ */
+import type { CollectProgress } from '../data/types.ts'
+import type { WrappedStats } from '../stats/types.ts'
+import { AbortedError } from '../data/errors.ts'
+import { classifyError, isAbort, isBoostKey } from './wrappedState.ts'
+import type { WrappedAction } from './wrappedState.ts'
+
+export const CACHE_TTL_MS = 60 * 60 * 1000
+const STORAGE_PREFIX = 'wrapped:v1:'
+
+export interface RunParams {
+  username: string
+  year: number
+  signal: AbortSignal
+  onProgress: (progress: CollectProgress) => void
+  /** True for a token-authenticated (Boost) run; the runner reads the token itself, just in time. */
+  boost?: boolean
+}
+
+export type Runner = (params: RunParams) => Promise<WrappedStats>
+
+export interface ResultCache {
+  get(key: string): WrappedStats | null
+  set(key: string, stats: WrappedStats): void
+  /** Drops every entry whose key matches, from memory and from any backing storage. */
+  deleteWhere(match: (key: string) => boolean): void
+}
+
+interface StoredEntry {
+  savedAt: number
+  stats: WrappedStats
+}
+
+/**
+ * In-memory cache backed by an optional Storage (localStorage). Storage failures never break the app.
+ * Boost (token) results are structurally memory-only: they never reach the storage, whatever is passed in.
+ */
+export function createResultCache(
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'> | null,
+  now: () => number = Date.now,
+  ttlMs: number = CACHE_TTL_MS,
+): ResultCache {
+  const memory = new Map<string, StoredEntry>()
+
+  const fresh = (entry: StoredEntry) => now() - entry.savedAt < ttlMs && entry.stats.schemaVersion === 1
+
+  const prune = () => {
+    if (!storage) return
+    try {
+      const doomed: string[] = []
+      for (let i = 0; i < storage.length; i++) {
+        const k = storage.key(i)
+        if (!k?.startsWith(STORAGE_PREFIX)) continue
+        try {
+          const entry = JSON.parse(storage.getItem(k) ?? 'null') as StoredEntry | null
+          if (!entry || !fresh(entry)) doomed.push(k)
+        } catch {
+          doomed.push(k)
+        }
+      }
+      for (const k of doomed) storage.removeItem(k)
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    get(key) {
+      const hit = memory.get(key)
+      if (hit) {
+        if (fresh(hit)) return hit.stats
+        memory.delete(key)
+      }
+      if (!storage || isBoostKey(key)) return null
+      try {
+        const raw = storage.getItem(STORAGE_PREFIX + key)
+        if (!raw) return null
+        const entry = JSON.parse(raw) as StoredEntry
+        if (!fresh(entry)) {
+          storage.removeItem(STORAGE_PREFIX + key)
+          return null
+        }
+        memory.set(key, entry)
+        return entry.stats
+      } catch {
+        return null
+      }
+    },
+    set(key, stats) {
+      const entry: StoredEntry = { savedAt: now(), stats }
+      memory.set(key, entry)
+      if (!storage || isBoostKey(key)) return
+      prune()
+      try {
+        storage.setItem(STORAGE_PREFIX + key, JSON.stringify(entry))
+      } catch {
+        // quota exceeded or storage disabled: memory cache is enough
+      }
+    },
+    deleteWhere(match) {
+      for (const key of [...memory.keys()]) if (match(key)) memory.delete(key)
+      if (!storage) return
+      try {
+        const doomed: string[] = []
+        for (let i = 0; i < storage.length; i++) {
+          const k = storage.key(i)
+          if (k?.startsWith(STORAGE_PREFIX) && match(k.slice(STORAGE_PREFIX.length))) doomed.push(k)
+        }
+        for (const k of doomed) storage.removeItem(k)
+      } catch {
+        // ignore
+      }
+    },
+  }
+}
+
+type Listener = (action: WrappedAction) => void
+
+interface Job {
+  controller: AbortController
+  listeners: Set<Listener>
+  lastProgress: CollectProgress | null
+  abortTimer: ReturnType<typeof setTimeout> | null
+}
+
+export interface WrappedStore {
+  /**
+   * Subscribes to a (username, year) load, starting it if needed. Returns an unsubscribe function.
+   * `boost` marks a token-authenticated run; its `key` must carry the boost marker (see `wrappedKey`).
+   */
+  subscribe(key: string, username: string, year: number, listener: Listener, boost?: boolean): () => void
+  /** Forgets cached Boost results and keeps in-flight ones from being cached. Call whenever the token changes. */
+  invalidateBoost(): void
+}
+
+export function createWrappedStore(
+  run: Runner,
+  cache: ResultCache,
+  options: { abortGraceMs?: number } = {},
+): WrappedStore {
+  const grace = options.abortGraceMs ?? 150
+  const jobs = new Map<string, Job>()
+  let boostEpoch = 0
+
+  const emit = (job: Job, action: WrappedAction) => {
+    for (const listener of [...job.listeners]) listener(action)
+  }
+
+  const start = (key: string, username: string, year: number, boost: boolean): Job => {
+    const job: Job = {
+      controller: new AbortController(),
+      listeners: new Set(),
+      lastProgress: null,
+      abortTimer: null,
+    }
+    const epoch = boostEpoch
+    jobs.set(key, job)
+    const settle = () => {
+      if (jobs.get(key) === job) jobs.delete(key)
+    }
+    const onProgress = (progress: CollectProgress) => {
+      job.lastProgress = progress
+      emit(job, { type: 'progress', key, progress })
+    }
+    void (async () => {
+      try {
+        const stats = await run({ username, year, signal: job.controller.signal, onProgress, ...(boost ? { boost } : {}) })
+        if (job.controller.signal.aborted) throw new AbortedError()
+        if (!boost || epoch === boostEpoch) cache.set(key, stats)
+        settle()
+        emit(job, { type: 'success', key, stats })
+      } catch (error) {
+        settle()
+        if (job.controller.signal.aborted || isAbort(error)) return
+        emit(job, { type: 'failure', key, error: classifyError(error, username) })
+      }
+    })()
+    return job
+  }
+
+  return {
+    invalidateBoost() {
+      boostEpoch++
+      cache.deleteWhere(isBoostKey)
+      // A new request must not latch onto a run that started under the previous token.
+      for (const key of [...jobs.keys()]) if (isBoostKey(key)) jobs.delete(key)
+    },
+    subscribe(key, username, year, listener, boost = false) {
+      const cached = cache.get(key)
+      if (cached) {
+        listener({ type: 'success', key, stats: cached, fromCache: true })
+        return () => {}
+      }
+      const job = jobs.get(key) ?? start(key, username, year, boost)
+      if (job.abortTimer) {
+        clearTimeout(job.abortTimer)
+        job.abortTimer = null
+      }
+      job.listeners.add(listener)
+      listener({ type: 'start', key })
+      if (job.lastProgress) listener({ type: 'progress', key, progress: job.lastProgress })
+
+      return () => {
+        job.listeners.delete(listener)
+        if (job.listeners.size > 0 || job.controller.signal.aborted) return
+        job.abortTimer = setTimeout(() => {
+          if (job.listeners.size === 0) {
+            job.controller.abort()
+            if (jobs.get(key) === job) jobs.delete(key)
+          }
+        }, grace)
+      }
+    },
+  }
+}

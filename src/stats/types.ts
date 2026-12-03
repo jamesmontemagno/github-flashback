@@ -1,0 +1,284 @@
+/**
+ * SHARED CONTRACT. Every feature (UI, image cards, video, share) reads `WrappedStats`.
+ * Collectors produce `CollectedData` (src/data/types.ts); `computeStats` turns that into `WrappedStats`.
+ * Do not change shapes here without updating src/stats/sample.ts and every consumer.
+ */
+
+/** How trustworthy a number is. UI footnotes must reflect this honestly. */
+export type Provenance =
+  | 'exact' // authoritative count straight from GitHub
+  | 'sampled' // derived from a capped sample of results
+  | 'detected' // text/heuristic search (e.g. a commit trailer); may under/over count
+  | 'estimated' // modelled value, always label as an estimate
+  | 'unavailable' // could not be fetched (rate limit, private, plan type); value is a neutral default
+
+export interface Stat<T> {
+  value: T
+  provenance: Provenance
+  /** Short human note for footnotes, e.g. "Sampled 100 of 1,653 commits". */
+  note?: string
+}
+
+/** ISO date `YYYY-MM-DD`. */
+export type IsoDate = string
+
+export interface ProfileInfo {
+  login: string
+  name: string | null
+  avatarUrl: string
+  htmlUrl: string
+  bio: string | null
+  company: string | null
+  location: string | null
+  /** ISO timestamp the account was created. */
+  createdAt: string
+  followers: number
+  following: number
+  publicRepos: number
+  publicGists: number
+  /** Whole years since account creation as of `through`. */
+  accountAgeYears: number
+  /** Set when the account's anniversary falls inside the stats year, else null. */
+  anniversary: { date: IsoDate; years: number } | null
+  orgs: { login: string; avatarUrl: string }[]
+}
+
+export interface DayCount {
+  date: IsoDate
+  count: number
+  /** 0-4, GitHub heatmap level. */
+  level: 0 | 1 | 2 | 3 | 4
+}
+
+export interface StreakInfo {
+  days: number
+  start: IsoDate | null
+  end: IsoDate | null
+}
+
+export interface CalendarStats {
+  /** One entry per day from Jan 1 through `through` (inclusive). */
+  days: DayCount[]
+  source: 'jogruber' | 'search-fallback' | 'graphql'
+  total: number
+  activeDays: number
+  busiestDay: { date: IsoDate; count: number } | null
+  /** month: 0-11 */
+  busiestMonth: { month: number; count: number } | null
+  /** weekday: 0=Sunday..6=Saturday */
+  busiestWeekday: { weekday: number; count: number } | null
+  /** Most productive Mon-Sun week. */
+  busiestWeek: { start: IsoDate; count: number } | null
+  longestStreak: StreakInfo
+  currentStreak: StreakInfo
+  /** Longest run of zero-contribution days (the "touch grass" stretch). */
+  quietestStretch: StreakInfo
+  /** length 12, index = month 0-11 */
+  byMonth: number[]
+  /** length 7, index = weekday 0=Sunday */
+  byWeekday: number[]
+  /** share of contributions on Sat/Sun, 0..1 */
+  weekendShare: number
+  holidayContributions: { date: IsoDate; label: string; count: number }[]
+}
+
+export interface YearOverYear {
+  previousYear: number
+  previousTotal: number
+  /** (current - previous) / previous; null when previous is 0 */
+  deltaPct: number | null
+}
+
+/** Contributions in one calendar year, used by the "Your years on GitHub" growth chart. */
+export interface YearHistoryEntry {
+  year: number
+  total: number
+}
+
+export interface Totals {
+  contributions: Stat<number>
+  commits: Stat<number>
+  pullRequests: Stat<number>
+  pullRequestsMerged: Stat<number>
+  /** 0..1, merged / opened, null when no PRs */
+  mergeRate: Stat<number | null>
+  issuesOpened: Stat<number>
+  issuesClosed: Stat<number>
+  /** PRs reviewed (GitHub search `reviewed-by:`). */
+  reviews: Stat<number>
+  /**
+   * Issues + PRs the user commented on. GitHub search cannot count individual comments,
+   * so UI copy must say "conversations joined", not "comments posted".
+   */
+  commentedThreads: Stat<number>
+  newRepos: Stat<number>
+  /** Stars earned across own public repos (all-time). */
+  starsEarned: Stat<number>
+  /** Stars the user gave during the year. */
+  starsGiven: Stat<number>
+}
+
+export interface TimingStats {
+  /** length 24, commit counts by local author hour (sampled). */
+  hourly: number[]
+  sampleSize: number
+  /** 0-23, null if no sample */
+  peakHour: number | null
+  /** share of sampled commits 22:00-04:59 */
+  nightShare: number
+  /** share of sampled commits 05:00-08:59 */
+  morningShare: number
+  chronotype: 'night-owl' | 'early-bird' | 'daytime' | 'unknown'
+}
+
+export interface ThreadHighlight {
+  title: string
+  repo: string // owner/name
+  number: number
+  url: string
+  kind: 'pr' | 'issue'
+  comments: number
+}
+
+export interface PrHighlight {
+  title: string
+  repo: string
+  number: number
+  url: string
+  /** hours from open to merge; for longest-lived this is open-to-close/merge (or to `through` if still open) */
+  hours: number
+}
+
+export interface PrStats {
+  fastestMerge: PrHighlight | null
+  longestLived: PrHighlight | null
+  medianHoursToMerge: number | null
+  hottestThread: ThreadHighlight | null
+  /** PRs to repos the user does not own (open source contributions). */
+  ossPullRequests: Stat<number>
+  ossRepos: Stat<number>
+}
+
+export interface TopRepo {
+  fullName: string
+  url: string
+  /** activity count attributed to this repo in the stats year (commits+PRs+issues, sampled) */
+  activity: number
+  isOwn: boolean
+  language: string | null
+  /** Stars (all-time) when known; 0 means "unknown" (e.g. repos the user doesn't own) and UIs must hide it. */
+  stars: number
+}
+
+export interface LanguageShare {
+  name: string
+  /** 0..1, shares sum to ~1 across the returned list */
+  share: number
+  /** hex colour (GitHub language colour) */
+  color: string
+  repoCount: number
+}
+
+export interface CommitTextStats {
+  sampleSize: number
+  topWords: { word: string; count: number }[]
+  topWord: string | null
+  emoji: { emoji: string; count: number }[]
+}
+
+export interface Collaborator {
+  login: string
+  avatarUrl: string
+  /** interactions (reviews + comments + co-PRs), sampled */
+  interactions: number
+}
+
+export type CopilotArchetypeId =
+  | 'autopilot'
+  | 'pair-programmer'
+  | 'reviewer-in-chief'
+  | 'copilot-curious'
+  | 'none'
+
+export interface CopilotStats {
+  /** true when ANY Copilot signal is non-zero. Drives the zero-state. */
+  detected: boolean
+  codingAgentPrs: Stat<number>
+  codingAgentPrsMerged: Stat<number>
+  /** PRs authored by the user that Copilot code review reviewed. */
+  reviewedByCopilot: Stat<number>
+  /** Commits carrying a `Co-authored-by: ... Copilot` trailer. Always provenance 'detected'. */
+  coAuthoredCommits: Stat<number>
+  topAgentRepos: { fullName: string; count: number }[]
+  /** Boost + personally billed plans only. */
+  premium: {
+    totalRequests: number
+    favoriteModel: string | null
+    byModel: { model: string; requests: number }[]
+  } | null
+  archetype: { id: CopilotArchetypeId; title: string; tagline: string }
+}
+
+export type ArchetypeId =
+  | 'night-owl'
+  | 'early-bird'
+  | 'weekend-warrior'
+  | 'the-closer'
+  | 'the-reviewer'
+  | 'conversationalist'
+  | 'streak-machine'
+  | 'polyglot'
+  | 'open-source-wanderer'
+  | 'steady-builder'
+
+/** Keys into the Wider Spectrum accent set in src/brand/colors.ts */
+export type AccentKey = 'green' | 'blue' | 'indigo' | 'purple' | 'pink' | 'orange' | 'yellow' | 'red'
+
+export interface Archetype {
+  id: ArchetypeId
+  title: string // "The Night Owl"
+  tagline: string // playful, kind
+  /** 2-3 evidence bullets referencing real stats, e.g. "38% of commits after 10pm" */
+  evidence: string[]
+  accent: AccentKey
+}
+
+/** Only populated when the visitor supplied a token (Boost). Everything optional. */
+export interface BoostStats {
+  privateContributions?: number
+  linesAdded?: number
+  linesDeleted?: number
+  biggestPr?: { title: string; repo: string; url: string; additions: number; deletions: number; changedFiles: number; isPrivate?: boolean }
+  reviewOutcomes?: { approved: number; changesRequested: number; commented: number }
+  discussions?: { started: number; answered: number }
+  reactionsReceived?: number
+}
+
+export interface WrappedStats {
+  schemaVersion: 1
+  username: string
+  year: number
+  generatedAt: string
+  /** true when `year` is the current year (data runs "through today"). */
+  isPartialYear: boolean
+  /** last day covered, `YYYY-MM-DD` */
+  through: IsoDate
+  mode: 'public' | 'boost'
+  profile: ProfileInfo
+  totals: Totals
+  calendar: CalendarStats
+  yearOverYear: YearOverYear | null
+  /** Per-year contribution totals across the account's lifetime, oldest first; absent or null when unavailable. */
+  yearHistory?: YearHistoryEntry[] | null
+  timing: TimingStats
+  prs: PrStats
+  topRepos: TopRepo[]
+  languages: LanguageShare[]
+  commitText: CommitTextStats
+  collaborators: Collaborator[]
+  copilot: CopilotStats
+  archetype: Archetype
+  boost: BoostStats | null
+  /** Human-readable caveats shown on the Methodology/footnote UI (e.g. "Calendar from fallback"). */
+  notes: string[]
+}

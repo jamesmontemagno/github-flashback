@@ -1,0 +1,7 @@
+[
+  { "starred_at": "2026-01-05T10:00:00Z", "repo": { "full_name": "facebook/react" } },
+  { "starred_at": "2025-12-31T23:30:00Z", "repo": { "full_name": "vitejs/vite" } },
+  { "starred_at": "2025-06-20T08:00:00Z", "repo": { "full_name": "microsoft/typescript" } },
+  { "starred_at": "2025-01-01T00:10:00Z", "repo": { "full_name": "oxc-project/oxc" } },
+  { "starred_at": "2024-12-30T12:00:00Z", "repo": { "full_name": "denoland/deno" } }
+]

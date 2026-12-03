@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cards harness</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; padding: 16px; background: #1b1d1c; color: #9ba19d; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
+      #status { margin-bottom: 12px; }
+      #root { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+      figure { margin: 0; }
+      figcaption { margin: 0 0 4px; }
+      canvas { display: block; outline: 1px solid #ffffff22; }
+    </style>
+  </head>
+  <body>
+    <div id="status">loading…</div>
+    <div id="root"></div>
+    <script type="module" src="./cards.ts"></script>
+  </body>
+</html>

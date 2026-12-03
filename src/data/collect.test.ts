@@ -1,0 +1,693 @@
+import { describe, expect, it } from 'vitest'
+import { createWrappedCache, type WrappedCache } from './cache.ts'
+import { collectAll, type CollectDeps } from './collect.ts'
+import {
+  AbortedError,
+  InvalidTokenError,
+  InvalidYearError,
+  RateLimitError,
+  UnsupportedAccountError,
+  UserNotFoundError,
+} from './errors.ts'
+import type { CollectedData, CollectOptions, CollectProgress, Counted } from './types.ts'
+import {
+  createFakeClock,
+  createMockGitHub,
+  jsonResponse,
+  USERNAME,
+  type MockGitHub,
+  type MockOptions,
+  type RecordedCall,
+} from './__fixtures__/mockGitHub.ts'
+import repoFixtures from './__fixtures__/repos.json'
+import { createBoostFake, DEFAULT_EXPECTED, type BoostFakeOptions } from './__fixtures__/boostGraphql.ts'
+
+const NOW = '2026-03-12T12:00:00Z'
+const query = (call: RecordedCall) => call.url.searchParams.get('q') ?? ''
+const unprocessable = () => jsonResponse({ message: 'Validation Failed' }, { status: 422 })
+
+interface RunOptions {
+  options?: Partial<CollectOptions>
+  mock?: MockOptions
+  deps?: CollectDeps
+  start?: string
+}
+
+function setup({ options, mock, deps, start = NOW }: RunOptions = {}) {
+  const clock = createFakeClock(start)
+  const github = createMockGitHub({ clock: clock.now, ...mock })
+  const progress: CollectProgress[] = []
+  const collect = (override: Partial<CollectOptions> = {}) =>
+    collectAll(
+      {
+        username: USERNAME,
+        year: 2025,
+        now: new Date(start),
+        onProgress: (p) => progress.push(p),
+        ...options,
+        ...override,
+      },
+      { fetch: github.fetch, cache: null, sleep: clock.sleep, clock: clock.now, ...deps },
+    )
+  return { github, clock, progress, collect }
+}
+
+/** `setup` plus a synthetic GraphQL/billing fake that answers the Boost calls; everything else hits the REST mock. */
+function setupBoost(fakeOptions: BoostFakeOptions = {}, run: RunOptions = {}) {
+  const fake = createBoostFake(fakeOptions)
+  const wrapped = setup({
+    ...run,
+    deps: {
+      ...run.deps,
+      fetch: (async (input, init) => (await fake.handle(input, init)) ?? wrapped.github.fetch(input, init)) as typeof fetch,
+    },
+  })
+  return { ...wrapped, fake }
+}
+
+const commitSearches = (github: MockGitHub) =>
+  github.calls.filter((call) => call.url.pathname === '/search/commits' && !query(call).includes('Co-authored-by'))
+
+/** Responds 422 to every search whose query matches, so exactly one stat degrades. */
+const failQueries = (when: (q: string) => boolean): MockOptions['respond'] => (call) =>
+  call.url.pathname.startsWith('/search/') && when(query(call)) ? unprocessable() : undefined
+
+describe('collectAll: happy path', () => {
+  it('assembles the full CollectedData for a past year', async () => {
+    const { collect, github } = setup()
+    const data = await collect()
+
+    expect(data).toMatchObject({
+      username: 'MonaLisa',
+      year: 2025,
+      through: '2025-12-31',
+      fetchedAt: NOW.replace('Z', '.000Z'),
+      boost: null,
+      warnings: [],
+    })
+    expect(data.profile).toMatchObject({ login: 'MonaLisa', type: 'User', followers: 120, publicRepos: 3 })
+    expect(data.orgs.map((org) => org.login)).toEqual(['github', 'octo-org'])
+    expect(data.repos).toHaveLength(3)
+    expect(data.repos.find((repo) => repo.fullName === 'MonaLisa/forked-thing')?.fork).toBe(true)
+
+    expect(data.counts).toEqual({
+      commits: { total: 40, ok: true, incomplete: false },
+      pullRequests: { total: 28, ok: true, incomplete: false },
+      pullRequestsMerged: { total: 4, ok: true, incomplete: false },
+      issuesOpened: { total: 6, ok: true, incomplete: false },
+      issuesClosed: { total: 2, ok: true, incomplete: false },
+      reviews: { total: 12, ok: true, incomplete: false },
+      commentedThreads: { total: 12, ok: true, incomplete: false },
+      ossPullRequests: { total: 5, ok: true, incomplete: false },
+      newRepos: { total: 1, ok: true, incomplete: false },
+    })
+    expect(data.starsGiven).toEqual({ total: 3, ok: true, incomplete: false })
+    expect(data.copilot).toMatchObject({
+      codingAgentPrs: { total: 4, ok: true },
+      codingAgentPrsMerged: { total: 3, ok: true },
+      reviewedByCopilot: { total: 2, ok: true },
+      coAuthoredCommits: { total: 5, ok: true },
+    })
+    expect(data.copilot.codingAgentSample).toHaveLength(1)
+
+    expect(data.samples.pullRequests.map((pr) => pr.number)).toEqual([12, 31])
+    expect(data.samples.pullRequests[0]).toMatchObject({
+      repo: 'MonaLisa/wrapped-demo',
+      mergedAt: '2025-03-10T14:30:00Z',
+      state: 'closed',
+      author: 'MonaLisa',
+    })
+    expect(data.samples.pullRequests[1].mergedAt).toBeNull()
+    expect(data.samples.issues).toHaveLength(1)
+    expect(data.samples.reviewedThreads.map((thread) => thread.kind)).toEqual(['issue', 'pr'])
+    expect(data.samples.commentedThreads[0]).toMatchObject({ author: 'hubot', comments: 87, repo: 'octo-org/platform' })
+
+    // 19 Search calls and 4 core calls: the budget the design promises.
+    expect(github.searches()).toHaveLength(19)
+    expect(github.apiCalls()).toHaveLength(23)
+    expect(data.rateLimit.requestsMade).toBe(23)
+    expect(data.rateLimit.search).toBeDefined()
+    expect(data.rateLimit.limit).toBe(60)
+  })
+
+  it('keeps the commit author-date UTC offset exactly as GitHub returns it', async () => {
+    const { collect } = setup()
+    const { samples } = await collect()
+    expect(samples.commits.map((commit) => commit.authoredAt)).toEqual([
+      '2025-03-11T23:15:00.000-07:00',
+      '2025-01-02T06:30:00.000+09:00',
+    ])
+    expect(samples.commits[0].authoredAt.slice(11, 13)).toBe('23')
+    expect(samples.commits[0]).toMatchObject({ repo: 'MonaLisa/wrapped-demo', sha: expect.stringMatching(/^a1b2c3/) })
+  })
+
+  it('searches the commit year in four chunks that tile the year exactly', async () => {
+    const { collect, github } = setup()
+    await collect()
+    const ranges = commitSearches(github).map((call) => /author-date:(\S+)/.exec(query(call))?.[1])
+    expect(ranges).toHaveLength(4)
+    expect(ranges[0]?.startsWith('2025-01-01..')).toBe(true)
+    expect(ranges.at(-1)?.endsWith('..2025-12-31')).toBe(true)
+  })
+
+  it('treats an @-prefixed username as the username', async () => {
+    const { collect } = setup()
+    await expect(collect({ username: ' @MonaLisa ' })).resolves.toMatchObject({ username: 'MonaLisa' })
+  })
+})
+
+describe('collectAll: date range', () => {
+  it('stops at today (UTC) for the current year', async () => {
+    const { collect, github } = setup()
+    const data = await collect({ year: 2026 })
+
+    expect(data.through).toBe('2026-03-12')
+    expect(data.calendar.days).toHaveLength(31 + 28 + 12)
+    expect(data.calendar.days.at(0)?.date).toBe('2026-01-01')
+    expect(data.calendar.days.at(-1)?.date).toBe('2026-03-12')
+    // A 71-day span only needs two commit chunks.
+    expect(commitSearches(github)).toHaveLength(2)
+    expect(github.searches().every((call) => !query(call).includes('2026-12-31'))).toBe(true)
+    expect(github.searches('created:2026-01-01..2026-03-12').length).toBeGreaterThan(0)
+  })
+
+  it('covers the whole year for past years, including leap years', async () => {
+    const { collect } = setup()
+    const data = await collect({ year: 2024 })
+    expect(data.through).toBe('2024-12-31')
+    expect(data.calendar.days).toHaveLength(366)
+  })
+
+  it('rejects years GitHub could not have', async () => {
+    const { collect, github } = setup()
+    await expect(collect({ year: 2007 })).rejects.toBeInstanceOf(InvalidYearError)
+    await expect(collect({ year: 2027 })).rejects.toBeInstanceOf(InvalidYearError)
+    expect(github.calls).toHaveLength(0)
+  })
+})
+
+describe('collectAll: calendar', () => {
+  it('normalises the jogruber calendar to every day, filling gaps and trimming the future', async () => {
+    const { collect } = setup()
+    const { calendar, warnings } = await collect()
+
+    expect(calendar.source).toBe('jogruber')
+    expect(calendar.previousYearTotal).toBe(321)
+    expect(calendar.days).toHaveLength(365)
+    expect(calendar.days[0]).toEqual({ date: '2025-01-01', count: 0, level: 0 })
+    expect(calendar.days.find((day) => day.date === '2025-01-02')).toEqual({ date: '2025-01-02', count: 3, level: 2 })
+    expect(calendar.days.find((day) => day.date === '2025-03-11')).toEqual({ date: '2025-03-11', count: 10, level: 4 })
+    expect(calendar.days.at(-1)).toEqual({ date: '2025-12-31', count: 4, level: 3 })
+    expect(calendar.days.some((day) => day.date.startsWith('2026'))).toBe(false)
+    expect(calendar.days.map((day) => day.date)).toEqual([...calendar.days.map((day) => day.date)].sort())
+    expect(warnings).toEqual([])
+  })
+
+  it('never sends the token to the calendar service', async () => {
+    const { collect, github } = setup()
+    await collect({ token: 'ghp_secret' })
+    const external = github.calls.filter((call) => call.url.hostname !== 'api.github.com')
+    // The year, the previous year and the one-request lifetime history (y=all).
+    expect(external).toHaveLength(3)
+    expect(external.every((call) => call.headers.get('authorization') === null)).toBe(true)
+  })
+
+  it('falls back to a calendar rebuilt from real dated events, with a warning', async () => {
+    const { collect } = setup({
+      mock: {
+        respond: (call) =>
+          call.url.hostname === 'github-contributions-api.jogruber.de' ? jsonResponse({ error: 'down' }, { status: 500 }) : undefined,
+      },
+    })
+    const { calendar, warnings } = await collect()
+
+    expect(calendar.source).toBe('search-fallback')
+    expect(calendar.previousYearTotal).toBeNull()
+    expect(calendar.days).toHaveLength(365)
+    expect(warnings.filter((warning) => warning.includes('jogruber'))).toHaveLength(1)
+
+    const active = calendar.days.filter((day) => day.count > 0)
+    // Two commits, two PRs and one issue: nothing invented, nothing spread out.
+    expect(active.map((day) => [day.date, day.count])).toEqual([
+      ['2025-01-01', 1],
+      ['2025-03-10', 1],
+      ['2025-03-12', 1],
+      ['2025-04-02', 1],
+      ['2025-08-01', 1],
+    ])
+    expect(active.every((day) => day.level >= 1 && day.level <= 4)).toBe(true)
+    expect(calendar.days.filter((day) => day.count === 0).every((day) => day.level === 0)).toBe(true)
+  })
+
+  it('keeps the primary calendar when only the previous-year lookup fails', async () => {
+    const { collect } = setup({
+      mock: {
+        respond: (call) =>
+          call.url.hostname === 'github-contributions-api.jogruber.de' && call.url.searchParams.get('y') === '2024'
+            ? jsonResponse({}, { status: 500 })
+            : undefined,
+      },
+    })
+    const { calendar, warnings } = await collect()
+    expect(calendar.source).toBe('jogruber')
+    expect(calendar.previousYearTotal).toBeNull()
+    expect(warnings).toEqual([])
+  })
+})
+
+describe('collectAll: fatal problems', () => {
+  it('fails fast with UserNotFoundError and spends a single request', async () => {
+    const { collect, github } = setup()
+    await expect(collect({ username: 'nobody' })).rejects.toBeInstanceOf(UserNotFoundError)
+    expect(github.calls).toHaveLength(1)
+  })
+
+  it('rejects malformed usernames without any request', async () => {
+    const { collect, github } = setup()
+    await expect(collect({ username: 'not a user!' })).rejects.toBeInstanceOf(UserNotFoundError)
+    await expect(collect({ username: '' })).rejects.toBeInstanceOf(UserNotFoundError)
+    expect(github.calls).toHaveLength(0)
+  })
+
+  it('rejects organization accounts with UnsupportedAccountError', async () => {
+    const { collect, github } = setup()
+    const failure = await collect({ username: 'github' }).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(UnsupportedAccountError)
+    expect(failure).toMatchObject({ accountType: 'Organization' })
+    expect(github.searches()).toHaveLength(0)
+  })
+
+  it('rejects with InvalidTokenError when GitHub refuses the token', async () => {
+    const { collect } = setup({ mock: { respond: () => jsonResponse({ message: 'Bad credentials' }, { status: 401 }) } })
+    await expect(collect({ token: 'ghp_bad' })).rejects.toBeInstanceOf(InvalidTokenError)
+  })
+
+  it('rejects with RateLimitError when the limit hits before anything was fetched', async () => {
+    const { collect } = setup({ mock: { coreLimit: 0 } })
+    await expect(collect()).rejects.toBeInstanceOf(RateLimitError)
+  })
+
+  it('rejects with AbortedError for an already-aborted signal', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const { collect, github } = setup()
+    await expect(collect({ signal: controller.signal })).rejects.toBeInstanceOf(AbortedError)
+    expect(github.calls).toHaveLength(0)
+  })
+
+  it('rejects with AbortedError when cancelled mid-run', async () => {
+    const controller = new AbortController()
+    const { collect } = setup({
+      mock: {
+        respond: (call) => {
+          if (call.url.pathname.startsWith('/search/')) controller.abort()
+          return undefined
+        },
+      },
+    })
+    await expect(collect({ signal: controller.signal })).rejects.toBeInstanceOf(AbortedError)
+  })
+})
+
+describe('collectAll: graceful degradation', () => {
+  const cases: { stat: string; when: (q: string) => boolean; pick: (data: CollectedData) => Counted; warning: string }[] = [
+    { stat: 'commits', when: (q) => q.includes('author-date:') && !q.includes('Co-authored-by'), pick: (d) => d.counts.commits, warning: 'your commits' },
+    { stat: 'pull requests', when: (q) => q.includes('type:pr author:MonaLisa created:'), pick: (d) => d.counts.pullRequests, warning: 'your pull requests' },
+    { stat: 'merged pull requests', when: (q) => q.includes('type:pr author:MonaLisa is:merged'), pick: (d) => d.counts.pullRequestsMerged, warning: 'your merged pull requests' },
+    { stat: 'issues opened', when: (q) => q.includes('type:issue author:MonaLisa created:'), pick: (d) => d.counts.issuesOpened, warning: 'your issues' },
+    { stat: 'issues closed', when: (q) => q.includes('closed:'), pick: (d) => d.counts.issuesClosed, warning: 'your closed issues' },
+    { stat: 'reviews', when: (q) => q.includes('reviewed-by:MonaLisa'), pick: (d) => d.counts.reviews, warning: 'your reviews' },
+    { stat: 'commented threads', when: (q) => q.includes('commenter:'), pick: (d) => d.counts.commentedThreads, warning: 'the threads you commented on' },
+    { stat: 'open-source pull requests', when: (q) => q.includes('-user:MonaLisa'), pick: (d) => d.counts.ossPullRequests, warning: 'your open-source pull requests' },
+  ]
+
+  it.each(cases)('marks $stat as unavailable without rejecting', async ({ when, pick, warning }) => {
+    const { collect } = setup({ mock: { respond: failQueries(when) } })
+    const data = await collect()
+
+    expect(pick(data)).toEqual({ total: 0, ok: false, incomplete: false })
+    expect(data.warnings.filter((entry) => entry.includes(warning))).toHaveLength(1)
+    const others = Object.values(data.counts).filter((counted) => counted !== pick(data))
+    expect(others.every((counted) => counted.ok)).toBe(true)
+    expect(data.calendar.source).toBe('jogruber')
+  })
+
+  it('keeps a partial commit total and flags it incomplete when only some chunks fail', async () => {
+    let seen = 0
+    const { collect } = setup({
+      mock: {
+        respond: (call) =>
+          call.url.pathname === '/search/commits' && !query(call).includes('Co-authored-by') && ++seen === 2
+            ? unprocessable()
+            : undefined,
+      },
+    })
+    const data = await collect()
+    expect(data.counts.commits).toEqual({ total: 30, ok: true, incomplete: true })
+    expect(data.warnings.some((warning) => warning.startsWith('Only part of your commits'))).toBe(true)
+  })
+
+  it('carries over the incomplete_results flag from GitHub', async () => {
+    const { collect } = setup({
+      mock: {
+        respond: (call) =>
+          query(call).includes('commenter:')
+            ? jsonResponse({ total_count: 1500, incomplete_results: true, items: [] })
+            : undefined,
+      },
+    })
+    const data = await collect()
+    expect(data.counts.commentedThreads).toEqual({ total: 1500, ok: true, incomplete: true })
+  })
+
+  it('degrades starsGiven when the starred list cannot be read', async () => {
+    const { collect } = setup({
+      mock: { respond: (call) => (call.url.pathname.endsWith('/starred') ? jsonResponse({}, { status: 500 }) : undefined) },
+    })
+    const data = await collect()
+    expect(data.starsGiven).toEqual({ total: 0, ok: false, incomplete: false })
+    expect(data.warnings.some((warning) => warning.includes('you starred'))).toBe(true)
+  })
+
+  it('counts new repositories with a search when the repository list failed', async () => {
+    const { collect } = setup({
+      mock: { respond: (call) => (call.url.pathname.endsWith('/repos') ? jsonResponse({}, { status: 500 }) : undefined) },
+    })
+    const data = await collect()
+    expect(data.repos).toEqual([])
+    expect(data.counts.newRepos).toEqual({ total: 4, ok: true, incomplete: false })
+    expect(data.warnings.some((warning) => warning.includes('your repositories'))).toBe(true)
+  })
+
+  it('warns when the account has more repositories than we list', async () => {
+    const template = repoFixtures[0]
+    const page = Array.from({ length: 100 }, (_, index) => ({ ...template, full_name: `MonaLisa/repo-${index}` }))
+    const { collect } = setup({
+      mock: { respond: (call) => (call.url.pathname.endsWith('/repos') ? jsonResponse(page) : undefined) },
+    })
+    const data = await collect()
+    expect(data.repos).toHaveLength(200)
+    expect(data.warnings.some((warning) => warning.includes('more than 200 public repositories'))).toBe(true)
+  })
+
+  it('degrades every Copilot signal instead of throwing', async () => {
+    const { collect } = setup({
+      mock: { respond: failQueries((q) => q.includes('app/copilot-') || q.includes('Co-authored-by: Copilot')) },
+    })
+    const data = await collect()
+
+    const failed = { total: 0, ok: false, incomplete: false }
+    expect(data.copilot).toEqual({
+      codingAgentPrs: failed,
+      codingAgentPrsMerged: failed,
+      codingAgentSample: [],
+      reviewedByCopilot: failed,
+      coAuthoredCommits: failed,
+    })
+    expect(data.counts.commits.ok).toBe(true)
+    expect(data.warnings.filter((warning) => warning.includes('Copilot'))).toHaveLength(4)
+  })
+
+  it('survives network failures on Copilot searches', async () => {
+    const { collect } = setup({
+      mock: {
+        respond: (call) => {
+          if (query(call).includes('app/copilot-swe-agent')) throw new TypeError('Failed to fetch')
+          return undefined
+        },
+      },
+    })
+    const data = await collect()
+    expect(data.copilot.codingAgentPrs.ok).toBe(false)
+    expect(data.copilot.coAuthoredCommits.ok).toBe(true)
+  })
+
+  it('degrades the searches that hit a rate limit it cannot wait out, and still returns data', async () => {
+    const { collect, github } = setup({
+      mock: {
+        respond: (call) =>
+          call.url.pathname.startsWith('/search/')
+            ? jsonResponse(
+                { message: 'API rate limit exceeded' },
+                {
+                  status: 403,
+                  headers: {
+                    'x-ratelimit-remaining': '0',
+                    'x-ratelimit-limit': '10',
+                    'x-ratelimit-reset': String(Math.ceil(Date.parse(NOW) / 1000) + 3600),
+                    'x-ratelimit-resource': 'search',
+                  },
+                },
+              )
+            : undefined,
+      },
+    })
+    const data = await collect()
+
+    expect(github.searches()).toHaveLength(1)
+    expect(Object.values(data.counts).filter((counted) => !counted.ok)).toHaveLength(8)
+    expect(data.counts.newRepos.ok).toBe(true)
+    expect(data.starsGiven.ok).toBe(true)
+    expect(data.calendar.source).toBe('jogruber')
+    expect(data.warnings.some((warning) => warning.includes("rate limit"))).toBe(true)
+  })
+})
+
+describe('collectAll: Boost', () => {
+  const TOKEN = 'ghp_boost_secret_value'
+
+  it('does not touch GraphQL or billing, and keeps boost null, without a token', async () => {
+    const { collect, fake, github } = setupBoost()
+    const data = await collect()
+
+    expect(data.boost).toBeNull()
+    expect(data.calendar.source).toBe('jogruber')
+    expect(fake.requests).toHaveLength(0)
+    expect(github.apiCalls().every((call) => call.url.pathname !== '/graphql')).toBe(true)
+    expect(data.warnings).toEqual([])
+  })
+
+  it('upgrades a token run to exact counts, the GraphQL calendar and a previous-year total', async () => {
+    const { collect, fake, github } = setupBoost({ viewer: USERNAME, previousYearTotal: 1234 })
+    const data = await collect({ token: TOKEN })
+
+    expect(data.boost).toMatchObject({
+      exactCounts: { commits: 50, issues: 6, pullRequests: 4, reviews: 5 },
+      privateContributions: DEFAULT_EXPECTED.privateContributions,
+      linesAdded: DEFAULT_EXPECTED.linesAdded,
+      linesDeleted: DEFAULT_EXPECTED.linesDeleted,
+      reactionsReceived: DEFAULT_EXPECTED.reactionsReceived,
+      reviewOutcomes: DEFAULT_EXPECTED.reviewOutcomes,
+      discussions: DEFAULT_EXPECTED.discussions,
+      copilotPremium: { totalRequests: 150 },
+    })
+    expect(data.calendar.source).toBe('graphql')
+    expect(data.boost?.exactCounts?.contributions).toBe(data.calendar.days.reduce((total, day) => total + day.count, 0))
+    expect(data.calendar.days).toHaveLength(365)
+    expect(data.calendar.days[0].date).toBe('2025-01-01')
+    expect(data.calendar.days.at(-1)?.date).toBe('2025-12-31')
+    expect(data.calendar.previousYearTotal).toBe(1234)
+    expect(data.warnings).toEqual([])
+
+    expect(fake.requests.length).toBeGreaterThan(0)
+    expect(fake.requests.every((request) => request.headers.get('authorization') === `Bearer ${TOKEN}`)).toBe(true)
+    expect(github.calls.some((call) => call.url.hostname === 'github-contributions-api.jogruber.de')).toBe(true)
+    const everything = JSON.stringify(data)
+    expect(everything).not.toContain(TOKEN)
+  })
+
+  it('counts Boost as one extra progress step, only for token runs', async () => {
+    const pub = setupBoost()
+    await pub.collect()
+    const authed = setupBoost()
+    await authed.collect({ token: TOKEN })
+
+    expect(authed.progress[0].total).toBe(pub.progress[0].total + 1)
+    expect(authed.progress.at(-1)).toMatchObject({ done: authed.progress[0].total })
+  })
+
+  it('keeps the public calendar and counts, with one warning, when the token cannot see everything the public graph counts', async () => {
+    const { collect } = setupBoost({ dayCount: (date) => (date === '2025-03-01' ? 1 : 0) })
+    const data = await collect({ token: TOKEN })
+
+    expect(data.calendar.source).toBe('jogruber')
+    expect(data.calendar.previousYearTotal).toBe(321)
+    expect(data.boost?.calendarDays).toBeUndefined()
+    expect(data.boost?.exactCounts).toBeUndefined()
+    expect(data.boost?.privateContributions).toBe(DEFAULT_EXPECTED.privateContributions)
+    expect(data.warnings.filter((warning) => warning.includes('SAML'))).toHaveLength(1)
+    expect(JSON.stringify(data)).not.toContain(TOKEN)
+  })
+
+  it('keeps going without Boost, and says so, when GraphQL is unavailable', async () => {
+    const { collect } = setup()
+    const data = await collect({ token: TOKEN })
+
+    expect(data.boost).toBeNull()
+    expect(data.calendar.source).toBe('jogruber')
+    expect(data.counts.commits.ok).toBe(true)
+    expect(data.warnings.some((warning) => warning.startsWith("Couldn't get"))).toBe(true)
+    expect(JSON.stringify(data)).not.toContain(TOKEN)
+  })
+
+  it('rejects with InvalidTokenError when only the GraphQL endpoint refuses the token', async () => {
+    const { collect } = setupBoost({ respond: () => jsonResponse({ message: 'Bad credentials' }, { status: 401 }) })
+    await expect(collect({ token: TOKEN })).rejects.toBeInstanceOf(InvalidTokenError)
+  })
+})
+
+describe('collectAll: progress', () => {
+  it('is monotonic, bounded by total, playful, and ends complete', async () => {
+    const { collect, progress } = setup()
+    await collect()
+
+    expect(progress.length).toBeGreaterThan(5)
+    const total = progress[0].total
+    expect(progress.every((entry) => entry.total === total)).toBe(true)
+    expect(progress.every((entry) => entry.done >= 0 && entry.done <= entry.total)).toBe(true)
+    for (let index = 1; index < progress.length; index++) {
+      expect(progress[index].done).toBeGreaterThanOrEqual(progress[index - 1].done)
+    }
+    expect(progress[0].done).toBe(0)
+    expect(progress.at(-1)).toMatchObject({ done: total, total })
+
+    const labels = new Set(progress.map((entry) => entry.label))
+    expect(labels).toContain('Finding your profile...')
+    expect(labels).toContain('Counting your commits...')
+    expect(progress.map((entry) => entry.step)).toContain('copilot')
+  })
+
+  it('reports rate-limit waits through the message line', async () => {
+    // Nineteen searches against a 10/min budget force one wait for the window to reset.
+    const { collect, progress } = setup()
+    await collect()
+    const waits = progress.flatMap((entry) => (entry.message ? [entry.message] : []))
+    expect(waits.length).toBeGreaterThan(10)
+    expect(waits.every((message) => /^Waiting for GitHub's rate limit\.\.\. \d+s$/.test(message))).toBe(true)
+  })
+
+  it('does not let a throwing progress callback break the run', async () => {
+    const { collect } = setup({
+      options: {
+        onProgress: () => {
+          throw new Error('UI exploded')
+        },
+      },
+    })
+    await expect(collect()).resolves.toMatchObject({ username: 'MonaLisa' })
+  })
+})
+
+describe('collectAll: result cache', () => {
+  const freshCache = (): WrappedCache => createWrappedCache({ indexedDB: null })
+
+  it('serves a fresh cached result without any request, still reporting finished progress', async () => {
+    const cache = freshCache()
+    const first = setup({ deps: { cache } })
+    const original = await first.collect()
+
+    const second = setup({ deps: { cache } })
+    const again = await second.collect()
+    expect(again).toEqual(original)
+    expect(second.github.calls).toHaveLength(0)
+    expect(second.progress.at(-1)).toMatchObject({ done: 12, total: 12 })
+  })
+
+  it('keeps past years for 24 hours', async () => {
+    const cache = freshCache()
+    await setup({ deps: { cache } }).collect()
+
+    const within = setup({ deps: { cache }, start: '2026-03-13T11:00:00Z' })
+    await within.collect()
+    expect(within.github.calls).toHaveLength(0)
+
+    const after = setup({ deps: { cache }, start: '2026-03-13T13:00:00Z' })
+    await after.collect()
+    expect(after.github.calls.length).toBeGreaterThan(0)
+  })
+
+  it('keeps the current year for one hour', async () => {
+    const cache = freshCache()
+    await setup({ deps: { cache }, options: { year: 2026 } }).collect()
+
+    const within = setup({ deps: { cache }, options: { year: 2026 }, start: '2026-03-12T12:45:00Z' })
+    await within.collect()
+    expect(within.github.calls).toHaveLength(0)
+
+    const after = setup({ deps: { cache }, options: { year: 2026 }, start: '2026-03-12T13:30:00Z' })
+    const data = await after.collect()
+    expect(after.github.calls.length).toBeGreaterThan(0)
+    expect(data.through).toBe('2026-03-12')
+  })
+
+  it('does not reuse a cached result across usernames or years', async () => {
+    const cache = freshCache()
+    await setup({ deps: { cache } }).collect()
+    const otherYear = setup({ deps: { cache } })
+    await otherYear.collect({ year: 2024 })
+    expect(otherYear.github.calls.length).toBeGreaterThan(0)
+  })
+
+  it('does not cache runs that had to degrade', async () => {
+    const cache = freshCache()
+    await setup({ deps: { cache }, mock: { respond: failQueries((q) => q.includes('commenter:')) } }).collect()
+    expect(await cache.results.get(USERNAME, 2025)).toBeUndefined()
+  })
+
+  it('never reads or writes the cache for token runs, and never stores the token', async () => {
+    const cache = freshCache()
+    await setup({ deps: { cache } }).collect()
+    const authed = setupBoost({}, { deps: { cache } })
+    const data = await authed.collect({ token: 'ghp_secret_value' })
+
+    expect(authed.github.calls.length).toBeGreaterThan(0)
+    expect(JSON.stringify(data)).not.toContain('ghp_secret_value')
+    expect(authed.github.calls.every((call) => call.headers.get('if-none-match') === null)).toBe(true)
+    const apiCalls = authed.github.apiCalls()
+    expect(apiCalls.every((call) => call.headers.get('authorization') === 'Bearer ghp_secret_value')).toBe(true)
+    expect(authed.fake.requests.length).toBeGreaterThan(0)
+    expect(authed.fake.requests.every((request) => request.headers.get('authorization') === 'Bearer ghp_secret_value')).toBe(true)
+    expect(data.boost).not.toBeNull()
+  })
+
+  it('returns the saved result with a warning when GitHub is rate limited on core', async () => {
+    const cache = freshCache()
+    const original = await setup({ deps: { cache } }).collect()
+
+    const limited = setup({ deps: { cache }, mock: { coreLimit: 0 }, start: '2026-03-15T12:00:00Z' })
+    const stale = await limited.collect()
+
+    expect(stale.fetchedAt).toBe(original.fetchedAt)
+    expect(stale.counts).toEqual(original.counts)
+    expect(stale.warnings.at(-1)).toBe("GitHub's rate limit was reached, so these stats are the ones we saved on 2026-03-12.")
+  })
+
+  it('prefers the saved result when a rate limit would have made the fresh one worse', async () => {
+    const cache = freshCache()
+    const original = await setup({ deps: { cache } }).collect()
+
+    const limited = setup({
+      deps: { cache },
+      start: '2026-03-15T12:00:00Z',
+      mock: {
+        respond: (call) =>
+          call.url.pathname.startsWith('/search/')
+            ? jsonResponse(
+                { message: 'API rate limit exceeded' },
+                {
+                  status: 403,
+                  headers: {
+                    'x-ratelimit-remaining': '0',
+                    'x-ratelimit-reset': String(Math.ceil(Date.parse('2026-03-15T12:00:00Z') / 1000) + 3600),
+                    'x-ratelimit-resource': 'search',
+                  },
+                },
+              )
+            : undefined,
+      },
+    })
+    const stale = await limited.collect()
+    expect(stale.counts).toEqual(original.counts)
+    expect(stale.warnings.at(-1)).toContain('saved on 2026-03-12')
+  })
+})

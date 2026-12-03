@@ -1,0 +1,150 @@
+/** The Copilot chapter: signals, premium usage and the Copilot archetype. */
+import type { CollectedData } from '../../data/types.ts'
+import type { CopilotArchetypeId, CopilotStats, Totals } from '../types.ts'
+import type { CleanSamples } from './shared.ts'
+import { detectedStat, statFromCounted, uniquePrs, unavailableStat } from './shared.ts'
+
+/** Thresholds, exported so docs/tests/UI copy can quote them. */
+export const COPILOT_THRESHOLDS = {
+  /** Autopilot: at least this many coding-agent PRs... */
+  autopilotMinPrs: 10,
+  /** ...or (with at least `autopilotShareMinPrs`) agent PRs worth this share of the user's own PR count. */
+  autopilotShare: 0.25,
+  autopilotShareMinPrs: 3,
+  /** Reviewer-in-chief: Copilot reviewed at least this many of the user's PRs AND this share of them. */
+  reviewerMinPrs: 5,
+  reviewerShare: 0.4,
+  /** Pair programmer: this many co-authored commits... */
+  pairMinCommits: 10,
+  /** ...or (with at least `pairShareMinCommits`) this share of the user's commits. */
+  pairShare: 0.15,
+  pairShareMinCommits: 3,
+} as const
+
+export interface CopilotSignals {
+  agentPrs: number
+  /** the user's own PR count (denominator for the agent / review shares) */
+  userPrs: number
+  reviewedByCopilot: number
+  coAuthoredCommits: number
+  /** the user's commit count (denominator for the co-author share) */
+  totalCommits: number
+}
+
+export type CopilotArchetype = CopilotStats['archetype']
+
+const ARCHETYPES: Record<CopilotArchetypeId, Omit<CopilotArchetype, 'id'>> = {
+  autopilot: {
+    title: 'The Autopilot',
+    tagline: 'You hand Copilot the keys and it actually lands the plane.',
+  },
+  'reviewer-in-chief': {
+    title: 'The Reviewer-in-Chief',
+    tagline: 'Every pull request of yours gets a second pair of very fast eyes.',
+  },
+  'pair-programmer': {
+    title: 'The Pair Programmer',
+    tagline: 'Two minds, one keyboard, zero awkward silences.',
+  },
+  'copilot-curious': {
+    title: 'Copilot-Curious',
+    tagline: 'You have dipped a toe in. The water is warm.',
+  },
+  none: {
+    title: 'Copilot is waiting for you',
+    tagline: 'No Copilot activity spotted in your public work this year. Pull up a chair!',
+  },
+}
+
+export function copilotArchetypeFor(id: CopilotArchetypeId): CopilotArchetype {
+  return { id, ...ARCHETYPES[id] }
+}
+
+/** Priority order when several qualify: Autopilot, then Reviewer-in-Chief, then Pair Programmer. */
+export function classifyCopilot(signals: CopilotSignals): CopilotArchetype {
+  const t = COPILOT_THRESHOLDS
+  const { agentPrs, userPrs, reviewedByCopilot, coAuthoredCommits, totalCommits } = signals
+  const hasSignal = agentPrs > 0 || reviewedByCopilot > 0 || coAuthoredCommits > 0
+
+  const agentShare = agentPrs / Math.max(userPrs, 1)
+  if (agentPrs >= t.autopilotMinPrs || (agentPrs >= t.autopilotShareMinPrs && agentShare >= t.autopilotShare)) {
+    return copilotArchetypeFor('autopilot')
+  }
+  const reviewShare = reviewedByCopilot / Math.max(userPrs, 1)
+  if (reviewedByCopilot >= t.reviewerMinPrs && reviewShare >= t.reviewerShare) {
+    return copilotArchetypeFor('reviewer-in-chief')
+  }
+  const coAuthorShare = coAuthoredCommits / Math.max(totalCommits, 1)
+  if (
+    coAuthoredCommits >= t.pairMinCommits ||
+    (coAuthoredCommits >= t.pairShareMinCommits && coAuthorShare >= t.pairShare)
+  ) {
+    return copilotArchetypeFor('pair-programmer')
+  }
+  return copilotArchetypeFor(hasSignal ? 'copilot-curious' : 'none')
+}
+
+function premiumStats(data: CollectedData): CopilotStats['premium'] {
+  const premium = data.boost?.copilotPremium
+  if (!premium) return null
+  const byModel = [...premium.byModel].sort((a, b) => b.requests - a.requests)
+  return {
+    totalRequests: premium.totalRequests,
+    favoriteModel: byModel[0]?.model ?? null,
+    byModel,
+  }
+}
+
+function topAgentRepos(data: CollectedData): CopilotStats['topAgentRepos'] {
+  const counts = new Map<string, { fullName: string; count: number }>()
+  for (const pr of uniquePrs(data.copilot.codingAgentSample)) {
+    const key = pr.repo.toLowerCase()
+    const entry = counts.get(key)
+    if (entry) entry.count += 1
+    else counts.set(key, { fullName: pr.repo, count: 1 })
+  }
+  return [...counts.values()]
+    .sort((a, b) => b.count - a.count || a.fullName.localeCompare(b.fullName, 'en'))
+    .slice(0, 5)
+}
+
+export function computeCopilot(data: CollectedData, totals: Totals, samples: CleanSamples): CopilotStats {
+  const raw = data.copilot
+  const codingAgentPrs = statFromCounted(raw.codingAgentPrs, 'Pull requests from the Copilot coding agent that involve you')
+  const codingAgentPrsMerged = statFromCounted(raw.codingAgentPrsMerged)
+  const reviewedByCopilot = statFromCounted(raw.reviewedByCopilot, 'Your pull requests that Copilot code review looked at')
+  const coAuthoredCommits = raw.coAuthoredCommits.ok
+    ? detectedStat(
+        raw.coAuthoredCommits.total,
+        'Detected from "Co-authored-by: Copilot" commit trailers; may miss commits Search cannot see',
+      )
+    : unavailableStat(0)
+
+  const premium = premiumStats(data)
+  const detected =
+    codingAgentPrs.value > 0 ||
+    codingAgentPrsMerged.value > 0 ||
+    reviewedByCopilot.value > 0 ||
+    coAuthoredCommits.value > 0 ||
+    (premium?.totalRequests ?? 0) > 0
+
+  const archetype = classifyCopilot({
+    agentPrs: codingAgentPrs.value,
+    userPrs: totals.pullRequests.value,
+    reviewedByCopilot: reviewedByCopilot.value,
+    coAuthoredCommits: coAuthoredCommits.value,
+    totalCommits: totals.commits.value > 0 ? totals.commits.value : samples.commits.length,
+  })
+
+  return {
+    detected,
+    codingAgentPrs,
+    codingAgentPrsMerged,
+    reviewedByCopilot,
+    coAuthoredCommits,
+    topAgentRepos: topAgentRepos(data),
+    premium,
+    // A premium-only user is still "curious": signals exist even if none cleared an archetype bar.
+    archetype: detected && archetype.id === 'none' ? copilotArchetypeFor('copilot-curious') : archetype,
+  }
+}

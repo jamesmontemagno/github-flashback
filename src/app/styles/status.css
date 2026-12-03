@@ -1,0 +1,256 @@
+/* Loading, error and empty states. */
+
+.wr-status {
+  display: grid;
+  place-items: center;
+  padding-block: clamp(2rem, 7vw, 5rem);
+}
+
+.wr-status__panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+  padding: clamp(1.5rem, 5vw, 4rem);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-default);
+  background:
+    radial-gradient(60% 80% at 100% 0%, color-mix(in srgb, var(--gh-green-4) 16%, transparent), transparent 70%),
+    var(--surface-raised);
+  animation: wr-rise 0.7s var(--ease-out) both;
+}
+
+.wr-status__copy {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  min-width: 0;
+}
+
+.wr-status__title {
+  font-size: clamp(2rem, 1.2rem + 3.2vw, 3.5rem);
+}
+
+.wr-status__body {
+  display: grid;
+  gap: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--fs-lead);
+  max-width: 52ch;
+}
+
+.wr-status__body strong {
+  color: var(--text-strong);
+  font-weight: 650;
+}
+
+.wr-status__body small,
+.wr-status__fine {
+  font-size: var(--fs-small);
+  color: var(--text-subtle);
+}
+
+.wr-status__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 760px) {
+  .wr-status__panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wr-status__panel .wr-glyph {
+    order: -1;
+    justify-self: start;
+  }
+}
+
+/* Pixel glyph made of contribution squares */
+.wr-glyph {
+  --cell: clamp(18px, 3.2vw, 30px);
+  display: grid;
+  grid-template-columns: repeat(5, var(--cell));
+  grid-auto-rows: var(--cell);
+  gap: clamp(3px, 0.5vw, 6px);
+  justify-self: center;
+}
+
+.wr-glyph .wr-heat {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 4px;
+}
+
+.wr-glyph .wr-heat--0 {
+  background: color-mix(in srgb, var(--heat-0) 70%, transparent);
+}
+
+.wr-glyph__on {
+  animation: wr-pop 0.5s var(--ease-spring) both;
+  animation-delay: var(--d, 0ms);
+  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--gh-green-3) 55%, transparent);
+}
+
+/* ───────── Loading ───────── */
+.wr-loading {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-6);
+  padding-block: clamp(2.5rem, 8vw, 6rem);
+  text-align: center;
+}
+
+.wr-loading__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0.4rem 1rem 0.4rem 0.4rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background: var(--surface-raised);
+  font-weight: 650;
+  color: var(--text-strong);
+}
+
+.wr-loading__who img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--heat-0);
+}
+
+.wr-loading__title {
+  font-size: clamp(2rem, 1.2rem + 3.6vw, 3.75rem);
+  max-width: 18ch;
+}
+
+.wr-loading__label {
+  font-size: var(--fs-lead);
+  color: var(--text-default);
+  font-weight: 550;
+  min-height: 2lh;
+}
+
+.wr-loading__caption {
+  color: var(--text-muted);
+  min-height: 1.6em;
+  animation: wr-fade 0.5s var(--ease-out) both;
+}
+
+.wr-fill {
+  --cell: clamp(9px, 1.9vw, 18px);
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 26), var(--cell));
+  grid-template-rows: repeat(7, var(--cell));
+  grid-auto-flow: column;
+  gap: clamp(2px, 0.4vw, 4px);
+  padding: clamp(0.9rem, 2.5vw, 1.5rem);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-default);
+  background: var(--surface-raised);
+  max-width: 100%;
+}
+
+.wr-fill .wr-heat {
+  width: var(--cell);
+  height: var(--cell);
+  aspect-ratio: auto;
+  border-radius: 3px;
+  transition: background-color 0.5s var(--ease-out), box-shadow 0.5s var(--ease-out), transform 0.5s var(--ease-spring);
+}
+
+.wr-fill .wr-heat--lit {
+  box-shadow: 0 0 10px -1px color-mix(in srgb, var(--gh-green-3) 40%, transparent);
+}
+
+.wr-fill .wr-heat--next {
+  animation: wr-pulse 0.9s ease-in-out infinite;
+  background: var(--heat-2);
+}
+
+.wr-progress {
+  width: min(100%, 560px);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.wr-progress__bar {
+  position: relative;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--heat-0);
+  overflow: hidden;
+}
+
+.wr-progress__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--gh-green-3);
+  border-radius: inherit;
+  transition: transform 0.6s var(--ease-out);
+}
+
+.wr-progress__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-wait {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 52ch;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--gh-yellow) 55%, transparent);
+  background: color-mix(in srgb, var(--gh-yellow) 10%, var(--surface-raised));
+  text-align: left;
+}
+
+.wr-wait strong {
+  color: #f2d95c;
+}
+
+.wr-wait__count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.wr-loading__actions {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* ───────── Page fallback skeleton ───────── */
+.wr-skeleton {
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, var(--surface-raised) 25%, var(--surface-hover) 50%, var(--surface-raised) 75%);
+  background-size: 200% 100%;
+  animation: wr-shimmer 1.6s linear infinite;
+}
+
+.wr-page-fallback {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  padding-block: var(--space-8);
+  /* Keeps the footer below the fold while a screen's code loads, so it does not jump when the page arrives. */
+  min-height: 100svh;
+}

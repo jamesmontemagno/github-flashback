@@ -1,0 +1,55 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AbortedError, InvalidTokenError } from '../data/errors.ts'
+import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
+import { sampleStats } from '../stats/sample.ts'
+import { runPipeline } from './pipeline.ts'
+
+const collectAll = vi.fn()
+const computeStats = vi.fn()
+
+vi.mock('../data/collect.ts', () => ({ collectAll: (...args: unknown[]) => collectAll(...args) }))
+vi.mock('../stats/compute/index.ts', () => ({ computeStats: (...args: unknown[]) => computeStats(...args) }))
+
+const TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
+const base = () => ({ username: 'octocat', year: 2025, signal: new AbortController().signal, onProgress: () => {} })
+
+beforeEach(() => {
+  collectAll.mockReset().mockResolvedValue({ raw: true })
+  computeStats.mockReset().mockReturnValue(sampleStats('light'))
+})
+
+afterEach(() => {
+  clearBoostToken()
+})
+
+describe('runPipeline', () => {
+  it('passes the held token to the collector for a Boost run', async () => {
+    setBoostToken(TOKEN)
+    await runPipeline({ ...base(), boost: true })
+    expect(collectAll).toHaveBeenCalledTimes(1)
+    expect(collectAll.mock.calls[0]?.[0]).toMatchObject({ username: 'octocat', year: 2025, token: TOKEN })
+  })
+
+  it('never hands the token to a public run, even while one is held', async () => {
+    setBoostToken(TOKEN)
+    await runPipeline(base())
+    expect(collectAll.mock.calls[0]?.[0]).not.toHaveProperty('token')
+  })
+
+  it('stops quietly when the token was forgotten before a Boost run began', async () => {
+    await expect(runPipeline({ ...base(), boost: true })).rejects.toBeInstanceOf(AbortedError)
+    expect(collectAll).not.toHaveBeenCalled()
+  })
+
+  it('scrubs the token out of errors before they can reach the UI', async () => {
+    setBoostToken(TOKEN)
+    const leaky = new InvalidTokenError()
+    leaky.message = `Bad credentials for ${TOKEN}`
+    collectAll.mockRejectedValue(leaky)
+    const error = await runPipeline({ ...base(), boost: true }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(InvalidTokenError)
+    expect((error as Error).message).not.toContain(TOKEN)
+    expect((error as Error).stack ?? '').not.toContain(TOKEN)
+    expect((error as Error).message).toContain('[token]')
+  })
+})

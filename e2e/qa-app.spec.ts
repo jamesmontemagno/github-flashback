@@ -1,0 +1,158 @@
+import { expect, test } from '@playwright/test'
+import { mockNetwork } from './qa-mock.mjs'
+
+// All network traffic is mocked (api.github.com, github-contributions-api.jogruber.de, avatars). Set LIVE=1 to also run the live smoke test.
+const sections = ['numbers', 'calendar', 'rhythm', 'work', 'voice', 'copilot', 'you', 'video', 'cards', 'share']
+
+test.describe('lookup flows (mocked)', () => {
+  test('happy path: form -> loading -> dashboard with every section', async ({ page }) => {
+    await mockNetwork(page, 'ok', { delay: 150 })
+    await page.goto('./')
+    await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
+    await page.getByRole('button', { name: /unwrap my year/i }).first().click()
+    await expect(page.getByRole('heading', { name: /unwrapping your year/i })).toBeVisible()
+    await expect(page.getByRole('progressbar', { name: 'Loading progress' })).toBeVisible()
+    await expect(page).toHaveURL(/#\/u\/monalisa/)
+
+    test.setTimeout(150_000)
+    await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 90_000 })
+    await expect(page.locator('main h1').first()).toBeVisible()
+    for (const id of sections) await expect(page.locator(`#section-${id}`), `section ${id}`).toBeAttached()
+    await expect(page.getByRole('heading', { name: 'Your year, as a video.' })).toBeAttached()
+    expect(await page.getByText(/undefined|NaN|\[object Object\]/).count()).toBe(0)
+  })
+
+  test('deep link and year param load the matching year without the form', async ({ page }) => {
+    const log: string[] = []
+    await mockNetwork(page, 'ok', { log })
+    await page.goto('./#/u/monalisa?year=2024')
+    await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 30_000 })
+    await expect(page.locator('main h1').first()).toContainText('2024')
+    expect(log).toContain('calendar')
+    await expect(page).toHaveURL(/year=2024/)
+  })
+
+  test('unknown user shows the not-found screen with a working form', async ({ page }) => {
+    await mockNetwork(page, 'notfound')
+    await page.goto('./#/u/ghost-user-1?year=2025')
+    await expect(page.getByText('Profile not found')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByRole('heading', { name: /couldn.t find @ghost-user-1/i })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'GitHub username' })).toBeVisible()
+  })
+
+  test('rate limit shows a countdown and offers a demo', async ({ page }) => {
+    await mockNetwork(page, 'ratelimit')
+    await page.goto('./#/u/monalisa?year=2025')
+    await expect(page.getByRole('heading', { name: 'GitHub needs a breather.' })).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText(/You can try again in/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'See a demo' })).toBeVisible()
+  })
+
+  test('network failure shows the connection screen', async ({ page }) => {
+    await mockNetwork(page, 'offline')
+    await page.goto('./#/u/monalisa?year=2025')
+    await expect(page.getByRole('heading', { name: /can.t reach GitHub/i })).toBeVisible({ timeout: 30_000 })
+  })
+
+  test('calendar API down: dashboard still renders from the fallback', async ({ page }) => {
+    await mockNetwork(page, 'calendar-down')
+    await page.goto('./#/u/monalisa?year=2025')
+    await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 40_000 })
+    await expect(page.locator('main h1').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: /something went sideways/i })).toHaveCount(0)
+  })
+})
+
+test.describe('dashboard interactions (demo data)', () => {
+  test('cards gallery: theme/size radios, preview dialog and stepping', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./#/demo')
+    await page.locator('#section-cards').scrollIntoViewIfNeeded()
+    const gallery = page.getByTestId('cards-gallery')
+    await expect(gallery).toBeVisible({ timeout: 30_000 })
+    await gallery.getByRole('radio', { name: 'Light' }).click()
+    await expect(gallery.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
+    const sizeRadios = gallery.getByRole('radiogroup', { name: 'Size' }).getByRole('radio')
+    await sizeRadios.nth(1).click()
+    await expect(sizeRadios.nth(1)).toHaveAttribute('aria-checked', 'true')
+
+    await gallery.getByRole('button', { name: /^Open .* card preview/ }).first().click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const before = await dialog.getAttribute('aria-label')
+    await dialog.getByRole('button', { name: 'Next card' }).click()
+    await expect.poll(() => dialog.getAttribute('aria-label')).not.toBe(before)
+    await dialog.getByRole('button', { name: 'Close preview' }).click()
+    await expect(dialog).toBeHidden()
+  })
+
+  test('share panel: kind select works; post text and link are populated', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./#/demo')
+    await page.locator('#section-share').scrollIntoViewIfNeeded()
+    const panel = page.getByTestId('share-panel')
+    await expect(panel).toBeVisible({ timeout: 30_000 })
+    const text = panel.getByTestId('share-text')
+    await expect(text).not.toBeEmpty()
+    await expect(text).toHaveValue(/#GitHubWrapped/)
+    const options = await panel.getByTestId('share-kind').locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))
+    expect(options.length).toBeGreaterThan(3)
+    await panel.getByTestId('share-kind').selectOption(options[2]!)
+    await expect(panel.getByTestId('share-kind')).toHaveValue(options[2]!)
+    await expect(panel.getByTestId('share-link')).toHaveAttribute('readonly', '')
+    await expect(panel.getByTestId('share-link')).toHaveValue(/year=\d{4}/)
+  })
+
+  test.describe('reduced motion', () => {
+    test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+    test('video panel defaults to slides and clicks through every scene', async ({ page }) => {
+      await mockNetwork(page, 'ok')
+      await page.goto('./#/demo')
+      await page.locator('#section-video').scrollIntoViewIfNeeded()
+      const panel = page.getByTestId('video-panel')
+      await expect(panel).toBeVisible({ timeout: 30_000 })
+      const slides = panel.getByRole('button', { name: /slides/i })
+      await expect(slides).toHaveAttribute('aria-pressed', 'true')
+      const next = panel.getByRole('button', { name: 'Next slide' })
+      const prev = panel.getByRole('button', { name: 'Previous slide' })
+      await expect(next).toBeEnabled({ timeout: 30_000 })
+      await expect(prev).toBeDisabled()
+      const seen = new Set<string>()
+      for (let i = 0; i < 40 && (await next.isEnabled()); i++) {
+        seen.add((await panel.getByTestId('video-canvas').getAttribute('aria-label')) ?? '')
+        await next.click()
+      }
+      expect(seen.size).toBeGreaterThan(5)
+      await expect(prev).toBeEnabled()
+      await expect(panel.getByRole('button', { name: 'Play' })).toHaveCount(0)
+    })
+  })
+})
+
+test.describe('live smoke (opt-in)', () => {
+  test.skip(!process.env.LIVE, 'set LIVE=1 to hit the real GitHub API')
+
+  test('octocat renders a dashboard with plausible numbers', async ({ page }) => {
+    test.setTimeout(240_000)
+    const started = Date.now()
+    const statuses: Record<string, number> = {}
+    page.on('response', (r) => {
+      const u = r.url()
+      if (u.startsWith('https://api.github.com/') || u.includes('jogruber.de')) {
+        const k = `${new URL(u).host} ${r.status()}`
+        statuses[k] = (statuses[k] ?? 0) + 1
+      }
+    })
+    await page.goto('./#/u/octocat?year=2024')
+    const rate = page.getByRole('heading', { name: 'GitHub needs a breather.' })
+    const ok = page.locator('#section-numbers')
+    await expect(ok.or(rate)).toBeAttached({ timeout: 200_000 })
+    console.log(`live: ${Date.now() - started}ms`, JSON.stringify(statuses))
+    test.skip(await rate.isVisible(), 'rate limited by real GitHub; try again later')
+    await expect(page.locator('main h1').first()).toContainText(/octocat|The Octocat/i)
+    const text = await page.locator('#section-numbers').innerText()
+    expect(text).not.toMatch(/NaN|undefined/)
+    expect(text).toMatch(/\d/)
+  })
+})

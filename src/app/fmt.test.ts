@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { clamp, formatCountdown, formatDate, formatHours, formatInt, hourLabel, plural, weekdayOf } from './fmt.ts'
+import { statBadge } from './provenance.ts'
+
+describe('fmt', () => {
+  it('formats numbers and plurals', () => {
+    expect(formatInt(12345.6)).toBe('12,346')
+    expect(plural(1, 'day')).toBe('day')
+    expect(plural(2, 'day')).toBe('days')
+    expect(clamp(9, 0, 5)).toBe(5)
+  })
+
+  it('formats ISO dates without timezone drift', () => {
+    expect(formatDate('2025-03-14')).toBe('March 14, 2025')
+    expect(formatDate('2025-03-14', 'short')).toBe('Mar 14, 2025')
+    expect(formatDate('2025-12-31', 'monthDay')).toBe('December 31')
+    expect(weekdayOf('2025-03-14')).toBe(5)
+  })
+
+  it('labels hours and durations', () => {
+    expect(hourLabel(0)).toBe('12 AM')
+    expect(hourLabel(12)).toBe('12 PM')
+    expect(hourLabel(23)).toBe('11 PM')
+    expect(formatHours(0.01)).toBe('under a minute')
+    expect(formatHours(0.5)).toBe('30 minutes')
+    expect(formatHours(5)).toBe('5 hours')
+    expect(formatHours(72)).toBe('3 days')
+    expect(formatHours(24 * 21)).toBe('3 weeks')
+    expect(formatHours(24 * 71)).toBe('71 days')
+  })
+
+  it('formats countdowns', () => {
+    expect(formatCountdown(12.2)).toBe('13s')
+    expect(formatCountdown(125)).toBe('2m 05s')
+    expect(formatCountdown(-4)).toBe('0s')
+  })
+})
+
+describe('statBadge', () => {
+  it('describes each provenance and appends the stat note', () => {
+    expect(statBadge({ value: 1, provenance: 'exact' }).tone).toBe('exact')
+    expect(statBadge({ value: 1, provenance: 'unavailable' }).tone).toBe('muted')
+    const sampled = statBadge({ value: 1, provenance: 'sampled', note: 'Sampled 100 of 1,653 commits' })
+    expect(sampled.description).toContain('Sampled 100 of 1,653 commits')
+  })
+})

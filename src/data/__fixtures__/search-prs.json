@@ -1,0 +1,30 @@
+{
+  "total_count": 7,
+  "incomplete_results": false,
+  "items": [
+    {
+      "number": 12,
+      "title": "Add the wrapped slides",
+      "html_url": "https://github.com/MonaLisa/wrapped-demo/pull/12",
+      "repository_url": "https://api.github.com/repos/MonaLisa/wrapped-demo",
+      "state": "closed",
+      "comments": 4,
+      "created_at": "2025-03-10T10:00:00Z",
+      "closed_at": "2025-03-10T14:30:00Z",
+      "user": { "login": "MonaLisa", "avatar_url": "https://avatars.githubusercontent.com/u/583231?v=4" },
+      "pull_request": { "merged_at": "2025-03-10T14:30:00Z" }
+    },
+    {
+      "number": 31,
+      "title": "Experiment with confetti",
+      "html_url": "https://github.com/octo-org/confetti/pull/31",
+      "repository_url": "https://api.github.com/repos/octo-org/confetti",
+      "state": "open",
+      "comments": 0,
+      "created_at": "2025-08-01T09:00:00Z",
+      "closed_at": null,
+      "user": { "login": "MonaLisa", "avatar_url": "https://avatars.githubusercontent.com/u/583231?v=4" },
+      "pull_request": { "merged_at": null }
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearCachedReports } from './session.ts'
+import RepoScreen from './RepoScreen.tsx'
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+let host: HTMLDivElement
+let root: Root | null = null
+const navigate = vi.fn()
+
+const mount = async (props: { owner?: string; repo?: string; year?: number; demo?: boolean }) => {
+  root = createRoot(host)
+  await act(async () => {
+    root!.render(<RepoScreen year={2024} navigate={navigate} {...props} />)
+  })
+}
+
+const settle = (check: () => unknown) => vi.waitFor(check, { timeout: 4_000 })
+
+/** Sets an input's value the way a person typing would, so React sees it. */
+const type = async (input: HTMLInputElement, value: string) => {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    setter.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+const click = async (element: Element | null | undefined) => {
+  expect(element).toBeTruthy()
+  await act(async () => {
+    ;(element as HTMLElement).click()
+  })
+}
+
+const buttonByText = (text: string): HTMLButtonElement | undefined =>
+  [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))
+
+beforeEach(() => {
+  host = document.createElement('div')
+  document.body.append(host)
+  navigate.mockReset()
+})
+
+afterEach(async () => {
+  await act(async () => {
+    root?.unmount()
+  })
+  root = null
+  host.remove()
+  clearCachedReports()
+  vi.unstubAllGlobals()
+})
+
+describe('RepoScreen without a repository', () => {
+  it('shows the form and sends a pasted GitHub link to the right route', async () => {
+    await mount({})
+    expect(host.querySelector('h1')?.textContent).toMatch(/year,\s*unwrapped/i)
+    const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
+    await type(input, 'https://github.com/octocat/Hello-World/pull/3')
+    await click(buttonByText('Unwrap this repo'))
+    expect(navigate).toHaveBeenCalledWith({ name: 'repo', owner: 'octocat', repo: 'Hello-World', year: 2024 })
+  })
+
+  it('explains a bad value in place instead of navigating', async () => {
+    await mount({})
+    const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
+    await type(input, 'just-an-owner')
+    await click(buttonByText('Unwrap this repo'))
+    expect(navigate).not.toHaveBeenCalled()
+    expect(host.querySelector('.wr-form__error')?.textContent).toMatch(/owner\/name|repository/i)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('offers the demo and says what a run costs', async () => {
+    await mount({})
+    expect(host.textContent).toMatch(/about 15 of GitHub's 60 free requests/)
+    await click(buttonByText('Try the demo'))
+    expect(navigate).toHaveBeenCalledWith({ name: 'repo', owner: 'octocat', repo: 'Hello-World', year: 2024, demo: true })
+  })
+})
+
+describe('RepoScreen demo', () => {
+  it('renders a full report with zero network requests', async () => {
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('the demo must not use the network')))
+    vi.stubGlobal('fetch', fetchSpy)
+    await mount({ owner: 'octocat', repo: 'Hello-World', demo: true })
+    await settle(() => expect(host.querySelector('h1')?.textContent).toContain('Hello-World'))
+
+    expect(host.querySelector('h1')?.textContent).toContain('2024 Wrapped')
+    expect(host.querySelector('#section-people')).toBeTruthy()
+    const wall = host.querySelector('.rp-wall')!
+    expect(wall.querySelectorAll('li').length).toBeGreaterThan(10)
+    expect(wall.querySelector('a')?.getAttribute('rel')).toContain('noopener')
+    expect(host.querySelector('#section-people h2')?.textContent).toMatch(/thank you/i)
+    expect(host.querySelector('.rp-personality__name')?.textContent).toBe('The Welcoming Garden')
+    expect(host.querySelector('[aria-label="Contributors"]')).toBeTruthy()
+    expect(host.textContent).toMatch(/demo/i)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('never ranks people: no ordinal numbers, no "top" or "last" wording on the wall', async () => {
+    await mount({ owner: 'octocat', repo: 'Hello-World', demo: true })
+    await settle(() => expect(host.querySelector('.rp-wall')).toBeTruthy())
+    const wallSection = host.querySelector('#section-people')!.textContent ?? ''
+    expect(wallSection).not.toMatch(/\b(#\d+|1st|2nd|3rd|leaderboard|ranking|bottom|last place)\b/i)
+  })
+})
+
+describe('RepoScreen live', () => {
+  it('turns a 404 into the friendly not-found screen that also mentions private repositories', async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ message: 'Not Found' }), { status: 404, headers: { 'content-type': 'application/json' } })))
+    vi.stubGlobal('fetch', fetchSpy)
+    await mount({ owner: 'nobody', repo: 'nothing-here', year: 2024 })
+    await settle(() => expect(host.querySelector('[role="alert"]')).toBeTruthy())
+    expect(host.textContent).toContain('We couldn’t find nobody/nothing-here.')
+    expect(host.textContent).toMatch(/private/i)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(host.querySelector('input[name="repository"]')).toBeTruthy()
+  })
+
+  it('shows progress while collecting', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)))
+    await mount({ owner: 'octocat', repo: 'Hello-World', year: 2024 })
+    expect(host.querySelector('[aria-live]')).toBeTruthy()
+    expect(host.textContent).toContain('octocat/Hello-World')
+    expect(buttonByText('Cancel')).toBeTruthy()
+  })
+})

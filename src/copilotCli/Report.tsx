@@ -1,0 +1,484 @@
+import { Fragment, useMemo, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { Icon } from '../app/components/icons.tsx'
+import type { IconName } from '../app/components/icons.tsx'
+import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
+import { useCountUp, useInView } from '../app/hooks.ts'
+import {
+  calendarLayout,
+  describeDay,
+  formatMinutes,
+  friendlyToolName,
+  headline,
+  heatLevels,
+  hoursSummary,
+  shares,
+  topDays,
+  WEEK_ORDER,
+} from './derive.ts'
+import type { CopilotCliState } from './store.ts'
+import type { CopilotCliUsage } from './types.ts'
+
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+function CountUp({ value, format, className }: { value: number; format: (n: number) => string; className?: string }) {
+  const [ref, seen] = useInView<HTMLSpanElement>({ threshold: 0.3 })
+  const live = useCountUp(value, seen)
+  return (
+    <span ref={ref} className={className}>
+      <span aria-hidden="true">{format(live)}</span>
+      <span className="wr-sr-only">{format(value)}</span>
+    </span>
+  )
+}
+
+function Tile({ label, icon, value, format, sub }: { label: string; icon: IconName; value: number; format: (n: number) => string; sub: ReactNode }) {
+  return (
+    <li className="wr-card wr-tile">
+      <div className="wr-tile__top">
+        <span className="wr-tile__label">
+          <Icon name={icon} size={16} />
+          {label}
+        </span>
+      </div>
+      <CountUp value={value} format={format} className="wr-tile__value" />
+      <p className="wr-tile__sub">{sub}</p>
+    </li>
+  )
+}
+
+function Fact({ icon, label, value, sub }: { icon: IconName; label: string; value: string; sub: string }) {
+  return (
+    <li className="wr-card wr-tile wr-cli-fact">
+      <span className="wr-tile__label">
+        <Icon name={icon} size={16} />
+        {label}
+      </span>
+      <strong className="wr-tile__value">{value}</strong>
+      <p className="wr-tile__sub">{sub}</p>
+    </li>
+  )
+}
+
+function Legend({ label }: { label: string }) {
+  return (
+    <span className="wr-cli-legend" aria-hidden="true">
+      Fewer
+      {[0, 1, 2, 3, 4].map((l) => (
+        <i key={l} className={`wr-cli-cell wr-cli-l${l}`} />
+      ))}
+      More <span className="wr-sr-only">{label}</span>
+    </span>
+  )
+}
+
+function HourHeatmap({ hours }: { hours: number[][] }) {
+  const level = useMemo(() => heatLevels(hours.flat()), [hours])
+  const [hover, setHover] = useState<string | null>(null)
+  const summary = hoursSummary(hours)
+  const labelled = [0, 6, 12, 18]
+  return (
+    <div className="wr-card wr-cli-panel">
+      <div className="wr-cli-panel__head">
+        <div>
+          <h3 className="wr-h3">When you prompt</h3>
+          <p className="wr-muted wr-card__sub">Prompts by weekday and hour, in the time zone of the computer that made the file.</p>
+        </div>
+        <Legend label="Fewer prompts to more prompts" />
+      </div>
+      <div className="wr-cli-hours" role="img" aria-label={`Heatmap of prompts by weekday and hour. ${summary}`} onMouseLeave={() => setHover(null)}>
+        <div className="wr-cli-hours__grid" aria-hidden="true">
+          {WEEK_ORDER.map((d) => (
+            <Fragment key={d}>
+              <span className="wr-cli-hours__day">{SHORT_DAYS[d]}</span>
+              {(hours[d] ?? []).map((n, h) => {
+                const text = `${WEEKDAY_NAMES[d]} ${hourLabel(h)}: ${formatInt(n)} ${plural(n, 'prompt')}`
+                return <i key={h} className={`wr-cli-cell wr-cli-l${level(n)}`} onMouseEnter={() => setHover(text)} />
+              })}
+            </Fragment>
+          ))}
+          <span />
+          {Array.from({ length: 24 }, (_, h) => (
+            <span key={h} className="wr-cli-hours__tick">
+              {labelled.includes(h) ? hourLabel(h).replace(' ', '').toLowerCase().replace('m', '') : ''}
+            </span>
+          ))}
+        </div>
+      </div>
+      <p className="wr-cli-readout" aria-hidden="true">
+        {hover ?? summary}
+      </p>
+      <details className="wr-cli-details">
+        <summary>View as a table</summary>
+        <div className="wr-cli-table" tabIndex={0} role="region" aria-label="Prompts by weekday and hour, as a table">
+          <table>
+            <caption className="wr-sr-only">Prompts by weekday (rows) and hour of the day (columns, 24-hour clock)</caption>
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                {Array.from({ length: 24 }, (_, h) => (
+                  <th key={h} scope="col" title={hourLabel(h)}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {WEEK_ORDER.map((d) => (
+                <tr key={d}>
+                  <th scope="row">{WEEKDAY_NAMES[d]}</th>
+                  {(hours[d] ?? []).map((n, h) => (
+                    <td key={h}>{n === 0 ? '·' : formatInt(n)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  )
+}
+
+const CELL = 11
+const STEP = 14
+const LEFT = 30
+const TOP = 18
+
+function YearCalendar({ usage }: { usage: CopilotCliUsage }) {
+  const layout = useMemo(() => calendarLayout(usage.year, usage.days), [usage.year, usage.days])
+  const busiest = usage.busiestDay
+  const best = useMemo(() => topDays(usage.days, 5), [usage.days])
+  const summary = `Calendar of ${formatInt(usage.totals.activeDays)} active ${plural(usage.totals.activeDays, 'day')} in ${usage.year}.${busiest ? ` Busiest day: ${describeDay(busiest)}.` : ''}${usage.longestStreak ? ` Longest streak: ${usage.longestStreak.days} days.` : ''}`
+  return (
+    <div className="wr-card wr-cli-panel">
+      <div className="wr-cli-panel__head">
+        <div>
+          <h3 className="wr-h3">Every day you showed up</h3>
+          <p className="wr-muted wr-card__sub">
+            <strong className="wr-cli-strong">{formatInt(usage.totals.activeDays)}</strong> active {plural(usage.totals.activeDays, 'day')} in {usage.year}. Darker means more prompts.
+          </p>
+        </div>
+        <Legend label="Fewer prompts to more prompts" />
+      </div>
+      <div className="wr-cli-cal" tabIndex={0} role="region" aria-label={`${usage.year} activity calendar (scrollable)`}>
+        <svg
+          className="wr-cli-cal__svg"
+          viewBox={`0 0 ${LEFT + layout.weeks * STEP} ${TOP + 7 * STEP}`}
+          role="img"
+          aria-label={summary}
+        >
+          {layout.months.map((m) => (
+            <text key={`${m.label}-${m.col}`} className="wr-cli-cal__label" x={LEFT + m.col * STEP} y={11}>
+              {m.label}
+            </text>
+          ))}
+          {[1, 3, 5].map((row) => (
+            <text key={row} className="wr-cli-cal__label" x={0} y={TOP + row * STEP + CELL - 1}>
+              {SHORT_DAYS[row]}
+            </text>
+          ))}
+          {layout.cells.map((c) => (
+            <rect
+              key={c.date}
+              className={`wr-cli-cal__cell wr-cli-l${c.level}`}
+              x={LEFT + c.col * STEP}
+              y={TOP + c.row * STEP}
+              width={CELL}
+              height={CELL}
+              rx={2.5}
+              style={{ ['--c' as string]: c.col } as CSSProperties}
+            >
+              <title>{c.turns > 0 ? describeDay(c) : `${formatDate(c.date, 'short')}: no prompts`}</title>
+            </rect>
+          ))}
+        </svg>
+      </div>
+      {best.length > 0 && (
+        <details className="wr-cli-details">
+          <summary>Your busiest days</summary>
+          <ol className="wr-cli-topdays">
+            {best.map((d) => (
+              <li key={d.date}>{describeDay(d)}</li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function Bars({ rows, label }: { rows: Array<{ name: string; fraction: number; value: string; sub?: string }>; label: string }) {
+  return (
+    <ul className="wr-cli-bars" aria-label={label}>
+      {rows.map((r, i) => (
+        <li key={r.name} style={{ ['--i' as string]: i } as CSSProperties}>
+          <div className="wr-cli-bars__row">
+            <span className="wr-cli-bars__name" title={r.name}>
+              {r.name}
+            </span>
+            <span className="wr-cli-bars__value">
+              {r.value}
+              {r.sub && <small>{r.sub}</small>}
+            </span>
+          </div>
+          <span className="wr-bar" aria-hidden="true">
+            <i style={{ width: `${Math.max(2, r.fraction * 100)}%` }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ModelMix({ usage }: { usage: CopilotCliUsage }) {
+  const rows = shares(
+    usage.models.map((m) => ({ name: m.name, value: m.requests })),
+    6,
+  )
+  return (
+    <div className="wr-card wr-cli-panel">
+      <h3 className="wr-h3">Your model mix</h3>
+      <p className="wr-muted wr-card__sub">
+        Share of model calls, including the ones Copilot made on its own. {formatInt(usage.models.length)} {plural(usage.models.length, 'model')} in the mix.
+      </p>
+      {rows.length === 0 ? (
+        <p className="wr-muted">No model calls recorded.</p>
+      ) : (
+        <Bars
+          label="Model mix"
+          rows={rows.map((r) => ({ name: r.name, fraction: r.fraction, value: formatPercent(r.fraction), sub: `${formatCompact(r.value)} calls` }))}
+        />
+      )}
+    </div>
+  )
+}
+
+function ToolsCard({ usage }: { usage: CopilotCliUsage }) {
+  const max = Math.max(1, ...usage.tools.map((t) => t.count))
+  return (
+    <div className="wr-card wr-cli-panel">
+      <h3 className="wr-h3">Where Copilot touched your files</h3>
+      <p className="wr-muted wr-card__sub">How many times it edited, created or patched files for you. Counts only; no file names.</p>
+      {usage.tools.length === 0 ? (
+        <p className="wr-muted">No file edits recorded.</p>
+      ) : (
+        <Bars label="File edits by kind" rows={usage.tools.map((t) => ({ name: friendlyToolName(t.name), fraction: t.count / max, value: formatInt(t.count) }))} />
+      )}
+    </div>
+  )
+}
+
+const TEAM: ReadonlyArray<{ key: keyof CopilotCliUsage['initiators']; label: string; className: string }> = [
+  { key: 'user', label: 'Your prompts', className: 'user' },
+  { key: 'agent', label: 'Copilot’s own steps', className: 'agent' },
+  { key: 'subAgent', label: 'Sub-agents', className: 'sub' },
+  { key: 'other', label: 'Housekeeping', className: 'other' },
+]
+
+function Teamwork({ usage }: { usage: CopilotCliUsage }) {
+  const total = TEAM.reduce((sum, t) => sum + usage.initiators[t.key], 0)
+  const perPrompt = usage.totals.turns > 0 ? usage.totals.modelCalls / usage.totals.turns : 0
+  return (
+    <div className="wr-card wr-cli-panel">
+      <h3 className="wr-h3">Teamwork</h3>
+      <p className="wr-muted wr-card__sub">
+        {perPrompt >= 2
+          ? `For every prompt you typed, about ${Math.round(perPrompt)} model calls happened behind the scenes.`
+          : 'Who started each model call.'}
+      </p>
+      {total === 0 ? (
+        <p className="wr-muted">No breakdown in this file.</p>
+      ) : (
+        <>
+          <div className="wr-cli-stack" role="img" aria-label={TEAM.map((t) => `${t.label}: ${formatPercent(usage.initiators[t.key] / total, 1)}`).join('. ')}>
+            {TEAM.filter((t) => usage.initiators[t.key] > 0).map((t) => (
+              <i key={t.key} className={`wr-cli-seg wr-cli-seg--${t.className}`} style={{ flexGrow: usage.initiators[t.key] }} />
+            ))}
+          </div>
+          <ul className="wr-cli-teamlist">
+            {TEAM.map((t) => (
+              <li key={t.key}>
+                <i className={`wr-cli-swatch wr-cli-seg--${t.className}`} aria-hidden="true" />
+                <span>{t.label}</span>
+                <strong>{formatPercent(usage.initiators[t.key] / total, usage.initiators[t.key] > 0 && usage.initiators[t.key] / total < 0.1 ? 1 : 0)}</strong>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Repos({ usage }: { usage: CopilotCliUsage }) {
+  if (!usage.repos || usage.repos.length === 0) return null
+  const max = Math.max(1, ...usage.repos.map((r) => r.count))
+  return (
+    <div className="wr-card wr-cli-panel">
+      <h3 className="wr-h3">Where you used it</h3>
+      <p className="wr-muted wr-card__sub">Repository names you chose to include, with how many sessions you started in each.</p>
+      <Bars
+        label="Sessions by repository"
+        rows={usage.repos.slice(0, 10).map((r) => ({ name: r.name, fraction: r.count / max, value: formatInt(r.count), sub: plural(r.count, 'session') }))}
+      />
+    </div>
+  )
+}
+
+interface ReportProps {
+  cli: CopilotCliState & { usage: CopilotCliUsage }
+  rememberFailed: boolean
+  onForget: () => void
+  onPickFile: () => void
+  onUseOwn: () => void
+  onRemember: (on: boolean) => void
+}
+
+/** Everything shown once a Copilot CLI export (or the synthetic example) is loaded. */
+export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, onRemember }: ReportProps) {
+  const { usage } = cli
+  const isExample = cli.source === 'example'
+  const { totals } = usage
+  const words = headline(usage)
+  const perPrompt = totals.turns > 0 ? totals.modelCalls / totals.turns : 0
+  const perSession = totals.sessions > 0 ? totals.turns / totals.sessions : 0
+  const tokens = totals.inputTokens + totals.outputTokens
+  const cacheShare = totals.inputTokens > 0 ? totals.cacheReadTokens / totals.inputTokens : 0
+  const exported = usage.generatedAt ? formatDate(usage.generatedAt.slice(0, 10), 'short') : null
+
+  return (
+    <div className="wr-cli wr-cli--loaded">
+      <div className={`wr-cli-bar ${isExample ? 'is-example' : ''}`}>
+        <p className="wr-cli-bar__what">
+          <Icon name={isExample ? 'sparkle' : 'lock'} size={16} />
+          {isExample ? (
+            <span>
+              <strong>Made-up example data.</strong> None of this is yours; it is generated right here in your browser.
+            </span>
+          ) : (
+            <span>
+              <strong>Stays in your browser.</strong> {cli.source === 'saved' ? 'Loaded from this device' : 'Loaded from your file'}
+              {exported ? `, exported ${exported}` : ''}.
+            </span>
+          )}
+        </p>
+        <div className="wr-cli-bar__actions">
+          {!isExample && (
+            <label className="wr-cli-remember">
+              <input type="checkbox" checked={cli.remembered} onChange={(event) => onRemember(event.target.checked)} />
+              <span>Remember on this device</span>
+            </label>
+          )}
+          {isExample ? (
+            <button type="button" className="wr-button wr-button--primary wr-cli-btn--sm" onClick={onUseOwn}>
+              Use my own file
+            </button>
+          ) : (
+            <button type="button" className="wr-button wr-cli-btn--sm" onClick={onPickFile}>
+              Choose another file
+            </button>
+          )}
+          <button type="button" className="wr-button wr-cli-btn--sm" onClick={onForget}>
+            {isExample ? 'Clear example' : 'Forget'}
+          </button>
+        </div>
+        {!isExample && (
+          <p className="wr-cli-bar__hint">
+            {rememberFailed
+              ? 'This browser would not save it, so it stays in memory only.'
+              : cli.remembered
+                ? 'Saved in this browser only (just the totals). “Forget” removes it.'
+                : 'Not saved anywhere. Closing or refreshing this tab forgets it.'}
+          </p>
+        )}
+      </div>
+
+      <div className="wr-card wr-cli-headline">
+        <span className="wr-chip wr-chip--accent">
+          <Icon name="sparkle" size={14} />
+          Copilot CLI · {usage.year}
+        </span>
+        <h3 className="wr-h2">{words.title}</h3>
+        <p className="wr-lead">{words.lines.join(' ')}</p>
+      </div>
+
+      <ul className="wr-tiles" aria-label="Copilot CLI statistics">
+        <Tile
+          label="Sessions"
+          icon="commit"
+          value={totals.sessions}
+          format={formatInt}
+          sub={perSession >= 1.5 ? `About ${Math.round(perSession)} prompts each` : 'Each one a fresh start'}
+        />
+        <Tile label="Prompts" icon="comment" value={totals.turns} format={formatInt} sub={perPrompt >= 2 ? `About ${Math.round(perPrompt)} model calls each` : 'Typed by you'} />
+        <Tile label="Active days" icon="calendar" value={totals.activeDays} format={formatInt} sub={`In ${usage.year}`} />
+        <Tile
+          label="Tokens"
+          icon="bolt"
+          value={tokens}
+          format={formatCompact}
+          sub={cacheShare > 0.05 ? `${formatPercent(cacheShare)} of what Copilot read came from cache` : 'Input plus output'}
+        />
+        <Tile
+          label="Premium requests"
+          icon="star"
+          value={totals.premiumRequests}
+          format={(n) => `≈${formatInt(n)}`}
+          sub="An estimate: each prompt once, times its model’s multiplier"
+        />
+        <Tile label="Time in sessions" icon="clock" value={totals.sessionMinutes} format={formatMinutes} sub="Active time; long idle gaps are skipped" />
+      </ul>
+
+      <ul className="wr-cli-facts" aria-label="Highlights">
+        {usage.longestStreak && (
+          <Fact
+            icon="flame"
+            label="Longest streak"
+            value={`${usage.longestStreak.days} ${plural(usage.longestStreak.days, 'day')}`}
+            sub={`${formatDate(usage.longestStreak.start, 'monthDay')} to ${formatDate(usage.longestStreak.end, 'monthDay')}`}
+          />
+        )}
+        {usage.busiestDay && (
+          <Fact
+            icon="calendar"
+            label="Busiest day"
+            value={`${formatInt(usage.busiestDay.turns)} ${plural(usage.busiestDay.turns, 'prompt')}`}
+            sub={`${formatDate(usage.busiestDay.date, 'monthDay')} · ${formatInt(usage.busiestDay.sessions)} ${plural(usage.busiestDay.sessions, 'session')}`}
+          />
+        )}
+        {usage.longestSession && (
+          <Fact
+            icon="clock"
+            label="Longest session"
+            value={formatMinutes(usage.longestSession.minutes)}
+            sub={`${formatInt(usage.longestSession.turns)} ${plural(usage.longestSession.turns, 'prompt')}${usage.longestSession.date ? ` · ${formatDate(usage.longestSession.date, 'monthDay')}` : ''}`}
+          />
+        )}
+        {totals.reasoningTokens > 0 && (
+          <Fact
+            icon="sparkle"
+            label="Reasoning tokens"
+            value={formatCompact(totals.reasoningTokens)}
+            sub="Thinking Copilot did before it answered"
+          />
+        )}
+      </ul>
+
+      <HourHeatmap hours={usage.hours} />
+      <YearCalendar usage={usage} />
+
+      <div className="wr-cli-trio">
+        <ModelMix usage={usage} />
+        <ToolsCard usage={usage} />
+        <Teamwork usage={usage} />
+      </div>
+      <Repos usage={usage} />
+
+      <p className="wr-cli-foot wr-muted">
+        Numbers come from the history your own Copilot CLI keeps on your machine, summarised by the export script. The premium-request figure is an
+        estimate, not a bill. {cli.notes.length > 0 && cli.notes.join(' ')}
+      </p>
+    </div>
+  )
+}

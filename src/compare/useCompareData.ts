@@ -1,0 +1,209 @@
+/** React wrapper around the loader: one state machine for the budget check, two side loads, retries and demo mode. */
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
+import { getBoostToken } from '../boost/tokenStore.ts'
+import type { CollectProgress } from '../data/types.ts'
+import type { ErrorInfo } from '../app/wrappedState.ts'
+import type { WrappedStats } from '../stats/types.ts'
+import { assessBudget, fetchRateLimit, type BudgetAssessment } from './budget.ts'
+import { demoPair } from './demo.ts'
+import { countUncached, runCompare, type LoaderEvent } from './loader.ts'
+import type { Side } from './rows.ts'
+
+export type SideStatus = 'idle' | 'queued' | 'loading' | 'ready' | 'error'
+
+export interface SideState {
+  status: SideStatus
+  progress: CollectProgress | null
+  stats: WrappedStats | null
+  error: ErrorInfo | null
+}
+
+/** checking: reading the rate limit; blocked: waiting on the visitor; loading: fetching; done: nothing left to do. */
+export type ComparePhase = 'idle' | 'checking' | 'blocked' | 'loading' | 'done'
+
+export interface CompareState {
+  phase: ComparePhase
+  sides: Record<Side, SideState>
+  budget: BudgetAssessment | null
+  uncached: number
+  authenticated: boolean
+}
+
+const emptySide: SideState = { status: 'idle', progress: null, stats: null, error: null }
+
+export const initialCompareState: CompareState = {
+  phase: 'idle',
+  sides: { a: emptySide, b: emptySide },
+  budget: null,
+  uncached: 0,
+  authenticated: false,
+}
+
+export type CompareAction =
+  | { type: 'reset'; sides: readonly Side[] }
+  | { type: 'phase'; phase: ComparePhase }
+  | { type: 'budget'; budget: BudgetAssessment | null; uncached: number; authenticated: boolean }
+  | { type: 'event'; event: LoaderEvent }
+  | { type: 'queue'; sides: readonly Side[] }
+
+const withSide = (state: CompareState, side: Side, patch: Partial<SideState>): CompareState => ({
+  ...state,
+  sides: { ...state.sides, [side]: { ...state.sides[side], ...patch } },
+})
+
+export function compareReducer(state: CompareState, action: CompareAction): CompareState {
+  switch (action.type) {
+    case 'reset':
+      return {
+        ...initialCompareState,
+        sides: {
+          a: action.sides.includes('a') ? { ...emptySide, status: 'queued' } : emptySide,
+          b: action.sides.includes('b') ? { ...emptySide, status: 'queued' } : emptySide,
+        },
+      }
+    case 'queue': {
+      let next = state
+      for (const side of action.sides) next = withSide(next, side, { status: 'queued', progress: null, error: null, stats: null })
+      return next
+    }
+    case 'phase':
+      return { ...state, phase: action.phase }
+    case 'budget':
+      return { ...state, budget: action.budget, uncached: action.uncached, authenticated: action.authenticated }
+    case 'event': {
+      const { event } = action
+      switch (event.type) {
+        case 'start':
+          return withSide(state, event.side, { status: 'loading', progress: null, error: null })
+        case 'progress':
+          return withSide(state, event.side, { status: 'loading', progress: event.progress })
+        case 'ready':
+          return withSide(state, event.side, { status: 'ready', stats: event.stats, error: null })
+        case 'error':
+          return withSide(state, event.side, { status: 'error', error: event.error, stats: null })
+      }
+    }
+  }
+}
+
+export interface UseCompareOptions {
+  a?: string
+  b?: string
+  year: number
+  demo?: boolean
+}
+
+export interface CompareData extends CompareState {
+  /** Both profiles are ready. */
+  pair: { a: WrappedStats; b: WrappedStats } | null
+  retrySide: (side: Side) => void
+  /** Start over, re-reading the rate limit. */
+  recheck: () => void
+  /** Skip the heads-up and load anyway. */
+  proceedAnyway: () => void
+}
+
+const demoSide = (stats: WrappedStats): SideState => ({ status: 'ready', progress: null, stats, error: null })
+
+export function useCompareData({ a, b, year, demo = false }: UseCompareOptions): CompareData {
+  const [state, dispatch] = useReducer(compareReducer, initialCompareState)
+  const controller = useRef<AbortController | null>(null)
+  const phaseRef = useRef<ComparePhase>('idle')
+  useEffect(() => {
+    phaseRef.current = state.phase
+  }, [state.phase])
+
+  const target = useMemo(() => (a && b ? { a, b } : null), [a, b])
+
+  const demoStats = useMemo(() => (demo && target ? demoPair(target.a, target.b, year) : null), [demo, target, year])
+
+  const start = useCallback(
+    async (skipBudget: boolean) => {
+      if (!target) return
+      controller.current?.abort()
+      const run = new AbortController()
+      controller.current = run
+      const { signal } = run
+      dispatch({ type: 'reset', sides: ['a', 'b'] })
+      dispatch({ type: 'phase', phase: 'checking' })
+      const authenticated = Boolean(getBoostToken())
+      const uncached = await countUncached([target.a, target.b], year)
+      if (signal.aborted) return
+      let budget: BudgetAssessment | null = null
+      if (!skipBudget && !authenticated && uncached > 0) {
+        budget = assessBudget({ snapshot: await fetchRateLimit(undefined, signal), uncached, authenticated })
+        if (signal.aborted) return
+      }
+      dispatch({ type: 'budget', budget, uncached, authenticated })
+      if (budget && !budget.ok) {
+        dispatch({ type: 'phase', phase: 'blocked' })
+        return
+      }
+      dispatch({ type: 'phase', phase: 'loading' })
+      await runCompare({
+        a: target.a,
+        b: target.b,
+        year,
+        signal,
+        onEvent: (event) => {
+          if (!signal.aborted) dispatch({ type: 'event', event })
+        },
+      })
+      if (!signal.aborted) dispatch({ type: 'phase', phase: 'done' })
+    },
+    [target, year],
+  )
+
+  const targetKey = target ? `${target.a.toLowerCase()}|${target.b.toLowerCase()}|${year}` : ''
+
+  useEffect(() => {
+    if (demo || !targetKey) {
+      dispatch({ type: 'reset', sides: [] })
+      return
+    }
+    void start(false)
+    return () => controller.current?.abort()
+  }, [targetKey, demo, start])
+
+  const retrySide = useCallback(
+    (side: Side) => {
+      if (!target || phaseRef.current === 'loading' || phaseRef.current === 'checking') return
+      controller.current?.abort()
+      const run = new AbortController()
+      controller.current = run
+      dispatch({ type: 'queue', sides: [side] })
+      dispatch({ type: 'phase', phase: 'loading' })
+      void runCompare({
+        a: target.a,
+        b: target.b,
+        year,
+        signal: run.signal,
+        sides: [side],
+        onEvent: (event) => {
+          if (!run.signal.aborted) dispatch({ type: 'event', event })
+        },
+      }).then(() => {
+        if (!run.signal.aborted) dispatch({ type: 'phase', phase: 'done' })
+      })
+    },
+    [target, year],
+  )
+
+  const recheck = useCallback(() => void start(false), [start])
+  const proceedAnyway = useCallback(() => void start(true), [start])
+
+  if (demo && demoStats) {
+    return {
+      ...initialCompareState,
+      phase: 'done',
+      sides: { a: demoSide(demoStats.a), b: demoSide(demoStats.b) },
+      pair: demoStats,
+      retrySide: () => undefined,
+      recheck: () => undefined,
+      proceedAnyway: () => undefined,
+    }
+  }
+
+  const pair = state.sides.a.stats && state.sides.b.stats ? { a: state.sides.a.stats, b: state.sides.b.stats } : null
+  return { ...state, pair, retrySide, recheck, proceedAnyway }
+}

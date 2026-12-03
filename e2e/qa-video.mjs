@@ -1,0 +1,139 @@
+// Real MP4 export through the production preview build in Edge, validated with ffprobe + ffmpeg.
+//   node e2e/qa-video.mjs [--url http://localhost:5213/wrapped/] [--only heavy-vertical,...] [--keep]
+// Needs a running `vite preview` (see README of this script's header) and msedge (H.264/AAC).
+import { execFile } from 'node:child_process'
+import { mkdirSync, openSync, readSync, closeSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { chromium } from '@playwright/test'
+import { mockNetwork } from './qa-mock.mjs'
+
+const run = promisify(execFile)
+const args = process.argv.slice(2)
+const flag = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
+const base = flag('url', 'http://localhost:5213/wrapped/')
+const only = flag('only', '')?.split(',').filter(Boolean)
+const outDir = join('_shots', 'qa-video')
+mkdirSync(outDir, { recursive: true })
+
+const aspects = {
+  vertical: { label: /9:16|vertical|story/i, w: 1080, h: 1920 },
+  square: { label: /1:1|square/i, w: 1080, h: 1080 },
+  landscape: { label: /16:9|landscape/i, w: 1920, h: 1080 },
+}
+// heavy at all three aspects (47–50 s); the other variants at 9:16 only, shorter durations allowed.
+const cases = [
+  { id: 'heavy-vertical', route: '#/demo', aspect: 'vertical', duration: [47, 50] },
+  { id: 'heavy-square', route: '#/demo', aspect: 'square', duration: [47, 50] },
+  { id: 'heavy-landscape', route: '#/demo', aspect: 'landscape', duration: [47, 50] },
+  { id: 'light-vertical', route: '#/demo?variant=light', aspect: 'vertical', duration: [10, 50] },
+  { id: 'nocopilot-vertical', route: '#/demo?variant=no-copilot', aspect: 'vertical', duration: [10, 50] },
+  { id: 'boost-vertical', route: '#/demo?variant=boost', aspect: 'vertical', duration: [49, 53] },
+  { id: 'zero-vertical', route: '#/u/monalisa?year=2025', mock: 'zero', aspect: 'vertical', duration: [5, 50] },
+].filter((c) => !only.length || only.includes(c.id))
+
+const probe = async (file) =>
+  JSON.parse((await run('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', file])).stdout)
+
+function boxOrder(file) {
+  const fd = openSync(file, 'r')
+  const order = []
+  let pos = 0
+  const size = statSync(file).size
+  const head = Buffer.alloc(16)
+  while (pos < size && order.length < 12) {
+    readSync(fd, head, 0, 16, pos)
+    let len = head.readUInt32BE(0)
+    if (len === 1) len = Number(head.readBigUInt64BE(8))
+    order.push(head.toString('latin1', 4, 8))
+    if (len < 8) break
+    pos += len
+  }
+  closeSync(fd)
+  return order
+}
+
+async function lumas(file, seek) {
+  const vf = 'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-'
+  const a = seek ? ['-sseof', '-0.3'] : []
+  const { stdout } = await run('ffmpeg', ['-v', 'error', ...a, '-i', file, ...(seek ? [] : ['-frames:v', '1']), '-vf', vf, '-f', 'null', '-'], { maxBuffer: 1 << 26 })
+  const vals = [...stdout.matchAll(/YAVG=([\d.]+)/g)].map((m) => Number(m[1]))
+  return vals.at(seek ? -1 : 0)
+}
+
+const browser = await chromium.launch({ channel: 'msedge', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
+console.log('browser: msedge', browser.version())
+const rows = []
+let failures = 0
+
+for (const c of cases) {
+  const t0 = Date.now()
+  const row = { id: c.id }
+  const problems = []
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })
+  const page = await ctx.newPage()
+  page.setDefaultTimeout(0)
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await mockNetwork(page, c.mock ?? 'ok')
+  try {
+    await page.goto(`${base}${c.route}`)
+    const panel = page.getByTestId('video-panel')
+    await panel.waitFor({ timeout: 60_000 })
+    if (c.aspect !== 'vertical') await panel.getByRole('radio', { name: aspects[c.aspect].label }).click()
+    const dl = panel.getByRole('button', { name: /^Download/ })
+    await page.waitForFunction(() => !document.querySelector('[data-testid="video-panel"] button[aria-label^="Download"]')?.disabled, null, { timeout: 120_000 })
+    row.format = (await dl.getAttribute('aria-label')) ?? ''
+    await dl.click()
+    const link = panel.locator('a[download]')
+    await link.waitFor({ timeout: 8 * 60_000 })
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
+    const file = join(outDir, `${c.id}-${download.suggestedFilename()}`)
+    await download.saveAs(file)
+    row.file = file
+    row.exportSec = Math.round((Date.now() - t0) / 1000)
+
+    const info = await probe(file)
+    const v = info.streams.find((s) => s.codec_type === 'video')
+    const a = info.streams.find((s) => s.codec_type === 'audio')
+    const [fn, fd] = (v?.avg_frame_rate ?? '0/1').split('/').map(Number)
+    const fps = fd ? fn / fd : 0
+    const dur = Number(info.format.duration)
+    const bytes = statSync(file).size
+    const boxes = boxOrder(file)
+    const first = await lumas(file, false)
+    const last = await lumas(file, true)
+    Object.assign(row, {
+      codec: v?.codec_name, pix: v?.pix_fmt, res: `${v?.width}x${v?.height}`, fps: +fps.toFixed(2), dur: +dur.toFixed(2),
+      audio: a ? `${a.codec_name} ${a.channels}ch ${a.sample_rate}Hz` : 'none', MB: +(bytes / 1048576).toFixed(2),
+      moovFirst: boxes.indexOf('moov') >= 0 && boxes.indexOf('moov') < boxes.indexOf('mdat'), lumaFirst: first, lumaLast: last,
+    })
+    const ext = file.split('.').pop()
+    if (ext !== 'mp4') problems.push(`container ${ext} (expected mp4)`)
+    if (v?.codec_name !== 'h264') problems.push(`codec ${v?.codec_name}`)
+    if (v?.pix_fmt !== 'yuv420p') problems.push(`pix_fmt ${v?.pix_fmt}`)
+    if (row.res !== `${aspects[c.aspect].w}x${aspects[c.aspect].h}`) problems.push(`resolution ${row.res}`)
+    if (dur < c.duration[0] || dur > c.duration[1]) problems.push(`duration ${dur}`)
+    if (!a || a.codec_name !== 'aac') problems.push('no aac audio')
+    if (Math.abs(fps - 30) > 0.5) problems.push(`fps ${fps}`)
+    if (bytes < 200_000 || bytes > 150 * 1048576) problems.push(`size ${bytes}`)
+    if (!row.moovFirst) problems.push(`moov not first (${boxes.join(',')})`)
+    if (!(first > 10)) problems.push(`frame 0 too dark (${first})`)
+    if (!(last > 10)) problems.push(`last frame too dark (${last})`)
+    if (errors.length) problems.push(`page errors: ${errors.join(' | ')}`)
+  } catch (e) {
+    problems.push(`export failed: ${e instanceof Error ? e.message : e}`)
+  }
+  row.result = problems.length ? `FAIL ${problems.join('; ')}` : 'ok'
+  if (problems.length) failures++
+  rows.push(row)
+  console.log(JSON.stringify(row))
+  await ctx.close()
+}
+await browser.close()
+console.table(rows.map(({ file, ...r }) => r))
+if (failures) {
+  console.error(`${failures} video case(s) failed`)
+  process.exit(1)
+}
+console.log(`${rows.length} video case(s) valid`)

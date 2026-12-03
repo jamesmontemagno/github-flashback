@@ -1,0 +1,53 @@
+# Launch checklist
+
+## Sign-offs
+
+- [x] **Brand & Marketing Design** signed off on the official look. Mascot art (Mona) is still the graphic fallback (`monaDefault`/`monaPearl` are `null` in `src/brand/brand.config.ts`); drop approved art there to swap it in.
+- [x] **Legal / Brand**: `showUnofficialDisclaimer` is `false`; the footer and About keep the GitHub trademark line (`trademarkNotice`).
+- [ ] **Privacy** review of the About → Privacy text (it names the third-party calendar API).
+- [ ] **Accessibility** sign-off. Automated axe passes on all screens (1440 and 390) except the share-panel issue below; no independent audit has been done.
+- [ ] **Content** review of the copy library and About text.
+- [ ] Takedown/contact path decided and published (About currently says "open an issue in the repository").
+
+## Hosting
+
+- [ ] Move the repo to the GitHub org; set `VITE_SITE_URL` / `VITE_BASE` (repo variables) and update `siteUrl` in `brand.config.ts`.
+- [ ] Settings → Pages → Source: GitHub Actions. Custom domain: use `VITE_BASE=/`, add the domain and enforce HTTPS.
+- [ ] CSP is a `<meta>` tag only. GitHub Pages cannot send HTTP headers, so `frame-ancestors`, HSTS and `X-Content-Type-Options` are not enforced. Put a CDN/proxy in front if these are required.
+- [ ] Social preview: `og-image.png` is one generic image (static site, no per-user previews).
+
+## Dependencies and limits
+
+- [ ] **Decide on `github-contributions-api.jogruber.de`** (third party, receives the username). Options: keep with disclosure and search fallback (current), or self-host a calendar proxy.
+- [ ] Rate limits: unauthenticated is ~60 requests/hour/IP and 10 searches/minute; shared networks (offices, events) will hit it. Mitigations: result cache, cheaper search budget, and the optional token ("Boost"). Compare takes a couple of minutes for two users because of search pacing.
+- [ ] Browser matrix: MP4 export is tested in Chromium (Edge) only; Firefox and Safari are untested.
+- [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Wrapped "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
+- [ ] Boost: the non-empty Copilot premium-billing response shape is unverified (the test account has none); SAML-hidden activity is detected heuristically. Verified with a real token only for the author's own account.
+- [ ] Copilot CLI import: the one-liner in `docs/copilot-cli-import.md` points at `scripts/export-copilot-usage.mjs` on `main`; update it if the repo moves.
+
+## Measured performance (production preview, headless Chromium, local)
+
+| Page | LCP | CLS | Long tasks | JS decoded |
+| --- | --- | --- | --- | --- |
+| Landing | 216 ms | 0 | none of note | 295 KB (~96 KB gzip) |
+| Landing, 4x CPU throttle | 668 ms | 0 | TBT-ish 117 ms | 295 KB |
+| `#/demo` idle | 884 ms | 0 | TBT-ish 49 ms | 1.2 MB (lazy) |
+| `#/demo` scrolled through all sections | 900 ms | 0.19 (fast programmatic scroll) | TBT-ish 190 ms | 1.27 MB |
+| `#/demo` + 8 s video preview | 892 ms | 0.002 | TBT-ish 417 ms; one 261 ms task | 1.29 MB; heap 8.4 / 17 MB |
+
+Before the layout-reservation fix, `#/demo` CLS was 0.22 to 0.74. Lazy panels now reserve their measured height.
+
+## Known gaps (for owners of those areas)
+
+- Touch targets under 44 px in video panel chips/buttons/seek range, card gallery swatches and chips, share panel `summary` elements.
+- Share panel buttons: `aria-label` does not start with the visible text ("Copy image", "Download PNG"), flagged by axe `label-content-name-mismatch`.
+
+## Post-launch smoke
+
+- [ ] Open the live URL; landing renders, title and OG tags correct (`view-source`).
+- [ ] Look up a known user for the current and a past year; dashboard loads.
+- [ ] `#/demo`, `#/demo?variant=boost`, `#/compare/octocat/hubot?demo=1`, `#/repo/octocat/Hello-World?demo=1` and `#/about/privacy` load; "Clear cached data" works.
+- [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage or IndexedDB, and reloading drops it.
+- [ ] Play the video preview; export an MP4 in Chrome/Edge.
+- [ ] Download a PNG card; check the DevTools console for CSP violations.
+- [ ] Share a link in Slack/Teams and confirm the preview image.

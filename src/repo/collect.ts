@@ -1,0 +1,569 @@
+/**
+ * Repository Wrapped collector: turns `owner/name` + a year into `RepoStats` using only public GitHub REST endpoints.
+ *
+ * REQUEST BUDGET (anonymous visitors get 60 core requests/hour and 10 search requests/minute):
+ *
+ *   core    GET /repos/{o}/{r}                         1   metadata (the only fatal request)
+ *           GET /repos/{o}/{r}/stats/commit_activity   ≤3  current year only; 202 while GitHub computes it
+ *           GET /repos/{o}/{r}/stats/contributors      ≤4  weekly commits per person; 202 while computing
+ *           GET /repos/{o}/{r}/stats/punch_card        ≤3  weekday/hour rhythm; 202 while computing
+ *           GET /repos/{o}/{r}/contributors            1   only when stats/contributors never became ready
+ *           GET /repos/{o}/{r}/languages               1
+ *           GET /repos/{o}/{r}/releases                ≤2
+ *           GET /repos/{o}/{r}/forks                   1   newest 100, to count forks created this year
+ *           GET /repos/{o}/{r}/stargazers/history      ≤4  weekly star history, to count "stars gained" (≤3 pages cover a year)
+ *   search  6 × GET /search/issues|commits             6   PRs opened / merged / closed unmerged, issues opened / closed, commits
+ *
+ * Typical report: about 15 requests (9 core + 6 search). Worst case: 26 (20 core + 6 search). Search requests are
+ * strictly serial with a pause between them, so a report takes ~10 seconds. Every optional piece degrades to
+ * "n/a" with a warning instead of failing the report; only a missing repository, an invalid token, a rate limit on
+ * the very first request or cancellation stop it.
+ */
+import { getBoostToken } from '../boost/tokenStore.ts'
+import { sleep as defaultSleep } from '../data/async.ts'
+import { getSharedCache, type WrappedCache } from '../data/cache.ts'
+import { GitHubClient } from '../data/client.ts'
+import { attempt, makeContext, type CollectContext } from '../data/collectors/context.ts'
+import { addDays, rangeQuery, throughFor, yearStart } from '../data/dates.ts'
+import { AbortedError, HttpError } from '../data/errors.ts'
+import { bool, dig, expectArray, expectRecord, isRecord, num, str, strOr } from '../data/json.ts'
+import type { CollectProgress } from '../data/types.ts'
+import { isValidRepoName, isValidUsername } from '../app/username.ts'
+import { computeRepoStats } from './compute.ts'
+import { RepoNotFoundError } from './errors.ts'
+import { countStarsGained, STAR_HISTORY_PAGE_SIZE, type StarHistoryWeek } from './stars.ts'
+import type {
+  RawCommitWeek,
+  RawContributorStats,
+  RawCount,
+  RawForksResult,
+  RawListedContributor,
+  RawRelease,
+  RawRepo,
+  RawStarsResult,
+  RawTimedItem,
+  RepoRaw,
+  RepoStats,
+} from './types.ts'
+import { commitActivityWindowStart, sundayOf } from './weeks.ts'
+
+export const REPO_REQUEST_BUDGET = {
+  /** Requests a typical report sends (core and search together). */
+  typical: 15,
+  /** The most a report can send. */
+  worst: 26,
+  search: 6,
+} as const
+
+const STAR_PAGES = 4
+const SAMPLE_SIZE = 100
+const RELEASE_PAGES = 2
+/** Waits between retries of a statistics endpoint that answered 202 (still computing). */
+const CONTRIBUTOR_STATS_DELAYS = [2_000, 4_000, 6_000]
+const OTHER_STATS_DELAYS = [2_000, 5_000]
+
+export interface RepoStep {
+  id: string
+  /** Shown while the step is running. */
+  label: string
+}
+
+export const REPO_STEPS: readonly RepoStep[] = [
+  { id: 'repo', label: 'Finding the repository' },
+  { id: 'commits', label: 'Counting commits' },
+  { id: 'people', label: 'Meeting the contributors' },
+  { id: 'rhythm', label: 'Listening to the daily rhythm' },
+  { id: 'prs', label: 'Reading pull requests' },
+  { id: 'issues', label: 'Reading issues' },
+  { id: 'releases', label: 'Checking releases and languages' },
+  { id: 'stars', label: 'Counting stars and forks' },
+]
+
+/** Steps run side by side, so progress also lists the ones already finished. */
+export interface RepoProgress extends CollectProgress {
+  finished: string[]
+}
+
+export interface CollectRepoOptions {
+  owner: string
+  repo: string
+  year: number
+  signal?: AbortSignal
+  onProgress?: (progress: RepoProgress) => void
+  /** Optional personal token (see `getBoostToken`). With a token nothing is cached. */
+  token?: string | null
+  client?: GitHubClient
+  /** Defaults to the current time. */
+  now?: Date
+}
+
+export interface CollectRepoDeps {
+  fetch?: typeof fetch
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
+  clock?: () => number
+  /** `null` disables the ETag cache. Ignored with a token. */
+  cache?: WrappedCache | null
+}
+
+/** The personal token for this tab, if the visitor opted in. */
+export const repoToken = (): string | null => getBoostToken()
+
+// ---------------------------------------------------------------------------------------------------------------
+// Parsers (throw on the wrong shape; the client turns that into an HttpError).
+
+function parseRepo(json: unknown): RawRepo {
+  const root = expectRecord(json, 'repository')
+  const owner = str(dig(root, 'owner', 'login'))
+  const name = str(root.name)
+  const createdAt = str(root.created_at)
+  if (!owner || !name || !createdAt) throw new TypeError('Repository is missing its name or creation date')
+  const license = dig(root, 'license')
+  const licenseName = isRecord(license) ? (str(license.spdx_id) && license.spdx_id !== 'NOASSERTION' ? str(license.spdx_id) : str(license.name)) : null
+  return {
+    owner,
+    name,
+    description: str(root.description),
+    avatarUrl: str(dig(root, 'owner', 'avatar_url')),
+    stars: num(root.stargazers_count),
+    forks: num(root.forks_count),
+    language: str(root.language),
+    license: licenseName,
+    createdAt,
+    archived: bool(root.archived),
+    isFork: bool(root.fork),
+    isEmpty: num(root.size, 1) === 0,
+  }
+}
+
+interface SearchItem {
+  createdAt: string
+  closedAt: string | null
+}
+
+interface SearchPage {
+  total: number
+  incomplete: boolean
+  items: SearchItem[]
+}
+
+function parseSearch(json: unknown): SearchPage {
+  const root = expectRecord(json, 'search results')
+  const items = expectArray(root.items, 'search items').flatMap((item): SearchItem[] => {
+    const createdAt = str(dig(item, 'created_at'))
+    if (!createdAt) return []
+    return [{ createdAt, closedAt: str(dig(item, 'pull_request', 'merged_at')) ?? str(dig(item, 'closed_at')) }]
+  })
+  return { total: num(root.total_count), incomplete: bool(root.incomplete_results), items }
+}
+
+function parseCommitActivity(json: unknown): RawCommitWeek[] {
+  return expectArray(json, 'commit activity').map((entry) => ({
+    week: num(dig(entry, 'week')),
+    total: num(dig(entry, 'total')),
+    days: expectArray(dig(entry, 'days'), 'days').map((n) => num(n)),
+  }))
+}
+
+/** Keeps only weeks with commits: zero weeks carry no information and the full history is large. */
+function parseContributorStats(json: unknown): RawContributorStats[] {
+  return expectArray(json, 'contributor stats').flatMap((entry): RawContributorStats[] => {
+    const login = str(dig(entry, 'author', 'login'))
+    if (!login) return []
+    return [
+      {
+        login,
+        avatarUrl: str(dig(entry, 'author', 'avatar_url')),
+        isBot: dig(entry, 'author', 'type') === 'Bot' || login.endsWith('[bot]'),
+        weeks: expectArray(dig(entry, 'weeks'), 'weeks').flatMap((week) => {
+          const c = num(dig(week, 'c'))
+          return c > 0 ? [{ w: num(dig(week, 'w')), c }] : []
+        }),
+      },
+    ]
+  })
+}
+
+function parsePunchCard(json: unknown): [number, number, number][] {
+  return expectArray(json, 'punch card').flatMap((row): [number, number, number][] => {
+    if (!Array.isArray(row) || row.length < 3) return []
+    return [[num(row[0]), num(row[1]), num(row[2])]]
+  })
+}
+
+function parseLanguages(json: unknown): Record<string, number> {
+  const root = expectRecord(json, 'languages')
+  const out: Record<string, number> = {}
+  for (const [name, bytes] of Object.entries(root)) out[name] = num(bytes)
+  return out
+}
+
+interface ReleasePage {
+  /** Entries on the page before drafts were dropped. */
+  listed: number
+  releases: RawRelease[]
+}
+
+function parseReleases(json: unknown): ReleasePage {
+  const entries = expectArray(json, 'releases')
+  const releases = entries.flatMap((entry): RawRelease[] => {
+    if (dig(entry, 'draft') === true) return []
+    const publishedAt = str(dig(entry, 'published_at')) ?? str(dig(entry, 'created_at'))
+    const tag = str(dig(entry, 'tag_name'))
+    if (!publishedAt || !tag) return []
+    return [{ tag, name: strOr(dig(entry, 'name'), '') || tag, publishedAt, prerelease: dig(entry, 'prerelease') === true, url: strOr(dig(entry, 'html_url'), '') }]
+  })
+  return { listed: entries.length, releases }
+}
+
+function parseListedContributors(json: unknown): RawListedContributor[] {
+  return expectArray(json, 'contributors').flatMap((entry): RawListedContributor[] => {
+    const login = str(dig(entry, 'login'))
+    if (!login) return []
+    return [{ login, avatarUrl: str(dig(entry, 'avatar_url')), isBot: dig(entry, 'type') === 'Bot' || login.endsWith('[bot]'), contributions: num(dig(entry, 'contributions')) }]
+  })
+}
+
+function parseStarHistory(json: unknown): StarHistoryWeek[] {
+  return expectArray(json, 'star history').flatMap((entry): StarHistoryWeek[] => {
+    const week = dig(entry, 'week')
+    const days = dig(entry, 'days')
+    if (typeof week !== 'number' || !Number.isFinite(week) || !Array.isArray(days) || days.length !== 7) return []
+    return [{ startMs: week * 1000, days: days.map((d) => num(d)) }]
+  })
+}
+
+const parseForkTimes = (json: unknown): number[] =>
+  expectArray(json, 'forks').map((entry) => Date.parse(strOr(dig(entry, 'created_at'), ''))).filter((ms) => Number.isFinite(ms))
+
+// ---------------------------------------------------------------------------------------------------------------
+
+type StatsResult<T> = { kind: 'ready'; value: T } | { kind: 'empty' } | { kind: 'computing' }
+
+const toCount = (page: SearchPage): RawCount => ({ total: page.total, incomplete: page.incomplete })
+const timed = (items: SearchItem[]): RawTimedItem[] =>
+  items.flatMap((item) => (item.closedAt ? [{ createdAt: item.createdAt, closedAt: item.closedAt }] : []))
+
+export function emptyBudget(authenticated: boolean): RepoRaw['budget'] {
+  return { requests: 0, rateLimitedUntil: null, authenticated }
+}
+
+export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectRepoDeps = {}): Promise<RepoRaw> {
+  const { owner, repo, year, signal } = options
+  const now = options.now ?? new Date()
+  if (!isValidUsername(owner) || !isValidRepoName(repo)) throw new RepoNotFoundError(owner, repo)
+  const through = throughFor(year, now)
+  const start = yearStart(year)
+  const end = `${year}-12-31`
+  const range = rangeQuery({ from: start, to: through })
+  if (signal?.aborted) throw new AbortedError()
+
+  const token = options.token?.trim() || null
+  const cache = token ? null : deps.cache === undefined ? getSharedCache() : deps.cache
+  const sleep = deps.sleep ?? defaultSleep
+  const warnings: string[] = []
+  const state: { rateLimitedUntil: number | null } = { rateLimitedUntil: null }
+  let waitMessage: string | undefined
+
+  const finished = new Set<string>()
+  const emit = (step: string, message?: string): void => {
+    const total = REPO_STEPS.length
+    options.onProgress?.({
+      step,
+      label: REPO_STEPS.find((s) => s.id === step)?.label ?? step,
+      done: Math.min(finished.size, total),
+      total,
+      finished: [...finished],
+      ...(message ? { message } : {}),
+    })
+  }
+  const finish = (step: string): void => {
+    finished.add(step)
+    emit(step, waitMessage)
+  }
+  const tracked = <T>(step: string, work: Promise<T>): Promise<T> =>
+    work.then((value) => {
+      finish(step)
+      return value
+    })
+
+  const client =
+    options.client ??
+    new GitHubClient({
+      token: token ?? undefined,
+      signal,
+      fetch: deps.fetch,
+      sleep: deps.sleep,
+      now: deps.clock,
+      cache: cache?.http,
+      onWait: (notice) => {
+        waitMessage = notice.seconds > 0 ? `Rate limit: waiting ${notice.seconds}s` : undefined
+        emit(notice.step ?? 'repo', waitMessage)
+      },
+    })
+
+  emit('repo')
+  let meta: RawRepo
+  try {
+    meta = await client.get(`/repos/${owner}/${repo}`, parseRepo, { step: 'repo' })
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) throw new RepoNotFoundError(owner, repo, { cause: error })
+    throw error
+  }
+  finish('repo')
+
+  const path = `/repos/${meta.owner}/${meta.name}`
+  const slug = `${meta.owner}/${meta.name}`
+  const q = (query: string): string => encodeURIComponent(`repo:${slug} ${query}`)
+  const ctx: CollectContext = makeContext(client, slug, year, { from: start, to: through }, {
+    warn: (message) => {
+      if (!warnings.includes(message)) warnings.push(message)
+    },
+    noteRateLimited: () => {
+      state.rateLimitedUntil = state.rateLimitedUntil ?? client.rateLimit().resetAt ?? Math.ceil(Date.now() / 1000) + 60
+    },
+  })
+
+  const raw: RepoRaw = {
+    repo: meta,
+    year,
+    through,
+    collectedAt: now.toISOString(),
+    commits: null,
+    prsOpened: null,
+    prsMerged: null,
+    prsClosedUnmerged: null,
+    issuesOpened: null,
+    issuesClosed: null,
+    mergedSample: null,
+    closedIssueSample: null,
+    commitActivity: null,
+    contributorStats: null,
+    contributorList: null,
+    punchCard: null,
+    languages: null,
+    releases: null,
+    releasesTruncated: false,
+    stars: null,
+    forksGained: null,
+    warnings,
+    budget: emptyBudget(client.authenticated),
+  }
+
+  const createdAfterYear = meta.createdAt.slice(0, 10) > end
+  if (createdAfterYear) {
+    Object.assign(raw, {
+      commits: { total: 0, incomplete: false },
+      prsOpened: { total: 0, incomplete: false },
+      prsMerged: { total: 0, incomplete: false },
+      prsClosedUnmerged: { total: 0, incomplete: false },
+      issuesOpened: { total: 0, incomplete: false },
+      issuesClosed: { total: 0, incomplete: false },
+      mergedSample: [],
+      closedIssueSample: [],
+      contributorStats: [],
+      punchCard: [],
+      languages: {},
+      releases: [],
+      stars: { gained: 0, pages: 0 },
+      forksGained: { gained: 0, atLeast: false },
+    } satisfies Partial<RepoRaw>)
+    for (const { id } of REPO_STEPS) finished.add(id)
+    emit('stars')
+    raw.budget = { requests: client.requestsMade, rateLimitedUntil: null, authenticated: client.authenticated }
+    return raw
+  }
+
+  /** Statistics endpoints answer 202 while GitHub computes them: retry with a bounded backoff, then give up. */
+  const stats = async <T>(endpoint: string, parse: (json: unknown) => T, delays: number[], step: string): Promise<StatsResult<T>> => {
+    for (let tries = 0; ; tries++) {
+      try {
+        return { kind: 'ready', value: await client.get(`${path}/stats/${endpoint}`, parse, { step }) }
+      } catch (error) {
+        if (!(error instanceof HttpError)) throw error
+        if (error.status === 204) return { kind: 'empty' }
+        if (error.status !== 202) throw error
+        const delay = delays[tries]
+        if (delay === undefined) return { kind: 'computing' }
+        waitMessage = 'GitHub is still crunching the numbers for this repository'
+        emit(step, waitMessage)
+        await sleep(delay, signal)
+        waitMessage = undefined
+      }
+    }
+  }
+
+  const computing = (what: string): void =>
+    ctx.warn(`GitHub was still computing ${what} for this repository. Try again in a minute for the full picture.`)
+
+  const nowDay = through
+  const today = year === now.getUTCFullYear()
+  const dailyCovered = today && commitActivityWindowStart(nowDay) <= sundayOf(start)
+  const skipStats = meta.isEmpty
+
+  // Search first, in priority order: the lane is serial and paced, everything else runs beside it.
+  const sampleOf = (page: SearchPage): { count: RawCount; items: RawTimedItem[] } => ({ count: toCount(page), items: timed(page.items) })
+  const search = <T>(what: string, query: string, parse: (page: SearchPage) => T, kind: 'issues' | 'commits' = 'issues', perPage = 1): Promise<T | null> =>
+    attempt(ctx, what, async () =>
+      parse(await client.get(`/search/${kind}?q=${query}&per_page=${perPage}`, parseSearch, { resource: 'search', step: 'prs' })),
+    )
+
+  const prsWork = tracked(
+    'prs',
+    Promise.all([
+      search('pull request counts', q(`is:pr created:${range}`), toCount),
+      search('merged pull requests', q(`is:pr is:merged merged:${range}`), sampleOf, 'issues', SAMPLE_SIZE),
+      search('closed pull requests', q(`is:pr is:unmerged is:closed closed:${range}`), toCount),
+    ]).then(([opened, merged, unmerged]) => {
+      raw.prsOpened = opened
+      raw.prsMerged = merged?.count ?? null
+      raw.mergedSample = merged?.items ?? null
+      raw.prsClosedUnmerged = unmerged
+    }),
+  )
+  const issuesWork = tracked(
+    'issues',
+    Promise.all([
+      search('issue counts', q(`is:issue created:${range}`), toCount),
+      search('closed issues', q(`is:issue closed:${range}`), sampleOf, 'issues', SAMPLE_SIZE),
+    ]).then(([opened, closed]) => {
+      raw.issuesOpened = opened
+      raw.issuesClosed = closed?.count ?? null
+      raw.closedIssueSample = closed?.items ?? null
+    }),
+  )
+  const commitsSearchWork =
+    dailyCovered || skipStats
+      ? Promise.resolve()
+      : search('the commit count', q(`committer-date:${range}`), toCount, 'commits').then((count) => {
+          raw.commits = count
+        })
+
+  const commitsWork = tracked(
+    'commits',
+    (async () => {
+      if (skipStats) {
+        raw.commits = { total: 0, incomplete: false }
+        return
+      }
+      if (dailyCovered) {
+        const result = await attempt(ctx, 'daily commit activity', () => stats('commit_activity', parseCommitActivity, OTHER_STATS_DELAYS, 'commits'))
+        if (result?.kind === 'ready') raw.commitActivity = result.value
+        else if (result?.kind === 'computing') computing('daily commit activity')
+      }
+      await commitsSearchWork
+    })(),
+  )
+
+  const peopleWork = tracked(
+    'people',
+    (async () => {
+      if (skipStats) {
+        raw.contributorStats = []
+        return
+      }
+      const result = await attempt(ctx, 'contributors', () => stats('contributors', parseContributorStats, CONTRIBUTOR_STATS_DELAYS, 'people'))
+      if (result?.kind === 'ready') raw.contributorStats = result.value
+      else if (result?.kind === 'empty') raw.contributorStats = []
+      else {
+        if (result?.kind === 'computing') computing('the contributor breakdown')
+        raw.contributorList = await attempt(ctx, 'the contributor list', async () => {
+          try {
+            return await client.get(`${path}/contributors?per_page=100`, parseListedContributors, { step: 'people' })
+          } catch (error) {
+            if (error instanceof HttpError && error.status === 204) return []
+            throw error
+          }
+        })
+      }
+    })(),
+  )
+
+  const rhythmWork = tracked(
+    'rhythm',
+    (async () => {
+      if (skipStats) {
+        raw.punchCard = []
+        return
+      }
+      const result = await attempt(ctx, 'the daily rhythm', () => stats('punch_card', parsePunchCard, OTHER_STATS_DELAYS, 'rhythm'))
+      if (result?.kind === 'ready') raw.punchCard = result.value
+      else if (result?.kind === 'empty') raw.punchCard = []
+      else if (result?.kind === 'computing') computing('the daily rhythm')
+    })(),
+  )
+
+  const releasesWork = tracked(
+    'releases',
+    Promise.all([
+      attempt(ctx, 'languages', () => client.get(`${path}/languages`, parseLanguages, { step: 'releases' })).then((languages) => {
+        raw.languages = languages
+      }),
+      attempt(ctx, 'releases', async () => {
+        const collected: RawRelease[] = []
+        let truncated = false
+        for (let page = 1; page <= RELEASE_PAGES; page++) {
+          const result = await client.get(`${path}/releases?per_page=100&page=${page}`, parseReleases, { step: 'releases' })
+          collected.push(...result.releases)
+          const oldest = result.releases.reduce<string | null>((min, r) => (min === null || r.publishedAt < min ? r.publishedAt : min), null)
+          const more = result.listed >= 100 && oldest !== null && oldest.slice(0, 10) >= start
+          if (!more) break
+          if (page === RELEASE_PAGES) truncated = true
+        }
+        return { collected, truncated }
+      }).then((result) => {
+        raw.releases = result?.collected ?? null
+        raw.releasesTruncated = result?.truncated ?? false
+      }),
+    ]),
+  )
+
+  const starsWork = tracked(
+    'stars',
+    Promise.all([
+      (async () => {
+        if (meta.stars === 0) {
+          raw.stars = { gained: 0, pages: 0 }
+          return
+        }
+        raw.stars = await attempt<RawStarsResult>(ctx, 'stars gained', async () => {
+          const result = await countStarsGained({
+            startMs: Date.parse(`${start}T00:00:00Z`),
+            endMs: Date.parse(`${addDays(through, 1)}T00:00:00Z`),
+            createdMs: Date.parse(meta.createdAt),
+            nowMs: now.getTime(),
+            maxPages: STAR_PAGES,
+            fetchPage: (page) => client.get(`${path}/stargazers/history?per_page=${STAR_HISTORY_PAGE_SIZE}&page=${page}`, parseStarHistory, { step: 'stars' }),
+          })
+          if (!result) throw new TypeError('The star history pages did not line up with the year')
+          return result
+        })
+      })(),
+      (async () => {
+        if (meta.forks === 0) {
+          raw.forksGained = { gained: 0, atLeast: false }
+          return
+        }
+        raw.forksGained = await attempt<RawForksResult | null>(ctx, 'forks', async () => {
+          const times = await client.get(`${path}/forks?sort=newest&per_page=100`, parseForkTimes, { step: 'stars' })
+          const from = Date.parse(`${start}T00:00:00Z`)
+          const to = Date.parse(`${addDays(through, 1)}T00:00:00Z`)
+          const gained = times.filter((t) => t >= from && t < to).length
+          const reachedStart = times.length < 100 || times.some((t) => t < from)
+          if (reachedStart) return { gained, atLeast: false }
+          return gained > 0 ? { gained, atLeast: true } : null
+        })
+      })(),
+    ]),
+  )
+
+  await Promise.all([prsWork, issuesWork, commitsWork, peopleWork, rhythmWork, releasesWork, starsWork])
+  raw.budget = { requests: client.requestsMade, rateLimitedUntil: state.rateLimitedUntil, authenticated: client.authenticated }
+  if (state.rateLimitedUntil !== null) {
+    ctx.warn("GitHub's rate limit cut this report short, so some numbers show as n/a.")
+  }
+  return raw
+}
+
+export async function collectRepo(options: CollectRepoOptions, deps: CollectRepoDeps = {}): Promise<RepoStats> {
+  return computeRepoStats(await collectRepoRaw(options, deps))
+}

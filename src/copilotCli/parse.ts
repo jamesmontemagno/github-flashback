@@ -1,0 +1,406 @@
+import { COPILOT_CLI_LIMITS as LIMITS, COPILOT_CLI_SCHEMA } from './types.ts'
+import type {
+  CopilotCliCount,
+  CopilotCliDay,
+  CopilotCliInitiators,
+  CopilotCliModel,
+  CopilotCliTotals,
+  CopilotCliUsage,
+} from './types.ts'
+
+export type ParseResult =
+  | { ok: true; usage: CopilotCliUsage; notes: string[] }
+  | { ok: false; errors: string[] }
+
+type Json = Record<string, unknown>
+
+interface Ctx {
+  errors: string[]
+  /** Fields or entries that were left out because the page does not use them or they were not valid. */
+  dropped: number
+}
+
+const MAX_REPORTED_ERRORS = 6
+const MAX_REPO_NAME = 140
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/
+const REPO_RE = /^[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]{1,100}$/
+const INVISIBLE_RE = /[\p{Cc}\p{Cf}\u2028\u2029]/gu
+const DAY_MS = 86_400_000
+
+const TOP_LEVEL = [
+  'schema',
+  'year',
+  'generatedAt',
+  'totals',
+  'days',
+  'hours',
+  'models',
+  'tools',
+  'initiators',
+  'longestSession',
+  'longestStreak',
+  'busiestDay',
+  'repos',
+] as const
+const TOTAL_KEYS = [
+  'sessions',
+  'turns',
+  'responses',
+  'activeDays',
+  'modelCalls',
+  'inputTokens',
+  'outputTokens',
+  'cacheReadTokens',
+  'cacheWriteTokens',
+  'reasoningTokens',
+  'premiumRequests',
+  'sessionMinutes',
+] as const
+const DAY_KEYS = ['sessions', 'turns', 'tokens'] as const
+const MODEL_KEYS = ['requests', 'tokens', 'premiumRequests'] as const
+const INITIATOR_KEYS = ['user', 'agent', 'subAgent', 'other'] as const
+const SESSION_KEYS = ['minutes', 'turns', 'date'] as const
+
+function isRecord(value: unknown): value is Json {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Reads only own properties, so inherited or `__proto__` tricks can never leak in. */
+function own(record: Json, key: string): unknown {
+  return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined
+}
+
+function countUnknown(record: Json, allowed: readonly string[]): number {
+  let unknown = 0
+  for (const key of Object.keys(record)) if (!allowed.includes(key)) unknown++
+  return unknown
+}
+
+function describe(max: number, integer: boolean): string {
+  return `${integer ? 'a whole number' : 'a number'} from 0 to ${new Intl.NumberFormat('en-US').format(max)}`
+}
+
+function readNumber(
+  ctx: Ctx,
+  record: Json,
+  key: string,
+  where: string,
+  options: { required?: boolean; integer?: boolean; max?: number } = {},
+): number {
+  const { required = false, integer = true, max = LIMITS.maxCount } = options
+  const value = own(record, key)
+  if (value === undefined) {
+    if (required) ctx.errors.push(`"${where}" is missing. This file may be incomplete.`)
+    return 0
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max || (integer && !Number.isInteger(value))) {
+    ctx.errors.push(`"${where}" should be ${describe(max, integer)}.`)
+    return 0
+  }
+  return value
+}
+
+function cleanName(raw: string, maxLength: number): string {
+  return raw.replace(INVISIBLE_RE, '').replace(/\s+/g, ' ').trim().slice(0, maxLength)
+}
+
+export function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const match = DATE_RE.exec(value)
+  if (!match) return false
+  const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const date = new Date(Date.UTC(y, m - 1, d))
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+}
+
+function dayNumber(date: string): number {
+  const [y = 1970, m = 1, d = 1] = date.split('-').map(Number)
+  return Date.UTC(y, m - 1, d) / DAY_MS
+}
+
+/** Longest run of consecutive calendar days in a sorted list of `YYYY-MM-DD` strings. */
+export function longestStreakOf(sortedDates: readonly string[]): { days: number; start: string; end: string } | null {
+  let best: { days: number; start: string; end: string } | null = null
+  let runStart = 0
+  for (let i = 0; i < sortedDates.length; i++) {
+    const date = sortedDates[i] as string
+    const previous = sortedDates[i - 1]
+    if (previous === undefined || dayNumber(date) - dayNumber(previous) !== 1) runStart = i
+    const days = i - runStart + 1
+    if (!best || days > best.days) best = { days, start: sortedDates[runStart] as string, end: date }
+  }
+  return best
+}
+
+function readRecordEntries(ctx: Ctx, value: unknown, where: string, max: number): Array<[string, unknown]> {
+  if (value === undefined) return []
+  if (!isRecord(value)) {
+    ctx.errors.push(`"${where}" should be an object.`)
+    return []
+  }
+  const keys = Object.keys(value)
+  if (keys.length > max) {
+    ctx.errors.push(`"${where}" has ${keys.length} entries, but this page accepts at most ${max}.`)
+    return []
+  }
+  const entries: Array<[string, unknown]> = []
+  for (const key of keys) {
+    if (DANGEROUS_KEYS.has(key)) {
+      ctx.dropped++
+      continue
+    }
+    entries.push([key, own(value, key)])
+  }
+  return entries
+}
+
+function readTotals(ctx: Ctx, value: unknown, dayCount: number): CopilotCliTotals {
+  const totals = {} as CopilotCliTotals
+  if (!isRecord(value)) {
+    ctx.errors.push('"totals" is missing or is not an object.')
+    return Object.fromEntries(TOTAL_KEYS.map((k) => [k, 0])) as unknown as CopilotCliTotals
+  }
+  ctx.dropped += countUnknown(value, TOTAL_KEYS)
+  for (const key of TOTAL_KEYS) {
+    const isFraction = key === 'premiumRequests'
+    totals[key] = readNumber(ctx, value, key, `totals.${key}`, {
+      required: key === 'sessions' || key === 'turns',
+      integer: !isFraction,
+    })
+  }
+  totals.activeDays = dayCount
+  return totals
+}
+
+function readDays(ctx: Ctx, value: unknown, year: number): CopilotCliDay[] {
+  const days: CopilotCliDay[] = []
+  if (value === undefined) {
+    ctx.errors.push('"days" is missing. This file may be incomplete.')
+    return days
+  }
+  for (const [date, raw] of readRecordEntries(ctx, value, 'days', LIMITS.maxDays)) {
+    if (!isCalendarDate(date)) {
+      ctx.errors.push(`"${cleanName(date, 24)}" is not a valid date (use YYYY-MM-DD).`)
+      continue
+    }
+    if (date.slice(0, 4) !== String(year)) {
+      ctx.errors.push(`${date} is outside ${year}, the year this file says it covers.`)
+      continue
+    }
+    if (!isRecord(raw)) {
+      ctx.errors.push(`The entry for ${date} should be an object.`)
+      continue
+    }
+    ctx.dropped += countUnknown(raw, DAY_KEYS)
+    days.push({
+      date,
+      sessions: readNumber(ctx, raw, 'sessions', `days.${date}.sessions`),
+      turns: readNumber(ctx, raw, 'turns', `days.${date}.turns`, { required: true }),
+      tokens: readNumber(ctx, raw, 'tokens', `days.${date}.tokens`),
+    })
+  }
+  days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  return days
+}
+
+function readHours(ctx: Ctx, value: unknown): number[][] {
+  const empty = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
+  if (value === undefined) {
+    ctx.errors.push('"hours" is missing. This file may be incomplete.')
+    return empty
+  }
+  if (!Array.isArray(value) || value.length !== 7 || value.some((row) => !Array.isArray(row) || row.length !== 24)) {
+    ctx.errors.push('"hours" should be 7 rows (Sunday to Saturday) of 24 hourly counts.')
+    return empty
+  }
+  const rows: number[][] = []
+  for (const row of value as unknown[][]) {
+    const cells: number[] = []
+    for (const cell of row) {
+      if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0 || cell > LIMITS.maxCount) {
+        ctx.errors.push('"hours" should only contain whole numbers, 0 or more.')
+        return empty
+      }
+      cells.push(cell)
+    }
+    rows.push(cells)
+  }
+  return rows
+}
+
+function readModels(ctx: Ctx, value: unknown): CopilotCliModel[] {
+  const merged = new Map<string, CopilotCliModel>()
+  for (const [rawName, raw] of readRecordEntries(ctx, value, 'models', LIMITS.maxModels)) {
+    const name = cleanName(rawName, LIMITS.maxNameLength)
+    if (!name || !isRecord(raw)) {
+      ctx.dropped++
+      continue
+    }
+    ctx.dropped += countUnknown(raw, MODEL_KEYS)
+    const where = `models.${name}`
+    const next = {
+      requests: readNumber(ctx, raw, 'requests', `${where}.requests`, { required: true }),
+      tokens: readNumber(ctx, raw, 'tokens', `${where}.tokens`),
+      premiumRequests: readNumber(ctx, raw, 'premiumRequests', `${where}.premiumRequests`, { integer: false }),
+    }
+    const prior = merged.get(name)
+    merged.set(
+      name,
+      prior
+        ? {
+            name,
+            requests: prior.requests + next.requests,
+            tokens: prior.tokens + next.tokens,
+            premiumRequests: prior.premiumRequests + next.premiumRequests,
+          }
+        : { name, ...next },
+    )
+  }
+  return [...merged.values()].sort((a, b) => b.requests - a.requests || a.name.localeCompare(b.name))
+}
+
+function readCounts(ctx: Ctx, value: unknown, where: string, max: number, nameLength: number, nameRe?: RegExp): CopilotCliCount[] {
+  const merged = new Map<string, number>()
+  for (const [rawName, raw] of readRecordEntries(ctx, value, where, max)) {
+    const name = cleanName(rawName, nameLength)
+    if (!name || (nameRe && !nameRe.test(name))) {
+      ctx.dropped++
+      continue
+    }
+    if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 0 || raw > LIMITS.maxCount) {
+      ctx.errors.push(`"${where}.${name}" should be a whole number, 0 or more.`)
+      continue
+    }
+    merged.set(name, (merged.get(name) ?? 0) + raw)
+  }
+  return [...merged].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+}
+
+function readInitiators(ctx: Ctx, value: unknown): CopilotCliInitiators {
+  const result: CopilotCliInitiators = { user: 0, agent: 0, subAgent: 0, other: 0 }
+  if (value === undefined) return result
+  if (!isRecord(value)) {
+    ctx.errors.push('"initiators" should be an object.')
+    return result
+  }
+  ctx.dropped += countUnknown(value, INITIATOR_KEYS)
+  for (const key of INITIATOR_KEYS) result[key] = readNumber(ctx, value, key, `initiators.${key}`)
+  return result
+}
+
+function readLongestSession(ctx: Ctx, value: unknown, year: number): CopilotCliUsage['longestSession'] {
+  if (value === undefined || value === null) return null
+  if (!isRecord(value)) {
+    ctx.errors.push('"longestSession" should be an object or null.')
+    return null
+  }
+  ctx.dropped += countUnknown(value, SESSION_KEYS)
+  const minutes = readNumber(ctx, value, 'minutes', 'longestSession.minutes', { integer: false, max: LIMITS.maxDays * 24 * 60 })
+  const turns = readNumber(ctx, value, 'turns', 'longestSession.turns')
+  const date = own(value, 'date')
+  if (minutes < 1) return null
+  return { minutes: Math.round(minutes), turns, date: isCalendarDate(date) && date.slice(0, 4) === String(year) ? date : null }
+}
+
+function readGeneratedAt(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 40) return null
+  return /^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null
+}
+
+function finish(ctx: Ctx, usage: CopilotCliUsage): ParseResult {
+  if (ctx.errors.length > 0) {
+    const shown = ctx.errors.slice(0, MAX_REPORTED_ERRORS)
+    const more = ctx.errors.length - shown.length
+    return { ok: false, errors: more > 0 ? [...shown, `…and ${more} more problem${more === 1 ? '' : 's'}.`] : shown }
+  }
+  const notes: string[] = []
+  if (ctx.dropped > 0) notes.push(`Left out ${ctx.dropped} ${ctx.dropped === 1 ? 'item' : 'items'} this page does not use.`)
+  return { ok: true, usage, notes }
+}
+
+/** Validates an already-parsed value (for example the synthetic example) with exactly the same rules as a dropped file. */
+export function validateCopilotCliUsage(raw: unknown): ParseResult {
+  const ctx: Ctx = { errors: [], dropped: 0 }
+  if (!isRecord(raw)) return { ok: false, errors: ['The file should contain one JSON object (starting with “{”).'] }
+
+  const schema = own(raw, 'schema')
+  if (typeof schema !== 'string') {
+    return { ok: false, errors: ['This does not look like a GitHub Wrapped Copilot CLI export (no "schema" field).'] }
+  }
+  if (schema !== COPILOT_CLI_SCHEMA) {
+    return {
+      ok: false,
+      errors: [
+        schema.startsWith('github-wrapped.copilot-cli/')
+          ? 'This file was made by a newer version of the export script than this page understands. Refresh the page, or re-run the script from this repo.'
+          : 'This does not look like a GitHub Wrapped Copilot CLI export (unknown "schema").',
+      ],
+    }
+  }
+
+  ctx.dropped += countUnknown(raw, TOP_LEVEL)
+
+  const rawYear = own(raw, 'year')
+  if (typeof rawYear !== 'number' || !Number.isInteger(rawYear) || rawYear < LIMITS.minYear || rawYear > LIMITS.maxYear) {
+    return { ok: false, errors: [`"year" should be a whole number between ${LIMITS.minYear} and ${LIMITS.maxYear}.`] }
+  }
+  const year = rawYear
+
+  const days = readDays(ctx, own(raw, 'days'), year)
+  if (days.length === 0 && ctx.errors.length === 0) ctx.errors.push('There are no active days in this file, so there is nothing to show yet.')
+  const totals = readTotals(ctx, own(raw, 'totals'), days.length)
+  const hours = readHours(ctx, own(raw, 'hours'))
+  const models = readModels(ctx, own(raw, 'models'))
+  const tools = readCounts(ctx, own(raw, 'tools'), 'tools', LIMITS.maxTools, 40)
+  const initiators = readInitiators(ctx, own(raw, 'initiators'))
+  const longestSession = readLongestSession(ctx, own(raw, 'longestSession'), year)
+  const repos = own(raw, 'repos') === undefined ? null : readCounts(ctx, own(raw, 'repos'), 'repos', LIMITS.maxRepos, MAX_REPO_NAME, REPO_RE)
+
+  let busiest: CopilotCliDay | null = null
+  for (const day of days) {
+    if (!busiest || day.turns > busiest.turns || (day.turns === busiest.turns && day.tokens > busiest.tokens)) busiest = day
+  }
+
+  const usage: CopilotCliUsage = {
+    schema: COPILOT_CLI_SCHEMA,
+    year,
+    generatedAt: readGeneratedAt(own(raw, 'generatedAt')),
+    totals,
+    days,
+    hours,
+    models,
+    tools,
+    initiators,
+    longestSession,
+    longestStreak: longestStreakOf(days.map((d) => d.date)),
+    busiestDay: busiest ? { date: busiest.date, turns: busiest.turns, sessions: busiest.sessions } : null,
+    repos,
+  }
+  return finish(ctx, usage)
+}
+
+function byteLength(text: string): number {
+  return new TextEncoder().encode(text).byteLength
+}
+
+/** Parses and strictly validates the text of an exported Copilot CLI usage file. Never throws. */
+export function parseCopilotCliUsage(text: unknown): ParseResult {
+  if (typeof text !== 'string') return { ok: false, errors: ['Could not read that file as text.'] }
+  const megabytes = LIMITS.maxBytes / 1024 / 1024
+  if (text.length > LIMITS.maxBytes || byteLength(text) > LIMITS.maxBytes) {
+    return { ok: false, errors: [`That is larger than ${megabytes} MB. A real export is only a few dozen kilobytes, so this is probably the wrong file.`] }
+  }
+  const trimmed = text.replace(/^\uFEFF/, '').trim()
+  if (!trimmed) return { ok: false, errors: ['That looks empty. Paste the contents of the JSON file the export script wrote.'] }
+  let raw: unknown
+  try {
+    raw = JSON.parse(trimmed)
+  } catch {
+    return {
+      ok: false,
+      errors: ['That is not valid JSON. Drop the file the export script wrote (copilot-cli-usage.json), or paste its whole contents.'],
+    }
+  }
+  return validateCopilotCliUsage(raw)
+}
