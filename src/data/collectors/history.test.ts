@@ -1,45 +1,61 @@
 import { describe, expect, it } from 'vitest'
 import { GitHubClient } from '../client.ts'
 import { AbortedError } from '../errors.ts'
-import { FALLBACK_YEAR_CAP, fetchYearHistory, parseYearTotals, toYearHistory } from './history.ts'
+import { makeContext } from './context.ts'
+import { fetchYearHistory, historyQuery, parseYearTotals, toYearHistory } from './history.ts'
 
-const NOW = new Date('2026-12-03T12:00:00Z')
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
-/** A fake community API: `respond` sees the `y` query value and the login. */
-function setup(respond: (y: string, login: string) => Response | Promise<Response>, signal?: AbortSignal) {
-  const urls: URL[] = []
-  const fetchImpl = ((input: RequestInfo | URL) => {
-    const url = new URL(String(input))
-    urls.push(url)
-    return Promise.resolve(respond(url.searchParams.get('y') ?? '', decodeURIComponent(url.pathname.split('/').pop() ?? '')))
+const yearsOf = (query: string) => [...query.matchAll(/y(\d{4}): contributionsCollection/g)].map((m) => Number(m[1]))
+
+/** A fake GraphQL endpoint that answers every aliased year with `total(year)`. */
+function setup(total: (year: number) => number | null, init: { status?: number; signal?: AbortSignal } = {}) {
+  const bodies: { query: string; variables: Record<string, unknown> }[] = []
+  const headers: Headers[] = []
+  const fetchImpl = ((_input: RequestInfo | URL, request?: RequestInit) => {
+    const body = JSON.parse(String(request?.body)) as { query: string; variables: Record<string, unknown> }
+    bodies.push(body)
+    headers.push(new Headers(request?.headers))
+    if (init.status) return Promise.resolve(json({ message: 'nope' }, init.status))
+    const user: Record<string, unknown> = {}
+    for (const year of yearsOf(body.query)) {
+      const value = total(year)
+      user[`y${year}`] = value === null ? null : { contributionCalendar: { totalContributions: value } }
+    }
+    return Promise.resolve(json({ data: { user } }))
   }) as typeof fetch
-  return { urls, client: new GitHubClient({ fetch: fetchImpl, signal }) }
+  const client = new GitHubClient({ token: 'ghp_secret', fetch: fetchImpl, signal: init.signal })
+  const ctx = makeContext(client, 'octocat', 2025, { from: '2025-01-01', to: '2025-12-31' }, {
+    warn: () => undefined,
+    noteRateLimited: () => undefined,
+  })
+  return { ctx, bodies, headers }
 }
 
-const allPayload = {
-  total: { '2011': 4, '2012': 1, '2013': 0, '2014': 18, '2026': 3_731 },
-  contributions: [{ date: '2026-01-01', count: 4, level: 1 }],
-}
+describe('historyQuery', () => {
+  it('asks for one aliased calendar total per year, bounded by that year', () => {
+    const query = historyQuery([2024, 2025])
+    expect(yearsOf(query)).toEqual([2024, 2025])
+    expect(query).toContain('from:"2024-01-01T00:00:00Z",to:"2024-12-31T23:59:59Z"')
+    expect(query).toContain('user(login:$login)')
+  })
+})
 
 describe('parseYearTotals', () => {
-  it('reads the per-year totals of a y=all payload', () => {
-    expect([...parseYearTotals(allPayload)]).toEqual([
-      [2011, 4],
-      [2012, 1],
-      [2013, 0],
-      [2014, 18],
-      [2026, 3_731],
-    ])
+  it('reads every aliased year, skipping bad values and other keys', () => {
+    const totals = parseYearTotals({
+      user: {
+        y2023: { contributionCalendar: { totalContributions: 12.6 } },
+        y2024: { contributionCalendar: { totalContributions: -3 } },
+        y2025: null,
+        login: 'octocat',
+      },
+    })
+    expect([...totals]).toEqual([[2023, 13]])
   })
 
-  it('skips non-year keys and bad values but keeps the good ones', () => {
-    const totals = parseYearTotals({ total: { lastYear: 9, '2024': 12.6, '2025': -3, '2023': 'x', '99999': 1 } })
-    expect([...totals]).toEqual([[2024, 13]])
-  })
-
-  it.each([null, [], 'nope', {}, { total: [] }, { total: {} }, { total: { lastYear: 5 } }])('rejects %j', (payload) => {
+  it.each([null, {}, { user: null }, { user: {} }, { user: { y2024: null } }])('rejects %j', (payload) => {
     expect(() => parseYearTotals(payload)).toThrow(TypeError)
   })
 })
@@ -49,7 +65,6 @@ describe('toYearHistory', () => {
     const totals = new Map([
       [2022, 5],
       [2019, 0],
-      [2020, 0],
       [2021, 0],
       [2023, 0],
       [2024, 7],
@@ -61,103 +76,51 @@ describe('toYearHistory', () => {
     ])
   })
 
-  it('drops years from the future and before GitHub existed', () => {
-    const totals = new Map([
-      [1999, 50],
-      [2025, 10],
-      [2027, 4],
-    ])
-    expect(toYearHistory(totals, 2026)).toEqual([{ year: 2025, total: 10 }])
-  })
-
-  it('is null when there is nothing to chart', () => {
-    expect(toYearHistory(new Map(), 2026)).toBeNull()
-    expect(toYearHistory(new Map([[2024, 0], [2025, 0]]), 2026)).toBeNull()
+  it('drops years from the future and before GitHub existed, and is null with nothing to chart', () => {
+    expect(toYearHistory(new Map([[1999, 50], [2025, 10], [2027, 4]]), 2026)).toEqual([{ year: 2025, total: 10 }])
+    expect(toYearHistory(new Map([[2024, 0]]), 2026)).toBeNull()
   })
 })
 
 describe('fetchYearHistory', () => {
-  it('uses a single y=all request and returns every year since the first contribution', async () => {
-    const { client, urls } = setup(() => json(allPayload))
-    const history = await fetchYearHistory(client, 'octocat', { now: NOW })
+  it('sends one authenticated GraphQL query covering the join year through the wrapped year', async () => {
+    const { ctx, bodies, headers } = setup((year) => year - 2000)
+    const history = await fetchYearHistory(ctx, '2021-06-01T00:00:00Z')
 
-    expect(urls).toHaveLength(1)
-    expect(urls[0]?.origin).toBe('https://github-contributions-api.jogruber.de')
-    expect(urls[0]?.pathname).toBe('/v4/octocat')
-    expect(urls[0]?.searchParams.get('y')).toBe('all')
+    expect(bodies).toHaveLength(1)
+    expect(yearsOf(bodies[0].query)).toEqual([2021, 2022, 2023, 2024, 2025])
+    expect(bodies[0].variables).toEqual({ login: 'octocat' })
+    expect(headers[0].get('authorization')).toBe('Bearer ghp_secret')
     expect(history).toEqual([
-      { year: 2011, total: 4 },
-      { year: 2012, total: 1 },
-      { year: 2013, total: 0 },
-      { year: 2014, total: 18 },
-      { year: 2026, total: 3_731 },
+      { year: 2021, total: 21 },
+      { year: 2022, total: 22 },
+      { year: 2023, total: 23 },
+      { year: 2024, total: 24 },
+      { year: 2025, total: 25 },
     ])
   })
 
-  it('encodes the login and never sends credentials', async () => {
-    const seen: RequestInit[] = []
-    const client = new GitHubClient({
-      token: 'ghp_secret',
-      fetch: ((_input: RequestInfo | URL, init?: RequestInit) => {
-        seen.push(init ?? {})
-        return Promise.resolve(json(allPayload))
-      }) as typeof fetch,
-    })
-    await fetchYearHistory(client, 'a b', { now: NOW })
-    expect(JSON.stringify(seen)).not.toContain('ghp_secret')
-    expect(seen[0]?.credentials).toBe('omit')
+  it('never asks for years before 2007', async () => {
+    const { ctx, bodies } = setup(() => 1)
+    await fetchYearHistory(ctx, '2001-01-01T00:00:00Z')
+    expect(yearsOf(bodies[0].query)[0]).toBe(2007)
   })
 
-  it('falls back to bounded per-year requests when y=all has an unusable body', async () => {
-    const { client, urls } = setup((y) =>
-      y === 'all' ? json({ nope: true }) : json({ total: { [y]: Number(y) - 2000 }, contributions: [] }),
-    )
-    const history = await fetchYearHistory(client, 'octocat', { now: NOW })
-
-    expect(urls.map((u) => u.searchParams.get('y'))).toEqual(['all', ...Array.from({ length: FALLBACK_YEAR_CAP }, (_, i) => String(2026 - i))])
-    expect(history).toHaveLength(FALLBACK_YEAR_CAP)
-    expect(history?.[0]).toEqual({ year: 2019, total: 19 })
-    expect(history?.at(-1)).toEqual({ year: 2026, total: 26 })
+  it('is null for an account with no contributions, or one created after the wrapped year', async () => {
+    expect(await fetchYearHistory(setup(() => 0).ctx, '2024-01-01T00:00:00Z')).toBeNull()
+    const later = setup(() => 5)
+    expect(await fetchYearHistory(later.ctx, '2026-02-01T00:00:00Z')).toBeNull()
+    expect(later.bodies).toHaveLength(0)
   })
 
-  it('falls back when the service rejects the y=all parameter', async () => {
-    const { client } = setup((y) => (y === 'all' ? json({ error: 'bad y' }, 400) : json({ total: { [y]: 3 } })))
-    expect(await fetchYearHistory(client, 'octocat', { now: NOW })).toHaveLength(FALLBACK_YEAR_CAP)
-  })
-
-  it('stops the fallback at the first year that fails, so there is no hole in the middle', async () => {
-    const { client } = setup((y) => {
-      if (y === 'all') return json('garbage')
-      if (y === '2023') return json({ error: 'boom' }, 400)
-      return json({ total: { [y]: 10 } })
-    })
-    expect(await fetchYearHistory(client, 'octocat', { now: NOW })).toEqual([
-      { year: 2024, total: 10 },
-      { year: 2025, total: 10 },
-      { year: 2026, total: 10 },
-    ])
-  })
-
-  it.each([404, 429, 500, 503])('gives up quietly without more requests on HTTP %i', async (status) => {
-    const { client, urls } = setup(() => json({ error: 'nope' }, status))
-    expect(await fetchYearHistory(client, 'ghost', { now: NOW })).toBeNull()
-    expect(urls).toHaveLength(1)
-  })
-
-  it('returns null when the network is down', async () => {
-    const client = new GitHubClient({ fetch: (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch })
-    expect(await fetchYearHistory(client, 'octocat', { now: NOW })).toBeNull()
-  })
-
-  it('returns null for an account with no contributions at all', async () => {
-    const { client } = setup(() => json({ total: { '2024': 0, '2025': 0 } }))
-    expect(await fetchYearHistory(client, 'newbie', { now: NOW })).toBeNull()
+  it('throws on an unusable answer so the caller can warn', async () => {
+    await expect(fetchYearHistory(setup(() => null).ctx, '2024-01-01T00:00:00Z')).rejects.toThrow()
+    await expect(fetchYearHistory(setup(() => 1, { status: 500 }).ctx, '2024-01-01T00:00:00Z')).rejects.toThrow()
   })
 
   it('lets cancellation through', async () => {
     const controller = new AbortController()
     controller.abort()
-    const { client } = setup(() => json(allPayload), controller.signal)
-    await expect(fetchYearHistory(client, 'octocat', { now: NOW })).rejects.toBeInstanceOf(AbortedError)
+    await expect(fetchYearHistory(setup(() => 1, { signal: controller.signal }).ctx, '2024-01-01T00:00:00Z')).rejects.toBeInstanceOf(AbortedError)
   })
 })

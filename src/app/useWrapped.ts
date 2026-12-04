@@ -1,7 +1,6 @@
 /** `useWrapped(username, year)`: loads a Wrapped through the shared job store and exposes a simple state machine. */
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { subscribeBoostToken, useHasBoostToken, useIncludePrivate } from '../boost/tokenStore.ts'
-import { useExactCalendarRequest } from './exactCalendar.ts'
 import { runPipeline } from './pipeline.ts'
 import { createResultCache, createWrappedStore } from './wrappedStore.ts'
 import type { WrappedStore } from './wrappedStore.ts'
@@ -29,19 +28,14 @@ export interface UseWrapped {
 /**
  * Pass `null` for username to stay idle (landing, demo and about routes). While a Boost token is held the load is
  * a separate, token-authenticated request, so adding or forgetting the token re-runs the same route. The same goes
- * for the two per-run choices: allowing private contributions and opting in to the exact calendar each re-run the
- * lookup under their own key.
+ * for allowing private contributions, which re-runs the lookup under its own key.
  */
 export function useWrapped(username: string | null, year: number): UseWrapped {
   const [state, dispatch] = useReducer(wrappedReducer, initialWrappedState)
   const [attempt, setAttempt] = useState(0)
   const boost = useHasBoostToken()
   const privateAllowed = useIncludePrivate()
-  const exactCalendar = useExactCalendarRequest(username, year)
-  const options = useMemo(
-    () => ({ includePrivate: boost && privateAllowed, exactCalendar }),
-    [boost, privateAllowed, exactCalendar],
-  )
+  const options = useMemo(() => ({ includePrivate: boost && privateAllowed }), [boost, privateAllowed])
 
   useEffect(() => {
     if (!username) {

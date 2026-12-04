@@ -41,25 +41,21 @@ export const initialWrappedState: WrappedState = { status: 'idle' }
 
 const BOOST_SUFFIX = ':boost'
 const PRIVATE_SUFFIX = ':private'
-const EXACT_SUFFIX = ':exact'
 
 /** Per-run choices that change what a lookup fetches, so each combination is its own result. */
 export interface RunOptions {
   /** Token runs only: also count private repositories. Off means strictly public numbers. */
   includePrivate?: boolean
-  /** Opt-in: also ask the community calendar service (jogruber) for the exact calendar. */
-  exactCalendar?: boolean
 }
 
 /**
  * `boost` marks a token-authenticated run so a public result is never reused for it (and vice versa).
- * `includePrivate` (token runs only) and `exactCalendar` add their own marker, so a strictly public run and a
- * private-inclusive one, or an estimated calendar and an exact one, never share a result or an in-flight job.
+ * `includePrivate` (token runs only) adds its own marker, so a strictly public run and a private-inclusive one
+ * never share a result or an in-flight job.
  */
 export function wrappedKey(username: string, year: number, boost = false, options: RunOptions = {}): string {
   const privateMarker = boost && options.includePrivate === true ? PRIVATE_SUFFIX : ''
-  const exactMarker = options.exactCalendar === true ? EXACT_SUFFIX : ''
-  return `${username.toLowerCase()}:${year}${boost ? BOOST_SUFFIX : ''}${privateMarker}${exactMarker}`
+  return `${username.toLowerCase()}:${year}${boost ? BOOST_SUFFIX : ''}${privateMarker}`
 }
 
 export function isBoostKey(key: string): boolean {

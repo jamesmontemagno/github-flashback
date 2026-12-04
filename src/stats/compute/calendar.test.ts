@@ -13,7 +13,7 @@ function calendarFor(countFor: (date: string) => number, opts: { year?: number; 
     year: y,
     through: t,
     days: makeCalendarDays(y, t, (date) => countFor(date)),
-    source: 'jogruber',
+    source: 'graphql',
     isPartialYear: opts.partial ?? false,
   })
 }
@@ -51,7 +51,7 @@ describe('computeCalendar streaks', () => {
       year: 2025,
       through: '2026-01-03',
       days: [...inYear, ...nextYear],
-      source: 'jogruber',
+      source: 'graphql',
       isPartialYear: false,
     })
     expect(cal.days).toHaveLength(365)

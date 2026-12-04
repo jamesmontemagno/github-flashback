@@ -1,41 +1,35 @@
 /**
  * Lifetime contribution totals per year ("Your years on GitHub").
  *
- * GitHub has no official source for these without a token, so this comes from the third-party
- * github-contributions-api.jogruber.de service and is ONLY fetched when the visitor opted in to the exact calendar
- * (it learns the username). It must stay optional and never fail a run: `null` means "not available".
- *
- * `?y=all` answers with a `total` map of every year since the account was created ({"2019": 1715, ...}) in ONE
- * request (the day-by-day `contributions` array it ships alongside is ignored), so that is the primary path. If
- * `y=all` is unusable (an unexpected body, a rejected parameter) we fall back to a bounded run of per-year requests,
- * newest first. If the service itself is down, rate limited or does not know the user, we give up quietly instead of
- * hammering it with more requests.
+ * Only a Boost token can read these: GraphQL's `contributionsCollection` gives one year's calendar total, so a single
+ * query asks for every year since the account was created, one alias per year. It must stay optional and never fail
+ * a run: `null` means "not available".
  */
-import { isAbortError, type GitHubClient } from '../client.ts'
-import { HttpError, NetworkError } from '../errors.ts'
-import { expectRecord, isRecord } from '../json.ts'
+import { dig, isRecord } from '../json.ts'
 import type { YearHistoryEntry } from '../../stats/types.ts'
-import { CALENDAR_ORIGIN } from './calendar.ts'
+import type { CollectContext } from './context.ts'
 
-/** Most per-year requests the fallback may make (the newest years win). */
-export const FALLBACK_YEAR_CAP = 8
-/** GitHub accounts exist from 2007; anything earlier in a payload is noise. */
+/** GitHub accounts exist from 2007; anything earlier is noise. */
 const EARLIEST_YEAR = 2007
 
-export interface HistoryOptions {
-  /** Injectable clock (tests). Years after this one are ignored. */
-  now?: Date
+/** One aliased `contributionsCollection` per year, oldest first. */
+export function historyQuery(years: readonly number[]): string {
+  const fields = years
+    .map((year) => `y${year}: contributionsCollection(from:"${year}-01-01T00:00:00Z",to:"${year}-12-31T23:59:59Z"){ contributionCalendar{ totalContributions } }`)
+    .join('\n    ')
+  return `query($login:String!){\n  user(login:$login){\n    ${fields}\n  }\n}`
 }
 
-/** `total` of a contributions payload as year -> count. Throws when there is nothing usable. */
+/** `user.y{year}.contributionCalendar.totalContributions` as year -> count. Throws when there is nothing usable. */
 export function parseYearTotals(json: unknown): Map<number, number> {
-  const root = expectRecord(json, 'contribution history')
-  if (!isRecord(root.total)) throw new TypeError('Expected total to be an object')
+  const user = dig(json, 'user')
+  if (!isRecord(user)) throw new TypeError('Expected a user')
   const totals = new Map<number, number>()
-  for (const [key, value] of Object.entries(root.total)) {
-    if (!/^\d{4}$/.test(key)) continue
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) continue
-    totals.set(Number(key), Math.round(value))
+  for (const [key, value] of Object.entries(user)) {
+    const match = /^y(\d{4})$/.exec(key)
+    const total = dig(value, 'contributionCalendar', 'totalContributions')
+    if (!match || typeof total !== 'number' || !Number.isFinite(total) || total < 0) continue
+    totals.set(Number(match[1]), Math.round(total))
   }
   if (totals.size === 0) throw new TypeError('No yearly totals in contribution history')
   return totals
@@ -54,40 +48,12 @@ export function toYearHistory(totals: ReadonlyMap<number, number>, nowYear: numb
   return firstActive === -1 ? null : entries.slice(firstActive)
 }
 
-/** The service is down, throttling us or does not know this user: more requests would not help. */
-function isServiceUnavailable(error: unknown): boolean {
-  if (error instanceof NetworkError) return true
-  return error instanceof HttpError && (error.status === 404 || error.status === 429 || error.status >= 500)
-}
-
-/** Newest-first per-year requests; stops at the first failure so the chart never has a hole in the middle. */
-async function fetchPerYear(client: GitHubClient, base: string, nowYear: number): Promise<YearHistoryEntry[] | null> {
-  const years = Array.from({ length: FALLBACK_YEAR_CAP }, (_, index) => nowYear - index)
-  const results = await Promise.allSettled(years.map((year) => client.getExternal(`${base}?y=${year}`, parseYearTotals)))
-  const totals = new Map<number, number>()
-  for (const [index, result] of results.entries()) {
-    if (result.status === 'rejected' && isAbortError(result.reason)) throw result.reason
-    const year = years[index] as number
-    const total = result.status === 'fulfilled' ? result.value.get(year) : undefined
-    if (total === undefined) break
-    totals.set(year, total)
-  }
-  return toYearHistory(totals, nowYear)
-}
-
-/** `null` when the service is unavailable or has nothing to chart; only cancellation propagates. */
-export async function fetchYearHistory(
-  client: GitHubClient,
-  login: string,
-  options: HistoryOptions = {},
-): Promise<YearHistoryEntry[] | null> {
-  const nowYear = (options.now ?? new Date()).getUTCFullYear()
-  const base = `${CALENDAR_ORIGIN}/v4/${encodeURIComponent(login)}`
-  try {
-    return toYearHistory(await client.getExternal(`${base}?y=all`, parseYearTotals), nowYear)
-  } catch (error) {
-    if (isAbortError(error)) throw error
-    if (isServiceUnavailable(error)) return null
-  }
-  return fetchPerYear(client, base, nowYear)
+/** Token runs only. Every year from the one the account was created through `ctx.year`. */
+export async function fetchYearHistory(ctx: CollectContext, createdAt: string): Promise<YearHistoryEntry[] | null> {
+  const joined = new Date(createdAt).getUTCFullYear()
+  const first = Number.isFinite(joined) ? Math.max(EARLIEST_YEAR, joined) : ctx.year
+  const years = Array.from({ length: Math.max(0, ctx.year - first + 1) }, (_, index) => first + index)
+  if (years.length === 0) return null
+  const result = await ctx.client.graphql(historyQuery(years), { login: ctx.login }, parseYearTotals, { step: 'history' })
+  return toYearHistory(result.data, ctx.year)
 }

@@ -8,7 +8,7 @@ const CSP = [
   "img-src 'self' data: blob: https://avatars.githubusercontent.com https://github.com",
   "media-src 'self' blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.github.com https://github-contributions-api.jogruber.de",
+  "connect-src 'self' https://api.github.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

@@ -13,6 +13,7 @@ export type BoostDocument =
   | 'issues'
   | 'discussionsStarted'
   | 'discussionsAnswered'
+  | 'history'
   | 'billing'
   | 'credits'
 
@@ -49,6 +50,8 @@ export interface BoostFakeOptions {
   /** Contributions per day, by 0-based index of the day in the requested window. */
   dayCount?: (date: string, index: number) => number
   previousYearTotal?: number
+  /** Calendar total per year for the yearly-history query; years left out answer 0. */
+  yearTotals?: Record<number, number>
   restricted?: number
   repoShares?: { commits: RepoShare[]; issues: RepoShare[]; pullRequests: RepoShare[]; reviews: RepoShare[] }
   pullRequests?: (FakePullRequest | null)[]
@@ -115,6 +118,7 @@ const ANSWERED = [
 ]
 
 function documentOf(query: string): BoostDocument | null {
+  if (/\by\d{4}: contributionsCollection/.test(query)) return 'history'
   if (query.includes('viewer{')) return 'summary'
   if (query.includes('restrictedContributionsCount')) return 'private'
   if (query.includes('pullRequestContributions(first')) return 'pullRequests'
@@ -155,6 +159,13 @@ export function createBoostFake(options: BoostFakeOptions = {}) {
 
   const collection = (document: BoostDocument, query: string, variables: Record<string, unknown>): unknown => {
     switch (document) {
+      case 'history': {
+        const user: Record<string, unknown> = {}
+        for (const [, year] of query.matchAll(/\by(\d{4}): contributionsCollection/g)) {
+          user[`y${year}`] = { contributionCalendar: { totalContributions: options.yearTotals?.[Number(year)] ?? 0 } }
+        }
+        return { user }
+      }
       case 'summary': {
         const from = dateOf(variables.from)
         const to = dateOf(variables.to)

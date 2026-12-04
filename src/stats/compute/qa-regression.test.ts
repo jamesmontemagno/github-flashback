@@ -18,14 +18,14 @@ describe('busiestWeek', () => {
   it('never starts before the first day of the stats year', () => {
     // 2025-01-01 is a Wednesday, so its Monday is 2024-12-30.
     const days = makeCalendarDays(2025, '2025-12-31', (d) => (d >= '2025-01-01' && d <= '2025-01-05' ? 10 : 1))
-    const cal = computeCalendar({ year: 2025, through: '2025-12-31', days, source: 'jogruber', isPartialYear: false })
+    const cal = computeCalendar({ year: 2025, through: '2025-12-31', days, source: 'graphql', isPartialYear: false })
     expect(cal.busiestWeek?.start).toBe('2025-01-01')
     expect(cal.busiestWeek?.count).toBe(50)
   })
 
   it('keeps the Monday for weeks fully inside the year', () => {
     const days = makeCalendarDays(2025, '2025-12-31', (d) => (d >= '2025-03-03' && d <= '2025-03-09' ? 10 : 1))
-    const cal = computeCalendar({ year: 2025, through: '2025-12-31', days, source: 'jogruber', isPartialYear: false })
+    const cal = computeCalendar({ year: 2025, through: '2025-12-31', days, source: 'graphql', isPartialYear: false })
     expect(cal.busiestWeek?.start).toBe('2025-03-03')
   })
 })

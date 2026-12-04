@@ -76,7 +76,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
 
   test('the saved ZIP opens the interactive dashboard with a saved banner and no network', async ({ page }, testInfo) => {
     const api: string[] = []
-    await page.route(/^https:\/\/(api\.github\.com|github-contributions-api\.jogruber\.de)\//, (route) => {
+    await page.route(/^https:\/\/api\.github\.com\//, (route) => {
       api.push(route.request().url())
       return route.abort()
     })

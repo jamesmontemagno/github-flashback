@@ -94,7 +94,7 @@ function buildCalendar(year: number, scale: number, seed: number): CalendarStats
   const longestStreak = longestRun(days, (d) => d.count > 0)
   return {
     days,
-    source: 'jogruber',
+    source: 'graphql',
     total,
     activeDays: days.filter((d) => d.count > 0).length,
     busiestDay: { date: busiest.date, count: busiest.count },

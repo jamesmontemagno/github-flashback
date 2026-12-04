@@ -5,7 +5,6 @@ const fx = (name) => JSON.parse(readFileSync(new URL(`../src/data/__fixtures__/$
 const F = {
   user: fx('user'), orgs: fx('orgs'), repos: fx('repos'), starred: fx('starred'),
   commits: fx('search-commits'), issues: fx('search-issues'), prs: fx('search-prs'), threads: fx('search-threads'),
-  c2024: fx('contributions-2024'), c2025: fx('contributions-2025'),
 }
 export const USER = 'monalisa'
 const body = (total, items = []) => ({ total_count: total, incomplete_results: false, items })
@@ -35,16 +34,9 @@ const rl = (resource) => ({
 const json = (route, data, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { ...rl('core'), ...headers }, body: JSON.stringify(data) })
 
-/** mode: ok | zero | notfound | ratelimit | calendar-down | offline. `opts.log` collects requested paths. */
+/** mode: ok | zero | notfound | ratelimit | offline. `opts.log` collects requested paths. */
 export async function mockNetwork(page, mode = 'ok', opts = {}) {
   const log = (opts.log = opts.log ?? [])
-  await page.route('https://github-contributions-api.jogruber.de/**', (route) => {
-    log.push('calendar')
-    if (mode === 'calendar-down') return route.abort('failed')
-    if (mode === 'zero') return json(route, { total: {}, contributions: [] })
-    const y = new URL(route.request().url()).searchParams.get('y')
-    return json(route, y === '2024' ? F.c2024 : F.c2025)
-  })
   await page.route('https://api.github.com/**', async (route) => {
     const url = new URL(route.request().url())
     log.push(url.pathname)

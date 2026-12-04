@@ -115,11 +115,6 @@ describe('result TTL', () => {
   it('keys results case-insensitively by username and year', () => {
     expect(resultKey('MonaLisa', 2025)).toBe('monalisa:2025')
   })
-
-  it('gives the exact-calendar result its own key', () => {
-    expect(resultKey('MonaLisa', 2025, 'exact-calendar')).toBe('monalisa:2025:exact-calendar')
-    expect(resultKey('MonaLisa', 2025, 'exact-calendar')).not.toBe(resultKey('MonaLisa', 2025))
-  })
 })
 
 describe('in-memory fallback', () => {
@@ -136,16 +131,6 @@ describe('in-memory fallback', () => {
     await results.set(data, 42)
     expect(await results.get('monalisa', 2025)).toEqual({ data, storedAt: 42 })
     expect(await results.get('monalisa', 2024)).toBeUndefined()
-  })
-
-  it('stores the exact-calendar variant next to, not over, the default result', async () => {
-    const { results } = createWrappedCache({ indexedDB: null })
-    const estimated = { username: 'MonaLisa', year: 2025, calendar: { source: 'search-fallback' } } as unknown as CollectedData
-    const exact = { username: 'MonaLisa', year: 2025, calendar: { source: 'jogruber' } } as unknown as CollectedData
-    await results.set(estimated, 1)
-    await results.set(exact, 2, 'exact-calendar')
-    expect((await results.get('monalisa', 2025))?.data).toBe(estimated)
-    expect((await results.get('monalisa', 2025, 'exact-calendar'))?.data).toBe(exact)
   })
 
   it('evicts the oldest ETag entries past the cap', async () => {
