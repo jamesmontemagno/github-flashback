@@ -1,5 +1,6 @@
 .vp {
   --vp-accent: var(--accent, #8957e5);
+  --vp-on-accent: var(--text-on-green, #fff);
   --vp-fg: var(--fg, #f0f6fc);
   --vp-muted: var(--fg-muted, #9198a1);
   --vp-surface: var(--surface, #151b23);
@@ -41,7 +42,7 @@
 .vp-chip[data-active='true'] {
   background: var(--vp-accent);
   border-color: var(--vp-accent);
-  color: #fff;
+  color: var(--vp-on-accent);
 }
 .vp-btn:hover:not(:disabled),
 .vp-chip:hover {
@@ -57,7 +58,7 @@
 .vp-primary {
   background: var(--vp-accent);
   border-color: var(--vp-accent);
-  color: #fff;
+  color: var(--vp-on-accent);
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -109,7 +110,7 @@
   border-radius: 50%;
   border: 0;
   font-size: 32px;
-  color: #fff;
+  color: var(--vp-on-accent);
   background: var(--vp-accent);
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.5);
   cursor: pointer;

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { imageSizes } from '../render/index.ts'
+import { trapDialogTabKeyDown } from '../app/dialogKeys.ts'
+import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
 import { altFor, cards, copilotKinds, getCard, selectableThemeIds } from './registry.ts'
 import type { CardKind } from './types.ts'
@@ -133,7 +135,8 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
 
   const step = useCallback((d: number) => setOpen((o) => (o === null ? o : (o + d + available.length) % available.length)), [available.length])
 
-  const onKey = (e: React.KeyboardEvent) => {
+  const onKey = (e: React.KeyboardEvent<HTMLDialogElement>) => {
+    trapDialogTabKeyDown(e)
     if (e.key === 'ArrowRight') step(1)
     else if (e.key === 'ArrowLeft') step(-1)
   }
@@ -187,15 +190,15 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
   return (
     <section className="cg" data-testid="cards-gallery" aria-label="Shareable image cards">
       <div className="cg-controls">
-        <div className="cg-group" role="radiogroup" aria-label="Theme">
+        <div className="cg-group" role="radiogroup" aria-label="Theme" onKeyDown={onRadioGroupKeyDown}>
           {selectableThemeIds.map((t) => (
-            <button key={t} type="button" role="radio" aria-checked={theme === t} aria-label={themeLabels[t] ?? t} title={themeLabels[t] ?? t}
+            <button key={t} type="button" role="radio" aria-checked={theme === t} tabIndex={radioTabIndex(theme === t)} aria-label={themeLabels[t] ?? t} title={themeLabels[t] ?? t}
               className={`cg-swatch${theme === t ? ' is-on' : ''}`} style={{ background: swatch[t] }} onClick={() => setTheme(t)} />
           ))}
         </div>
-        <div className="cg-group" role="radiogroup" aria-label="Size">
+        <div className="cg-group" role="radiogroup" aria-label="Size" onKeyDown={onRadioGroupKeyDown}>
           {sizeIds.map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={size === s} className={`cg-chip${size === s ? ' is-on' : ''}`} onClick={() => setSize(s)}>
+            <button key={s} type="button" role="radio" aria-checked={size === s} tabIndex={radioTabIndex(size === s)} className={`cg-chip${size === s ? ' is-on' : ''}`} onClick={() => setSize(s)}>
               {imageSizes[s].label}
             </button>
           ))}

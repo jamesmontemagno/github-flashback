@@ -46,6 +46,7 @@ function Profile({ side, stats, name, won, leading, year, demo }: ProfileProps) 
         <p className="wr-cmp-profile__login">
           <a href={stats.profile.htmlUrl || `https://github.com/${login}`} target="_blank" rel="noreferrer noopener">
             @{login}
+            <span className="wr-sr-only"> (opens in a new tab)</span>
           </a>
         </p>
       </div>

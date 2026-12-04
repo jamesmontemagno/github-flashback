@@ -319,6 +319,7 @@
   background: none;
   border: 0;
   padding: 0;
+  min-height: 1.5rem;
   cursor: pointer;
   color: var(--text-accent);
   font-weight: 600;
@@ -328,6 +329,36 @@
 
 .wr-link-button:hover {
   color: var(--gh-green-2);
+}
+
+/* Segmented button: shared by the dashboard variants and the Copilot CLI command tabs on the landing page. */
+.wr-seg {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 600;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+
+.wr-seg:hover {
+  color: var(--text-strong);
+  background: color-mix(in srgb, var(--gh-gray-3) 12%, transparent);
+}
+
+.wr-seg[aria-pressed='true'] {
+  background: var(--gh-green-3);
+  color: var(--text-on-green);
+}
+
+@media (max-width: 480px) {
+  .wr-seg {
+    padding: 0.5rem 0.7rem;
+    font-size: 0.9rem;
+  }
 }
 
 /* Provenance chips: shared by the dashboard and the About legend. */

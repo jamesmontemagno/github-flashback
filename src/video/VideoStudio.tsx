@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { VideoAspectId } from '../render/index.ts'
+import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import type { ExportMeta, ExportProgress, ExportResult, ExportSupport, VideoProject } from './types.ts'
 import './VideoPanel.css'
 
@@ -373,21 +374,22 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   return (
     <section ref={rootRef} className="vp" data-testid="video-panel" aria-label="Wrapped video" onKeyDown={onKey}>
       <div className="vp-head">
-        <div className="vp-aspects" role="radiogroup" aria-label="Video format">
+        <div className="vp-aspects" role="radiogroup" aria-label="Video format" onKeyDown={onRadioGroupKeyDown}>
           {ASPECTS.map((a) => (
-            <button key={a.id} type="button" role="radio" aria-checked={aspect === a.id} className="vp-chip" data-active={aspect === a.id} title={a.hint} onClick={() => setAspect(a.id)} disabled={exporting}>
+            <button key={a.id} type="button" role="radio" aria-checked={aspect === a.id} tabIndex={radioTabIndex(aspect === a.id)} className="vp-chip" data-active={aspect === a.id} title={a.hint} onClick={() => setAspect(a.id)} disabled={exporting}>
               {a.label}
             </button>
           ))}
         </div>
         {cuts.length > 1 && (
-          <div className="vp-aspects" role="radiogroup" aria-label="Video cut" data-testid="video-kind">
+          <div className="vp-aspects" role="radiogroup" aria-label="Video cut" data-testid="video-kind" onKeyDown={onRadioGroupKeyDown}>
             {cuts.map((k) => (
               <button
                 key={k.id}
                 type="button"
                 role="radio"
                 aria-checked={kind === k.id}
+                tabIndex={radioTabIndex(kind === k.id)}
                 className="vp-chip"
                 data-active={kind === k.id}
                 title={k.hint}
@@ -422,7 +424,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
         {!ready && <div className="vp-loading" role={loadError ? 'alert' : 'status'}>{loadError ?? 'Loading your story…'}</div>}
         {ready && mode === 'video' && !playing && time === 0 && (
           <button type="button" className="vp-bigplay" aria-label="Play video" onClick={play}>
-            ▶
+            <span aria-hidden="true">▶</span>
           </button>
         )}
       </div>

@@ -72,7 +72,7 @@ export function CommandBlock({ year }: { year: number }) {
             <span>{copied === 'copied' ? 'Copied' : 'Copy'}</span>
           </button>
         </div>
-        <pre tabIndex={0} aria-label="Export command">
+        <pre tabIndex={0} role="region" aria-label="Export command">
           <code ref={codeRef}>{command}</code>
         </pre>
       </div>

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { deepLinkFor } from './link.ts'
 import { Icon } from '../app/components/icons.tsx'
+import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { imageSizes, videoSizes } from '../render/types.ts'
 import type { ImageSizeId, VideoAspectId } from '../render/types.ts'
 import { buildShareText } from '../stats/copy.ts'
@@ -237,13 +238,14 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
             </label>
             <div className="sp-field">
               <span id="sp-size-label">Size</span>
-              <div className="sp-seg" role="radiogroup" aria-labelledby="sp-size-label">
+              <div className="sp-seg" role="radiogroup" aria-labelledby="sp-size-label" onKeyDown={onRadioGroupKeyDown}>
                 {sizeIds.map((s) => (
                   <button
                     key={s}
                     type="button"
                     role="radio"
                     aria-checked={size === s}
+                    tabIndex={radioTabIndex(size === s)}
                     className="sp-chip"
                     onClick={() => {
                       sizeTouched.current = true
@@ -514,18 +516,18 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
         </div>
         <div className="sp-video-pickers">
           {hasExport && (
-            <div className="sp-seg" role="radiogroup" aria-label="Video cut" data-testid="share-video-kind">
-              <button type="button" role="radio" aria-checked={kind === 'main'} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('main')} title="Your whole year, with your Copilot export folded in">
+            <div className="sp-seg" role="radiogroup" aria-label="Video cut" data-testid="share-video-kind" onKeyDown={onRadioGroupKeyDown}>
+              <button type="button" role="radio" aria-checked={kind === 'main'} tabIndex={radioTabIndex(kind === 'main')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('main')} title="Your whole year, with your Copilot export folded in">
                 Full year
               </button>
-              <button type="button" role="radio" aria-checked={kind === 'copilot'} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('copilot')} title="A short cut with just your Copilot year">
+              <button type="button" role="radio" aria-checked={kind === 'copilot'} tabIndex={radioTabIndex(kind === 'copilot')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('copilot')} title="A short cut with just your Copilot year">
                 Copilot only
               </button>
             </div>
           )}
-          <div className="sp-seg" role="radiogroup" aria-label="Video format">
+          <div className="sp-seg" role="radiogroup" aria-label="Video format" onKeyDown={onRadioGroupKeyDown}>
             {aspectIds.map((a) => (
-              <button key={a} type="button" role="radio" aria-checked={aspect === a} className="sp-chip" disabled={progress !== null} onClick={() => setAspect(a)} title={videoSizes[a].label}>
+              <button key={a} type="button" role="radio" aria-checked={aspect === a} tabIndex={radioTabIndex(aspect === a)} className="sp-chip" disabled={progress !== null} onClick={() => setAspect(a)} title={videoSizes[a].label}>
                 {aspectShort[a]}
               </button>
             ))}

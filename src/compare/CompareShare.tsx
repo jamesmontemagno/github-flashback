@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
+import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { copyCardImage, downloadBlob } from '../cards/export.ts'
 import { selectableThemeIds, themes, type ThemeId } from '../render/index.ts'
 import { copyPlainText, detectCaps, runPrimaryShare } from '../share/flow.ts'
@@ -175,11 +176,11 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
           <div className="wr-cmp-share__pickers">
             <div className="wr-cmp-field-inline">
               <span id="wr-cmp-size-label">Size</span>
-              <div className="wr-cmp-seg wr-cmp-seg--sizes" role="radiogroup" aria-labelledby="wr-cmp-size-label">
+              <div className="wr-cmp-seg wr-cmp-seg--sizes" role="radiogroup" aria-labelledby="wr-cmp-size-label" onKeyDown={onRadioGroupKeyDown}>
                 {compareCardSizes.map((s) => {
                   const d = compareCardDims(s, verdict)
                   return (
-                    <button key={s} type="button" role="radio" aria-checked={size === s} className="wr-cmp-seg__btn" onClick={() => setSize(s)}>
+                    <button key={s} type="button" role="radio" aria-checked={size === s} tabIndex={radioTabIndex(size === s)} className="wr-cmp-seg__btn" onClick={() => setSize(s)}>
                       {compareCardSizeLabels[s]}
                       <span className="wr-cmp-seg__dim">{d.width}×{d.height}</span>
                     </button>
@@ -189,9 +190,9 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
             </div>
             <div className="wr-cmp-field-inline">
               <span id="wr-cmp-theme-label">Look</span>
-              <div className="wr-cmp-seg" role="radiogroup" aria-labelledby="wr-cmp-theme-label">
+              <div className="wr-cmp-seg" role="radiogroup" aria-labelledby="wr-cmp-theme-label" onKeyDown={onRadioGroupKeyDown}>
                 {selectableThemeIds.map((id) => (
-                  <button key={id} type="button" role="radio" aria-checked={theme === id} className="wr-cmp-seg__btn" onClick={() => setTheme(id)}>
+                  <button key={id} type="button" role="radio" aria-checked={theme === id} tabIndex={radioTabIndex(theme === id)} className="wr-cmp-seg__btn" onClick={() => setTheme(id)}>
                     {themes[id].label}
                   </button>
                 ))}
@@ -243,6 +244,7 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
                 <li key={n}>
                   <a className="wr-button wr-cmp-share__net" href={it.href ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => onNetwork(n)} data-testid={`compare-share-${n}`}>
                     {networks[n].label} <Icon name="arrow-up-right" size={14} />
+                    <span className="wr-sr-only"> (opens in a new tab)</span>
                   </a>
                 </li>
               )

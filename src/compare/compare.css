@@ -726,6 +726,9 @@
 }
 
 .wr-cmp-profile__login a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
   color: inherit;
   text-underline-offset: 0.2em;
 }
@@ -1303,6 +1306,16 @@
 }
 
 @media (max-width: 760px) {
+  .wr-cmp-hero__title,
+  .wr-cmp-hero__lead {
+    max-width: 100%;
+  }
+
+  .wr-cmp-hero__accent {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .wr-cmp-form__people {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);

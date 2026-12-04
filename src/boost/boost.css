@@ -369,6 +369,13 @@
   font-weight: 600;
 }
 
+.wr-token__links a {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 1.75rem;
+}
+
 .wr-token__note {
   margin-bottom: var(--space-3);
 }

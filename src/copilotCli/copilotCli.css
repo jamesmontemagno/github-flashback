@@ -345,6 +345,7 @@
 .wr-cli-paste summary,
 .wr-cli-details summary {
   width: fit-content;
+  padding-block: 0.25rem;
   color: var(--text-accent);
   font-weight: 600;
   cursor: pointer;

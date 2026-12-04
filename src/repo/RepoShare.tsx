@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
+import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { imageSizes } from '../render/types.ts'
 import { downloadBlob } from '../cards/export.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
@@ -151,9 +152,9 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
           <div className="sp-pickers">
             <div className="sp-field">
               <span id="rp-size-label">Size</span>
-              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-size-label">
+              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-size-label" onKeyDown={onRadioGroupKeyDown}>
                 {repoCardSizes.map((s) => (
-                  <button key={s} type="button" role="radio" aria-checked={size === s} className="sp-chip" onClick={() => setSize(s)}>
+                  <button key={s} type="button" role="radio" aria-checked={size === s} tabIndex={radioTabIndex(size === s)} className="sp-chip" onClick={() => setSize(s)}>
                     {repoCardSizeLabels[s]}
                   </button>
                 ))}

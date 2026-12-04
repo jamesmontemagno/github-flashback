@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { brandConfig } from '../../brand/brand.config.ts'
+import { trapDialogTabKeyDown } from '../dialogKeys.ts'
 import { CopilotHeadIcon } from './CopilotHeadIcon.tsx'
 import { Icon } from './icons.tsx'
 import '../styles/moreStatsDialog.css'
@@ -46,6 +47,7 @@ export function MoreStatsDialog({ year, missingPat, missingCopilot, importedYear
       className={`wr-extras${both ? '' : ' wr-extras--single'}`}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-intro`}
+      onKeyDown={trapDialogTabKeyDown}
       onCancel={(event) => {
         event.preventDefault()
         finish(onDismiss)

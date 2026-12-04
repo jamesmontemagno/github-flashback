@@ -450,6 +450,16 @@
 }
 
 @media (max-width: 520px) {
+  .wr-hero__title,
+  .wr-hero__lead {
+    max-width: 100%;
+  }
+
+  .wr-hero__accent {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .wr-wall__chip--c {
     display: none;
   }

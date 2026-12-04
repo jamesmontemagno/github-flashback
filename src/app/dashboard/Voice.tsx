@@ -32,7 +32,8 @@ function CommitWords({ stats }: { stats: WrappedStats }) {
                 style={{ fontSize: `${(1 + scale(w.count) * 1.35).toFixed(2)}rem`, ['--i' as string]: i }}
               >
                 {w.word}
-                <sup aria-label={`${w.count} times`}>{w.count}</sup>
+                <sup aria-hidden="true">{w.count}</sup>
+                <span className="wr-sr-only">, {w.count} times</span>
               </li>
             ))}
           </ul>
