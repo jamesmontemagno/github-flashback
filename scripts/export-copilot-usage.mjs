@@ -10,7 +10,8 @@
  *
  * Never exported (unless you opt in to repository NAMES with --include-repos): prompts, replies, session titles or
  * summaries, file paths, working directories, branch names, commands, tokens or credentials. To tell the app from
- * the CLI it reads ONE line (client_name) of each session's workspace.yaml and keeps nothing else from that file.
+ * the CLI it reads ONE line (client_name) of each session's workspace.yaml and keeps nothing else from that file
+ * (sessions without one: only the `origin` field of vscode.metadata.json).
  *
  * Needs Node.js 22.13+ (Node 24 LTS recommended) for the built-in `node:sqlite` module. No npm packages.
  *
@@ -334,8 +335,9 @@ export function yearsWithActivity(db) {
 
 /**
  * The session store has no "surface" column, but every session folder records which program started it as
- * `client_name:` in workspace.yaml. Older sessions have none; those with a `vscode.metadata.json` came from VS Code
- * and the rest from the CLI.
+ * `client_name:` in workspace.yaml. Older sessions have none; those whose `vscode.metadata.json` says
+ * `"origin": "vscode"` came from VS Code and the rest from the CLI. VS Code also writes that file, with
+ * `"origin": "other"`, into sessions it only discovered (app and CLI ones), so the file alone proves nothing.
  */
 export function surfaceForClient(client, hasVscodeMarker = false) {
   const name = String(client ?? '').trim().toLowerCase()
@@ -368,6 +370,15 @@ function readClientName(file) {
   }
 }
 
+/** Whether `vscode.metadata.json` says VS Code created the session. Only its `origin` field is kept. */
+function createdByVsCode(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))?.origin === 'vscode'
+  } catch {
+    return false
+  }
+}
+
 /** A cached `(sessionId) => surface` lookup over `<stateDir>/<sessionId>/workspace.yaml`. Unknown sessions are CLI. */
 export function createSurfaceResolver(stateDir) {
   const cache = new Map()
@@ -378,7 +389,8 @@ export function createSurfaceResolver(stateDir) {
     let surface = 'cli'
     if (stateDir && SESSION_ID.test(sid)) {
       const folder = path.join(stateDir, sid)
-      surface = surfaceForClient(readClientName(path.join(folder, 'workspace.yaml')), fs.existsSync(path.join(folder, 'vscode.metadata.json')))
+      const client = readClientName(path.join(folder, 'workspace.yaml'))
+      surface = surfaceForClient(client, !client && createdByVsCode(path.join(folder, 'vscode.metadata.json')))
     }
     cache.set(sid, surface)
     return surface
@@ -935,7 +947,8 @@ export function privacyNotice(includeRepos) {
     'What it does NOT contain:',
     '  Your prompts, Copilot\'s replies, session titles or summaries, file names or paths, working folders,',
     '  branch names, shell commands, tokens or credentials' + (includeRepos ? ', or repository paths.' : ', or repository names.'),
-    'How the surfaces are told apart: one line (client_name) of each session\'s workspace.yaml, and from VS Code chat logs',
+    'How the surfaces are told apart: one line (client_name) of each session\'s workspace.yaml (or, if missing, the',
+    '"origin" field of vscode.metadata.json), and from VS Code chat logs',
     'only each request\'s time, model name and token counts. Nothing else in those files is read.',
     'It is only a file on your disk. This script makes no network requests. Open it in any text editor to check.',
   ]
