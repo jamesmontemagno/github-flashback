@@ -427,7 +427,7 @@ function People({ stats }: { stats: RepoStats }) {
       id="people"
       eyebrow="The people"
       title="Thank you."
-      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${partial ? 'Contributors we could identify' : 'Everyone who committed'} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
+      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${partial ? 'Identified contributors' : 'Everyone who committed'} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
     >
       {known ? (
         <>
