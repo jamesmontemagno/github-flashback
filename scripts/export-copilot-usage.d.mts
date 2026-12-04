@@ -4,7 +4,7 @@ export declare const SCHEMA: 'github-wrapped.copilot/2'
 
 export declare const EXIT: Readonly<{ ok: 0; failed: 1; usage: 2; database: 3; empty: 4; environment: 5 }>
 
-export type SurfaceId = 'app' | 'cli' | 'vscode' | 'other'
+export type SurfaceId = 'app' | 'cli' | 'vscode' | 'unlabeled' | 'other'
 export declare const SURFACE_ORDER: readonly SurfaceId[]
 export declare const SURFACE_LABELS: Readonly<Record<SurfaceId, string>>
 

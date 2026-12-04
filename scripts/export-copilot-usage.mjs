@@ -28,8 +28,14 @@ export const SCHEMA = 'github-wrapped.copilot/2'
 
 export const EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2, database: 3, empty: 4, environment: 5 })
 
-export const SURFACE_ORDER = Object.freeze(['app', 'cli', 'vscode', 'other'])
-export const SURFACE_LABELS = Object.freeze({ app: 'Copilot app', cli: 'Copilot CLI', vscode: 'VS Code', other: 'SDK & other' })
+export const SURFACE_ORDER = Object.freeze(['app', 'cli', 'vscode', 'unlabeled', 'other'])
+export const SURFACE_LABELS = Object.freeze({
+  app: 'Copilot app',
+  cli: 'Copilot CLI',
+  vscode: 'VS Code',
+  unlabeled: 'App or CLI (unlabeled)',
+  other: 'SDK & other',
+})
 
 /** Gaps between events longer than this are idle time and are not counted as session time. */
 const IDLE_GAP_SECONDS = 30 * 60
@@ -336,12 +342,13 @@ export function yearsWithActivity(db) {
 /**
  * The session store has no "surface" column, but every session folder records which program started it as
  * `client_name:` in workspace.yaml. Older sessions have none; those whose `vscode.metadata.json` says
- * `"origin": "vscode"` came from VS Code and the rest from the CLI. VS Code also writes that file, with
- * `"origin": "other"`, into sessions it only discovered (app and CLI ones), so the file alone proves nothing.
+ * `"origin": "vscode"` came from VS Code. VS Code also writes that file, with `"origin": "other"`, into sessions
+ * it only discovered (app and CLI ones), so the file alone proves nothing. The rest, and sessions whose folder is
+ * gone, could be the app or the CLI; nothing left on disk tells them apart, so they are counted as "unlabeled".
  */
 export function surfaceForClient(client, hasVscodeMarker = false) {
   const name = String(client ?? '').trim().toLowerCase()
-  if (!name) return hasVscodeMarker ? 'vscode' : 'cli'
+  if (!name) return hasVscodeMarker ? 'vscode' : 'unlabeled'
   if (name === 'github/autopilot' || name.startsWith('github-copilot-app')) return 'app'
   if (name === 'github/cli') return 'cli'
   if (name.startsWith('vscode')) return 'vscode'
@@ -379,14 +386,14 @@ function createdByVsCode(file) {
   }
 }
 
-/** A cached `(sessionId) => surface` lookup over `<stateDir>/<sessionId>/workspace.yaml`. Unknown sessions are CLI. */
+/** A cached `(sessionId) => surface` lookup over `<stateDir>/<sessionId>/workspace.yaml`. Unknown sessions are "unlabeled". */
 export function createSurfaceResolver(stateDir) {
   const cache = new Map()
   return (sessionId) => {
     const sid = String(sessionId ?? '')
     const cached = cache.get(sid)
     if (cached) return cached
-    let surface = 'cli'
+    let surface = 'unlabeled'
     if (stateDir && SESSION_ID.test(sid)) {
       const folder = path.join(stateDir, sid)
       const client = readClientName(path.join(folder, 'workspace.yaml'))
@@ -941,7 +948,7 @@ export function summarize(usage) {
 export function privacyNotice(includeRepos) {
   const lines = [
     'What this file contains:',
-    '  Counts and totals only, split by Copilot app, Copilot CLI and VS Code: sessions, prompts, tokens, a premium-request',
+    '  Counts and totals only, split by Copilot app, Copilot CLI, VS Code and unlabeled app-or-CLI sessions: sessions, prompts, tokens, a premium-request',
     '  estimate, activity per day, a weekday-by-hour histogram (in this computer\'s local time; the time zone itself is',
     '  not saved), model names with their counts, file-edit tool counts, and your longest streak, session and busiest day.',
     'What it does NOT contain:',
