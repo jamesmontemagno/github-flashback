@@ -124,6 +124,7 @@ The Copilot cards always use the Pearl theme.
 | "does not look like a readable SQLite database" (exit `3`) | Pass the session store with `--db <path to session-store.db>`. |
 | "No Copilot activity found for 2026" (exit `4`) | Pick another year with `--year`, or check `--db`. |
 | VS Code isn't listed | VS Code may keep its data elsewhere. Pass the `User` folder with `--vscode-dir`. |
+| "Access … is denied" or `EPERM` when run from `C:\` | Windows doesn't let normal users create files in the root of the system drive. Run `cd ~` first, then the command. |
 | "This does not look like a GitHub Wrapped Copilot export" | The site accepts `copilot-usage.json` from this script (and older `copilot-cli-usage.json` files). |
 | "larger than 8 MB" | A real export is tens of kilobytes. This is probably the wrong file. |
 

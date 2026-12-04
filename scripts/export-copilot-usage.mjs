@@ -1034,10 +1034,14 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       return EXIT.ok
     }
     try {
-      fs.mkdirSync(path.dirname(outPath), { recursive: true })
+      // mkdirSync(recursive) on a Windows drive root such as G:\ throws EPERM even though the root exists.
+      const outDir = path.dirname(outPath)
+      if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true })
       fs.writeFileSync(outPath, `${JSON.stringify(usage, null, 2)}\n`)
     } catch (error) {
-      throw new ExportError(`Could not write ${outPath}: ${error?.message ?? error}`, EXIT.failed)
+      const denied = error?.code === 'EACCES' || error?.code === 'EPERM'
+      const hint = denied ? `\nRun it from a folder you can write to, such as your home folder (cd ~), or pass --out with a path there.` : ''
+      throw new ExportError(`Could not write ${outPath}: ${error?.message ?? error}${hint}`, EXIT.failed)
     }
     out(`Wrote ${outPath}`)
     out('Next: open GitHub Wrapped and drop this file on the "Use Copilot in the app, CLI or VS Code?" bar under the username box.')
