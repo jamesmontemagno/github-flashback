@@ -68,12 +68,12 @@ function speedStat(
 interface Daily {
   /** Commits per day inside `[start, through]`. */
   days: Map<IsoDate, number>
-  /** Commits per whole Sunday-start week, for every week that overlaps the span. */
+  /** Commits inside the requested dates, grouped into Sunday-start weeks. */
   weeks: Map<IsoDate, number>
 }
 
 /** Daily numbers, only when `stats/commit_activity` covers every week from Jan 1 to `through`. */
-function dailyFromCommitActivity(raw: RepoRaw): Daily | null {
+export function dailyFromCommitActivity(raw: RepoRaw): Daily | null {
   if (!raw.commitActivity) return null
   const byWeek = new Map(raw.commitActivity.map((w) => [isoOfSeconds(w.week), w]))
   const start = yearStart(raw.year)
@@ -82,11 +82,15 @@ function dailyFromCommitActivity(raw: RepoRaw): Daily | null {
   for (let cursor = sundayOf(start); cursor <= raw.through; cursor = addDays(cursor, 7)) {
     const week = byWeek.get(cursor)
     if (!week || week.days.length !== 7) return null
-    weeks.set(cursor, sum(week.days))
+    let inRange = 0
     week.days.forEach((commits, i) => {
       const date = addDays(cursor, i)
-      if (date >= start && date <= raw.through) days.set(date, commits)
+      if (date >= start && date <= raw.through) {
+        days.set(date, commits)
+        inRange += commits
+      }
     })
+    weeks.set(cursor, inRange)
   }
   return { days, weeks }
 }
@@ -143,6 +147,7 @@ function longestRun(flags: boolean[]): number {
 }
 
 const WEEKLY_NOTE = 'GitHub keeps weekly numbers for past years, so days are grouped into weeks'
+const BOUNDARY_NOTE = 'Contributor history uses Sunday-start weeks assigned by their Wednesday; dates at the report boundaries are approximate'
 
 export function computeRepoStats(raw: RepoRaw): RepoStats {
   const { year, through } = raw
@@ -155,11 +160,16 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   const daily = dailyFromCommitActivity(raw)
   const people = peopleFromStats(raw, weekSet)
   const truncatedPeople = !!raw.contributorStats && raw.contributorStats.length >= CONTRIBUTOR_STATS_CAP
+  const boundaryActivity = raw.contributorStats?.some((c) => c.weeks.some((w) => {
+    const first = isoOfSeconds(w.w)
+    const last = addDays(first, 6)
+    return w.c > 0 && first <= through && last >= start && (first < start || last > through)
+  })) ?? false
 
   // Weekly buckets: exact from daily data, otherwise summed from per-contributor weeks.
   let weekly: RepoStat<WeekBucket[]>
   if (daily) {
-    weekly = exact(weekStarts.map((s) => ({ start: s, commits: daily.weeks.get(s) ?? 0 })))
+    weekly = exact([...daily.weeks].map(([start, commits]) => ({ start, commits })))
   } else if (raw.contributorStats) {
     const totals = new Map<IsoDate, number>()
     for (const c of raw.contributorStats) {
@@ -180,8 +190,15 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   // Commits.
   let commits: RepoStat<number>
   if (daily) commits = exact(sum([...daily.days.values()]))
-  else if (raw.commits) commits = countStat(raw.commits, 'commits')
-  else if (weekly.provenance !== 'unavailable') commits = weekly.provenance === 'exact' ? exact(sum(buckets.map((b) => b.commits))) : sampled(sum(buckets.map((b) => b.commits)), weekly.note)
+  else if (raw.commits) {
+    const count = countStat(raw.commits, 'commits')
+    commits = { ...count, note: [count.note, 'Commit search includes merge commits; GitHub repository statistics exclude them'].filter(Boolean).join('. ') }
+  }
+  else if (weekly.provenance !== 'unavailable') {
+    const total = sum(buckets.map((b) => b.commits))
+    commits = boundaryActivity ? estimated(total, BOUNDARY_NOTE)
+      : weekly.provenance === 'exact' ? exact(total) : sampled(total, weekly.note)
+  }
   else commits = unavailable(0)
 
   // Releases.
@@ -215,7 +232,9 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   const humans = active.filter((p) => !p.isBot).sort(byCommitsThenLogin)
   const newcomers = humans.filter((p) => p.firstWeek !== null && weekSet.has(p.firstWeek))
   const capNote = `GitHub lists at most ${CONTRIBUTOR_STATS_CAP} contributors per repository`
-  const asCount = (n: number, note?: string): RepoStat<number> => (truncatedPeople ? atLeast(n, note ?? capNote) : exact(n, note))
+  const peopleNote = [boundaryActivity ? BOUNDARY_NOTE : '', truncatedPeople ? capNote : ''].filter(Boolean).join('. ')
+  const asCount = (n: number): RepoStat<number> => boundaryActivity
+    ? estimated(n, peopleNote) : truncatedPeople ? atLeast(n, capNote) : exact(n)
 
   const toContributor = (p: Person): Contributor => ({
     login: p.login,
@@ -230,13 +249,30 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   let newContributors: RepoStat<number>
   if (people) {
     peopleSection = {
-      contributors: truncatedPeople ? sampled(humans.map(toContributor), capNote) : exact(humans.map(toContributor)),
+      contributors: boundaryActivity ? estimated(humans.map(toContributor), peopleNote)
+        : truncatedPeople ? sampled(humans.map(toContributor), capNote) : exact(humans.map(toContributor)),
       scope: 'year',
       bots: active.filter((p) => p.isBot).length,
       truncated: truncatedPeople,
     }
     contributors = asCount(humans.length)
     newContributors = asCount(newcomers.length)
+  } else if (raw.contributorSample) {
+    const sample = raw.contributorSample
+    const listed = sample.contributors.filter((c) => !c.isBot)
+      .sort((a, b) => b.contributions - a.contributions || a.login.localeCompare(b.login))
+    const note = `Identified GitHub authors in ${sample.commits.toLocaleString('en-US')} dated default-branch commits from ${year}. This fallback includes merge commits and may miss co-authors or unlinked profiles${sample.complete ? '' : '; the commit listing was capped or interrupted'}`
+    const empty = sample.complete && sample.commits === 0
+    peopleSection = {
+      contributors: empty ? exact([], note) : sampled(listed.map((c) => ({
+        login: c.login, avatarUrl: c.avatarUrl, url: profileUrl(c.login), commits: c.contributions, firstTime: false,
+      })), note),
+      scope: 'year',
+      bots: sample.contributors.length - listed.length,
+      truncated: !sample.complete,
+    }
+    contributors = listed.length > 0 ? atLeast(listed.length, note) : empty ? exact(0, note) : unavailable(0, note)
+    newContributors = unavailable(0, 'First-time contributors need the full contribution history, not just this year')
   } else if (raw.contributorList) {
     const listed = raw.contributorList.filter((c: RawListedContributor) => !c.isBot).sort((a, b) => b.contributions - a.contributions || a.login.localeCompare(b.login))
     peopleSection = {
@@ -460,6 +496,7 @@ function collectNotes(stats: RepoStats): string[] {
     stats.totals.issuesClosed,
     stats.totals.releases,
     stats.totals.contributors,
+    stats.totals.newContributors,
     stats.totals.starsGained,
     stats.totals.forksGained,
     stats.activity.weekly,

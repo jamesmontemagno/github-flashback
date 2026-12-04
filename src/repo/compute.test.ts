@@ -37,6 +37,7 @@ function blank(overrides: Partial<RepoRaw> = {}): RepoRaw {
     commitActivity: null,
     contributorStats: null,
     contributorList: null,
+    contributorSample: null,
     punchCard: null,
     languages: null,
     releases: null,
@@ -63,12 +64,14 @@ describe('computeRepoStats with daily data (the demo fixture)', () => {
     expect(demoRepoStats(2024, NOW)).toEqual(stats)
   })
 
-  it('buckets the year into 52 exact weeks', () => {
+  it('includes both boundary weeks when daily data can clip them to the selected year', () => {
     const weeks = stats.activity.weekly
     expect(weeks.provenance).toBe('exact')
-    expect(weeks.value).toHaveLength(52)
+    expect(weeks.value).toHaveLength(53)
     expect(weeks.value[0]!.start).toBe('2023-12-31')
-    expect(new Set(weeks.value.map((w) => w.start)).size).toBe(52)
+    expect(weeks.value.at(-1)!.start).toBe('2024-12-29')
+    expect(new Set(weeks.value.map((w) => w.start)).size).toBe(53)
+    expect(weeks.value.reduce((total, w) => total + w.commits, 0)).toBe(stats.totals.commits.value)
   })
 
   it('keeps months, weekdays and the commit total consistent with the days', () => {
@@ -141,6 +144,42 @@ describe('computeRepoStats with daily data (the demo fixture)', () => {
 })
 
 describe('computeRepoStats with limited data', () => {
+  it('keeps commits outside the selected dates out of partial-week totals', () => {
+    const stats = computeRepoStats(blank({
+      year: 2026,
+      through: '2026-01-02',
+      commitActivity: [{ week: sunday('2025-12-28'), total: 604, days: [99, 0, 0, 0, 2, 3, 500] }],
+    }))
+    expect(stats.totals.commits.value).toBe(5)
+    expect(stats.activity.weekly.value).toEqual([{ start: '2025-12-28', commits: 5 }])
+    expect(stats.activity.busiestDay.value).toEqual({ date: '2026-01-02', commits: 3 })
+  })
+
+  it('does not call an unidentified or incomplete author sample zero contributors', () => {
+    for (const sample of [
+      { contributors: [], commits: 4, complete: true, unidentified: 4 },
+      { contributors: [], commits: 100, complete: false, unidentified: 100 },
+      { contributors: [{ login: 'helper[bot]', isBot: true, avatarUrl: null, contributions: 4 }], commits: 4, complete: true, unidentified: 0 },
+    ]) {
+      const stats = computeRepoStats(blank({ contributorSample: sample }))
+      expect(stats.totals.contributors.provenance).toBe('unavailable')
+      expect(stats.people.contributors.provenance).toBe('sampled')
+      expect(stats.totals.newContributors.provenance).toBe('unavailable')
+    }
+    const empty = computeRepoStats(blank({ contributorSample: { contributors: [], commits: 0, complete: true, unidentified: 0 } }))
+    expect(empty.totals.contributors).toMatchObject({ value: 0, provenance: 'exact' })
+  })
+
+  it('labels yearly people and fallback commit totals as estimated when weekly buckets cross the date boundaries', () => {
+    const stats = computeRepoStats(blank({
+      contributorStats: [person('ana', [['2023-12-31', 7]])],
+    }))
+    expect(stats.totals.contributors).toMatchObject({ value: 1, provenance: 'estimated' })
+    expect(stats.totals.newContributors.provenance).toBe('estimated')
+    expect(stats.totals.commits).toMatchObject({ value: 7, provenance: 'estimated' })
+    expect(stats.people.contributors.note).toContain('report boundaries')
+  })
+
   it('falls back to contributor weeks: weekly stays exact, days are honestly unavailable', () => {
     const raw = blank({
       contributorStats: [

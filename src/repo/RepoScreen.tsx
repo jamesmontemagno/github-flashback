@@ -24,7 +24,7 @@ import type { RepoErrorInfo } from './errors.ts'
 import { RepoError } from './RepoErrors.tsx'
 import { RepoForm } from './RepoForm.tsx'
 import { RepoLoading } from './RepoLoading.tsx'
-import { cacheReport, getCachedReport, repoKey } from './session.ts'
+import { cacheReport, forgetCachedReport, getCachedReport, repoKey } from './session.ts'
 import type { RepoStats } from './types.ts'
 
 const RepoResults = lazy(() => import('./RepoResults.tsx'))
@@ -119,11 +119,11 @@ function ResultsFallback() {
   )
 }
 
-function Report({ stats, navigate }: { stats: RepoStats; navigate: Navigate }) {
+function Report({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
   useDocumentTitle(`${stats.repo.fullName} ${stats.year} Wrapped · GitHub Wrapped`)
   return (
     <Suspense fallback={<ResultsFallback />}>
-      <RepoResults stats={stats} navigate={navigate} />
+      <RepoResults stats={stats} navigate={navigate} onRefresh={onRefresh} />
     </Suspense>
   )
 }
@@ -136,7 +136,7 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
   const live = enabled && !!owner && !!repo
   const key = live ? `${repoKey(owner, repo, year)}|${boost ? 'token' : 'anon'}|${attempt}` : null
   // A finished report for this tab costs no requests; token runs are never cached.
-  const cached = useMemo(() => (live && !boost ? getCachedReport(owner, repo, year) : undefined), [live, boost, owner, repo, year])
+  const cached = live && !boost ? getCachedReport(owner, repo, year) : undefined
 
   useEffect(() => {
     if (!live || !key || cached) return
@@ -167,7 +167,10 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
 
   const state: Load | null =
     !live || !key ? null : cached ? { key, status: 'ready', stats: cached } : load && load.key === key ? load : { key, status: 'loading', progress: null }
-  return { state, retry: () => setAttempt((n) => n + 1) }
+  return { state, retry: () => {
+    if (owner && repo) forgetCachedReport(owner, repo, year)
+    setAttempt((n) => n + 1)
+  } }
 }
 
 export default function RepoScreen({ owner, repo, year, demo, navigate }: RepoScreenProps) {
@@ -176,7 +179,7 @@ export default function RepoScreen({ owner, repo, year, demo, navigate }: RepoSc
 
   if (sample) return <Report stats={sample} navigate={navigate} />
   if (!owner || !repo || !state) return <RepoIntro year={year} navigate={navigate} />
-  if (state.status === 'ready') return <Report stats={state.stats} navigate={navigate} />
+  if (state.status === 'ready') return <Report stats={state.stats} navigate={navigate} onRefresh={retry} />
   if (state.status === 'error') {
     return <RepoError error={state.error} slug={`${owner}/${repo}`} year={year} navigate={navigate} onRetry={retry} />
   }

@@ -1,6 +1,6 @@
 /**
  * SHARED CONTRACT for the video pipeline.
- *  - src/video/timeline/** builds a `VideoProject` from `WrappedStats` (deterministic renderFrame(t)).
+ *  - src/video/timeline/** and src/repo/video.ts build a `VideoProject` with deterministic renderFrame(t).
  *  - src/video/audio/**   turns a project's cues into a synthesized soundtrack `AudioBuffer`.
  *  - src/video/export/**  encodes frames + audio into an MP4 (WebCodecs) or WebM (MediaRecorder) `Blob`.
  * The live preview and the export call the SAME `renderFrame`, so what you see is what you download.
@@ -40,7 +40,7 @@ export interface VideoScene {
 export interface VideoProject {
   aspect: VideoAspectId
   size: Size
-  /** total seconds (target ~45) */
+  /** Total seconds. Repository credits grow to include every available contributor. */
   duration: number
   fps: number
   scenes: VideoScene[]

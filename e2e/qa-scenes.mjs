@@ -1,5 +1,5 @@
 // Contact sheet of every video scene at its settled frame, straight from the dev server.
-//   node e2e/qa-scenes.mjs [--url http://localhost:5214/wrapped/] [--aspect vertical|square|landscape] [--variant heavy|light|no-copilot|boost|copilot-local|copilot-only] [--only copilot,archetype] [--thumb 540] [--out _shots/scenes.png]
+//   node e2e/qa-scenes.mjs [--url http://localhost:5214/wrapped/] [--aspect vertical|square|landscape] [--variant heavy|light|no-copilot|boost|copilot-local|copilot-only|repo|repo-thanks|repo-long|repo-missing|repo-alltime] [--only copilot,archetype] [--thumb 540] [--out _shots/scenes.png]
 // Needs `vite` running (dev server, so /src modules are importable).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -23,11 +23,39 @@ await page.goto(base, { waitUntil: 'load' })
 const dataUrl = await page.evaluate(
   async ([aspect, variant, only, thumbOverride]) => {
     const root = location.pathname.replace(/\/?$/, '/')
-    const { buildVideoProject } = await import(`${root}src/video/timeline/index.ts`)
-    const { sampleStats } = await import(`${root}src/stats/sample.ts`)
-    const { sampleStatsWithLocalCopilot } = await import(`${root}src/copilotCli/sample.ts`)
-    const stats = variant === 'copilot-local' || variant === 'copilot-only' ? sampleStatsWithLocalCopilot() : sampleStats(variant)
-    const project = buildVideoProject(stats, { aspect, ...(variant === 'copilot-only' ? { kind: 'copilot' } : {}) })
+    let project
+    let repoIdentity
+    if (variant.startsWith('repo')) {
+      const { demoRepoStats } = await import(`${root}src/repo/demo.ts`)
+      const { buildRepoVideoProject } = await import(`${root}src/repo/video.ts`)
+      const stats = demoRepoStats(2024)
+      if (variant === 'repo-long') {
+        stats.repo.name = `${'W'.repeat(97)}end`
+        stats.repo.owner = 'W'.repeat(39)
+        stats.repo.fullName = `${stats.repo.owner}/${stats.repo.name}`
+        stats.people.contributors.value = Array.from({ length: 19 }, (_, i) => ({
+          login: `${'W'.repeat(36)}${String(i).padStart(3, '0')}`, avatarUrl: null, commits: i, firstTime: false,
+        }))
+      }
+      if (variant === 'repo-missing') {
+        for (const key of Object.keys(stats.totals)) stats.totals[key] = { value: 0, provenance: 'unavailable' }
+        stats.activity.months = { value: [], provenance: 'unavailable' }
+        stats.languages = { value: [], provenance: 'unavailable' }
+        stats.people.contributors = { value: [], provenance: 'unavailable' }
+      }
+      if (variant === 'repo-alltime') {
+        stats.people.scope = 'all-time'
+        stats.people.truncated = true
+      }
+      repoIdentity = stats.repo
+      project = buildRepoVideoProject(stats, { aspect, kind: variant === 'repo-thanks' ? 'thanks' : 'recap' })
+    } else {
+      const { buildVideoProject } = await import(`${root}src/video/timeline/index.ts`)
+      const { sampleStats } = await import(`${root}src/stats/sample.ts`)
+      const { sampleStatsWithLocalCopilot } = await import(`${root}src/copilotCli/sample.ts`)
+      const stats = variant === 'copilot-local' || variant === 'copilot-only' ? sampleStatsWithLocalCopilot() : sampleStats(variant)
+      project = buildVideoProject(stats, { aspect, ...(variant === 'copilot-only' ? { kind: 'copilot' } : {}) })
+    }
     await project.preload()
     const { width, height } = project.size
     const wanted = only ? only.split(',') : null
@@ -47,10 +75,29 @@ const dataUrl = await page.evaluate(
     frame.width = width
     frame.height = height
     const fctx = frame.getContext('2d')
+    let paintedText = []
+    const fillText = fctx.fillText.bind(fctx)
+    fctx.fillText = (...args) => { paintedText.push(String(args[0])); fillText(...args) }
     scenes.forEach((scene, i) => {
       const t = Math.max(scene.start + 0.2, scene.end - 0.75)
       fctx.clearRect(0, 0, width, height)
+      paintedText = []
       project.renderFrame(fctx, t)
+      if (scene.kind === 'credits') {
+        const text = paintedText.join('')
+        for (const person of scene.people) {
+          if (!text.includes(`@${person.login}`)) throw new Error(`Truncated contributor credit: ${person.login}`)
+        }
+      }
+      if (repoIdentity) {
+        const text = paintedText.join('')
+        if (scene.kind === 'intro' && !text.includes(repoIdentity.name)) throw new Error('Truncated repository name')
+        if (scene.kind === 'outro' && !text.includes(repoIdentity.fullName)) throw new Error('Truncated repository identity')
+        const before = frame.toDataURL()
+        project.renderFrame(fctx, 0)
+        project.renderFrame(fctx, t)
+        if (frame.toDataURL() !== before) throw new Error(`Nondeterministic frame: ${scene.id}`)
+      }
       sctx.drawImage(frame, (i % cols) * thumbW, Math.floor(i / cols) * thumbH, thumbW, thumbH)
       sctx.fillStyle = '#fff'
       sctx.font = '12px sans-serif'

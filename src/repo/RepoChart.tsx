@@ -19,15 +19,16 @@ export function WeeklyChart({ weeks, year }: { weeks: WeekBucket[]; year: number
     const ticks: { left: number; label: string; minor: boolean }[] = []
     let last = -1
     weeks.forEach((w, i) => {
-      // A week belongs to the month holding its Wednesday, which keeps the first label inside the year.
-      const month = new Date(Date.parse(`${w.start}T00:00:00Z`) + 3 * 86_400_000).getUTCMonth()
+      // Daily data can include clipped boundary weeks; keep their labels inside the selected year.
+      const middle = Date.parse(`${w.start}T00:00:00Z`) + 3 * 86_400_000
+      const month = new Date(Math.max(Date.UTC(year, 0, 1), Math.min(Date.UTC(year, 11, 31), middle))).getUTCMonth()
       if (month !== last) {
         last = month
         ticks.push({ left: ((i * (BAR + GAP)) / width) * 100, label: MONTH_NAMES[month]?.slice(0, 3) ?? '', minor: month % 2 === 1 })
       }
     })
     return ticks
-  }, [weeks, width])
+  }, [weeks, width, year])
 
   const shown = active ?? peak
   const shownWeek = weeks[shown]

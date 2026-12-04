@@ -75,7 +75,14 @@ interface World {
   respond?: (call: RecordedCall) => Response | undefined
   searchTotals?: Partial<Record<'prs' | 'merged' | 'unmerged' | 'issues' | 'closedIssues' | 'commits', number>>
   starDates?: string[]
+  commits?: unknown[]
 }
+
+const commitAuthor = (sha: string, login: string | null, date = '2025-03-10T12:00:00Z', bot = false) => ({
+  sha,
+  commit: { committer: { date } },
+  author: login ? { login, avatar_url: `https://avatars.githubusercontent.com/${login}`, type: bot ? 'Bot' : 'User' } : null,
+})
 
 function createWorld(world: World = {}) {
   const calls: RecordedCall[] = []
@@ -131,6 +138,10 @@ function createWorld(world: World = {}) {
       return jsonResponse([[1, 14, 20], [3, 10, 30], [3, 22, 5]])
     }
     if (path === `${SLUG}/contributors`) return jsonResponse([{ login: 'amy', avatar_url: null, type: 'User', contributions: 90 }])
+    if (path === `${SLUG}/commits` && world.commits) {
+      const page = Number(url.searchParams.get('page') ?? '1')
+      return jsonResponse(world.commits.slice((page - 1) * 100, page * 100))
+    }
     if (path === `${SLUG}/languages`) return jsonResponse({ Go: 9000, Shell: 1000 })
     if (path === `${SLUG}/releases`) {
       return jsonResponse([
@@ -271,13 +282,80 @@ describe('collectRepo: statistics that GitHub is still computing', () => {
     expect(stats.totals.commits.value).toBe(300)
   })
 
-  it('treats 204 (no data) as an empty list, not an error', async () => {
-    const env = createWorld({ stats: { contributors: { status: 204 } } })
+  it.each([204, 200])('does not turn an empty %i response on a nonempty repository into zero contributors', async (status) => {
+    const env = createWorld({ stats: { contributors: status === 200 ? [] : { status } }, commits: [commitAuthor('a', 'ana')] })
     const stats = await collectRepo(base, deps(env))
-    expect(stats.people.contributors.value).toEqual([])
+    expect(stats.people.contributors.value.map((c) => c.login)).toEqual(['ana'])
+    expect(stats.totals.contributors).toMatchObject({ value: 1, atLeast: true })
     expect(stats.warnings).toEqual([])
     expect(env.apiCalls('/stats/contributors')).toHaveLength(1)
   })
+
+  it('recovers yearly contributors from dated commits without claiming lifetime totals or first-timers', async () => {
+    const env = createWorld({
+      stats: { contributors: { status: 202 } },
+      commits: [
+        commitAuthor('a', 'ana'), commitAuthor('a', 'ana'), commitAuthor('b', 'Ana'), commitAuthor('c', 'ben'),
+        commitAuthor('d', 'helper[bot]', undefined, true), commitAuthor('e', null),
+        commitAuthor('old', 'old-person', '2024-12-31T23:59:59Z'),
+        commitAuthor('later', 'later-person', '2026-01-01T00:00:00Z'),
+      ],
+    })
+    const stats = await collectRepo(base, deps(env))
+    expect(stats.people.scope).toBe('year')
+    expect(stats.people.contributors.value.map((p) => [p.login, p.commits, p.firstTime])).toEqual([['ana', 2, false], ['ben', 1, false]])
+    expect(stats.totals.contributors).toMatchObject({ value: 2, atLeast: true, provenance: 'sampled' })
+    expect(stats.totals.newContributors.provenance).toBe('unavailable')
+    expect(stats.people.bots).toBe(1)
+    const request = env.apiCalls(`${SLUG}/commits`)[0]!.url
+    expect(request.searchParams.get('since')).toBe('2025-01-01T00:00:00Z')
+    expect(request.searchParams.get('until')).toBe('2025-12-31T23:59:59Z')
+    expect(env.calls.some((c) => c.url.pathname === `${SLUG}/contributors`)).toBe(false)
+  })
+
+  it('caps the dated fallback at 500 commits and labels its contributor count as a lower bound', async () => {
+    const env = createWorld({
+      stats: { contributors: { status: 202 } },
+      commits: Array.from({ length: 600 }, (_, i) => commitAuthor(`sha-${i}`, `dev-${Math.floor(i / 10)}`)),
+    })
+    const stats = await collectRepo(base, deps(env))
+    expect(env.apiCalls(`${SLUG}/commits`)).toHaveLength(5)
+    expect(stats.totals.contributors).toMatchObject({ value: 50, atLeast: true })
+    expect(stats.people.truncated).toBe(true)
+    expect(stats.people.contributors.note).toContain('500 dated')
+    expect(stats.budget.requests).toBeLessThanOrEqual(REPO_REQUEST_BUDGET.worst)
+  })
+
+  it('retains the identified authors if a later commit page fails', async () => {
+    const env = createWorld({
+      stats: { contributors: { status: 202 } },
+      commits: Array.from({ length: 100 }, (_, i) => commitAuthor(`sha-${i}`, 'ana')),
+      respond: ({ url }) => url.pathname === `${SLUG}/commits` && url.searchParams.get('page') === '2'
+        ? jsonResponse({ message: 'Not Found' }, { status: 404 }) : undefined,
+    })
+    const stats = await collectRepo(base, deps(env))
+    expect(stats.totals.contributors).toMatchObject({ value: 1, atLeast: true })
+    expect(stats.people.truncated).toBe(true)
+    expect(stats.warnings.some((w) => w.includes('yearly commit authors'))).toBe(true)
+  })
+
+  it('searches for the current-year commit count when daily statistics never become ready', async () => {
+    const env = createWorld({ stats: { commit_activity: { status: 202 }, contributors: { status: 202 } } })
+    const stats = await collectRepo({ ...base, year: 2026 }, deps(env))
+    expect(env.apiCalls('/search/commits')).toHaveLength(1)
+    expect(stats.totals.commits).toMatchObject({ value: 300, provenance: 'exact' })
+    expect(stats.totals.commits.note).toContain('merge commits')
+  })
+
+  it.each([{ weeks: [] }, { weeks: [{ week: Date.parse('2026-02-08T00:00:00Z') / 1000, total: 4, days: [0, 4, 0, 0, 0, 0, 0] }] }])(
+    'also searches when a successful daily response cannot cover the full requested period',
+    async ({ weeks }) => {
+      const env = createWorld({ stats: { commit_activity: weeks } })
+      const stats = await collectRepo({ ...base, year: 2026 }, deps(env))
+      expect(env.apiCalls('/search/commits')).toHaveLength(1)
+      expect(stats.totals.commits.value).toBe(300)
+    },
+  )
 })
 
 describe('collectRepo: stars gained', () => {

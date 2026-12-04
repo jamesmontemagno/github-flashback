@@ -7,14 +7,15 @@
  *           GET /repos/{o}/{r}/stats/commit_activity   ≤3  current year only; 202 while GitHub computes it
  *           GET /repos/{o}/{r}/stats/contributors      ≤4  weekly commits per person; 202 while computing
  *           GET /repos/{o}/{r}/stats/punch_card        ≤3  weekday/hour rhythm; 202 while computing
- *           GET /repos/{o}/{r}/contributors            1   only when stats/contributors never became ready
+ *           GET /repos/{o}/{r}/commits                 ≤5  dated author sample if contributor statistics fail
+ *           GET /repos/{o}/{r}/contributors            1   all-time fallback if the dated listing also fails
  *           GET /repos/{o}/{r}/languages               1
  *           GET /repos/{o}/{r}/releases                ≤2
  *           GET /repos/{o}/{r}/forks                   1   newest 100, to count forks created this year
  *           GET /repos/{o}/{r}/stargazers/history      ≤4  weekly star history, to count "stars gained" (≤3 pages cover a year)
  *   search  6 × GET /search/issues|commits             6   PRs opened / merged / closed unmerged, issues opened / closed, commits
  *
- * Typical report: about 15 requests (9 core + 6 search). Worst case: 26 (20 core + 6 search). Search requests are
+ * Typical report: about 15 requests (9 core + 6 search). Bounded fallback: 31 (25 core + 6 search), before client retries. Search requests are
  * strictly serial with a pause between them, so a report takes ~10 seconds. Every optional piece degrades to
  * "n/a" with a warning instead of failing the report; only a missing repository, an invalid token, a rate limit on
  * the very first request or cancellation stop it.
@@ -29,12 +30,13 @@ import { AbortedError, HttpError } from '../data/errors.ts'
 import { bool, dig, expectArray, expectRecord, isRecord, num, str, strOr } from '../data/json.ts'
 import type { CollectProgress } from '../data/types.ts'
 import { isValidRepoName, isValidUsername } from '../app/username.ts'
-import { computeRepoStats } from './compute.ts'
+import { computeRepoStats, dailyFromCommitActivity } from './compute.ts'
 import { RepoNotFoundError } from './errors.ts'
 import { countStarsGained, STAR_HISTORY_PAGE_SIZE, type StarHistoryWeek } from './stars.ts'
 import type {
   RawCommitWeek,
   RawContributorStats,
+  RawContributorSample,
   RawCount,
   RawForksResult,
   RawListedContributor,
@@ -51,13 +53,14 @@ export const REPO_REQUEST_BUDGET = {
   /** Requests a typical report sends (core and search together). */
   typical: 15,
   /** The most a report can send. */
-  worst: 26,
+  worst: 31,
   search: 6,
 } as const
 
 const STAR_PAGES = 4
 const SAMPLE_SIZE = 100
 const RELEASE_PAGES = 2
+const CONTRIBUTOR_SAMPLE_PAGES = 5
 /** Waits between retries of a statistics endpoint that answered 202 (still computing). */
 const CONTRIBUTOR_STATS_DELAYS = [2_000, 4_000, 6_000]
 const OTHER_STATS_DELAYS = [2_000, 5_000]
@@ -223,6 +226,30 @@ function parseListedContributors(json: unknown): RawListedContributor[] {
   })
 }
 
+interface DatedAuthor {
+  sha: string
+  date: string
+  author: Omit<RawListedContributor, 'contributions'> | null
+}
+
+function parseCommitAuthors(json: unknown): DatedAuthor[] {
+  return expectArray(json, 'dated commits').map((entry) => {
+    const sha = str(dig(entry, 'sha'))
+    const date = str(dig(entry, 'commit', 'committer', 'date'))
+    if (!sha || !date || !Number.isFinite(Date.parse(date))) throw new TypeError('Commit is missing its identity or date')
+    const login = str(dig(entry, 'author', 'login'))
+    return {
+      sha,
+      date,
+      author: login ? {
+        login,
+        avatarUrl: str(dig(entry, 'author', 'avatar_url')),
+        isBot: dig(entry, 'author', 'type') === 'Bot' || login.endsWith('[bot]'),
+      } : null,
+    }
+  })
+}
+
 function parseStarHistory(json: unknown): StarHistoryWeek[] {
   return expectArray(json, 'star history').flatMap((entry): StarHistoryWeek[] => {
     const week = dig(entry, 'week')
@@ -338,6 +365,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     closedIssueSample: null,
     commitActivity: null,
     contributorStats: null,
+    contributorSample: null,
     contributorList: null,
     punchCard: null,
     languages: null,
@@ -395,6 +423,48 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   const computing = (what: string): void =>
     ctx.warn(`GitHub was still computing ${what} for this repository. Try again in a minute for the full picture.`)
 
+  const sampleContributors = async (): Promise<RawContributorSample | null> => {
+    const people = new Map<string, RawListedContributor>()
+    const seen = new Set<string>()
+    let unidentified = 0
+    let complete = false
+    const from = Date.parse(`${start}T00:00:00Z`)
+    const until = Date.parse(`${addDays(through, 1)}T00:00:00Z`)
+    for (let page = 1; page <= CONTRIBUTOR_SAMPLE_PAGES; page++) {
+      const params = new URLSearchParams({
+        since: `${start}T00:00:00Z`,
+        until: `${through}T23:59:59Z`,
+        per_page: String(SAMPLE_SIZE),
+        page: String(page),
+      })
+      const entries = await attempt(ctx, 'yearly commit authors', () =>
+        client.get(`${path}/commits?${params}`, parseCommitAuthors, { step: 'people' }),
+      )
+      if (!entries) {
+        if (seen.size === 0) return null
+        break
+      }
+      for (const entry of entries) {
+        const time = Date.parse(entry.date)
+        if (time < from || time >= until || seen.has(entry.sha)) continue
+        seen.add(entry.sha)
+        if (!entry.author) {
+          unidentified++
+          continue
+        }
+        const key = entry.author.login.toLowerCase()
+        const current = people.get(key)
+        if (current) current.contributions++
+        else people.set(key, { ...entry.author, contributions: 1 })
+      }
+      if (entries.length < SAMPLE_SIZE) {
+        complete = true
+        break
+      }
+    }
+    return { contributors: [...people.values()], commits: seen.size, complete, unidentified }
+  }
+
   const nowDay = through
   const today = year === now.getUTCFullYear()
   const dailyCovered = today && commitActivityWindowStart(nowDay) <= sundayOf(start)
@@ -449,6 +519,9 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
         const result = await attempt(ctx, 'daily commit activity', () => stats('commit_activity', parseCommitActivity, OTHER_STATS_DELAYS, 'commits'))
         if (result?.kind === 'ready') raw.commitActivity = result.value
         else if (result?.kind === 'computing') computing('daily commit activity')
+        if (!dailyFromCommitActivity(raw)) {
+          raw.commits = await search('the commit count', q(`committer-date:${range}`), toCount, 'commits')
+        }
       }
       await commitsSearchWork
     })(),
@@ -462,10 +535,11 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
         return
       }
       const result = await attempt(ctx, 'contributors', () => stats('contributors', parseContributorStats, CONTRIBUTOR_STATS_DELAYS, 'people'))
-      if (result?.kind === 'ready') raw.contributorStats = result.value
-      else if (result?.kind === 'empty') raw.contributorStats = []
+      if (result?.kind === 'ready' && result.value.length > 0) raw.contributorStats = result.value
       else {
         if (result?.kind === 'computing') computing('the contributor breakdown')
+        raw.contributorSample = await sampleContributors()
+        if (raw.contributorSample) return
         raw.contributorList = await attempt(ctx, 'the contributor list', async () => {
           try {
             return await client.get(`${path}/contributors?per_page=100`, parseListedContributors, { step: 'people' })

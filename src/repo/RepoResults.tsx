@@ -16,6 +16,7 @@ import { WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
 
 const RepoShare = lazy(() => import('./RepoShare.tsx'))
+const RepoVideoPanel = lazy(() => import('./RepoVideoPanel.tsx'))
 
 const WALL_LIMIT = 48
 const WELCOME_LIMIT = 12
@@ -125,16 +126,18 @@ function Skeleton({ label }: { label: string }) {
   )
 }
 
-/** Loads the share studio only when its chapter is about to scroll into view. */
-function DeferredShare({ stats }: { stats: RepoStats }) {
+/** Loads each media studio only when its chapter is about to scroll into view. */
+function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'video' }) {
   const [ref, near] = useInView<HTMLDivElement>({ rootMargin: '600px 0px', threshold: 0 })
+  const Studio = kind === 'cards' ? RepoShare : RepoVideoPanel
+  const label = kind === 'cards' ? 'card studio' : 'video studio'
   return (
     <div ref={ref} className="rp-deferred">
       {near ? (
         <ErrorBoundary
           fallback={(reset) => (
             <div className="wr-card wr-panel-error" role="alert">
-              <p>The card studio could not load. Your numbers are fine.</p>
+              <p>The {label} could not load. Your numbers are fine.</p>
               <button type="button" className="wr-button" onClick={reset}>
                 <Icon name="refresh" size={16} />
                 Try again
@@ -142,12 +145,12 @@ function DeferredShare({ stats }: { stats: RepoStats }) {
             </div>
           )}
         >
-          <Suspense fallback={<Skeleton label="Loading the card studio" />}>
-            <RepoShare stats={stats} />
+          <Suspense fallback={<Skeleton label={`Loading the ${label}`} />}>
+            <Studio stats={stats} />
           </Suspense>
         </ErrorBoundary>
       ) : (
-        <Skeleton label="Loading the card studio" />
+        <Skeleton label={`Loading the ${label}`} />
       )}
     </div>
   )
@@ -155,7 +158,7 @@ function DeferredShare({ stats }: { stats: RepoStats }) {
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate }: { stats: RepoStats; navigate: Navigate }) {
+function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
   const { repo } = stats
   const years = yearOptions()
   const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
@@ -237,15 +240,27 @@ function RepoHeader({ stats, navigate }: { stats: RepoStats; navigate: Navigate 
           </FormControl>
         </div>
         {canShare && (
-          <button type="button" className="wr-button wr-button--primary" onClick={() => jumpTo('share')}>
-            <Icon name="image" size={16} />
-            Make the card
-          </button>
+          <>
+            <button type="button" className="wr-button wr-button--primary" onClick={() => jumpTo('video')}>
+              <Icon name="play" size={16} />
+              Watch the video
+            </button>
+            <button type="button" className="wr-button" onClick={() => jumpTo('share')}>
+              <Icon name="image" size={16} />
+              Make the card
+            </button>
+          </>
         )}
         <button type="button" className="wr-button" onClick={() => navigate({ name: 'repo', year: stats.year })}>
           <Icon name="search" size={16} />
           {stats.demo ? 'Use a real repo' : 'Try another repo'}
         </button>
+        {onRefresh && (
+          <button type="button" className="wr-button" onClick={onRefresh}>
+            <Icon name="refresh" size={16} />
+            Refresh stats
+          </button>
+        )}
       </div>
     </header>
   )
@@ -405,13 +420,14 @@ function People({ stats }: { stats: RepoStats }) {
   const rest = list.length - shown.length
   const welcome = list.filter((p) => p.firstTime).slice(0, WELCOME_LIMIT)
   const allTime = people.scope === 'all-time'
+  const partial = people.contributors.provenance !== 'exact'
 
   return (
     <Section
       id="people"
       eyebrow="The people"
       title="Thank you."
-      lead={allTime ? `Every person who has committed to ${repo.name}, with gratitude.` : `Everyone who committed to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
+      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${partial ? 'Contributors we could identify' : 'Everyone who committed'} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
     >
       {known ? (
         <>
@@ -424,7 +440,8 @@ function People({ stats }: { stats: RepoStats }) {
           {allTime && (
             <p className="rp-wall__note wr-muted">GitHub would not give us a breakdown for {year}, so this wall thanks the repository's all-time contributors.</p>
           )}
-          {people.truncated && <p className="rp-wall__note wr-muted">GitHub lists at most 100 contributors, so a few more people may be missing here.</p>}
+          {partial && !allTime && people.contributors.note && <p className="rp-wall__note wr-muted">{people.contributors.note}.</p>}
+          {people.truncated && <p className="rp-wall__note wr-muted">This is a partial contributor list. There may be more people to thank.</p>}
           {people.bots > 0 && (
             <p className="rp-wall__note wr-muted">
               {formatInt(people.bots)} {plural(people.bots, 'bot')} helped too and {plural(people.bots, 'was', 'were')} left off the wall.
@@ -455,12 +472,14 @@ function People({ stats }: { stats: RepoStats }) {
             </div>
           )}
         </>
-      ) : isKnown(people.contributors) ? (
+      ) : people.contributors.provenance === 'exact' ? (
         <Quiet>
-          Nobody committed to {repo.name} in {year}, so the wall is quiet. Thank you to everyone who built it in the years before.
+          No contributor profiles to show for {repo.name} in {year}. Bot accounts are left off this wall. Thank you to everyone who helped build it.
         </Quiet>
+      ) : isKnown(people.contributors) ? (
+        <Quiet>No GitHub profiles could be identified in this sample. That does not mean nobody contributed.</Quiet>
       ) : (
-        <Quiet>GitHub hasn't finished counting this repository's contributors yet. Try again in a minute.</Quiet>
+        <Quiet>GitHub could not provide the contributor list this time. Refresh the stats to try again.</Quiet>
       )}
     </Section>
   )
@@ -677,11 +696,11 @@ function Nothing({ stats }: { stats: RepoStats }) {
   )
 }
 
-export default function RepoResults({ stats, navigate }: { stats: RepoStats; navigate: Navigate }) {
+export default function RepoResults({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
   return (
     <div className="wr-dashboard rp-results">
-      <RepoHeader stats={stats} navigate={navigate} />
+      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (
@@ -692,8 +711,11 @@ export default function RepoResults({ stats, navigate }: { stats: RepoStats; nav
           <Speed stats={stats} />
           <Stack stats={stats} />
           <PersonalityCard stats={stats} />
+          <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
+            <DeferredStudio stats={stats} kind="video" />
+          </Section>
           <Section id="share" eyebrow="Make it shareable" title="Turn it into a card." lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">
-            <DeferredShare stats={stats} />
+            <DeferredStudio stats={stats} kind="cards" />
           </Section>
         </>
       )}

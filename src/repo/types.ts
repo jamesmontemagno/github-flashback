@@ -126,7 +126,7 @@ export interface RepoPeople {
   scope: 'year' | 'all-time'
   /** Bots we left off the wall. */
   bots: number
-  /** People beyond the 100 GitHub lists. */
+  /** The underlying contributor or commit listing was capped or interrupted. */
   truncated: boolean
 }
 
@@ -217,6 +217,16 @@ export interface RawListedContributor {
   contributions: number
 }
 
+export interface RawContributorSample {
+  contributors: RawListedContributor[]
+  /** Unique dated commits inspected on the default branch. */
+  commits: number
+  /** The dated commit listing was exhausted, rather than capped or interrupted. */
+  complete: boolean
+  /** Commits whose author could not be linked to a GitHub profile. */
+  unidentified: number
+}
+
 export interface RawTimedItem {
   createdAt: string
   closedAt: string
@@ -267,6 +277,8 @@ export interface RepoRaw {
   commitActivity: RawCommitWeek[] | null
   /** All-time weekly commits per contributor (GitHub lists at most 100 people). */
   contributorStats: RawContributorStats[] | null
+  /** Year-filtered commit authors when GitHub's statistics are not ready. */
+  contributorSample: RawContributorSample | null
   /** All-time contributor list, a fallback when `contributorStats` is unavailable. */
   contributorList: RawListedContributor[] | null
   /** `[weekday 0-6, hour 0-23, commits]` rows, all-time. */

@@ -23,7 +23,6 @@ import {
   drawText,
   drawTextBlock,
   fillRoundRect,
-  formatNumber,
   imageSizes,
   loadAvatar,
   loadFonts,
@@ -170,16 +169,17 @@ function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }
 
 interface Hero {
   value: number
+  text: string
   /** Sits beside the number, so the card reads "1,043 commits in 2024". */
   unit: string
 }
 
 function heroOf(stats: RepoStats): Hero {
   const { totals, year } = stats
-  if (isKnown(totals.commits)) return { value: totals.commits.value, unit: `${totals.commits.value === 1 ? 'commit' : 'commits'} in ${year}` }
-  if (isKnown(totals.pullRequestsOpened)) return { value: totals.pullRequestsOpened.value, unit: `pull requests opened in ${year}` }
-  if (isKnown(totals.issuesOpened)) return { value: totals.issuesOpened.value, unit: `issues opened in ${year}` }
-  return { value: 0, unit: `commits in ${year}` }
+  if (isKnown(totals.commits)) return { value: totals.commits.value, text: statText(totals.commits), unit: `${totals.commits.value === 1 ? 'commit' : 'commits'} in ${year}` }
+  if (isKnown(totals.pullRequestsOpened)) return { value: totals.pullRequestsOpened.value, text: statText(totals.pullRequestsOpened), unit: `pull requests opened in ${year}` }
+  if (isKnown(totals.issuesOpened)) return { value: totals.issuesOpened.value, text: statText(totals.issuesOpened), unit: `issues opened in ${year}` }
+  return { value: year, text: String(year), unit: 'year in review' }
 }
 
 interface Chart {
@@ -330,7 +330,7 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
     unitScale: 0.28,
     tabular: false,
     maxWidth: leftW,
-    format: (n) => formatNumber(n),
+    format: () => hero.text,
   })
 
   if (m.landscape) {

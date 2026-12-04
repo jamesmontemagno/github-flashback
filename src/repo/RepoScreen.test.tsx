@@ -2,7 +2,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearCachedReports } from './session.ts'
+import { cacheReport, clearCachedReports, getCachedReport } from './session.ts'
+import { demoRepoStats } from './demo.ts'
 import RepoScreen from './RepoScreen.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -111,6 +112,20 @@ describe('RepoScreen demo', () => {
 })
 
 describe('RepoScreen live', () => {
+  it('refreshes a cached partial report instead of rendering the same unavailable numbers again', async () => {
+    const stats = { ...demoRepoStats(2024), demo: false, warnings: ['GitHub is still computing'] }
+    cacheReport(stats, false)
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchSpy)
+    await mount({ owner: stats.repo.owner, repo: stats.repo.name })
+    await settle(() => expect(buttonByText('Refresh stats')).toBeTruthy())
+    expect(fetchSpy).not.toHaveBeenCalled()
+    await click(buttonByText('Refresh stats'))
+    expect(getCachedReport(stats.repo.owner, stats.repo.name, 2024)).toBeUndefined()
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(buttonByText('Cancel')).toBeTruthy()
+  })
+
   it('turns a 404 into the friendly not-found screen that also mentions private repositories', async () => {
     const fetchSpy = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ message: 'Not Found' }), { status: 404, headers: { 'content-type': 'application/json' } })))
     vi.stubGlobal('fetch', fetchSpy)

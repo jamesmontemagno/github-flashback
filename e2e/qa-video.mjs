@@ -34,6 +34,9 @@ const cases = [
   { id: 'copilot-full-vertical', route: '#/demo', example: true, aspect: 'vertical', duration: [55, 62] },
   { id: 'copilot-only-vertical', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'vertical', duration: [15, 30] },
   { id: 'copilot-only-landscape', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'landscape', duration: [15, 30] },
+  { id: 'repo-recap-vertical', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'vertical', duration: [25, 50] },
+  { id: 'repo-thanks-square', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'square', duration: [15, 35] },
+  { id: 'repo-thanks-landscape', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'landscape', duration: [15, 35] },
 ].filter((c) => !only.length || only.includes(c.id))
 
 const probe = async (file) =>
@@ -82,6 +85,7 @@ for (const c of cases) {
   await mockNetwork(page, c.mock ?? 'ok')
   try {
     await page.goto(`${base}${c.route}`)
+    if (c.repo) await page.getByRole('button', { name: 'Watch the video' }).click()
     const panel = page.getByTestId('video-panel')
     await panel.waitFor({ timeout: 60_000 })
     if (c.example) await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()

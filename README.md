@@ -35,7 +35,7 @@ Everything runs **in your browser**. There is no server, no account and no analy
 | **Save for offline** | Dashboard → Share → Link and files | Downloads `github-wrapped-<year>-<user>-offline.zip`: a standalone `index.html` with the data baked in, `wrapped.json`, PNGs for every card in landscape, square, portrait and story, and `video.mp4` if one was already rendered. The file holds every number on the page, so share it carefully. The token is never saved. |
 | **Open a saved Wrapped** | Landing | Pick or drop the ZIP (or its `wrapped.json`) to reopen the dashboard with no network calls. Only `wrapped.json` is read; it is size-limited and validated, never cached, and a reload asks for the file again. |
 | **Compare with a friend** | `#/compare/<a>/<b>?year=` | Head to head, round by round, with a playful verdict and a share card. `&demo=1` runs with no network. |
-| **Repo Wrapped** | `#/repo/<owner>/<name>?year=` | A repository's year: commits, contributors, issues, PRs, releases, stars gained (see limits), plus a share card. |
+| **Repo Wrapped** | `#/repo/<owner>/<name>?year=` | A repository's year: commits, contributors, issues, PRs, releases, stars gained (see limits), a share card, and two browser-generated videos: **Repo recap** and **Contributor thanks**. Both offer 9:16 / 1:1 / 16:9 downloads with music and alphabetical credits for every available contributor. |
 | **README badge** | Dashboard → Badge | A self-contained SVG (card, wide or pill; light and dark) to commit to your `<user>/<user>` profile repo, with copy-paste snippets and a 3-step guide. |
 | **Copilot export** | Landing → "Use Copilot in the app, CLI or VS Code?", and Dashboard → Copilot | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; drop it into the page and it never leaves the browser. It is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. See [docs/copilot-export.md](docs/copilot-export.md). |
 | **Easter eggs** | Everywhere | The Konami code, a Mona cameo and a New Year toast. Reduced-motion safe. |
@@ -78,6 +78,10 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 - Search results are capped at 1,000 per query; large accounts are sampled and labelled as such. Boost reads at most 300 pull requests for line counts.
 - "Conversations joined" counts threads, not individual comments.
 - Unauthenticated limits: about 60 requests/hour/IP and 10 searches/minute. When hit, the app shows a countdown to the reset time. Comparing two people takes a couple of minutes for this reason.
+- Repo Wrapped retries GitHub's "still computing" statistics responses, then identifies authors from up to **500 default-branch commits dated within the selected year**. Positive contributor counts from this fallback are lower bounds (`+`); bots are excluded, co-authors and unlinked profiles may be missing, and first-time contributors stay unavailable. If that listing also fails, a clearly labeled all-time wall may still be shown, never passed off as a yearly total. A report normally uses about 15 requests, with a bounded fallback budget of 31 before client-level retries.
+- Daily repository totals are clipped to the selected dates. Contributor history is weekly: dates at year/partial-report boundaries can be approximate. Commit search includes merges, while GitHub repository statistics exclude them, so the report names the source limitation rather than assuming these counts are interchangeable.
+- **Refresh stats** refetches a repository report. Anonymous report snapshots expire after five minutes, or one minute for incomplete contributor data; token-authenticated reports are not cached. A displayed report is not automatically refreshed in the background.
+- Both repository videos skip unknown metrics, keep estimate/lower-bound markers, and label partial or all-time credits. Credits include every available name across readable pages, so longer lists make longer videos. Repository exports stay separate from personal/Copilot video caches and offline ZIPs.
 - Repo Wrapped's "stars gained" uses an **undocumented** GitHub endpoint (`/stargazers/history`); when it is unavailable the page says so instead of guessing. GitHub restricts stargazer and watcher lists to admins.
 - Boost's Copilot premium-request numbers only exist for personally billed plans; org-billed plans show an empty state.
 - The in-progress year is computed "through today".
@@ -95,7 +99,7 @@ src/
   boost/      token store (memory only), token panel, Boost section
   years/      year-history chart
   compare/    head-to-head screen, scoring, share card
-  repo/       Repo Wrapped screen, collector, share card
+  repo/       Repo Wrapped screen, collector, share card, recap and thank-you video scenes
   badge/      SVG badge renderer + download/snippet UI
   copilotCli/ Copilot export (landing drop zone, validation, blend into stats, store, dashboard section)
   easter/     Konami, Mona cameo, New Year toast
