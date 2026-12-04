@@ -62,6 +62,15 @@ export function peekCompareMemory(login: string, year: number, authenticated = f
   return memory.get(memoryKey(login, year, authenticated, includePrivate))
 }
 
+/** People already loaded in this tab for a year and mode, most recent first. Bringing one back costs no requests. */
+export function listCompareMemory(year: number, authenticated = false, includePrivate = false): WrappedStats[] {
+  const suffix = memoryKey('', year, authenticated, includePrivate)
+  return [...memory.entries()]
+    .filter(([key]) => key.endsWith(suffix))
+    .map(([, stats]) => stats)
+    .reverse()
+}
+
 /** Keeps a token out of any message the UI might render. */
 function scrub(error: unknown, token: string): void {
   if (!(error instanceof Error)) return

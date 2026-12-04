@@ -22,6 +22,8 @@ export interface SideState {
 export type ComparePhase = 'idle' | 'checking' | 'blocked' | 'loading' | 'done'
 
 export interface CompareState {
+  /** Which pair (and year) this state describes, so a new route never shows the previous pair's results. */
+  key: string
   phase: ComparePhase
   sides: Record<Side, SideState>
   budget: BudgetAssessment | null
@@ -30,9 +32,11 @@ export interface CompareState {
 }
 
 const emptySide: SideState = { status: 'idle', progress: null, stats: null, error: null }
+const queuedSide: SideState = { ...emptySide, status: 'queued' }
 const SIDES: readonly Side[] = ['a', 'b']
 
 export const initialCompareState: CompareState = {
+  key: '',
   phase: 'idle',
   sides: { a: emptySide, b: emptySide },
   budget: null,
@@ -40,8 +44,10 @@ export const initialCompareState: CompareState = {
   authenticated: false,
 }
 
+export const compareKey = (a: string, b: string, year: number): string => `${a.toLowerCase()}|${b.toLowerCase()}|${year}`
+
 export type CompareAction =
-  | { type: 'reset'; sides: readonly Side[] }
+  | { type: 'reset'; sides: readonly Side[]; key: string }
   | { type: 'phase'; phase: ComparePhase }
   | { type: 'budget'; budget: BudgetAssessment | null; uncached: number; authenticated: boolean }
   | { type: 'event'; event: LoaderEvent }
@@ -57,9 +63,10 @@ export function compareReducer(state: CompareState, action: CompareAction): Comp
     case 'reset':
       return {
         ...initialCompareState,
+        key: action.key,
         sides: {
-          a: action.sides.includes('a') ? { ...emptySide, status: 'queued' } : emptySide,
-          b: action.sides.includes('b') ? { ...emptySide, status: 'queued' } : emptySide,
+          a: action.sides.includes('a') ? queuedSide : emptySide,
+          b: action.sides.includes('b') ? queuedSide : emptySide,
         },
       }
     case 'queue': {
@@ -129,7 +136,7 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       const run = new AbortController()
       controller.current = run
       const { signal } = run
-      dispatch({ type: 'reset', sides: ['a', 'b'] })
+      dispatch({ type: 'reset', sides: ['a', 'b'], key: compareKey(target.a, target.b, year) })
       dispatch({ type: 'phase', phase: 'checking' })
       const authenticated = Boolean(getBoostToken())
       const uncached = await countUncached([target.a, target.b], year)
@@ -159,11 +166,11 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
     [target, year],
   )
 
-  const targetKey = target ? `${target.a.toLowerCase()}|${target.b.toLowerCase()}|${year}` : ''
+  const targetKey = target ? compareKey(target.a, target.b, year) : ''
 
   useEffect(() => {
     if (demo || !targetKey) {
-      dispatch({ type: 'reset', sides: [] })
+      dispatch({ type: 'reset', sides: [], key: targetKey })
       return
     }
     void start(false)
@@ -216,6 +223,9 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
     }
   }
 
-  const pair = state.sides.a.stats && state.sides.b.stats ? { a: state.sides.a.stats, b: state.sides.b.stats } : null
-  return { ...state, pair, retrySide, retryFailed, recheck, proceedAnyway }
+  // Until the effect above resets for a new pair, the state still holds the previous pair: show it as just starting.
+  const current: CompareState =
+    state.key === targetKey ? state : { ...initialCompareState, key: targetKey, phase: 'checking', sides: { a: queuedSide, b: queuedSide } }
+  const pair = current.sides.a.stats && current.sides.b.stats ? { a: current.sides.a.stats, b: current.sides.b.stats } : null
+  return { ...current, pair, retrySide, retryFailed, recheck, proceedAnyway }
 }

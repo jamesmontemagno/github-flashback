@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NetworkError, RateLimitError, UserNotFoundError } from '../data/errors.ts'
 import type { CollectedData, CollectOptions } from '../data/types.ts'
-import { clearCompareMemory, compareProgressLabel, countUncached, peekCompareMemory, runCompare } from './loader.ts'
+import { clearCompareMemory, compareProgressLabel, countUncached, listCompareMemory, peekCompareMemory, runCompare } from './loader.ts'
 import type { LoaderEvent, LoaderModules } from './loader.ts'
 import { person } from './testing.ts'
 
@@ -195,6 +195,20 @@ describe('token handling', () => {
     const events = await run(h, { token: 'ghp_secret' })
     const failure = events.find((e) => e.type === 'error')
     expect(failure && failure.type === 'error' && failure.error.message).toBe('Bad credentials for [token]')
+  })
+})
+
+describe('listCompareMemory', () => {
+  it('lists the people loaded in this tab for one year and mode, most recent first', async () => {
+    await run(harness(), { a: 'mona', b: 'hubot' })
+    await run(harness(), { a: 'mona', b: 'octocat' })
+    await run(harness(), { a: 'mona', b: 'hubot', year: 2024 })
+    await run(harness(), { a: 'mona', b: 'monalisa', token: 'ghp_secret' })
+    const logins = (list: { username: string }[]) => list.map((s) => s.username)
+    expect(logins(listCompareMemory(2025))).toEqual(['octocat', 'hubot', 'mona'])
+    expect(logins(listCompareMemory(2024))).toEqual(['hubot', 'mona'])
+    expect(logins(listCompareMemory(2025, true))).toEqual(['monalisa', 'mona'])
+    expect(listCompareMemory(2025, true, true)).toEqual([])
   })
 })
 

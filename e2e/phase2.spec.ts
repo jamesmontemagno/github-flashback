@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { mockNetwork } from './qa-mock.mjs'
 
 // Phase 2 features. Everything runs from demo data or mocked network: no request leaves the machine.
@@ -139,5 +140,84 @@ test.describe('boost privacy', () => {
       return dump.join('\n')
     })
     expect(stored).not.toContain(token)
+  })
+})
+
+test.describe('compare new challenger', () => {
+  test('keeps one person, brings in someone new and reuses people already loaded', async ({ page }) => {
+    const log: string[] = []
+    await mockNetwork(page, 'ok', { log })
+    // The shared mock only knows monalisa. Serve the same made-up fixture under any other login so three people can rotate.
+    const fixture = JSON.parse(readFileSync(new URL('../src/data/__fixtures__/user.json', import.meta.url), 'utf8'))
+    const fetchedProfiles: string[] = []
+    await page.route(/^https:\/\/api\.github\.com\/users\/(?!monalisa(?:[/?]|$))[^/?]+/i, (route) => {
+      const [, login = '', rest] = /^\/users\/([^/]+)(\/.*)?$/.exec(new URL(route.request().url()).pathname) ?? []
+      if (!rest) fetchedProfiles.push(login)
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-expose-headers': 'x-ratelimit-limit, x-ratelimit-remaining, x-ratelimit-reset, x-ratelimit-resource',
+          'x-ratelimit-limit': '60',
+          'x-ratelimit-remaining': '50',
+          'x-ratelimit-resource': 'core',
+          'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 3600),
+        },
+        body: JSON.stringify(rest ? [] : { ...fixture, login, name: null, id: fixture.id + login.length }),
+      })
+    })
+    const toggle = page.getByRole('button', { name: 'New challenger' })
+    const monaProfileHits = () => log.filter((path) => path.toLowerCase() === '/users/monalisa').length
+    // Search calls are paced about a second apart; run the fake clock forward instead of waiting a minute per profile.
+    await page.clock.install({ time: new Date('2025-06-01T12:00:00Z') })
+    const waitForView = async (a: string, b: string) => {
+      const title = `@${a} vs @${b} · 2024 · GitHub Wrapped`
+      // Fetches and IndexedDB still take real time, so pause briefly between fake-clock jumps.
+      for (let i = 0; i < 600 && (await page.title()) !== title; i++) {
+        await page.clock.runFor(2_000)
+        await new Promise((resolve) => setTimeout(resolve, 25))
+      }
+      await expect(page).toHaveTitle(title)
+      await expect(toggle).toBeVisible()
+    }
+
+    await page.goto('./#/compare/monalisa/hubot?year=2024')
+    await waitForView('monalisa', 'hubot')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
+    await expect(page.getByRole('heading', { name: 'Bring in a new challenger' })).toBeVisible()
+    await expect(page.getByLabel('Challenger for @monalisa')).toBeFocused()
+    await expect(page.locator('.wr-cmp-loaded__chip')).toHaveCount(0)
+
+    await page.getByLabel('Challenger for @monalisa').fill('octocat')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/#\/compare\/monalisa\/octocat\?year=2024$/)
+    await waitForView('monalisa', 'octocat')
+    expect(fetchedProfiles).toEqual(['hubot', 'octocat'])
+    expect(monaProfileHits()).toBe(1)
+
+    await toggle.click()
+    const chip = page.getByRole('button', { name: 'Bring in @hubot' })
+    await expect(chip).toBeVisible()
+    await page.getByRole('radio', { name: 'Keep @octocat' }).check()
+    await expect(page.getByLabel('Challenger for @octocat')).toBeVisible()
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+          .map((a) => a.finished.catch(() => null)),
+      ),
+    )
+    const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+    expect((await new AxeBuilder({ page }).include('#wr-cmp-challenger').withTags(tags).analyze()).violations).toEqual([])
+
+    const callsBefore = log.length
+    await chip.click()
+    await expect(page).toHaveURL(/#\/compare\/hubot\/octocat\?year=2024$/)
+    await waitForView('hubot', 'octocat')
+    expect(log.length).toBe(callsBefore)
+    expect(fetchedProfiles).toEqual(['hubot', 'octocat'])
   })
 })

@@ -4,6 +4,7 @@ import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref, type Navigate } from '../app/router.ts'
 import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
 import { useHasBoostToken, useIncludePrivate } from '../boost/tokenStore.ts'
+import { CompareChallenger } from './CompareChallenger.tsx'
 import { CompareForm } from './CompareForm.tsx'
 import { CompareProgress } from './CompareProgress.tsx'
 import { CompareView } from './CompareView.tsx'
@@ -30,6 +31,10 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
   const routeKey = `${a ?? ''}|${b ?? ''}|${year}|${demo ? 'demo' : 'live'}`
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const editing = editingKey === routeKey
+  // Keyed to the route like editing, so the panel closes itself once the new pair is on screen.
+  const [challengerKey, setChallengerKey] = useState<string | null>(null)
+  const challengerOpen = challengerKey === routeKey
+  const challengerToggleRef = useRef<HTMLButtonElement>(null)
   const data = useCompareData({ a: target?.a, b: target?.b, year, demo })
   const headingRef = useRef<HTMLHeadingElement>(null)
   const holding = useHasBoostToken()
@@ -140,12 +145,37 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
         <button type="button" className="wr-link-button" onClick={() => navigate(compareRoute(target.b, target.a, year, demo))}>
           <Icon name="refresh" size={14} /> Swap sides
         </button>
+        {!demo && (
+          <button
+            ref={challengerToggleRef}
+            type="button"
+            className="wr-link-button"
+            aria-expanded={challengerOpen}
+            aria-controls="wr-cmp-challenger"
+            onClick={() => setChallengerKey(challengerOpen ? null : routeKey)}
+          >
+            <Icon name="users" size={14} /> New challenger
+          </button>
+        )}
         {demo && (
           <span className="wr-chip wr-chip--accent wr-cmp-demo-chip">
             <Icon name="sparkle" size={14} /> Demo · sample data, nothing was fetched
           </span>
         )}
       </nav>
+      {challengerOpen && (
+        <CompareChallenger
+          id="wr-cmp-challenger"
+          a={target.a}
+          b={target.b}
+          year={year}
+          navigate={navigate}
+          onClose={() => {
+            setChallengerKey(null)
+            challengerToggleRef.current?.focus()
+          }}
+        />
+      )}
       <CompareView a={data.pair.a} b={data.pair.b} verdict={verdict} year={year} demo={demo} headingRef={headingRef} />
       <Suspense fallback={<div className="wr-cmp-share wr-cmp-share--wait" aria-hidden="true" />}>
         <CompareShare a={data.pair.a} b={data.pair.b} verdict={verdict} year={year} demo={demo} />
