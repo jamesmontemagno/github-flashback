@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { brandConfig } from '../../brand/brand.config.ts'
+import { CopilotHeadIcon } from './CopilotHeadIcon.tsx'
 import { Icon } from './icons.tsx'
 import '../styles/moreStatsDialog.css'
 
@@ -93,7 +94,7 @@ export function MoreStatsDialog({ year, missingPat, missingCopilot, importedYear
             <section className="wr-extras__option wr-extras__option--copilot" aria-labelledby={`${id}-copilot`}>
               <div className="wr-extras__option-head">
                 <span className="wr-extras__icon">
-                  {copilotHead ? <img src={copilotHead} width={48} height={48} alt="" /> : <Icon name="sparkle" size={26} />}
+                  {copilotHead ? <CopilotHeadIcon size={48} /> : <Icon name="sparkle" size={26} />}
                 </span>
                 <div>
                   <p className="wr-extras__label">Your Copilot chapter</p>

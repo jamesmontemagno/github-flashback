@@ -48,6 +48,35 @@ test('validates first, offers both missing extras, and looks up only after conti
   expect(calls).not.toContain('calendar')
 })
 
+test('the Copilot JSON option shows the Copilot head with its eyes drawn in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockNetwork(page, 'ratelimit')
+  await page.goto('./')
+  await fillForm(page)
+  await submit(page)
+  const head = dialog(page).locator('canvas.wr-copilot-head')
+  await expect(head).toBeVisible()
+  await expect(dialog(page).locator('img[src*="copilot-head"]')).toHaveCount(0)
+  await expect.poll(() => head.evaluate((canvas: HTMLCanvasElement) => {
+    // Sprite geometry from src/render/copilotHead.ts: 330x264 sprite, 21x38 eyes centred at x 132/196, y 173.5,
+    // drawn at 94% of the canvas width. The blank sprite is deep blue there; the drawn eyes are light cyan.
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return 'no context'
+    const w = canvas.width * 0.94
+    const k = w / 330
+    const left = (canvas.width - w) / 2
+    const top = (canvas.height - 264 * k) / 2
+    return [132, 196].map((x) => {
+      const ex = Math.floor(left + (x - 10.5) * k)
+      const ey = Math.floor(top + (173.5 - 19) * k)
+      const { data } = ctx.getImageData(ex, ey, Math.ceil(21 * k) + 1, Math.ceil(38 * k) + 1)
+      let lit = 0
+      for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200 && data[i + 1] > 170 && data[i + 2] > 220) lit++
+      return lit >= 3 ? 'eye' : `blank(${lit})`
+    }).join(' ')
+  })).toBe('eye eye')
+})
+
 test('Add actions reveal and focus setup; both extras skip the popup without losing the form', async ({ page }) => {
   const calls: string[] = []
   await mockNetwork(page, 'ratelimit', { log: calls })

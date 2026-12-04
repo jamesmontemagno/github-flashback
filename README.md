@@ -152,7 +152,7 @@ Link previews use one generic image (`public/og-image.png`) because the site is 
 
 ## Brand layer
 
-`src/brand/brand.config.ts` is the single place for product name, disclaimer text, `showUnofficialDisclaimer` (now `false`), `siteUrl` and asset paths. The Copilot head used on the Copilot chapter, cards and video (`public/brand/copilot-head.png`, drawn by `src/render/copilotHead.ts`) is the official 3D Copilot character from [DanWahlin/agent-buddy](https://github.com/DanWahlin/agent-buddy/tree/main/characters/copilot), used with Brand approval. Mona slots (`monaDefault`, `monaPearl`) are `null` by default and render a graphic fallback; point them at approved artwork to swap it in. When the repo moves to the GitHub org, update `siteUrl` and the Pages variables (see the [launch checklist](docs/launch-checklist.md)).
+`src/brand/brand.config.ts` is the single place for product name, disclaimer text, `showUnofficialDisclaimer` (now `false`), `siteUrl` and asset paths. The Copilot head used on the Copilot chapter, cards, video and the optional power-ups popup (`public/brand/copilot-head.png`, a blank-faced sprite whose eyes are drawn by `src/render/copilotHead.ts`; DOM UI uses `CopilotHeadIcon`, never the raw `<img>`) is the official 3D Copilot character from [DanWahlin/agent-buddy](https://github.com/DanWahlin/agent-buddy/tree/main/characters/copilot), used with Brand approval. Mona slots (`monaDefault`, `monaPearl`) are `null` by default and render a graphic fallback; point them at approved artwork to swap it in. When the repo moves to the GitHub org, update `siteUrl` and the Pages variables (see the [launch checklist](docs/launch-checklist.md)).
 
 ## MP4 export browser support
 

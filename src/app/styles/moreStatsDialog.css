@@ -119,8 +119,8 @@
   color: var(--extras-accent);
 }
 
-.wr-extras__icon img {
-  object-fit: contain;
+.wr-extras__icon .wr-copilot-head {
+  display: block;
 }
 
 .wr-extras__option .wr-extras__label {
