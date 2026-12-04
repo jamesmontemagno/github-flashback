@@ -26,6 +26,7 @@ export function computeProfile(data: CollectedData): ProfileInfo {
   const p = data.profile
   return {
     login: p.login,
+    id: p.id,
     name: p.name,
     avatarUrl: p.avatarUrl,
     htmlUrl: p.htmlUrl,

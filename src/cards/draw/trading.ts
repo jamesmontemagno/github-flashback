@@ -16,8 +16,10 @@ export function rarityFor(total: number): Rarity {
   return 'Legendary'
 }
 
-/** Deterministic collector number, e.g. "No. 0583-2025". */
-export function serialFor(login: string, year: number): string {
+/** GitHub user ID with the Wrapped year, e.g. "No. 583231-2026". */
+export function serialFor(login: string, year: number, userId?: number): string {
+  if (typeof userId === 'number' && Number.isSafeInteger(userId) && userId > 0) return `No. ${userId}-${year}`
+  // Saved Wrapped exports from before user IDs were collected still get a stable serial.
   const n = hashSeed(`${login}-${year}`) % 10000
   return `No. ${String(n).padStart(4, '0')}-${year}`
 }
@@ -117,7 +119,7 @@ function drawFooter(fr: Frame, inner: Rect, x: number, w: number, pad: number, k
   ctx.fillRect(x, fy - 34 * k, w, Math.max(1, 1.5 * k))
   const since = new Date(stats.profile.createdAt).getUTCFullYear()
   drawText(env, Number.isFinite(since) ? `Since ${since}` : `Wrapped ${stats.year}`, x, fy - 6 * k, { size: 22 * k, weight: 650, baseline: 'middle' })
-  drawText(env, serialFor(stats.username, stats.year), x + w, fy - 6 * k, { size: 19 * k, weight: 600, family: 'mono', color: theme.textMuted, align: 'right', baseline: 'middle' }, { maxWidth: w * 0.6 })
+  drawText(env, serialFor(stats.username, stats.year, stats.profile.id), x + w, fy - 6 * k, { size: 19 * k, weight: 600, family: 'mono', color: theme.textMuted, align: 'right', baseline: 'middle' }, { maxWidth: w * 0.6 })
 }
 
 export function drawTrading(env: RenderEnv, stats: WrappedStats, L: Layout): void {

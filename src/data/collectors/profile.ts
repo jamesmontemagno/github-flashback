@@ -7,9 +7,12 @@ function parseProfile(json: unknown): { profile: RawProfile; accountType: string
   const user = expectRecord(json, 'user')
   const login = str(user.login)
   if (!login) throw new TypeError('user has no login')
+  const id = num(user.id, Number.NaN)
+  if (!Number.isSafeInteger(id) || id < 1) throw new TypeError('user has no valid numeric id')
   const accountType = strOr(user.type, 'User')
   const profile: RawProfile = {
     login,
+    id,
     name: str(user.name),
     avatarUrl: strOr(user.avatar_url, ''),
     htmlUrl: strOr(user.html_url, `https://github.com/${login}`),

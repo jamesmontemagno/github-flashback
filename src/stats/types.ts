@@ -26,6 +26,8 @@ export type IsoDate = string
 
 export interface ProfileInfo {
   login: string
+  /** GitHub's stable numeric user ID; optional only for pre-existing saved Wrapped data. */
+  id?: number
   name: string | null
   avatarUrl: string
   htmlUrl: string

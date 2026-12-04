@@ -169,6 +169,7 @@ const statsShape = shape({
   mode: oneOf('public', 'boost'),
   profile: shape({
     login: str,
+    id: optional(nonNeg),
     name: nullable(str),
     avatarUrl: str,
     htmlUrl: str,

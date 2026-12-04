@@ -98,6 +98,7 @@ describe('trading helpers', () => {
     expect(statFill(0, 100)).toBe(0)
     expect(statFill(1e9, 100)).toBeLessThanOrEqual(1)
     expect(serialFor('octocat', 2025)).toBe(serialFor('octocat', 2025))
+    expect(serialFor('octocat', 2026, 583231)).toBe('No. 583231-2026')
     expect(serialFor('octocat', 2025)).toMatch(/^No\. \d{4}-2025$/)
     expect(rarityFor(0)).toBe('Common')
     expect(rarityFor(5)).not.toBe(rarityFor(1e6))

@@ -51,6 +51,7 @@ export interface Counted {
 
 export interface RawProfile {
   login: string
+  id: number
   name: string | null
   avatarUrl: string
   htmlUrl: string

@@ -253,6 +253,7 @@ export function sampleStats(variant: SampleVariant = 'heavy', year = 2025): Wrap
     mode: boosted ? 'boost' : 'public',
     profile: {
       login: 'octocat',
+      id: 583231,
       name: 'The Octocat',
       avatarUrl: 'https://avatars.githubusercontent.com/u/583231?v=4',
       htmlUrl: 'https://github.com/octocat',

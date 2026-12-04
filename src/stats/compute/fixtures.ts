@@ -290,6 +290,7 @@ export function makeCollectedData(overrides?: DeepPartial<CollectedData>): Colle
     through,
     profile: {
       login: username,
+      id: 583231,
       name: 'The Octocat',
       avatarUrl: `https://avatars.githubusercontent.com/${username}`,
       htmlUrl: `https://github.com/${username}`,

@@ -86,7 +86,7 @@ describe('collectAll: happy path', () => {
       boost: null,
       warnings: [],
     })
-    expect(data.profile).toMatchObject({ login: 'MonaLisa', type: 'User', followers: 120, publicRepos: 3 })
+    expect(data.profile).toMatchObject({ login: 'MonaLisa', id: 583231, type: 'User', followers: 120, publicRepos: 3 })
     expect(data.orgs.map((org) => org.login)).toEqual(['github', 'octo-org'])
     expect(data.repos).toHaveLength(3)
     expect(data.repos.find((repo) => repo.fullName === 'MonaLisa/forked-thing')?.fork).toBe(true)
