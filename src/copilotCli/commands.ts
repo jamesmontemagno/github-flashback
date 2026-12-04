@@ -1,5 +1,7 @@
 export const RAW_SCRIPT_URL = 'https://raw.githubusercontent.com/jamesmontemagno/wrapped/main/scripts/export-copilot-usage.mjs'
 export const DOCS_URL = 'https://github.com/jamesmontemagno/wrapped/blob/main/docs/copilot-export.md'
+/** A prompt any coding agent (Claude Code, Codex, OpenClaw, Copilot...) can follow to write an agent-usage log. */
+export const AGENT_PROMPT_URL = 'https://github.com/jamesmontemagno/wrapped/blob/main/prompts/export-agent-usage.md'
 
 export type Platform = 'repo' | 'unix' | 'windows'
 

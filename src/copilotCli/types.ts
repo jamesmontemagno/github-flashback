@@ -14,8 +14,66 @@ export const COPILOT_SURFACE_LABELS: Readonly<Record<CopilotSurfaceId, string>> 
   other: 'SDK & other',
 }
 
+/**
+ * JSON Lines written by any coding agent that follows `prompts/export-agent-usage.md`: a header line, then one line
+ * per session per local day. The page aggregates it into the same in-memory shape as a Copilot export.
+ */
+export const AGENT_USAGE_SCHEMA = 'github-wrapped.agent-usage/1'
+
+/** Agent harnesses with a display name. Anything else is written as `other:<name>`. */
+export const HARNESS_LABELS: Readonly<Record<string, string>> = {
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+  openclaw: 'OpenClaw',
+  cursor: 'Cursor',
+  'gemini-cli': 'Gemini CLI',
+  opencode: 'OpenCode',
+  aider: 'Aider',
+  cline: 'Cline',
+  windsurf: 'Windsurf',
+}
+
+/** Agent-log names for the Copilot surfaces, so a Copilot log lands on the existing Copilot surfaces and cards. */
+export const COPILOT_HARNESS_ALIASES: Readonly<Record<string, CopilotSurfaceId>> = {
+  'copilot-app': 'app',
+  'copilot-cli': 'cli',
+  'copilot-vscode': 'vscode',
+  'copilot-other': 'other',
+}
+
+const OTHER_HARNESS_RE = /^other:[a-z0-9][a-z0-9._-]{0,31}$/
+
+/**
+ * Where a session ran: one of the Copilot surfaces, a known harness id (`claude-code`, `codex`, ...) or
+ * `other:<name>`. Use `normalizeSurfaceId` to check a value from a file.
+ */
+export type SurfaceId = CopilotSurfaceId | (string & {})
+
+/** The canonical surface id for a value read from a file, or null when it is not one this page knows how to show. */
+export function normalizeSurfaceId(raw: unknown): SurfaceId | null {
+  if (typeof raw !== 'string') return null
+  if ((COPILOT_SURFACE_IDS as readonly string[]).includes(raw)) return raw
+  if (Object.prototype.hasOwnProperty.call(COPILOT_HARNESS_ALIASES, raw)) return COPILOT_HARNESS_ALIASES[raw] ?? null
+  if (Object.prototype.hasOwnProperty.call(HARNESS_LABELS, raw)) return raw
+  return OTHER_HARNESS_RE.test(raw) ? raw : null
+}
+
+export function isCopilotSurface(id: SurfaceId): id is CopilotSurfaceId {
+  return (COPILOT_SURFACE_IDS as readonly string[]).includes(id)
+}
+
+/** The display name for a surface id. */
+export function surfaceLabel(id: SurfaceId): string {
+  if (isCopilotSurface(id)) return COPILOT_SURFACE_LABELS[id]
+  if (Object.prototype.hasOwnProperty.call(HARNESS_LABELS, id)) return HARNESS_LABELS[id] ?? id
+  return id.startsWith('other:') ? id.slice('other:'.length) : id
+}
+
 export const COPILOT_CLI_LIMITS = {
-  maxBytes: 2 * 1024 * 1024,
+  maxBytes: 8 * 1024 * 1024,
+  /** Lines in an agent-usage log (one per session per day). */
+  maxLogLines: 50_000,
+  maxSurfaces: 12,
   maxDays: 366,
   maxModels: 200,
   maxTools: 100,
@@ -89,7 +147,7 @@ export interface CopilotUsageBody {
 }
 
 export interface CopilotSurfaceUsage extends CopilotUsageBody {
-  id: CopilotSurfaceId
+  id: SurfaceId
 }
 
 /**

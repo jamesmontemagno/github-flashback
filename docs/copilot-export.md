@@ -56,6 +56,22 @@ problem, `4` if there was no activity in the year and `5` if Node is too old.
 Prompts, replies, session titles or summaries, file names or paths, working folders, branch names, shell commands, tokens
 and credentials. Repository names are included only if you pass `--include-repos`.
 
+## Not using Copilot? Use the prompt
+
+Claude Code, Codex, OpenClaw, Gemini CLI and most other coding agents also keep local history, in their own formats.
+Instead of a script per tool, paste [`prompts/export-agent-usage.md`](../prompts/export-agent-usage.md) into the agent
+itself. It tells the agent where its history probably lives, to read it read-only with a small local script, and to
+write `agent-usage.jsonl`: a header line, then one line per session per local day with counts only (prompts, model
+calls, tokens, models, file-edit tool counts, active minutes and the local start time with no time zone). The same
+privacy rules apply: no prompts, replies, titles, paths, repository names, commands or credentials, and no network.
+
+Drop `agent-usage.jsonl` on the same drop zone. The page adds it up in your browser (totals, streaks, busiest day,
+weekday-by-hour rhythm) and shows each harness by name, such as Claude Code or Codex, next to any Copilot surfaces.
+The line format is `github-wrapped.agent-usage/1`; [`prompts/agent-usage.schema.json`](../prompts/agent-usage.schema.json)
+is its JSON Schema. Fields outside the schema are ignored, never read.
+
+An agent following a prompt is less exact than the script, so for Copilot the script is still the better choice.
+
 ## One caveat: premium requests
 
 The Copilot app and the CLI record premium requests, so their numbers are exact. **VS Code does not record them.**
@@ -108,7 +124,7 @@ The Copilot cards always use the Pearl theme.
 | "No Copilot activity found for 2026" (exit `4`) | Pick another year with `--year`, or check `--db`. |
 | VS Code isn't listed | VS Code may keep its data elsewhere. Pass the `User` folder with `--vscode-dir`. |
 | "This does not look like a GitHub Wrapped Copilot export" | The site accepts `copilot-usage.json` from this script (and older `copilot-cli-usage.json` files). |
-| "larger than 2 MB" | A real export is tens of kilobytes. This is probably the wrong file. |
+| "larger than 8 MB" | A real export is tens of kilobytes. This is probably the wrong file. |
 
 ## Schema reference
 
@@ -143,4 +159,4 @@ Each surface body holds:
 | `longestSession`, `longestStreak`, `busiestDay` | Single records with their date |
 | `premiumTracked` | `false` for VS Code, where premium requests are not recorded |
 
-The browser validates every field: unknown keys are ignored, numbers are range-checked, and files over 2 MB are rejected.
+The browser validates every field: unknown keys are ignored, numbers are range-checked, and files over 8 MB are rejected.

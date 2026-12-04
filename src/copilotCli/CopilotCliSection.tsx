@@ -143,7 +143,7 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
         <input
           ref={picker}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.jsonl,application/json"
           hidden
           onChange={(event) => {
             setNote('')

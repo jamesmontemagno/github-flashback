@@ -2,8 +2,8 @@ import { copilotArchetypeFor } from '../stats/compute/copilot.ts'
 import type { CopilotArchetypeId, CopilotStats, WrappedStats } from '../stats/types.ts'
 import { formatCompact, formatInt, plural } from '../app/fmt.ts'
 import { modelLabel } from './derive.ts'
-import { COPILOT_SURFACE_LABELS } from './types.ts'
-import type { CopilotCliUsage, CopilotSurfaceId, CopilotSurfaceUsage } from './types.ts'
+import { isCopilotSurface, surfaceLabel } from './types.ts'
+import type { CopilotCliUsage, CopilotSurfaceId, CopilotSurfaceUsage, SurfaceId } from './types.ts'
 
 /**
  * Blends the visitor's own Copilot export into computed stats, in memory only.
@@ -32,7 +32,7 @@ export const LOCAL_ARCHETYPE_THRESHOLDS = {
 const MAIN_SURFACES: readonly CopilotSurfaceId[] = ['app', 'cli', 'vscode']
 
 export interface SurfaceShare {
-  id: CopilotSurfaceId
+  id: SurfaceId
   label: string
   prompts: number
   sessions: number
@@ -48,7 +48,7 @@ export function surfaceShares(usage: CopilotCliUsage): SurfaceShare[] {
     .filter((s) => s.totals.turns > 0 || s.totals.sessions > 0)
     .map((surface) => ({
       id: surface.id,
-      label: COPILOT_SURFACE_LABELS[surface.id],
+      label: surfaceLabel(surface.id),
       prompts: surface.totals.turns,
       sessions: surface.totals.sessions,
       share: total > 0 ? surface.totals.turns / total : 0,
@@ -69,7 +69,7 @@ export function classifyLocalCopilot(usage: CopilotCliUsage): CopilotStats['arch
   const { turns, modelCalls } = usage.totals
   if (turns < t.minPrompts) return copilotArchetypeFor('copilot-curious')
 
-  const main = surfaceShares(usage).filter((s): s is SurfaceShare & { id: 'app' | 'cli' | 'vscode' } => MAIN_SURFACES.includes(s.id))
+  const main = surfaceShares(usage).filter((s): s is SurfaceShare & { id: 'app' | 'cli' | 'vscode' } => (MAIN_SURFACES as readonly SurfaceId[]).includes(s.id))
   if (main.filter((s) => s.share >= t.usedShare).length >= t.hopperSurfaces) return copilotArchetypeFor('surface-hopper')
   if (modelCalls / turns >= t.wranglerCallsPerPrompt) return copilotArchetypeFor('agent-wrangler')
   const top = main[0]
@@ -118,7 +118,8 @@ export function localCopilotLines(usage: CopilotCliUsage): string[] {
   if (high.prompts > 0) {
     const names = high.surfaces.map((s) => s.label)
     const where = names.length === 0 ? '' : names.length === 1 ? ` in ${names[0]}` : ` across ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-    lines.push(`${formatInt(high.prompts)} Copilot ${plural(high.prompts, 'prompt')}${where}`)
+    const brand = high.surfaces.every((s) => isCopilotSurface(s.id)) ? 'Copilot' : 'agent'
+    lines.push(`${formatInt(high.prompts)} ${brand} ${plural(high.prompts, 'prompt')}${where}`)
   }
   if (high.tokens > 0) lines.push(`${formatCompact(high.tokens)} tokens moved through your models`)
   if (high.topModel) lines.push(`${high.topModel.label} was your most-used model`)

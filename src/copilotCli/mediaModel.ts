@@ -2,7 +2,7 @@
 import type { WrappedStats } from '../stats/types.ts'
 import { type Chronotype, chronotype, hourTotals, modelLabel } from './derive.ts'
 import { surfaceShares } from './blend.ts'
-import type { CopilotCliModel, CopilotCliUsage, CopilotSurfaceId } from './types.ts'
+import type { CopilotCliModel, CopilotCliUsage, SurfaceId } from './types.ts'
 
 /** The three surfaces that get their own card and scene. "SDK & other" only shows up in the totals. */
 export const MAIN_COPILOT_SURFACES = ['app', 'cli', 'vscode'] as const
@@ -45,7 +45,7 @@ export function modelsModel(usage: CopilotCliUsage, limit = 5): ModelsModel | nu
 }
 
 export interface SurfaceModel {
-  id: CopilotSurfaceId
+  id: SurfaceId
   label: string
   prompts: number
   sessions: number
@@ -64,7 +64,7 @@ export interface SurfaceModel {
 }
 
 /** One surface's slice of the export, or null when that surface has no activity. */
-export function surfaceModel(usage: CopilotCliUsage, id: CopilotSurfaceId): SurfaceModel | null {
+export function surfaceModel(usage: CopilotCliUsage, id: SurfaceId): SurfaceModel | null {
   const shares = surfaceShares(usage)
   const entry = shares.find((s) => s.id === id)
   if (!entry) return null

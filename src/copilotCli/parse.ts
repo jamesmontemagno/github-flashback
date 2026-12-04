@@ -1,6 +1,7 @@
+import { agentLogToExport, looksLikeAgentLog } from './agentLog.ts'
 import { isCalendarDate, longestStreakOf } from './calendar.ts'
 import { buildUsage, completeBody } from './merge.ts'
-import { COPILOT_CLI_LIMITS as LIMITS, COPILOT_CLI_SCHEMA, COPILOT_SURFACE_IDS, COPILOT_USAGE_SCHEMA } from './types.ts'
+import { COPILOT_CLI_LIMITS as LIMITS, COPILOT_CLI_SCHEMA, COPILOT_USAGE_SCHEMA, normalizeSurfaceId } from './types.ts'
 import type {
   CopilotCliCount,
   CopilotCliDay,
@@ -8,7 +9,6 @@ import type {
   CopilotCliModel,
   CopilotCliTotals,
   CopilotCliUsage,
-  CopilotSurfaceId,
   CopilotSurfaceUsage,
   CopilotUsageBody,
 } from './types.ts'
@@ -307,11 +307,14 @@ function readSurfaces(ctx: Ctx, value: unknown, year: number): CopilotSurfaceUsa
     return []
   }
   const surfaces: CopilotSurfaceUsage[] = []
+  const seen = new Set<string>()
   for (const key of Object.keys(value)) {
-    if (DANGEROUS_KEYS.has(key) || !(COPILOT_SURFACE_IDS as readonly string[]).includes(key)) {
+    const id = DANGEROUS_KEYS.has(key) ? null : normalizeSurfaceId(key)
+    if (id === null || seen.has(id) || seen.size >= LIMITS.maxSurfaces) {
       ctx.dropped++
       continue
     }
+    seen.add(id)
     const raw = own(value, key)
     if (!isRecord(raw)) {
       ctx.errors.push(`"surfaces.${key}" should be an object.`)
@@ -321,14 +324,14 @@ function readSurfaces(ctx: Ctx, value: unknown, year: number): CopilotSurfaceUsa
     const before = ctx.errors.length
     const body = readBody(ctx, raw, year)
     for (let i = before; i < ctx.errors.length; i++) ctx.errors[i] = `In ${key}: ${ctx.errors[i]}`
-    if (body && body.days.length > 0) surfaces.push({ id: key as CopilotSurfaceId, ...body })
+    if (body && body.days.length > 0) surfaces.push({ id, ...body })
   }
   return surfaces
 }
 
 /** Validates an already-parsed value (for example the synthetic example) with exactly the same rules as a dropped file. */
-export function validateCopilotCliUsage(raw: unknown): ParseResult {
-  const ctx: Ctx = { errors: [], dropped: 0 }
+export function validateCopilotCliUsage(raw: unknown, alreadyDropped = 0): ParseResult {
+  const ctx: Ctx = { errors: [], dropped: alreadyDropped }
   if (!isRecord(raw)) return { ok: false, errors: ['The file should contain one JSON object (starting with “{”).'] }
 
   const schema = own(raw, 'schema')
@@ -380,6 +383,10 @@ export function parseCopilotCliUsage(text: unknown): ParseResult {
   }
   const trimmed = text.replace(/^\uFEFF/, '').trim()
   if (!trimmed) return { ok: false, errors: ['That looks empty. Paste the contents of the JSON file the export script wrote.'] }
+  if (looksLikeAgentLog(trimmed)) {
+    const log = agentLogToExport(trimmed)
+    return log.ok ? validateCopilotCliUsage(log.raw, log.dropped) : log
+  }
   let raw: unknown
   try {
     raw = JSON.parse(trimmed)

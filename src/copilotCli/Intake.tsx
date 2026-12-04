@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { ExternalLink } from '../app/dashboard/common.tsx'
 import { Icon } from '../app/components/icons.tsx'
-import { DOCS_URL, RAW_SCRIPT_URL, exportCommand } from './commands.ts'
+import { AGENT_PROMPT_URL, DOCS_URL, RAW_SCRIPT_URL, exportCommand } from './commands.ts'
 import type { Platform } from './commands.ts'
 import { COPILOT_CLI_LIMITS } from './types.ts'
 import { COPILOT_EXPORT_FILE } from './useCopilotImport.ts'
@@ -187,6 +187,10 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
                 You can open the file in any text editor before you use it.{' '}
                 <ExternalLink href={DOCS_URL}>See exactly what it contains</ExternalLink>
               </p>
+              <p className="wr-cli-note">
+                Use Claude Code, Codex, OpenClaw or another agent? Paste <ExternalLink href={AGENT_PROMPT_URL}>this prompt</ExternalLink> into it. It
+                writes <code>agent-usage.jsonl</code>, which you can drop here too.
+              </p>
             </section>
 
             <section className="wr-cli-step" aria-labelledby={`${uid}-s2`}>
@@ -212,7 +216,7 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
               <input
                 ref={fileInput}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.jsonl,application/json"
                 hidden
                 onChange={(event) => {
                   onFile(event.target.files?.[0])

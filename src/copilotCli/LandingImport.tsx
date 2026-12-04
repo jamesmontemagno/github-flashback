@@ -3,6 +3,7 @@ import type { DragEvent } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { formatInt, plural } from '../app/fmt.ts'
 import { surfaceShares } from './blend.ts'
+import { AGENT_PROMPT_URL } from './commands.ts'
 import { CommandBlock } from './Intake.tsx'
 import { COPILOT_EXPORT_FILE, useCopilotImport } from './useCopilotImport.ts'
 import { useCopilotCliUsage } from './store.ts'
@@ -148,6 +149,13 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
                 Copilot app, the CLI and VS Code Chat, in a single {COPILOT_EXPORT_FILE}. Add <code>--dry-run</code> to preview without writing anything.
               </p>
               <CommandBlock year={year} />
+              <p className="wr-cli-note">
+                Use Claude Code, Codex, OpenClaw or another agent? Paste{' '}
+                <a href={AGENT_PROMPT_URL} target="_blank" rel="noreferrer noopener">
+                  this prompt
+                </a>{' '}
+                into it. It writes <code>agent-usage.jsonl</code>, which you can drop here too.
+              </p>
             </details>
           </div>
         )}
@@ -170,7 +178,7 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
       <input
         ref={picker}
         type="file"
-        accept=".json,application/json"
+        accept=".json,.jsonl,application/json"
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0]

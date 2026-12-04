@@ -181,10 +181,10 @@ describe('parseCopilotCliUsage: rejected files', () => {
 
   it('rejects oversize input before parsing it', () => {
     const huge = ' '.repeat(COPILOT_CLI_LIMITS.maxBytes + 1)
-    expect(errorsOf(parse(huge))[0]).toMatch(/larger than 2 MB/)
+    expect(errorsOf(parse(huge))[0]).toMatch(/larger than 8 MB/)
     // Multi-byte characters count by bytes, not characters.
     const wide = `{"x":"${'€'.repeat(Math.ceil(COPILOT_CLI_LIMITS.maxBytes / 3) + 1)}"}`
-    expect(errorsOf(parse(wide))[0]).toMatch(/larger than 2 MB/)
+    expect(errorsOf(parse(wide))[0]).toMatch(/larger than 8 MB/)
   })
 
   it('caps how many problems it reports', () => {
