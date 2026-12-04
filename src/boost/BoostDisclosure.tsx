@@ -40,7 +40,13 @@ export function BoostDisclosure() {
             </>
           ) : (
             <>
-              <strong>Want exact numbers?</strong> Add a read-only token. It stays in this tab.
+              <span className="wr-boostbar__copy">
+                <strong>Add a GitHub PAT for more stats.</strong>
+                <span>
+                  Exact calendar, PR and review details, discussions, reactions, and eligible Copilot usage. Private
+                  contributions stay off unless you opt in.
+                </span>
+              </span>
             </>
           )}
         </span>

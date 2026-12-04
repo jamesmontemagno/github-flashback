@@ -26,7 +26,7 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
             <p>
               {stats.mode === 'boost' ? (
                 <>
-                  Wrapped reads <strong>public</strong> GitHub data, plus the extra numbers your own read-only token can see.
+                  Wrapped reads <strong>public</strong> GitHub data, plus the extra numbers your own PAT can access.
                 </>
               ) : (
                 <>

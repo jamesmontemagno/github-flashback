@@ -115,8 +115,14 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
       {!compact && (
         <div className="wr-token__intro">
           <p>
-            Public data cannot see everything. A read-only token that <strong>you</strong> create lets Wrapped add exact
-            numbers where GitHub allows it:
+            A personal access token (PAT) lets Wrapped request extra stats that public data cannot provide: an exact
+            contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot
+            usage. Which numbers appear depends on your token permissions and GitHub account. Private contributions
+            stay off unless you opt in below.
+          </p>
+          <p>
+            Choose a fine-grained PAT for read-only access. The classic <code>repo</code> scope can grant write access,
+            even though Wrapped only sends read requests; see the permission guide below.
           </p>
           <ul className="wr-token__adds" aria-label="What Boost adds">
             {adds.map((a) => (
@@ -131,7 +137,7 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
 
       <form className="wr-token__form" onSubmit={submit} noValidate>
         <label className="wr-token__label" htmlFor={inputId}>
-          GitHub token
+          Personal access token (PAT)
         </label>
         <div className="wr-token__row">
           <div className="wr-token__field">
@@ -169,7 +175,7 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
           </div>
           <button type="submit" className="wr-button wr-button--primary wr-token__submit">
             <Icon name="bolt" size={16} />
-            {holding ? 'Replace token' : 'Use this token'}
+            {holding ? 'Replace PAT' : 'Add PAT'}
           </button>
         </div>
         <p id={messageId} className={`wr-token__message ${error ? 'is-error' : ''}`} role="status" aria-live="polite">
@@ -223,7 +229,7 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
 
       <details className="wr-token__more">
         <summary>
-          Which permissions does it need? <Icon name="chevron" size={16} />
+          Create a PAT: permissions and setup links <Icon name="chevron" size={16} />
         </summary>
         <div className="wr-token__kinds">
           <section className="wr-token__kind" aria-labelledby={`${uid}-classic`}>
@@ -269,8 +275,9 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
           </section>
         </div>
         <p className="wr-token__note">
-          Both links open GitHub with the name and permissions filled in, and you confirm there. Pick a short expiry, then
-          revoke it any time at <Ext href={TOKEN_SETTINGS_URL}>github.com/settings/tokens</Ext>.
+          Create the PAT with the setup link, then paste it above. The fine-grained option is read-only; the optional
+          classic <code>repo</code> scope can grant write access even though Wrapped only sends read requests. Pick a short
+          expiry, then revoke it any time at <Ext href={TOKEN_SETTINGS_URL}>github.com/settings/tokens</Ext>.
         </p>
       </details>
 

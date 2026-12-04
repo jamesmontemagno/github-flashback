@@ -134,7 +134,7 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
       )}
       {!authenticated && (
         <small>
-          A read-only token raises your limit to 5,000 an hour. That allowance belongs to the token’s owner, not to anyone else.{' '}
+          A PAT raises your limit to 5,000 requests an hour. That allowance belongs to the token’s owner, not to anyone else.{' '}
           <button
             type="button"
             className="wr-link-button"
@@ -143,7 +143,7 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
               navigate({ name: 'landing' })
             }}
           >
-            Add a token
+            Add a PAT
           </button>
         </small>
       )}

@@ -26,6 +26,8 @@ describe('BoostSection', () => {
     const html = render(sampleStats('heavy'), 'live')
     expect(html).toContain('id="section-boost"')
     expect(html).toContain('Want the exact numbers?')
+    expect(html).toContain('Add a personal access token (PAT) to unlock more stats.')
+    expect(html).toContain('Exact contribution calendar')
     expect(html).toContain('type="password"')
     expect(html).toMatch(/autocomplete="off"/i)
     expect(html).not.toContain('Forget token &amp; switch back')
@@ -174,6 +176,16 @@ describe('TokenPanel', () => {
     expect(input.value).toBe('')
     expect(host.innerHTML).not.toContain(TOKEN)
     expect(host.textContent).toContain('A token is active in this tab.')
+  })
+
+  it('explains the extra stats and the permission tradeoff before adding a PAT', () => {
+    const host = mount()
+    expect(host.textContent).toContain('personal access token (PAT)')
+    expect(host.textContent).toContain('exact contribution calendar')
+    expect(host.textContent).toContain('eligible Copilot usage')
+    expect(host.textContent).toContain('Private contributions stay off unless you opt in below.')
+    expect(host.textContent).toContain('classic repo scope can grant write access')
+    expect(host.textContent).toContain('Create a PAT: permissions and setup links')
   })
 
   it('rejects something that is not token-shaped without storing it or repeating it back', () => {

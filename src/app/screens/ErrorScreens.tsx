@@ -144,7 +144,7 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
       )}
       {!authenticated && (
         <small>
-          A read-only token raises your limit to 5,000 an hour. That allowance belongs to the token’s owner, not to anyone
+          A PAT raises your limit to 5,000 requests an hour. That allowance belongs to the token’s owner, not to anyone
           else.{' '}
           <button
             type="button"
@@ -154,7 +154,7 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
               navigate({ name: 'landing' })
             }}
           >
-            Add a token
+            Add a PAT
           </button>
         </small>
       )}

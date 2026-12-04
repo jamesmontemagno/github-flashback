@@ -385,8 +385,8 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
             </span>
             <p>
               {strict
-                ? 'Counted with your read-only token, using public data only. It lives in this tab only, and a reload forgets it.'
-                : 'Counted with your read-only token. It lives in this tab only, and a reload forgets it.'}
+                ? 'Counted with your PAT, using public data only. It lives in this tab only, and a reload forgets it.'
+                : 'Counted with your PAT. It lives in this tab only, and a reload forgets it.'}
             </p>
             <label className="wr-boost__private">
               <input type="checkbox" checked={privateOn} onChange={(e) => setIncludePrivate(e.target.checked)} />
@@ -506,8 +506,9 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
         </span>
         <h3 className="wr-h3">See the numbers public data cannot.</h3>
         <p>
-          A read-only token you create yourself fills this chapter with exact numbers. It stays in this tab, goes only to
-          GitHub, and a reload forgets it.
+          Add a personal access token (PAT) to unlock an exact contribution calendar, lines changed, PR and review
+          details, discussions, reactions, and eligible Copilot usage. It stays in this tab, goes only to GitHub, and a
+          reload forgets it.
         </p>
         <ul className="wr-ghost" aria-label="What Boost adds">
           {ghosts.map((g) => (
@@ -560,7 +561,7 @@ export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
         id="boost"
         eyebrow="Boost"
         title="The exact numbers."
-        lead={mode === 'live' ? 'Counted with your read-only token, in this tab only.' : 'A sample of what a read-only token adds.'}
+        lead={mode === 'live' ? 'Counted with your PAT, in this tab only.' : 'A sample of what a PAT adds.'}
       >
         <Numbers stats={stats} mode={mode} navigate={navigate} />
       </Section>
@@ -572,7 +573,7 @@ export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
       id="boost"
       eyebrow="Boost"
       title="Want the exact numbers?"
-      lead="Public data cannot see everything. Add a read-only token and this chapter fills in."
+      lead="Public data cannot see everything. Add a personal access token (PAT) to unlock more stats."
     >
       <Unlock mode={mode} navigate={navigate} />
     </Section>

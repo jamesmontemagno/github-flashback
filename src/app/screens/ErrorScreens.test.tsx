@@ -29,14 +29,14 @@ describe('error screens', () => {
     const html = show(new RateLimitError(null, false))
     expect(html).toContain('60 requests an hour')
     expect(html).toContain('5,000')
-    expect(html).toContain('Add a token')
+    expect(html).toContain('Add a PAT')
     expect(html).not.toContain('is coming')
   })
 
   it('does not suggest adding a token to someone whose token ran out', () => {
     const html = show(new RateLimitError(null, true))
     expect(html).toContain('your token’s allowance has been used up')
-    expect(html).not.toContain('Add a token')
+    expect(html).not.toContain('Add a PAT')
     expect(html).toContain('Try without a token')
   })
 })

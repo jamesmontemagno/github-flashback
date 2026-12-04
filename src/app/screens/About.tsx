@@ -138,13 +138,13 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   },
   {
     icon: 'bolt',
-    title: 'Boost: an optional read-only token',
-    text: 'If you want exact numbers that public data cannot show (the exact contribution calendar, discussions, reactions received and Copilot premium requests, AI credits and cost), you can paste a read-only token you create yourself. A switch, off by default, called “Include private contributions” decides whether private work counts too: with it off, only numbers anyone could see on your profile are used, and with it on, private contribution counts, lines changed, your biggest pull request and review outcomes are added. Private repository names and pull request titles are never shown either way. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub applies to your public profile too. The token lives only in this tab’s memory and is sent only to api.github.com. It never goes into a URL, local storage, a cache or a log, and a reload forgets it. You can forget it with one click, and revoke it any time in your GitHub settings. Boost describes the token owner’s own account, and the token’s rate limit is that person’s own allowance.',
+    title: 'Boost: an optional personal access token (PAT)',
+    text: 'If you want extra stats public data cannot provide (an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage), you can add a personal access token (PAT) you create yourself. Which stats appear depends on its permissions and your GitHub account. Fine-grained PATs can be configured read-only; the optional classic repo scope can grant write access even though Wrapped only sends read requests. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. The PAT stays only in this tab’s memory and is sent only to api.github.com. It never goes into a URL, local storage, a cache or a log, and a reload forgets it. You can forget it with one click and revoke it in your GitHub settings. Boost describes the PAT owner’s own account, and the rate limit is that person’s allowance.',
   },
   {
     icon: 'lock',
     title: 'Why there is no “Sign in with GitHub”',
-    text: 'Signing in with GitHub (OAuth) needs a server to keep a secret, and Wrapped is a static site with no server. A token you create and control yourself gives the same read-only access without us ever holding your credentials.',
+    text: 'Signing in with GitHub (OAuth) needs a server to keep a secret, and Wrapped is a static site with no server. A PAT you create and control yourself lets Wrapped make requests with the permissions you choose, without us ever holding your credentials.',
   },
   {
     icon: 'code',
@@ -179,7 +179,7 @@ export default function About({ section }: { section?: AboutSection }) {
         <h1 className="wr-h1">How Wrapped works, and what it knows.</h1>
         <p className="wr-lead">
           Every number on your Wrapped comes from GitHub, from public data by default or from exact counts if you add your own
-          read-only token, and is labelled with how trustworthy it is. Here is the whole story, in plain language.
+          PAT, and is labelled with how trustworthy it is. Here is the whole story, in plain language.
         </p>
         <nav aria-label="On this page" className="wr-about__toc">
           <a href="#/about/tags">Exact vs. detected</a>

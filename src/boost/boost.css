@@ -432,6 +432,16 @@
   text-wrap: pretty;
 }
 
+.wr-boostbar__copy {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.wr-boostbar__copy > span {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
 .wr-boostbar__text strong {
   color: var(--text-strong);
   font-weight: 650;
