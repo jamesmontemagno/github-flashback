@@ -5,18 +5,20 @@ import { localCopilotLines, surfaceShares } from './blend.ts'
 import { parseCopilotCliUsage } from './parse.ts'
 import { toExportShape } from './store.ts'
 
-const header = (harness = 'claude-code') => JSON.stringify({ type: 'header', schema: 'github-wrapped.agent-usage/1', year: 2026, generatedAt: '2026-12-04T23:30:00Z', harness })
+const header = (harness = 'claude-code', year = 2026) => JSON.stringify({ type: 'header', schema: 'github-wrapped.agent-usage/1', year, generatedAt: '2026-12-04T23:30:00Z', harness })
 const line = (fields: Record<string, unknown>) => JSON.stringify({ type: 'session', minutes: 30, prompts: 5, ...fields })
 const log = (...lines: string[]) => [header(), ...lines].join('\n')
 
-const sample = log(
+const claudeFile = log(
   line({ session: 1, start: '2026-03-04T09:12', prompts: 14, modelCalls: 61, inputTokens: 1000, outputTokens: 200, premiumRequests: null, models: { 'claude-sonnet-4-5': { requests: 61, tokens: 1200 } }, tools: { Edit: 9 } }),
   line({ session: 1, start: '2026-03-05T08:00', prompts: 2, models: { 'claude-sonnet-4-5': { requests: 4, tokens: 50 } } }),
-  line({ surface: 'codex', session: 2, start: '2026-03-05T22:40', prompts: 3, inputTokens: 400, outputTokens: 31, models: { 'gpt-5-codex': { requests: 9, tokens: 431 } }, tools: { apply_patch: 4 } }),
 )
+const codexFile = [header('codex'), line({ session: 1, start: '2026-03-05T22:40', prompts: 3, inputTokens: 400, outputTokens: 31, models: { 'gpt-5-codex': { requests: 9, tokens: 431 } }, tools: { apply_patch: 4 } })].join('\n')
+// Each agent exports its own file; dropping several at once (or the merge prompt) joins them.
+const sample = [claudeFile, codexFile].join('\n')
 
 describe('parseCopilotCliUsage: agent-usage logs', () => {
-  it('adds up a Claude Code and Codex log into per-harness surfaces', () => {
+  it('adds up joined Claude Code and Codex exports into per-harness surfaces', () => {
     const result = parseCopilotCliUsage(sample)
     if (!result.ok) throw new Error(result.errors.join('\n'))
     const { usage } = result
@@ -63,11 +65,26 @@ describe('parseCopilotCliUsage: agent-usage logs', () => {
 
   it('accepts the example in the prompt that agents are given', () => {
     const prompt = readFileSync(resolve(process.cwd(), 'prompts/export-agent-usage.md'), 'utf8')
-    const example = /```jsonl\r?\n([\s\S]*?)```/.exec(prompt)?.[1] ?? ''
-    const result = parseCopilotCliUsage(example)
+    const examples = [...prompt.matchAll(/```jsonl\r?\n([\s\S]*?)```/g)].map((m) => m[1] ?? '')
+    expect(examples).toHaveLength(2)
+    const result = parseCopilotCliUsage(examples.join('\n'))
     if (!result.ok) throw new Error(result.errors.join('\n'))
     expect(result.usage.surfaces.map((s) => s.id)).toEqual(['claude-code', 'codex'])
     expect(result.notes).toEqual([])
+  })
+
+  it('refuses to merge exports that would double count or mix years', () => {
+    const twice = parseCopilotCliUsage([claudeFile, claudeFile].join('\n'))
+    expect(twice.ok).toBe(false)
+    if (!twice.ok) expect(twice.errors.join(' ')).toMatch(/two exports from "claude-code"/)
+
+    const otherYear = parseCopilotCliUsage([claudeFile, header('codex', 2025), line({ session: 1, start: '2025-03-05T10:00' })].join('\n'))
+    expect(otherYear.ok).toBe(false)
+    if (!otherYear.ok) expect(otherYear.errors.join(' ')).toMatch(/same year/)
+
+    const shared = parseCopilotCliUsage([header('copilot-cli'), line({ surface: 'copilot-app', session: 1, start: '2026-01-02T10:00' }), header('copilot-app'), line({ session: 1, start: '2026-01-03T10:00' })].join('\n'))
+    expect(shared.ok).toBe(false)
+    if (!shared.ok) expect(shared.errors.join(' ')).toMatch(/counted twice/)
   })
 
   it('rejects zoned timestamps, unknown harnesses and missing prompt counts', () => {

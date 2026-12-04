@@ -60,12 +60,16 @@ and credentials. Repository names are included only if you pass `--include-repos
 
 Claude Code, Codex, OpenClaw, Gemini CLI and most other coding agents also keep local history, in their own formats.
 Instead of a script per tool, paste [`prompts/export-agent-usage.md`](../prompts/export-agent-usage.md) into the agent
-itself. It tells the agent where its history probably lives, to read it read-only with a small local script, and to
-write `agent-usage.jsonl`: a header line, then one line per session per local day with counts only (prompts, model
+itself. The agent reads **only its own** history (never another tool's folders), read-only with a small local script,
+and writes `agent-usage.<harness>.jsonl`, such as `agent-usage.claude-code.jsonl`: a header line, then one line per session per local day with counts only (prompts, model
 calls, tokens, models, file-edit tool counts, active minutes and the local start time with no time zone). The same
 privacy rules apply: no prompts, replies, titles, paths, repository names, commands or credentials, and no network.
 
-Drop `agent-usage.jsonl` on the same drop zone. The page adds it up in your browser (totals, streaks, busiest day,
+To include several agents, run the same prompt in each one, then drop all the `agent-usage.*.jsonl` files on the drop
+zone at once. Or give any one agent the merge prompt at the end of the same page: it joins the exported files (and
+nothing else) into one `agent-usage.jsonl`, keeping each agent's header. The page refuses a merge that would double
+count: two exports from the same harness, exports for different years, or the same surface in two exports. A
+`copilot-usage.json` from the script still loads on its own. The page adds it up in your browser (totals, streaks, busiest day,
 weekday-by-hour rhythm) and shows each harness by name, such as Claude Code or Codex, next to any Copilot surfaces.
 The line format is `github-wrapped.agent-usage/1`; [`prompts/agent-usage.schema.json`](../prompts/agent-usage.schema.json)
 is its JSON Schema. Fields outside the schema are ignored, never read.

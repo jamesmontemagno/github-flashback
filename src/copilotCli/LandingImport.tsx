@@ -70,7 +70,7 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
       event.preventDefault()
       setDragging(false)
       setOpen(true)
-      void acceptFile((event as globalThis.DragEvent).dataTransfer?.files[0])
+      void acceptFile(Array.from((event as globalThis.DragEvent).dataTransfer?.files ?? []))
     }
     window.addEventListener('dragenter', over)
     window.addEventListener('dragover', over)
@@ -154,7 +154,7 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
                 <a href={AGENT_PROMPT_URL} target="_blank" rel="noreferrer noopener">
                   this prompt
                 </a>{' '}
-                into it. It writes <code>agent-usage.jsonl</code>, which you can drop here too.
+                into it. It writes its own <code>agent-usage.*.jsonl</code>. Run it in each agent you use, then drop the files here together.
               </p>
             </details>
           </div>
@@ -179,12 +179,13 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
         ref={picker}
         type="file"
         accept=".json,.jsonl,application/json"
+        multiple
         hidden
         onChange={(event) => {
-          const file = event.target.files?.[0]
+          const files = Array.from(event.target.files ?? [])
           event.target.value = ''
           setOpen(true)
-          void imp.acceptFile(file)
+          void imp.acceptFile(files)
         }}
       />
       <p className="wr-sr-only" role="status" aria-live="polite">

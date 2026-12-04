@@ -4,7 +4,9 @@ import type { SurfaceId } from './types.ts'
 
 /**
  * Reads an agent-usage log (`github-wrapped.agent-usage/1`, JSON Lines) written by any coding agent that followed
- * `prompts/export-agent-usage.md`, and adds it up into the same per-surface body a Copilot export has. The result is
+ * `prompts/export-agent-usage.md`, and adds it up into the same per-surface body a Copilot export has. Several agents'
+ * exports can be concatenated: each header starts a new section, a harness may appear only once, and all sections must
+ * be for the same year. The result is
  * handed to the normal validator, so both formats pass exactly the same checks. Only the fields listed in
  * SESSION_KEYS are ever read; anything else on a line is ignored and counted as left out.
  */
@@ -74,24 +76,53 @@ export function agentLogToExport(text: string): AgentLogResult {
   const errors: string[] = []
   let dropped = 0
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0)
-  if (lines.length > LIMITS.maxLogLines + 1) return { ok: false, errors: [`This log has ${lines.length} lines, but this page accepts at most ${LIMITS.maxLogLines}.`] }
+  if (lines.length > LIMITS.maxLogLines + LIMITS.maxSurfaces) return { ok: false, errors: [`This log has ${lines.length} lines, but this page accepts at most ${LIMITS.maxLogLines}.`] }
 
-  let header: unknown
+  // A file is one or more sections, each starting with its own header: one agent's export, or several agents'
+  // exports concatenated (by the merge step in the prompt, or by dropping several files at once).
+  let year = 0
+  let generatedAt: string | undefined
+  let section = -1
+  let harness: SurfaceId = 'other'
+  const harnesses = new Set<SurfaceId>()
+  const surfaceSection = new Map<SurfaceId, number>()
+  const readHeader = (header: Json, where: string): boolean => {
+    const headerYear = own(header, 'year')
+    if (typeof headerYear !== 'number' || !Number.isInteger(headerYear) || headerYear < LIMITS.minYear || headerYear > LIMITS.maxYear) {
+      errors.push(`${where}: "year" in the header should be a whole number between ${LIMITS.minYear} and ${LIMITS.maxYear}.`)
+      return false
+    }
+    if (section >= 0 && headerYear !== year) {
+      errors.push(`${where}: this export is for ${headerYear}, but an earlier one is for ${year}. Merge exports for the same year only.`)
+      return false
+    }
+    const id = normalizeSurfaceId(own(header, 'harness'))
+    if (id === null) {
+      errors.push(`${where}: "harness" in the header should be a known agent such as "claude-code", "codex" or "copilot-cli", or "other:<name>" in lowercase.`)
+      return false
+    }
+    if (harnesses.has(id)) {
+      errors.push(`${where}: there are two exports from "${id}". Keep only the newest one.`)
+      return false
+    }
+    harnesses.add(id)
+    year = headerYear
+    harness = id
+    section++
+    const stamp = own(header, 'generatedAt')
+    if (typeof stamp === 'string' && (generatedAt === undefined || stamp > generatedAt)) generatedAt = stamp
+    dropped += countUnknown(header, HEADER_KEYS)
+    return true
+  }
+
+  let first: unknown
   try {
-    header = JSON.parse(lines[0] ?? '')
+    first = JSON.parse(lines[0] ?? '')
   } catch {
-    header = null
+    first = null
   }
-  if (!isRecord(header) || own(header, 'schema') !== AGENT_USAGE_SCHEMA) return { ok: false, errors: ['The first line should be the agent-usage header.'] }
-  const year = own(header, 'year')
-  if (typeof year !== 'number' || !Number.isInteger(year) || year < LIMITS.minYear || year > LIMITS.maxYear) {
-    return { ok: false, errors: [`"year" in the header should be a whole number between ${LIMITS.minYear} and ${LIMITS.maxYear}.`] }
-  }
-  const harness = normalizeSurfaceId(own(header, 'harness'))
-  if (harness === null) {
-    return { ok: false, errors: ['"harness" in the header should be a known agent such as "claude-code", "codex" or "copilot-cli", or "other:<name>" in lowercase.'] }
-  }
-  dropped += countUnknown(header, HEADER_KEYS)
+  if (!isRecord(first) || own(first, 'schema') !== AGENT_USAGE_SCHEMA) return { ok: false, errors: ['The first line should be the agent-usage header.'] }
+  if (!readHeader(first, 'Line 1')) return { ok: false, errors }
 
   const surfaces = new Map<SurfaceId, SurfaceAcc>()
   const count = (line: Json, key: string, where: string, integer = true): number | null => {
@@ -113,6 +144,10 @@ export function agentLogToExport(text: string): AgentLogResult {
       errors.push(`${where} is not valid JSON.`)
       continue
     }
+    if (isRecord(line) && own(line, 'schema') === AGENT_USAGE_SCHEMA) {
+      readHeader(line, where)
+      continue
+    }
     if (!isRecord(line) || own(line, 'type') !== 'session') {
       dropped++
       continue
@@ -125,12 +160,19 @@ export function agentLogToExport(text: string): AgentLogResult {
       errors.push(`${where}: "surface" should be a known agent id or "other:<name>".`)
       continue
     }
+    const owner = surfaceSection.get(surface)
+    if (owner !== undefined && owner !== section) {
+      errors.push(`${where}: "${surface}" also appears in another agent's export, so it would be counted twice. Keep it in one export only.`)
+      continue
+    }
+    surfaceSection.set(surface, section)
     const rawSession = own(line, 'session')
-    const session = typeof rawSession === 'number' && Number.isInteger(rawSession) && rawSession >= 0 ? String(rawSession) : rawSession
-    if (typeof session !== 'string' || !SESSION_RE.test(session)) {
+    const sessionId = typeof rawSession === 'number' && Number.isInteger(rawSession) && rawSession >= 0 ? String(rawSession) : rawSession
+    if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) {
       errors.push(`${where}: "session" should be a short opaque id such as 1, 2, 3 (letters, digits, - and _ only).`)
       continue
     }
+    const session = `${section}:${sessionId}`
     const start = own(line, 'start')
     const match = typeof start === 'string' ? START_RE.exec(start) : null
     const date = match?.[1]
@@ -246,14 +288,13 @@ export function agentLogToExport(text: string): AgentLogResult {
     }
   }
 
-  const generatedAt = own(header, 'generatedAt')
   return {
     ok: true,
     dropped,
     raw: {
       schema: COPILOT_USAGE_SCHEMA,
       year,
-      ...(typeof generatedAt === 'string' ? { generatedAt } : {}),
+      ...(generatedAt !== undefined ? { generatedAt } : {}),
       surfaces: Object.fromEntries([...surfaces].map(([id, acc]) => [id, body(acc)])),
     },
   }

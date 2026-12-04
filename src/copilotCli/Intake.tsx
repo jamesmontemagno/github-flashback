@@ -89,7 +89,7 @@ interface IntakeProps {
   open: boolean
   onToggle: () => void
   onExample: () => void
-  onFile: (file: File | undefined) => void
+  onFile: (files: File[]) => void
   onPaste: (text: string) => void
   errors: string[]
   dragging: boolean
@@ -189,7 +189,7 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
               </p>
               <p className="wr-cli-note">
                 Use Claude Code, Codex, OpenClaw or another agent? Paste <ExternalLink href={AGENT_PROMPT_URL}>this prompt</ExternalLink> into it. It
-                writes <code>agent-usage.jsonl</code>, which you can drop here too.
+                writes its own <code>agent-usage.*.jsonl</code>. Run it in each agent you use, then drop the files here together.
               </p>
             </section>
 
@@ -217,9 +217,10 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
                 ref={fileInput}
                 type="file"
                 accept=".json,.jsonl,application/json"
+                multiple
                 hidden
                 onChange={(event) => {
-                  onFile(event.target.files?.[0])
+                  onFile(Array.from(event.target.files ?? []))
                   event.target.value = ''
                 }}
               />

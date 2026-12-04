@@ -54,7 +54,7 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
       if (!hasFiles(event)) return
       event.preventDefault()
       setDragging(false)
-      void acceptFile(event.dataTransfer.files[0])
+      void acceptFile(Array.from(event.dataTransfer.files))
     },
   }
 
@@ -113,9 +113,9 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
               loadCopilotCliExample(year)
               setNote(!standalone && shouldBlend(mode, 'example') ? 'Showing made-up example data, blended into this demo.' : 'Showing made-up example data.')
             }}
-            onFile={(file) => {
+            onFile={(files) => {
               setNote('')
-              void acceptFile(file)
+              void acceptFile(files)
             }}
             onPaste={(text) => {
               setNote('')
@@ -144,10 +144,11 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
           ref={picker}
           type="file"
           accept=".json,.jsonl,application/json"
+          multiple
           hidden
           onChange={(event) => {
             setNote('')
-            void acceptFile(event.target.files?.[0])
+            void acceptFile(Array.from(event.target.files ?? []))
             event.target.value = ''
           }}
         />
