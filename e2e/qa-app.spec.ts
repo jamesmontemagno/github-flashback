@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { mockNetwork } from './qa-mock.mjs'
 
-// All network traffic is mocked (api.github.com, avatars). Set LIVE=1 to also run the live smoke test.
+// All network traffic is mocked (api.github.com, github-contributions-api.jogruber.de, avatars). Set LIVE=1 to also run the live smoke test.
 const sections = ['numbers', 'calendar', 'rhythm', 'work', 'voice', 'copilot', 'you', 'video', 'cards', 'share']
 
 test.describe('lookup flows (mocked)', () => {
@@ -62,6 +62,14 @@ test.describe('lookup flows (mocked)', () => {
     await mockNetwork(page, 'offline')
     await page.goto('./#/u/monalisa?year=2025')
     await expect(page.getByRole('heading', { name: /can.t reach GitHub/i })).toBeVisible({ timeout: 30_000 })
+  })
+
+  test('calendar API down: dashboard still renders from the fallback', async ({ page }) => {
+    await mockNetwork(page, 'calendar-down')
+    await page.goto('./#/u/monalisa?year=2025')
+    await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 40_000 })
+    await expect(page.locator('main h1').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: /something went sideways/i })).toHaveCount(0)
   })
 })
 
@@ -141,7 +149,7 @@ test.describe('live smoke (opt-in)', () => {
     const statuses: Record<string, number> = {}
     page.on('response', (r) => {
       const u = r.url()
-      if (u.startsWith('https://api.github.com/')) {
+      if (u.startsWith('https://api.github.com/') || u.includes('jogruber.de')) {
         const k = `${new URL(u).host} ${r.status()}`
         statuses[k] = (statuses[k] ?? 0) + 1
       }

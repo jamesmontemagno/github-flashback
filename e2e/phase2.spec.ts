@@ -55,7 +55,7 @@ test.describe('phase 2 (demo data)', () => {
   test('compare demo renders both people with a verdict and makes no network calls', async ({ page }) => {
     const calls: string[] = []
     page.on('request', (r) => {
-      if (/api\.github\.com/.test(r.url())) calls.push(r.url())
+      if (/api\.github\.com|jogruber/.test(r.url())) calls.push(r.url())
     })
     await mockNetwork(page, 'ok')
     await page.goto('./#/compare/octocat/hubot?year=2024&demo=1')
@@ -144,7 +144,7 @@ test.describe('boost privacy', () => {
     await page.goto('./')
     const token = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
     await page.getByRole('button', { name: /Add a GitHub PAT for more stats/i }).click()
-    await expect(page.getByText(/Exact calendar and yearly totals/).first()).toBeVisible()
+    await expect(page.getByText(/Exact contribution calendar/)).toBeVisible()
     await expect(page.getByLabel('Personal access token (PAT)')).toBeVisible()
     await expect(page.getByText(/classic repo scope can grant write access/).first()).toBeVisible()
     const field = page.getByLabel(/token/i).first()

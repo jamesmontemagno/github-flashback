@@ -584,25 +584,56 @@ describe('reconcileBoost', () => {
     linesAdded: 9,
     ...over,
   })
+  const publicCalendar = (total: number) => ({ days: [day('2025-01-01', total)], previousYearTotal: 70 })
 
   it('is nothing for a missing or empty Boost run', () => {
-    expect(reconcileBoost(null)).toEqual({ boost: null, calendar: null })
-    expect(reconcileBoost({})).toEqual({ boost: null, calendar: null })
-    expect(reconcileBoost({ copilotPremium: null })).toEqual({ boost: null, calendar: null })
+    const warn: string[] = []
+    expect(reconcileBoost(null, null, (m) => warn.push(m))).toEqual({ boost: null, calendar: null })
+    expect(reconcileBoost({}, null, (m) => warn.push(m))).toEqual({ boost: null, calendar: null })
+    expect(reconcileBoost({ copilotPremium: null }, null, (m) => warn.push(m))).toEqual({ boost: null, calendar: null })
+    expect(warn).toEqual([])
   })
 
   it('keeps Boost as is when it has no calendar', () => {
     const only = { linesAdded: 3 }
-    expect(reconcileBoost(only)).toEqual({ boost: only, calendar: null })
+    expect(reconcileBoost(only, publicCalendar(10), () => undefined)).toEqual({ boost: only, calendar: null })
   })
 
-  it('turns the Boost calendar into the exact GraphQL calendar', () => {
-    const merged = reconcileBoost(boost())
+  it('uses the exact calendar when it matches the public one', () => {
+    const warn: string[] = []
+    const merged = reconcileBoost(boost(), publicCalendar(200), (m) => warn.push(m))
     expect(merged.calendar).toEqual({ days: exactDays, source: 'graphql', previousYearTotal: 50 })
     expect(merged.boost).toEqual(boost())
+    expect(warn).toEqual([])
   })
 
-  it('has a null previous-year total when GraphQL did not return one', () => {
-    expect(reconcileBoost(boost({ previousYearTotal: undefined })).calendar?.previousYearTotal).toBeNull()
+  it('uses the exact calendar when it is higher (private activity the public graph hides)', () => {
+    const merged = reconcileBoost(boost(), publicCalendar(120), () => undefined)
+    expect(merged.calendar?.source).toBe('graphql')
+  })
+
+  it('tolerates a tiny gap', () => {
+    expect(reconcileBoost(boost(), publicCalendar(204), () => undefined).calendar?.source).toBe('graphql')
+    expect(reconcileBoost(boost(), publicCalendar(206), () => undefined).calendar).toBeNull()
+  })
+
+  it('falls back to the public previous-year total, then null', () => {
+    expect(reconcileBoost(boost({ previousYearTotal: undefined }), publicCalendar(200), () => undefined).calendar?.previousYearTotal).toBe(70)
+    expect(reconcileBoost(boost({ previousYearTotal: undefined }), null, () => undefined).calendar?.previousYearTotal).toBeNull()
+  })
+
+  it('keeps the public calendar and drops the exact counts when the token could not read everything', () => {
+    const warn: string[] = []
+    const merged = reconcileBoost(boost(), publicCalendar(400), (m) => warn.push(m))
+    expect(merged.calendar).toBeNull()
+    expect(merged.boost).toEqual({ linesAdded: 9 })
+    expect(warn).toHaveLength(1)
+    expect(warn[0]).toMatch(/200 contributions, fewer than the 400/)
+    expect(warn[0]).toMatch(/SAML/)
+  })
+
+  it('has no Boost left when only calendar data was dropped', () => {
+    const merged = reconcileBoost({ calendarDays: exactDays, exactCounts: { commits: 1 } }, publicCalendar(900), () => undefined)
+    expect(merged).toEqual({ boost: null, calendar: null })
   })
 })

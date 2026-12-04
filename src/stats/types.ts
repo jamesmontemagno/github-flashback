@@ -63,7 +63,7 @@ export interface StreakInfo {
 export interface CalendarStats {
   /** One entry per day from Jan 1 through `through` (inclusive). */
   days: DayCount[]
-  source: 'search-fallback' | 'graphql'
+  source: 'jogruber' | 'search-fallback' | 'graphql'
   total: number
   activeDays: number
   busiestDay: { date: IsoDate; count: number } | null

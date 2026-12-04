@@ -8,6 +8,7 @@ const user = {
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://avatars.githubusercontent.com/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }))
+  await page.route('https://github-contributions-api.jogruber.de/**', (r) => r.abort())
 })
 
 test('landing renders and links to the demo', async ({ page }) => {

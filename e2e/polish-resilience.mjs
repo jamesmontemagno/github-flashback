@@ -89,6 +89,21 @@ for (const [w, h] of [[1440, 900], [390, 844]]) {
   await ctx.close()
 }
 
+// calendar down → fallback still reaches dashboard
+{
+  const { ctx, page } = await fresh('calendar-down')
+  await page.goto(`${BASE}#/u/${USER}?year=2025`)
+  const ok = await dash(page)
+  rec('calendar API down → dashboard via fallback', ok)
+  if (ok) {
+    await page.waitForTimeout(800)
+    await shot(page, 'calendar-down-1440', true)
+    const txt = await page.locator('main').innerText()
+    rec('fallback is disclosed in UI', /calendar|estimat|approximate|couldn.t be reached|wasn.t reachable/i.test(txt))
+  }
+  await ctx.close()
+}
+
 // invalid username → inline validation
 {
   const { ctx, page } = await fresh('ok')

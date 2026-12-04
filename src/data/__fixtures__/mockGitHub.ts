@@ -2,6 +2,8 @@
  * A tiny in-memory GitHub for tests: routes the API calls the collectors make to the JSON fixtures next to this
  * file, tracks rate-limit headers like the real thing, and records every request. No network is ever touched.
  */
+import contributions2024 from './contributions-2024.json'
+import contributions2025 from './contributions-2025.json'
 import organization from './organization.json'
 import orgs from './orgs.json'
 import repos from './repos.json'
@@ -35,6 +37,7 @@ export interface MockOptions {
   searchLimit?: number
 }
 
+export const CALENDAR_HOST = 'github-contributions-api.jogruber.de'
 export const USERNAME = 'monalisa'
 
 /** A clock whose `sleep` simply advances time, so throttling logic can be tested instantly and deterministically. */
@@ -119,6 +122,9 @@ export function createMockGitHub(options: MockOptions = {}): MockGitHub {
   }
 
   const route = (url: URL): Response => {
+    if (url.hostname === CALENDAR_HOST) {
+      return url.searchParams.get('y') === '2024' ? jsonResponse(contributions2024) : jsonResponse(contributions2025)
+    }
     const path = url.pathname.toLowerCase()
     const resource = path.startsWith('/search/') ? 'search' : 'core'
     const { exhausted, headers: core } = spend(resource)

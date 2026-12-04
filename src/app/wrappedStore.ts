@@ -21,6 +21,8 @@ export interface RunParams {
   boost?: boolean
   /** Token runs only. Absent or false means strictly public numbers. */
   includePrivate?: boolean
+  /** Opt-in to the community calendar service for this run. Absent or false means no request to it. */
+  exactCalendar?: boolean
 }
 
 export type Runner = (params: RunParams) => Promise<WrappedStats>
@@ -178,6 +180,7 @@ export function createWrappedStore(
           onProgress,
           ...(boost ? { boost } : {}),
           ...(boost && options.includePrivate ? { includePrivate: true } : {}),
+          ...(options.exactCalendar ? { exactCalendar: true } : {}),
         })
         if (job.controller.signal.aborted) throw new AbortedError()
         if (!boost || epoch === boostEpoch) cache.set(key, stats)

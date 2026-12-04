@@ -1,6 +1,6 @@
 import type { WrappedStats } from '../../stats/types.ts'
 import { Icon } from '../components/icons.tsx'
-import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { ExactCalendarPrompt, isEstimatedCalendar } from './ExactCalendar.tsx'
 
 /** Native <details> keeps the section keyboard- and screen-reader-friendly with zero JS. */
 export function Accuracy({ stats }: { stats: WrappedStats }) {
@@ -36,8 +36,7 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
               {isEstimatedCalendar(stats) ? (
                 <>
                   Your daily calendar is built from public search results, so it is an <strong>estimate</strong> and a lower
-                  bound: quiet days can look quieter than they were. Boost with a token for the exact calendar and your
-                  yearly totals.{' '}
+                  bound: quiet days can look quieter than they were.{' '}
                 </>
               ) : (
                 <>
@@ -57,6 +56,9 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
             ) : (
               <p className="wr-muted">No special caveats for this year.</p>
             )}
+            <ExactCalendarPrompt stats={stats}>
+              The exact calendar matches your profile graph and adds yearly totals. It is optional and asks first.
+            </ExactCalendarPrompt>
             <a className="wr-link-button" href="#/about">
               Read the full methodology <Icon name="arrow-right" size={16} />
             </a>

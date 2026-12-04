@@ -9,6 +9,9 @@ import { hasYearsSection, YearsSection } from '../../years/YearsSection.tsx'
 import { Accuracy } from '../dashboard/Accuracy.tsx'
 import { CalendarSection, RhythmSection } from '../dashboard/Charts.tsx'
 import { ArchetypeSection, CopilotSection } from '../dashboard/CopilotArchetype.tsx'
+import { canInviteYears, YearsInvite } from '../dashboard/ExactCalendar.tsx'
+import { ExactCalendarContext } from '../dashboard/exactCalendarContext.ts'
+import type { ExactCalendarOffer } from '../dashboard/exactCalendarContext.ts'
 import { DashboardHeader, SectionNav } from '../dashboard/Header.tsx'
 import { CardsSection, ShareSection, VideoSection } from '../dashboard/Panels.tsx'
 import { Summary } from '../dashboard/Summary.tsx'
@@ -26,35 +29,40 @@ interface DashboardProps {
   mode: 'live' | 'demo' | 'saved'
   navigate: Navigate
   variant?: SampleVariant
+  /** Lets the visitor opt in to the exact calendar (live lookups only). */
+  exactCalendar?: ExactCalendarOffer
   /** Where a saved copy came from; used with `mode="saved"`. */
   saved?: SavedInfo
 }
 
-export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: DashboardProps) {
+export function Dashboard({ stats: baseStats, mode, navigate, variant, exactCalendar, saved }: DashboardProps) {
   const stats = useBlendedStats(baseStats, mode)
   const showYears = hasYearsSection(stats)
+  const inviteYears = !showYears && exactCalendar !== undefined && canInviteYears(stats)
   const isSaved = mode === 'saved'
-  const hidden = [...(showYears ? [] : ['years']), ...(isSaved && !stats.boost ? ['boost'] : []), ...(isSaved ? ['copilot-cli'] : [])]
+  const hidden = [...(showYears || inviteYears ? [] : ['years']), ...(isSaved && !stats.boost ? ['boost'] : []), ...(isSaved ? ['copilot-cli'] : [])]
   return (
-    <div className="wr-dashboard">
-      {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
-      <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
-      <SectionNav hidden={hidden} />
-      <VideoSection stats={stats} />
-      <CardsSection stats={stats} />
-      <ShareSection stats={stats} />
-      <BadgeSection stats={stats} />
-      <Summary stats={stats} />
-      {showYears && <YearsSection stats={stats} />}
-      <CalendarSection stats={stats} />
-      <RhythmSection stats={stats} />
-      <WorkSection stats={stats} />
-      <VoiceSection stats={stats} />
-      {isSaved ? <SavedBoostSection stats={stats} /> : <BoostSection stats={stats} mode={mode} navigate={navigate} />}
-      <CopilotSection stats={stats} />
-      <CopilotCliSection stats={stats} mode={mode} />
-      <ArchetypeSection stats={stats} />
-      <Accuracy stats={stats} />
-    </div>
+    <ExactCalendarContext.Provider value={exactCalendar ?? null}>
+      <div className="wr-dashboard">
+        {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
+        <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
+        <SectionNav hidden={hidden} />
+        <VideoSection stats={stats} />
+        <CardsSection stats={stats} />
+        <ShareSection stats={stats} />
+        <BadgeSection stats={stats} />
+        <Summary stats={stats} />
+        {showYears ? <YearsSection stats={stats} /> : inviteYears ? <YearsInvite stats={stats} /> : null}
+        <CalendarSection stats={stats} />
+        <RhythmSection stats={stats} />
+        <WorkSection stats={stats} />
+        <VoiceSection stats={stats} />
+        {isSaved ? <SavedBoostSection stats={stats} /> : <BoostSection stats={stats} mode={mode} navigate={navigate} />}
+        <CopilotSection stats={stats} />
+        <CopilotCliSection stats={stats} mode={mode} />
+        <ArchetypeSection stats={stats} />
+        <Accuracy stats={stats} />
+      </div>
+    </ExactCalendarContext.Provider>
   )
 }

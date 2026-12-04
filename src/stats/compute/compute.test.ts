@@ -63,7 +63,7 @@ describe('computeStats: provenance mapping', () => {
     expect(stats.totals.commits.note).toMatch(/default-branch/)
   })
 
-  it('takes contributions from the calendar: exact for graphql, estimated for the search fallback', () => {
+  it('takes contributions from the calendar: exact for jogruber, estimated for the search fallback', () => {
     const exact = compute()
     expect(exact.totals.contributions).toMatchObject({ value: exact.calendar.total, provenance: 'exact' })
 
@@ -252,7 +252,7 @@ describe('computeStats: Boost', () => {
 
     const pub = compute(makeCollectedData({ calendar: { days: publicDays } }))
     expect(pub.calendar.busiestDay).toEqual({ date: '2025-03-14', count: 42 })
-    expect(pub.calendar.source).toBe('graphql')
+    expect(pub.calendar.source).toBe('jogruber')
   })
 
   it('maps review outcomes, discussions and a private biggest PR without inventing fields', () => {

@@ -82,6 +82,7 @@ const GRAPHQL_PATH = '/graphql'
 const GRAPHQL_CONCURRENCY = 3
 const DEFAULT_CORE_CONCURRENCY = 3
 const DEFAULT_MAX_WAIT_MS = 90_000
+const EXTERNAL_CONCURRENCY = 2
 /** Pause between Search requests. Doubles (up to the cap) every time GitHub's secondary limit fires. */
 const BASE_SEARCH_GAP_MS = 1_200
 const MAX_SEARCH_GAP_MS = 8_000
@@ -120,6 +121,7 @@ export class GitHubClient {
   private readonly coreLane: Lane
   private readonly searchLane = new Lane(1)
   private readonly graphqlLane = new Lane(GRAPHQL_CONCURRENCY)
+  private readonly externalLane = new Lane(EXTERNAL_CONCURRENCY)
 
   private readonly limits = new Map<string, LimitState>()
   private readonly pauseUntil: Record<Resource, number> = { core: 0, search: 0, graphql: 0 }
@@ -187,6 +189,18 @@ export class GitHubClient {
       () => this.execute(GRAPHQL_PATH, (json) => readGraphQL(json, parse), 'graphql', { ...options, cache: false }, body),
       this.signal,
     )
+  }
+
+  /**
+   * GET JSON from a third-party host (e.g. the community contribution-calendar API). Never carries the token,
+   * cookies or any GitHub headers, and does not touch GitHub rate-limit accounting.
+   */
+  getExternal<T>(url: string, parse: (json: unknown) => T): Promise<T> {
+    return this.externalLane.run(async () => {
+      const response = await this.send(url, { headers: { Accept: 'application/json' }, credentials: 'omit' })
+      if (!response.ok) throw new HttpError(response.status, new URL(url).pathname)
+      return this.parseBody(await this.readText(response), url, response.status, parse)
+    }, this.signal)
   }
 
   private async execute<T>(

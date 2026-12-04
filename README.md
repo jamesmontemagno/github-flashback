@@ -58,7 +58,8 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 
 ## Privacy model
 
-- Data comes from `api.github.com` only; there are no third-party services. Without a token, the calendar and streaks come from a search-derived lower bound (shown with "≈"); with a token, they come from GitHub's official GraphQL contribution calendar, which also powers the "Your years on GitHub" chapter.
+- Data comes from `api.github.com` only, by default. Without a token, the calendar, streaks and the years chart come from a search-derived lower bound (shown with "≈"); with a token, they come from GitHub's official GraphQL contribution calendar.
+- The **third-party** `github-contributions-api.jogruber.de` is contacted only if you press **Use the exact calendar**, after a disclosure that it receives the username and year. The choice is per run and in memory only, and a token is never sent to that host.
 - All stats are computed locally. Nothing is sent anywhere else, and there are no analytics.
 - **Boost token:** held in memory in this tab only. It is never written to storage, URLs or logs, is scrubbed from error messages and is sent only to `api.github.com`. Boost results are not cached or persisted, and token runs skip the shared cache. Close the tab and it is gone.
 - **Private contributions:** off by default. With the switch off, a token run uses public searches only and drops private and unknown-visibility items, so nothing private reaches the dashboard, cards, video or an offline ZIP.
@@ -72,7 +73,7 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 ## Accuracy and limits
 
 - Public mode sees public activity only. With a token and **Include private contributions** on, Boost adds the private **counts** that GitHub reports for the token owner; SAML-protected orgs can hide activity, so numbers can be lower than github.com.
-- Without a token, the calendar total and the busiest-day and streak numbers are a lower bound built from search results, and the Years chapter is hidden (it needs a token).
+- Without a token or the opt-in exact calendar, the calendar total and the busiest-day, streak and years numbers are a lower bound built from search results, and the Years chapter is an invitation to use the exact calendar.
 - Commit search covers default branches only, so counts can differ from the profile graph.
 - Search results are capped at 1,000 per query; large accounts are sampled and labelled as such. Boost reads at most 300 pull requests for line counts.
 - "Conversations joined" counts threads, not individual comments.

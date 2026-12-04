@@ -5,7 +5,7 @@ import { chronotypeLine } from '../../stats/copy.ts'
 import { formatDate, formatInt, formatPercent, hourLabel, plural, weekdayOf, WEEKDAY_NAMES, MONTH_NAMES } from '../fmt.ts'
 import { Icon } from '../components/icons.tsx'
 import { Quiet, Section } from './common.tsx'
-import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { ExactCalendarPrompt, isEstimatedCalendar } from './ExactCalendar.tsx'
 
 const CELL = 12
 const GAP = 3
@@ -285,6 +285,9 @@ export function CalendarSection({ stats }: { stats: WrappedStats }) {
     >
       <div className="wr-card wr-heatmap-card">
         <Heatmap stats={stats} />
+        <ExactCalendarPrompt stats={stats} className="wr-exact--inline">
+          Want your real calendar? The exact one matches your profile graph day for day.
+        </ExactCalendarPrompt>
       </div>
     </Section>
   )

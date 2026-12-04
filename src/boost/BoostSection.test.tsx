@@ -27,7 +27,7 @@ describe('BoostSection', () => {
     expect(html).toContain('id="section-boost"')
     expect(html).toContain('Want the exact numbers?')
     expect(html).toContain('Add a personal access token (PAT) to unlock more stats.')
-    expect(html).toContain('Exact calendar and yearly totals')
+    expect(html).toContain('Exact contribution calendar')
     expect(html).toContain('type="password"')
     expect(html).toMatch(/autocomplete="off"/i)
     expect(html).not.toContain('Forget token &amp; switch back')

@@ -17,7 +17,7 @@ import { utcDate, type DateSpan } from '../dates.ts'
 import { AbortedError, HttpError, InvalidTokenError, RateLimitError } from '../errors.ts'
 import { dig, isRecord, num, str } from '../json.ts'
 import type { CollectedData, RawBoost } from '../types.ts'
-import { normaliseDays } from './calendar.ts'
+import { normaliseDays, type JogruberCalendar } from './calendar.ts'
 import { attempt, type CollectContext } from './context.ts'
 
 const STEP = 'boost'
@@ -29,6 +29,10 @@ const PR_PAGE_SIZE = 50
 const PR_MAX_PAGES = 6
 const LIST_PAGE_SIZE = 100
 const LIST_MAX_PAGES = 3
+
+/** A public calendar this much higher than the exact one means the token is missing part of the account. */
+const MIN_CALENDAR_GAP = 5
+const CALENDAR_GAP_SHARE = 0.01
 
 type Coverage = NonNullable<RawBoost['partial']>
 type Fragment = Partial<RawBoost>
@@ -672,12 +676,12 @@ export async function collectBoost(ctx: CollectContext): Promise<RawBoost> {
   return boost
 }
 
-// ---------- merging Boost into the run ----------
+// ---------- reconciling Boost with the public calendar ----------
 
 export interface BoostMerge {
   /** Boost data to keep; null when the run produced nothing worth showing. */
   boost: RawBoost | null
-  /** The exact calendar to use instead of the estimated one; null keeps the estimate. */
+  /** The exact calendar to use instead of the public one; null keeps the public calendar. */
   calendar: CollectedData['calendar'] | null
 }
 
@@ -686,10 +690,45 @@ export function isEmptyBoost(boost: RawBoost): boolean {
   return copilotPremium == null && copilotCredits == null && Object.values(rest).every((value) => value === undefined)
 }
 
-/** Splits Boost into the data to keep and, when it has one, the exact GraphQL calendar that replaces the estimate. */
-export function reconcileBoost(boost: RawBoost | null): BoostMerge {
+const sumCounts = (days: { count: number }[]): number => days.reduce((total, day) => total + day.count, 0)
+
+/**
+ * Decides how Boost's calendar and exact counts combine with the public calendar. GitHub's API leaves out
+ * contributions the token cannot read (organizations behind SAML SSO), which the public graph still counts. When
+ * the exact calendar comes back lower than the public one, it is not "exact": keep the public numbers and say why.
+ */
+export function reconcileBoost(
+  boost: RawBoost | null,
+  publicCalendar: JogruberCalendar | null,
+  warn: (message: string) => void,
+): BoostMerge {
   if (!boost || isEmptyBoost(boost)) return { boost: null, calendar: null }
   const days = boost.calendarDays
   if (!days) return { boost, calendar: null }
-  return { boost, calendar: { days, source: 'graphql', previousYearTotal: boost.previousYearTotal ?? null } }
+
+  if (publicCalendar) {
+    const publicTotal = sumCounts(publicCalendar.days)
+    const exactTotal = sumCounts(days)
+    if (publicTotal - exactTotal > Math.max(MIN_CALENDAR_GAP, Math.round(publicTotal * CALENDAR_GAP_SHARE))) {
+      warn(
+        `GitHub's API returned ${exactTotal.toLocaleString('en-US')} contributions, fewer than the ${publicTotal.toLocaleString('en-US')} on your public graph. ` +
+          'Some organizations probably require SAML single sign-on for this token, so Wrapped kept the public calendar and counts. ' +
+          'Authorize the token for those organizations and run Boost again to include them.',
+      )
+      const rest: RawBoost = { ...boost }
+      delete rest.calendarDays
+      delete rest.previousYearTotal
+      delete rest.exactCounts
+      return { boost: isEmptyBoost(rest) ? null : rest, calendar: null }
+    }
+  }
+
+  return {
+    boost,
+    calendar: {
+      days,
+      source: 'graphql',
+      previousYearTotal: boost.previousYearTotal ?? publicCalendar?.previousYearTotal ?? null,
+    },
+  }
 }

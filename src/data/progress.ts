@@ -9,6 +9,7 @@ interface StepDef {
 /** In the order the loading screen should narrate them (also the rough order they finish in). */
 const STEPS: readonly StepDef[] = [
   { id: 'profile', label: 'Finding your profile...' },
+  { id: 'calendar', label: 'Reading your contribution calendar...' },
   { id: 'history', label: 'Looking back over your years...' },
   { id: 'repos', label: 'Browsing your repositories...' },
   { id: 'commits', label: 'Counting your commits...' },
@@ -23,9 +24,10 @@ const STEPS: readonly StepDef[] = [
 ]
 
 /** Steps that only exist for some runs; everything else always runs. */
-const OPTIONAL_STEPS: Record<string, 'boost'> = {
+const OPTIONAL_STEPS: Record<string, 'boost' | 'exactCalendar'> = {
   boost: 'boost',
-  history: 'boost',
+  calendar: 'exactCalendar',
+  history: 'exactCalendar',
 }
 
 function waitMessage(notice: WaitNotice): string | undefined {
@@ -44,9 +46,10 @@ export class ProgressTracker {
   private readonly steps: readonly StepDef[]
 
   /**
-   * `boost` adds the token-only steps (exact numbers and yearly history) to the narration. Without it they do not exist.
+   * `boost` adds the token-only step to the narration; `exactCalendar` adds the two steps that only exist when the
+   * visitor opted in to the community calendar service. Without them those steps do not exist.
    */
-  constructor(report: ((progress: CollectProgress) => void) | undefined, options: { boost?: boolean } = {}) {
+  constructor(report: ((progress: CollectProgress) => void) | undefined, options: { boost?: boolean; exactCalendar?: boolean } = {}) {
     this.report = report
     this.steps = STEPS.filter((step) => {
       const needs = OPTIONAL_STEPS[step.id]

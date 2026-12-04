@@ -23,7 +23,7 @@ function Ext({ href, children }: { href: string; children: ReactNode }) {
 }
 
 const adds: { icon: IconName; label: string }[] = [
-  { icon: 'calendar', label: 'Exact calendar and yearly totals' },
+  { icon: 'calendar', label: 'Exact contribution calendar' },
   { icon: 'code', label: 'Lines added and removed' },
   { icon: 'pr', label: 'Biggest pull request' },
   { icon: 'eye', label: 'Review outcomes' },
