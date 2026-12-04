@@ -164,12 +164,15 @@ function computeCopilot(raw: RepoRaw): RepoCopilot {
   }
 }
 
-/** Copilot's wall entry, from its commit search and any Copilot accounts GitHub listed; null when it didn't help. */
-function copilotContributor(copilot: RepoCopilot, listedCommits: number): Contributor | null {
+/**
+ * Copilot's wall entry, from its commit search and any Copilot accounts GitHub listed; null when it didn't help.
+ * `firstTime` is set when nothing from Copilot turned up in this repository before the year.
+ */
+function copilotContributor(copilot: RepoCopilot, listedCommits: number, firstTime: boolean): Contributor | null {
   const searched = copilot.commits.provenance === 'unavailable' ? 0 : copilot.commits.value
   const commits = Math.max(searched, listedCommits)
   if (commits <= 0) return null
-  return { login: 'Copilot', avatarUrl: null, url: COPILOT_URL, commits, firstTime: false, kind: 'copilot' }
+  return { login: 'Copilot', avatarUrl: null, url: COPILOT_URL, commits, firstTime, kind: 'copilot' }
 }
 
 const byContributorCommits = (a: Contributor, b: Contributor): number => b.commits - a.commits || a.login.localeCompare(b.login)
@@ -289,28 +292,37 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   }
 
   // People. GitHub Copilot gets a single combined entry; other bots are counted but left off the wall.
+  // In a repository created this year everyone is new, so nobody is flagged as a newcomer.
   const copilot = computeCopilot(raw)
+  const freshRepo = created >= start && created <= end
   const active = people?.filter((p) => p.yearCommits > 0) ?? []
   const humans = active.filter((p) => !p.isBot && !isCopilotLogin(p.login)).sort(byCommitsThenLogin)
-  const newcomers = humans.filter((p) => p.firstWeek !== null && weekSet.has(p.firstWeek))
+  const newcomers = freshRepo ? [] : humans.filter((p) => p.firstWeek !== null && weekSet.has(p.firstWeek))
   const capNote = `GitHub lists at most ${CONTRIBUTOR_STATS_CAP} contributors per repository`
   const peopleNote = [boundaryActivity ? BOUNDARY_NOTE : '', truncatedPeople ? capNote : ''].filter(Boolean).join('. ')
   const asCount = (n: number): RepoStat<number> => boundaryActivity
     ? estimated(n, peopleNote) : truncatedPeople ? atLeast(n, capNote) : exact(n)
+
+  // Copilot is new here when the search found nothing from it before the year, and no listed Copilot account is older.
+  const prior = raw.copilot?.priorCommits
+  const copilotFirstTime =
+    !freshRepo &&
+    !!prior && !prior.incomplete && prior.total === 0 &&
+    !active.some((p) => isCopilotLogin(p.login) && p.firstWeek !== null && !weekSet.has(p.firstWeek))
 
   const toContributor = (p: Person): Contributor => ({
     login: p.login,
     avatarUrl: p.avatarUrl,
     url: profileUrl(p.login),
     commits: p.yearCommits,
-    firstTime: p.firstWeek !== null && weekSet.has(p.firstWeek),
+    firstTime: !freshRepo && p.firstWeek !== null && weekSet.has(p.firstWeek),
   })
 
   let peopleSection: RepoPeople
   let contributors: RepoStat<number>
   let newContributors: RepoStat<number>
   if (people) {
-    const copilotEntry = copilotContributor(copilot, sum(active.filter((p) => isCopilotLogin(p.login)).map((p) => p.yearCommits)))
+    const copilotEntry = copilotContributor(copilot, sum(active.filter((p) => isCopilotLogin(p.login)).map((p) => p.yearCommits)), copilotFirstTime)
     const wall = withCopilot(humans.map(toContributor), copilotEntry)
     peopleSection = {
       contributors: boundaryActivity ? estimated(wall, peopleNote) : truncatedPeople ? sampled(wall, capNote) : exact(wall),
@@ -319,11 +331,11 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
       truncated: truncatedPeople,
     }
     contributors = asCount(humans.length + (copilotEntry ? 1 : 0))
-    newContributors = asCount(newcomers.length)
+    newContributors = freshRepo ? unavailable(0) : asCount(newcomers.length + (copilotEntry?.firstTime ? 1 : 0))
   } else if (raw.contributorSample) {
     const sample = raw.contributorSample
     const listed = sample.contributors.filter((c) => !c.isBot && !isCopilotLogin(c.login))
-    const copilotEntry = copilotContributor(copilot, sum(sample.contributors.filter((c) => isCopilotLogin(c.login)).map((c) => c.contributions)))
+    const copilotEntry = copilotContributor(copilot, sum(sample.contributors.filter((c) => isCopilotLogin(c.login)).map((c) => c.contributions)), copilotFirstTime)
     const wall = withCopilot(
       listed.map((c) => ({ login: c.login, avatarUrl: c.avatarUrl, url: profileUrl(c.login), commits: c.contributions, firstTime: false })),
       copilotEntry,
@@ -341,7 +353,7 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   } else if (raw.contributorList) {
     const all: RawListedContributor[] = raw.contributorList
     const listed = all.filter((c) => !c.isBot && !isCopilotLogin(c.login))
-    const copilotEntry = copilotContributor(copilot, sum(all.filter((c) => isCopilotLogin(c.login)).map((c) => c.contributions)))
+    const copilotEntry = copilotContributor(copilot, sum(all.filter((c) => isCopilotLogin(c.login)).map((c) => c.contributions)), false)
     peopleSection = {
       contributors: sampled(
         withCopilot(listed.map((c) => ({ login: c.login, avatarUrl: c.avatarUrl, url: profileUrl(c.login), commits: c.contributions, firstTime: false })), copilotEntry),

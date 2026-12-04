@@ -194,6 +194,7 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
       coAuthoredCommits: { total: 380, incomplete: false },
       agentPullRequests: { total: 52, incomplete: false, merged: 44, read: 52 },
       reviewedPullRequests: { total: 160, incomplete: false },
+      priorCommits: { total: 0, incomplete: false },
     },
     warnings: [],
     budget: { requests: 0, rateLimitedUntil: null, authenticated: false },

@@ -442,6 +442,17 @@
   text-decoration: none;
 }
 
+.rp-welcome__copilot {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+
+.rp-welcome__copilot .wr-copilot-head {
+  display: block;
+}
+
 .rp-welcome__chip:hover {
   border-color: var(--accent-line);
   background: var(--accent-soft);

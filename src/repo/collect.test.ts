@@ -73,7 +73,7 @@ interface World {
   repo?: Response | Record<string, unknown>
   /** Runs first; return a Response to take over a request. */
   respond?: (call: RecordedCall) => Response | undefined
-  searchTotals?: Partial<Record<'prs' | 'merged' | 'unmerged' | 'issues' | 'closedIssues' | 'commits' | 'copilotCoAuthored' | 'copilotAgentCommits' | 'copilotAgentPrs' | 'copilotReviewed', number>>
+  searchTotals?: Partial<Record<'prs' | 'merged' | 'unmerged' | 'issues' | 'closedIssues' | 'commits' | 'copilotCoAuthored' | 'copilotAgentCommits' | 'copilotAgentPrs' | 'copilotReviewed' | 'copilotPriorCoAuthored' | 'copilotPriorAgentCommits', number>>
   /** How many of the Copilot coding agent's pull requests in the answer are merged (default: none). */
   copilotAgentMerged?: number
   starDates?: string[]
@@ -93,7 +93,7 @@ function createWorld(world: World = {}) {
   let maxSearching = 0
   const totals = {
     prs: 40, merged: 30, unmerged: 4, issues: 25, closedIssues: 20, commits: 300,
-    copilotCoAuthored: 0, copilotAgentCommits: 0, copilotAgentPrs: 0, copilotReviewed: 0,
+    copilotCoAuthored: 0, copilotAgentCommits: 0, copilotAgentPrs: 0, copilotReviewed: 0, copilotPriorCoAuthored: 0, copilotPriorAgentCommits: 0,
     ...world.searchTotals,
   }
   const history = starHistory(world.starDates ?? starTimes())
@@ -113,8 +113,9 @@ function createWorld(world: World = {}) {
       searching--
       const q = url.searchParams.get('q') ?? ''
       if (path === '/search/commits') {
-        if (q.includes('"Co-authored-by: Copilot"')) return jsonResponse(searchBody(totals.copilotCoAuthored))
-        if (q.includes('author:copilot-swe-agent[bot]')) return jsonResponse(searchBody(totals.copilotAgentCommits))
+        const earlier = q.includes('committer-date:<')
+        if (q.includes('"Co-authored-by: Copilot"')) return jsonResponse(searchBody(earlier ? totals.copilotPriorCoAuthored : totals.copilotCoAuthored))
+        if (q.includes('author:copilot-swe-agent[bot]')) return jsonResponse(searchBody(earlier ? totals.copilotPriorAgentCommits : totals.copilotAgentCommits))
         return jsonResponse(searchBody(totals.commits))
       }
       if (q.includes('author:app/copilot-swe-agent')) {
@@ -268,8 +269,10 @@ describe('collectRepo: GitHub Copilot', () => {
     })
     const stats = await collectRepo(base, deps(env))
     const queries = env.apiCalls('/search/').map((c) => c.url.searchParams.get('q') ?? '').filter((q) => /copilot/i.test(q))
-    expect(queries).toHaveLength(4)
-    expect(queries.every((q) => q.includes('repo:acme/widgets') && q.includes('2025-01-01..2025-12-31'))).toBe(true)
+    const yearly = queries.filter((q) => q.includes('2025-01-01..2025-12-31'))
+    expect(yearly).toHaveLength(4)
+    expect(yearly.every((q) => q.includes('repo:acme/widgets'))).toBe(true)
+    expect(queries.filter((q) => q.includes('committer-date:<2025-01-01'))).toHaveLength(2)
 
     expect(stats.copilot.commits).toMatchObject({ value: 150, provenance: 'estimated' })
     expect(stats.copilot.agentPullRequests.value).toBe(12)
@@ -280,6 +283,34 @@ describe('collectRepo: GitHub Copilot', () => {
     expect(wall.map((c) => [c.login, c.commits, c.kind])).toEqual([['Copilot', 150, 'copilot'], ['ana', 40, undefined], ['ben', 7, undefined]])
     expect(stats.totals.contributors.value).toBe(3)
     expect(stats.people.bots).toBe(1)
+  })
+
+  it('welcomes Copilot as a newcomer only when it had no commits here before the year', async () => {
+    const fresh = await collectRepo(base, deps(createWorld({ searchTotals: copilotTotals })))
+    expect(fresh.people.contributors.value.find((c) => c.kind === 'copilot')?.firstTime).toBe(true)
+    expect(fresh.totals.newContributors.value).toBe(3)
+
+    const env = createWorld({ searchTotals: { ...copilotTotals, copilotPriorCoAuthored: 14 } })
+    const veteran = await collectRepo(base, deps(env))
+    expect(veteran.people.contributors.value.find((c) => c.kind === 'copilot')?.firstTime).toBe(false)
+    expect(veteran.totals.newContributors.value).toBe(2)
+    // Co-authored commits already answered, so the coding agent isn't searched for.
+    expect(env.apiCalls('/search/').filter((c) => (c.url.searchParams.get('q') ?? '').includes('committer-date:<'))).toHaveLength(1)
+
+    const unsure = await collectRepo(base, deps(createWorld({
+      searchTotals: copilotTotals,
+      respond: (call) => ((call.url.searchParams.get('q') ?? '').includes('committer-date:<') ? new Response('{}', { status: 422 }) : undefined),
+    })))
+    expect(unsure.people.contributors.value.find((c) => c.kind === 'copilot')?.firstTime).toBe(false)
+  })
+
+  it('skips the newcomer checks in a repository created this year, where everyone is new', async () => {
+    const env = createWorld({ searchTotals: copilotTotals, repo: { created_at: '2025-02-01T00:00:00Z' } })
+    const stats = await collectRepo(base, deps(env))
+    expect(env.apiCalls('/search/').filter((c) => (c.url.searchParams.get('q') ?? '').includes('committer-date:<'))).toHaveLength(0)
+    expect(stats.people.contributors.value.some((c) => c.firstTime)).toBe(false)
+    expect(stats.totals.newContributors.provenance).toBe('unavailable')
+    expect(stats.totals.contributors.value).toBe(3)
   })
 
   it('leaves Copilot off when it did not help, and does not search an empty repository', async () => {

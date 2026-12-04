@@ -279,6 +279,11 @@ export interface RawCopilot {
   coAuthoredCommits: RawCount | null
   agentPullRequests: RawAgentPullRequests | null
   reviewedPullRequests: RawCount | null
+  /**
+   * Copilot commits (either kind) dated before the year began. A total of 0 means Copilot is new to the repository;
+   * null means the check failed, absent means it wasn't run.
+   */
+  priorCommits?: RawCount | null
 }
 
 export interface RawStarsResult {

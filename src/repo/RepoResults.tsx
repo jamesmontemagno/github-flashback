@@ -471,20 +471,30 @@ function People({ stats }: { stats: RepoStats }) {
                   <Icon name="heart" size={18} /> Welcome to the crew
                 </h3>
                 <p className="wr-muted">
-                  {isKnown(totals.newContributors) ? `${statText(totals.newContributors)} ` : ''}
-                  {plural(totals.newContributors.value, 'person', 'people')} made a first commit to {repo.name} in {year}.
+                  {isKnown(totals.newContributors)
+                    ? `${statText(totals.newContributors)} ${plural(totals.newContributors.value, 'person', 'people')} made a first commit to ${repo.name} in ${year}.`
+                    : `Here is who we could spot making a first commit to ${repo.name} in ${year}.`}
                 </p>
               </div>
               <ul className="rp-welcome__list">
-                {welcome.map((p) => (
-                  <li key={p.login}>
-                    <a className="wr-chip rp-welcome__chip" href={p.url} target="_blank" rel="noopener noreferrer">
-                      <Face src={p.avatarUrl ?? ''} label={p.login} size={22} />
-                      {p.login}
-                      <span className="wr-sr-only"> (opens GitHub profile in a new tab)</span>
-                    </a>
-                  </li>
-                ))}
+                {welcome.map((p) => {
+                  const copilot = p.kind === 'copilot'
+                  return (
+                    <li key={p.login}>
+                      <a className="wr-chip rp-welcome__chip" href={p.url} target="_blank" rel="noopener noreferrer">
+                        {copilot ? (
+                          <span className="rp-welcome__copilot">
+                            <CopilotHeadIcon size={22} />
+                          </span>
+                        ) : (
+                          <Face src={p.avatarUrl ?? ''} label={p.login} size={22} />
+                        )}
+                        {copilot ? COPILOT_NAME : p.login}
+                        <span className="wr-sr-only"> (opens {copilot ? 'the GitHub Copilot page' : 'GitHub profile'} in a new tab)</span>
+                      </a>
+                    </li>
+                  )
+                })}
               </ul>
             </div>
           )}

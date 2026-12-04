@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { computeRepoStats, CONTRIBUTOR_STATS_CAP, hasCopilot } from './compute.ts'
 import { demoRepoRaw, demoRepoStats } from './demo.ts'
 import { archetypes, pickPersonality, type PersonalityInput } from './personality.ts'
-import type { RawContributorStats, RepoRaw } from './types.ts'
+import type { RawContributorStats, RawCopilot, RepoRaw } from './types.ts'
 
 const NOW = new Date('2026-02-10T12:00:00Z')
 const sunday = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / 1000
@@ -109,7 +109,7 @@ describe('computeRepoStats with daily data (the demo fixture)', () => {
     expect(stats.totals.contributors.value).toBe(contributors.value.length)
     const copilot = contributors.value.filter((c) => c.kind === 'copilot')
     expect(copilot).toHaveLength(1)
-    expect(copilot[0]).toMatchObject({ login: 'Copilot', avatarUrl: null, url: 'https://github.com/features/copilot', firstTime: false })
+    expect(copilot[0]).toMatchObject({ login: 'Copilot', avatarUrl: null, url: 'https://github.com/features/copilot', firstTime: true })
     expect(contributors.value.filter((c) => c.kind !== 'copilot').every((c) => c.url === `https://github.com/${c.login}`)).toBe(true)
   })
 
@@ -421,5 +421,48 @@ describe('computeRepoStats: GitHub Copilot', () => {
     expect(copilot(8, 8).agentPullRequestsMerged).toMatchObject({ value: 5, provenance: 'exact' })
     expect(copilot(8, 8).commits).toMatchObject({ value: 2, provenance: 'exact' })
     expect(copilot(140, 100).agentPullRequestsMerged).toMatchObject({ value: 5, atLeast: true })
+  })
+
+  describe('welcoming Copilot to the crew', () => {
+    const withPrior = (priorCommits: RawCopilot['priorCommits'], extra: Partial<RepoRaw> = {}) => computeRepoStats(blank({
+      contributorStats: [person('ana', weeks)],
+      copilot: {
+        agentCommits: { total: 0, incomplete: false },
+        coAuthoredCommits: { total: 9, incomplete: false },
+        agentPullRequests: { total: 0, incomplete: false, merged: 0, read: 0 },
+        reviewedPullRequests: { total: 0, incomplete: false },
+        priorCommits,
+      },
+      ...extra,
+    }))
+    const copilotEntry = (stats: ReturnType<typeof withPrior>) => stats.people.contributors.value.find((c) => c.kind === 'copilot')
+
+    it('flags Copilot as new only when nothing from it predates the year', () => {
+      const stats = withPrior({ total: 0, incomplete: false })
+      expect(copilotEntry(stats)?.firstTime).toBe(true)
+      expect(stats.totals.newContributors.value).toBe(2)
+    })
+
+    it('does not flag Copilot when it had earlier commits, or when that was not checked or failed', () => {
+      for (const prior of [{ total: 3, incomplete: false }, { total: 0, incomplete: true }, null, undefined]) {
+        const stats = withPrior(prior)
+        expect(copilotEntry(stats)?.firstTime).toBe(false)
+        expect(stats.totals.newContributors.value).toBe(1)
+      }
+    })
+
+    it('trusts an older listed Copilot account over a search that found nothing', () => {
+      const stats = withPrior({ total: 0, incomplete: false }, { contributorStats: [person('ana', weeks), person('Copilot', [['2022-03-06', 2], ['2024-03-03', 4]], true)] })
+      expect(copilotEntry(stats)?.firstTime).toBe(false)
+    })
+
+    it('has no newcomers at all in a repository created in the report year', () => {
+      const stats = withPrior({ total: 0, incomplete: false }, {
+        repo: { ...blank().repo, createdAt: '2024-03-01T10:00:00Z' },
+      })
+      expect(stats.people.contributors.value.some((c) => c.firstTime)).toBe(false)
+      expect(stats.totals.newContributors.provenance).toBe('unavailable')
+      expect(stats.totals.contributors.value).toBe(2)
+    })
   })
 })

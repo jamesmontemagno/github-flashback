@@ -15,8 +15,9 @@
  *           GET /repos/{o}/{r}/stargazers/history      ≤4  weekly star history, to count "stars gained" (≤3 pages cover a year)
  *   search  6 × GET /search/issues|commits             6   PRs opened / merged / closed unmerged, issues opened / closed, commits
  *           4 × GET /search/issues|commits             4   GitHub Copilot: coding agent commits and PRs, co-authored commits, code reviews
+ *           ≤2 × GET /search/commits                   ≤2  only when Copilot committed this year in an older repo: did it commit here before?
  *
- * Typical report: about 19 requests (9 core + 10 search). Bounded fallback: 35 (25 core + 10 search), before client retries. Search requests are
+ * Typical report: about 19 requests (9 core + 10 search). Bounded fallback: 37 (25 core + 12 search), before client retries. Search requests are
  * strictly serial with a pause between them, so a report takes ~15 seconds. Every optional piece degrades to
  * "n/a" with a warning instead of failing the report; only a missing repository, an invalid token, a rate limit on
  * the very first request or cancellation stop it.
@@ -56,7 +57,7 @@ export const REPO_REQUEST_BUDGET = {
   /** Requests a typical report sends (core and search together). */
   typical: 19,
   /** The most a report can send. */
-  worst: 35,
+  worst: 37,
   search: 10,
 } as const
 
@@ -542,6 +543,23 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
           raw.commits = count
         })
 
+  // Is Copilot new to this repository? Looks for any of its commits dated before the year began, but only for the
+  // kinds it committed this year, and stops at the first hit.
+  const priorCopilotCommits = async (inYear: { co: number; agent: number }): Promise<RawCount | null> => {
+    const before = `committer-date:<${start}`
+    let unsure = false
+    for (const [active, what, query] of [
+      [inYear.co > 0, 'earlier Copilot co-authored commits', `"Co-authored-by: Copilot" ${before}`],
+      [inYear.agent > 0, 'earlier Copilot coding agent commits', `author:copilot-swe-agent[bot] ${before}`],
+    ] as const) {
+      if (!active) continue
+      const count = await search(what, q(query), toCount, 'commits', 1, 'copilot')
+      if (!count || (count.total === 0 && count.incomplete)) unsure = true
+      else if (count.total > 0) return count
+    }
+    return unsure ? null : NO_COUNT
+  }
+
   // GitHub Copilot has no user profile, so contributor stats can't name it: count its work with search instead.
   const copilotWork = tracked(
     'copilot',
@@ -554,8 +572,12 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
           search('Copilot coding agent commits', q(`author:copilot-swe-agent[bot] committer-date:${range}`), toCount, 'commits', 1, 'copilot'),
           search('Copilot coding agent pull requests', q(`is:pr author:app/copilot-swe-agent created:${range}`), toAgentPullRequests, 'issues', SAMPLE_SIZE, 'copilot'),
           search('Copilot code reviews', q(`is:pr reviewed-by:app/copilot-pull-request-reviewer created:${range}`), toCount, 'issues', 1, 'copilot'),
-        ]).then(([coAuthoredCommits, agentCommits, agentPullRequests, reviewedPullRequests]) => {
-          raw.copilot = { agentCommits, coAuthoredCommits, agentPullRequests, reviewedPullRequests }
+        ]).then(async ([coAuthoredCommits, agentCommits, agentPullRequests, reviewedPullRequests]) => {
+          const copilot: RawCopilot = { agentCommits, coAuthoredCommits, agentPullRequests, reviewedPullRequests }
+          raw.copilot = copilot
+          // Only worth the extra searches when it committed this year in a repository that is older than the year.
+          const inYear = { co: coAuthoredCommits?.total ?? 0, agent: agentCommits?.total ?? 0 }
+          if (inYear.co + inYear.agent > 0 && meta.createdAt.slice(0, 10) < start) copilot.priorCommits = await priorCopilotCommits(inYear)
         }),
   )
 
