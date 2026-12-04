@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { copyCardImage, downloadBlob } from '../cards/export.ts'
-import { imageSizes, selectableThemeIds, themes, type ThemeId } from '../render/index.ts'
+import { selectableThemeIds, themes, type ThemeId } from '../render/index.ts'
 import { copyPlainText, detectCaps, runPrimaryShare } from '../share/flow.ts'
 import { buildNetworkIntent, networks, type NetworkId } from '../share/intents.ts'
 import type { WrappedStats } from '../stats/types.ts'
-import { compareFileName, compareCardSizeLabels, compareCardSizes, renderCompareCard, type CompareCardSize } from './cardRender.ts'
+import { compareCardDims, compareFileName, compareCardSizeLabels, compareCardSizes, renderCompareCard, type CompareCardSize } from './cardRender.ts'
 import { compareShareText } from './copy.ts'
 import { compareDeepLink } from './url.ts'
 import type { Verdict } from './verdict.ts'
@@ -42,7 +42,8 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
   const link = useMemo(() => compareDeepLink(loginA, loginB, year, demo), [loginA, loginB, year, demo])
   const text = useMemo(() => compareShareText(verdict, year, link), [verdict, year, link])
   const title = `${verdict.names.a} vs ${verdict.names.b} · GitHub Wrapped ${year}`
-  const dims = imageSizes[size]
+  const dims = compareCardDims(size, verdict)
+  const tall = size === 'all-stats'
   const fileName = compareFileName(a, b, size)
 
   const getBlob = useCallback(
@@ -67,7 +68,7 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void renderCompareCard({ a, b, verdict, size, theme, scale: Math.min(1, PREVIEW_WIDTH / imageSizes[size].width), dom: true })
+      void renderCompareCard({ a, b, verdict, size, theme, scale: Math.min(1, PREVIEW_WIDTH / compareCardDims(size, verdict).width), dom: true })
         .then((r) => {
           if (cancelled || !host.current) return
           const canvas = r.canvas as HTMLCanvasElement
@@ -174,13 +175,16 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
           <div className="wr-cmp-share__pickers">
             <div className="wr-cmp-field-inline">
               <span id="wr-cmp-size-label">Size</span>
-              <div className="wr-cmp-seg" role="radiogroup" aria-labelledby="wr-cmp-size-label">
-                {compareCardSizes.map((s) => (
-                  <button key={s} type="button" role="radio" aria-checked={size === s} className="wr-cmp-seg__btn" onClick={() => setSize(s)}>
-                    {compareCardSizeLabels[s]}
-                    <span className="wr-cmp-seg__dim">{imageSizes[s].width}×{imageSizes[s].height}</span>
-                  </button>
-                ))}
+              <div className="wr-cmp-seg wr-cmp-seg--sizes" role="radiogroup" aria-labelledby="wr-cmp-size-label">
+                {compareCardSizes.map((s) => {
+                  const d = compareCardDims(s, verdict)
+                  return (
+                    <button key={s} type="button" role="radio" aria-checked={size === s} className="wr-cmp-seg__btn" onClick={() => setSize(s)}>
+                      {compareCardSizeLabels[s]}
+                      <span className="wr-cmp-seg__dim">{d.width}×{d.height}</span>
+                    </button>
+                  )
+                })}
               </div>
             </div>
             <div className="wr-cmp-field-inline">
@@ -194,13 +198,20 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
               </div>
             </div>
           </div>
-          <div className="wr-cmp-share__frame" style={{ aspectRatio: `${dims.width} / ${dims.height}` }} data-size={size}>
-            {previewState === 'loading' && <span className="wr-cmp-share__skeleton" aria-hidden="true" />}
-            {previewState === 'failed' && <p className="wr-cmp-share__failed">The preview could not be drawn here. Download PNG may still work.</p>}
-            <div ref={host} className="wr-cmp-share__host" hidden={previewState !== 'ready'} />
+          <div
+            className="wr-cmp-share__frame"
+            data-size={size}
+            data-testid="compare-share-frame"
+            {...(tall ? { tabIndex: 0, role: 'region', 'aria-label': 'All stats card preview. Scroll to see every row.' } : {})}
+          >
+            <div className="wr-cmp-share__sheet" style={{ aspectRatio: `${dims.width} / ${dims.height}` }}>
+              {previewState === 'loading' && <span className="wr-cmp-share__skeleton" aria-hidden="true" />}
+              {previewState === 'failed' && <p className="wr-cmp-share__failed">The preview could not be drawn here. Download PNG may still work.</p>}
+              <div ref={host} className="wr-cmp-share__host" hidden={previewState !== 'ready'} />
+            </div>
           </div>
           <p className="wr-cmp-share__meta wr-muted">
-            {dims.width}×{dims.height} PNG
+            {dims.width}×{dims.height} PNG{tall ? ' · every stat, scroll the preview to see it all' : ''}
             {alt ? <span className="wr-sr-only"> Alt text: {alt}</span> : null}
           </p>
         </div>

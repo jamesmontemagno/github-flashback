@@ -28,6 +28,7 @@ import {
   loadLogo,
   makeLayout,
   measureText,
+  type Size,
   surfaceEnv,
   themes,
   withAlpha,
@@ -37,19 +38,64 @@ import {
 import type { WrappedStats } from '../stats/types.ts'
 import { formatShortDate } from '../stats/format.ts'
 import { compareAlt } from './copy.ts'
-import type { CompareRow, RowId, Side } from './rows.ts'
+import { groupOrder, groupTitles, type CompareRow, type RowGroup, type RowId, type Side } from './rows.ts'
 import { compareVerdict, type Verdict } from './verdict.ts'
 
-export type CompareCardSize = Extract<ImageSizeId, 'landscape' | 'square'>
+type FixedCardSize = Extract<ImageSizeId, 'landscape' | 'square'>
 
-export const compareCardSizes: readonly CompareCardSize[] = ['landscape', 'square']
+/** `all-stats` is the tall scoreboard: every row with data, so its height depends on the pair. */
+export type CompareCardSize = FixedCardSize | 'all-stats'
 
-export const compareCardSizeLabels: Record<CompareCardSize, string> = { landscape: 'Landscape', square: 'Square' }
+export const compareCardSizes: readonly CompareCardSize[] = ['landscape', 'square', 'all-stats']
 
-/** Rows that fit the scoreboard at each size, in display order. */
-const CARD_ROWS: Record<CompareCardSize, readonly RowId[]> = {
+export const compareCardSizeLabels: Record<CompareCardSize, string> = { landscape: 'Landscape', square: 'Square', 'all-stats': 'All stats' }
+
+/** Rows that fit the scoreboard at each fixed size, in display order. */
+const CARD_ROWS: Record<FixedCardSize, readonly RowId[]> = {
   landscape: ['commits', 'prs-merged', 'reviews', 'active-days', 'streak'],
   square: ['commits', 'prs-merged', 'reviews', 'conversations', 'active-days', 'streak'],
+}
+
+export interface CardGroup {
+  group: RowGroup
+  title: string
+  rows: CompareRow[]
+}
+
+/** The all-stats sections: every row where at least one side has data, empty sections dropped. */
+export function allStatsGroups(verdict: Verdict): CardGroup[] {
+  return groupOrder
+    .map((group) => ({ group, title: groupTitles[group], rows: verdict.rows.filter((r) => r.group === group && (r.a.available || r.b.available)) }))
+    .filter((g) => g.rows.length > 0)
+}
+
+/** The rows a card shows, in display order (also what its alt text reads out). */
+export function compareCardRows(size: CompareCardSize, verdict: Verdict): CompareRow[] {
+  if (size === 'all-stats') return allStatsGroups(verdict).flatMap((g) => g.rows)
+  return CARD_ROWS[size].flatMap((id) => verdict.rows.filter((r) => r.id === id))
+}
+
+/** Header and footer bands drawn by `drawHeader`, in 1080-based units. */
+const HEADER = { logo: 36, below: 30, footer: 26, above: 20 } as const
+
+/** Vertical rhythm of the all-stats card in px (it is 1080 wide, so 1u = 1px). */
+const TALL = { width: 1080, groupGap: 34, titleH: 58, padX: 34, padY: 6, rowH: 120, legendH: 70 } as const
+
+const tallMargin = Math.round(TALL.width * 0.065)
+
+function tallHeight(groups: readonly CardGroup[]): number {
+  const m = metricsFor('all-stats')
+  const head = tallMargin + HEADER.logo + HEADER.below
+  const foot = tallMargin + HEADER.footer * 1.25 + HEADER.above
+  const sections = groups.reduce((h, g, i) => h + (i > 0 ? TALL.groupGap : 0) + TALL.titleH + TALL.padY * 2 + g.rows.length * TALL.rowH, 0)
+  return Math.ceil(head + m.stripH + m.gap + m.verdictH + m.gap + sections + TALL.legendH + foot)
+}
+
+/** Exact pixel size of a card; the all-stats card grows with the rows this pair has data for. */
+export function compareCardDims(size: CompareCardSize, verdict: Verdict): Size {
+  if (size === 'all-stats') return { width: TALL.width, height: tallHeight(allStatsGroups(verdict)) }
+  const { width, height } = imageSizes[size]
+  return { width, height }
 }
 
 const SHORT_LABEL: Partial<Record<RowId, string>> = {
@@ -218,9 +264,9 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
   const k = m.landscape ? 1.55 : 1
   const f = (units: number): number => L.s(units * k)
   const { safe } = L
-  const logoH = f(36)
+  const logoH = f(HEADER.logo)
   const chipSize = f(24)
-  const footerSize = f(26)
+  const footerSize = f(HEADER.footer)
   drawLockup(env, safe.x, safe.y, logoH)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
   const year = drawChip(env, `Wrapped ${a.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
@@ -246,8 +292,8 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
     { size: footerSize, weight: 650, color: theme.text, alpha: 0.9 },
     { maxWidth: Math.max(0, safe.w - tagW - f(28)), minSize: footerSize * 0.7 },
   )
-  const top = safe.y + logoH + f(30)
-  const bottom = footerY - footerSize * 1.25 - f(20)
+  const top = safe.y + logoH + f(HEADER.below)
+  const bottom = footerY - footerSize * 1.25 - f(HEADER.above)
   return { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
 }
 
@@ -339,9 +385,81 @@ function balancedRect(env: RenderEnv, text: string, rect: Rect, style: TextStyle
   return { ...rect, x: rect.x + (rect.w - w) / 2, w }
 }
 
+/** One all-stats row: values and label on top, butterfly bars from the centre, context lines below. */
+function drawTallRow(env: RenderEnv, row: CompareRow, area: Rect, palette: Palette): void {
+  const { theme } = env
+  const cx = area.x + area.w / 2
+  const topY = area.y + 36
+  const barY = area.y + 74
+  const subY = area.y + 102
+  const barH = 18
+  const valueW = 250
+  const valueSize = 38
+  const sideOf = (side: Side) => (side === 'a' ? row.a : row.b)
+  const colour = (side: Side): string => {
+    const data = sideOf(side)
+    if (row.kind === 'text' && data.color) return data.color
+    return row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead : palette.other
+  }
+  const half = area.w / 2 - 8
+  drawBar(env, { x: area.x, y: barY - barH / 2, w: half, h: barH }, row.a.share, 'right', colour('a'), palette, barH)
+  drawBar(env, { x: cx + 8, y: barY - barH / 2, w: half, h: barH }, row.b.share, 'left', colour('b'), palette, barH)
+
+  const value = (side: Side, x: number, align: 'left' | 'right'): void => {
+    const data = sideOf(side)
+    const colourOf = !data.available ? theme.textMuted : row.edge === side ? theme.accent : theme.text
+    drawText(env, data.display, x, topY, { size: valueSize, weight: 750, color: colourOf, align, baseline: 'middle' }, { maxWidth: valueW, minSize: valueSize * 0.6 })
+  }
+  value('a', area.x, 'left')
+  value('b', area.x + area.w, 'right')
+
+  const labelStyle = { size: 19, weight: 600, family: 'mono' as const, color: theme.textMuted, align: 'center' as const, baseline: 'middle' as const }
+  drawText(env, row.label.toUpperCase(), cx, topY, labelStyle, { maxWidth: area.w - valueW * 2 - 24, minSize: 14 })
+
+  const subW = area.w / 2 - 96
+  const sub = (side: Side, x: number, align: 'left' | 'right'): void => {
+    const text = sideOf(side).sub
+    if (!text) return
+    drawText(env, text, x, subY, { size: 19, weight: 500, color: theme.textMuted, align, baseline: 'middle' }, { maxWidth: subW, minSize: 14 })
+  }
+  sub('a', area.x, 'left')
+  sub('b', area.x + area.w, 'right')
+  if (row.edge === 'tie') {
+    drawText(env, row.kind === 'text' ? 'SAME PICK' : 'DEAD HEAT', cx, subY, { ...labelStyle, size: 16, color: theme.accent }, { maxWidth: 168, minSize: 12 })
+  }
+}
+
+/** Every section in its own panel, then a one-line legend. Mirrors `tallHeight` exactly. */
+function drawAllStats(env: RenderEnv, verdict: Verdict, body: Rect, top: number, palette: Palette): void {
+  const { theme, ctx } = env
+  let y = top
+  allStatsGroups(verdict).forEach((g, i) => {
+    if (i > 0) y += TALL.groupGap
+    drawText(env, g.title.toUpperCase(), body.x + 6, y + TALL.titleH * 0.5, { size: 21, weight: 650, family: 'mono', color: theme.accent, baseline: 'middle' }, { maxWidth: body.w - 12 })
+    y += TALL.titleH
+    const panel: Rect = { x: body.x, y, w: body.w, h: TALL.padY * 2 + g.rows.length * TALL.rowH }
+    drawCard(env, panel, { radius: 26 })
+    const inner = { x: panel.x + TALL.padX, w: panel.w - TALL.padX * 2 }
+    g.rows.forEach((row, j) => {
+      const rowY = panel.y + TALL.padY + j * TALL.rowH
+      if (j > 0) fillRoundRect(ctx, { x: inner.x, y: rowY - 1, w: inner.w, h: 2 }, 1, withAlpha(theme.text, 0.07))
+      drawTallRow(env, row, { x: inner.x, y: rowY, w: inner.w, h: TALL.rowH }, palette)
+    })
+    y += panel.h
+  })
+  drawText(
+    env,
+    'Highlighted bar wins the round · ≈ estimate · n/a means GitHub could not tell us',
+    body.x + body.w / 2,
+    y + TALL.legendH * 0.55,
+    { size: 19, weight: 500, color: theme.textMuted, align: 'center', baseline: 'middle' },
+    { maxWidth: body.w, minSize: 14 },
+  )
+}
+
 /** Synchronous drawing; every async asset (fonts, logo, avatars) must be ready before this is called. */
 export function drawCompareCard(env: RenderEnv, a: WrappedStats, b: WrappedStats, verdict: Verdict, assets: CompareCardAssets, size: CompareCardSize): void {
-  const L = makeLayout(env.size)
+  const L = makeLayout(env.size, { ignoreSocialSafeAreas: true })
   const m = metricsFor(size)
   const palette = paletteFor(env.theme)
   drawSmoothBackground(env, { x: env.size.width * 0.9, y: env.size.height * 0.08 })
@@ -364,10 +482,13 @@ export function drawCompareCard(env: RenderEnv, a: WrappedStats, b: WrappedStats
   )
 
   const panelY = verdictY + m.verdictH + m.gap
+  if (size === 'all-stats') {
+    drawAllStats(env, verdict, body, panelY, palette)
+    return
+  }
   const panel: Rect = { x: body.x, y: panelY, w: body.w, h: Math.max(0, body.y + body.h - panelY) }
   drawCard(env, panel, { radius: Math.min(26, panel.h * 0.1) })
-  const ids = CARD_ROWS[size]
-  const rows = ids.map((id) => verdict.rows.find((r) => r.id === id)).filter((r): r is CompareRow => Boolean(r))
+  const rows = compareCardRows(size, verdict)
   if (rows.length === 0) return
   const inner: Rect = { x: panel.x + m.padX, y: panel.y + m.padY, w: panel.w - m.padX * 2, h: panel.h - m.padY * 2 }
   const rowH = inner.h / rows.length
@@ -387,7 +508,7 @@ async function loadCardAssets(a: WrappedStats, b: WrappedStats): Promise<Compare
 }
 
 function paint(opts: CompareCardOptions, verdict: Verdict, assets: CompareCardAssets, scale: number, dom: boolean): HTMLCanvasElement | OffscreenCanvas {
-  const { width, height } = imageSizes[opts.size]
+  const { width, height } = compareCardDims(opts.size, verdict)
   const surface = createSurface(width, height, { dpr: scale, opaque: true, dom })
   drawCompareCard(surfaceEnv(surface, themes[opts.theme]), opts.a, opts.b, verdict, assets, opts.size)
   return surface.canvas
@@ -398,12 +519,12 @@ export async function renderCompareCard(opts: CompareCardOptions): Promise<Rende
   const assets = await loadCardAssets(opts.a, opts.b)
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1
   const canvas = paint(opts, verdict, assets, scale, opts.dom ?? false)
-  const { width, height } = imageSizes[opts.size]
+  const { width, height } = compareCardDims(opts.size, verdict)
   return {
     canvas,
     width,
     height,
-    alt: compareAlt(verdict, opts.a.year, CARD_ROWS[opts.size].flatMap((id) => verdict.rows.filter((r) => r.id === id))),
+    alt: compareAlt(verdict, opts.a.year, compareCardRows(opts.size, verdict)),
     blob: async () => {
       const full = scale === 1 ? canvas : paint(opts, verdict, assets, 1, false)
       denoiseSmoothRegions(full)

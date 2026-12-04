@@ -66,6 +66,22 @@ test.describe('phase 2 (demo data)', () => {
     expect(calls).toEqual([])
   })
 
+  test('compare share offers a tall All stats card', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./#/compare/octocat/hubot?year=2024&demo=1')
+    const share = page.getByTestId('compare-share')
+    await expect(share).toBeAttached({ timeout: 30_000 })
+    await share.scrollIntoViewIfNeeded()
+    await share.getByRole('radio', { name: /All stats/ }).click()
+    const frame = share.getByTestId('compare-share-frame')
+    await expect(frame).toHaveAttribute('data-size', 'all-stats')
+    await expect(frame.locator('canvas')).toBeVisible({ timeout: 30_000 })
+    await expect(share.getByText(/1080×\d{4} PNG/)).toBeVisible()
+    const download = page.waitForEvent('download')
+    await share.getByRole('button', { name: 'Download PNG' }).click()
+    expect((await download).suggestedFilename()).toBe('github-wrapped-2024-octocat-vs-hubot-all-stats.png')
+  })
+
   test('repo demo renders a Repo Wrapped and makes no network calls', async ({ page }) => {
     const calls: string[] = []
     page.on('request', (r) => {
