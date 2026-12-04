@@ -26,6 +26,7 @@ interface LandingImportProps {
   year: number
   /** Called with the export's year once a file loads, so the form can follow it. */
   onYear?: (year: number) => void
+  openRequest?: number
 }
 
 /**
@@ -33,15 +34,25 @@ interface LandingImportProps {
  * zone. A loaded export is blended into the video, the cards and the dashboard. It is read in this tab and never sent
  * anywhere; "Remember on this device" is the only way it outlives the tab.
  */
-export function LandingImport({ year, onYear }: LandingImportProps) {
+export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportProps) {
   const panelId = `${useId()}-copilot-panel`
   const cli = useCopilotCliUsage()
   const imp = useCopilotImport((usage) => onYear?.(usage.year))
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(openRequest > 0)
+  const [seenOpenRequest, setSeenOpenRequest] = useState(openRequest)
   const [dragging, setDragging] = useState(false)
   const picker = useRef<HTMLInputElement | null>(null)
+  const chooseFile = useRef<HTMLButtonElement | null>(null)
   const loaded = cli.usage && (cli.source === 'file' || cli.source === 'saved') ? cli.usage : null
   const { acceptFile } = imp
+  if (openRequest !== seenOpenRequest) {
+    setSeenOpenRequest(openRequest)
+    setOpen(true)
+  }
+
+  useEffect(() => {
+    if (openRequest > 0) chooseFile.current?.focus()
+  }, [openRequest])
 
   // A file dropped anywhere on the page is used instead of being opened by the browser.
   useEffect(() => {
@@ -108,7 +119,7 @@ export function LandingImport({ year, onYear }: LandingImportProps) {
                 <input type="checkbox" checked={cli.remembered} onChange={(event) => imp.remember(event.target.checked)} />
                 <span>Remember on this device</span>
               </label>
-              <button type="button" className="wr-button wr-cli-btn--sm" onClick={() => picker.current?.click()}>
+              <button ref={chooseFile} type="button" className="wr-button wr-cli-btn--sm" onClick={() => picker.current?.click()}>
                 Choose another file
               </button>
               <button type="button" className="wr-button wr-cli-btn--sm" onClick={imp.forget} data-testid="landing-copilot-remove">
@@ -125,7 +136,7 @@ export function LandingImport({ year, onYear }: LandingImportProps) {
           </div>
         ) : (
           <div className="wr-copbar__empty">
-            <button type="button" className={`wr-cli-drop ${dragging ? 'is-over' : ''}`} onClick={() => picker.current?.click()} data-testid="landing-copilot-drop">
+            <button ref={chooseFile} type="button" className={`wr-cli-drop ${dragging ? 'is-over' : ''}`} onClick={() => picker.current?.click()} data-testid="landing-copilot-drop">
               <UploadIcon />
               <span className="wr-cli-drop__title">Drop {COPILOT_EXPORT_FILE} here</span>
               <span className="wr-cli-drop__sub">or press to choose the file. Up to {maxMb} MB, read in this tab only.</span>

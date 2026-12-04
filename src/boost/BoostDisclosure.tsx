@@ -8,18 +8,27 @@ import './boost.css'
  * The landing page's optional token entry: a quiet one-line invitation under the username form that opens the full
  * panel. Another screen can ask for it to open (and for a rejected token to be dropped) via `requestTokenPanel`.
  */
-export function BoostDisclosure() {
+export function BoostDisclosure({ openRequest = 0 }: { openRequest?: number }) {
   const panelId = `${useId()}-boost-panel`
   const holding = useHasBoostToken()
   const [request] = useState(peekTokenPanelRequest)
-  const [open, setOpen] = useState(request !== null)
+  const [open, setOpen] = useState(request !== null || openRequest > 0)
+  const [seenOpenRequest, setSeenOpenRequest] = useState(openRequest)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  if (openRequest !== seenOpenRequest) {
+    setSeenOpenRequest(openRequest)
+    setOpen(true)
+  }
 
   useEffect(() => {
     const pending = takeTokenPanelRequest()
     if (pending?.forget) clearBoostToken()
     if (request) inputRef.current?.focus()
   }, [request])
+
+  useEffect(() => {
+    if (openRequest > 0) inputRef.current?.focus()
+  }, [openRequest])
 
   return (
     <div className={`wr-boostbar ${holding ? 'is-on' : ''}`}>

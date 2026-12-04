@@ -10,6 +10,7 @@ test.describe('lookup flows (mocked)', () => {
     await page.goto('./')
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
     await page.getByRole('button', { name: /unwrap my year/i }).first().click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Okay, continue' }).click()
     await expect(page.getByRole('heading', { name: /unwrapping your year/i })).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Loading progress' })).toBeVisible()
     await expect(page).toHaveURL(/#\/u\/monalisa/)

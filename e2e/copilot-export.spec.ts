@@ -35,6 +35,10 @@ test.describe('copilot export', () => {
 
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
     await page.getByRole('button', { name: /unwrap my year/i }).first().click()
+    const extras = page.getByRole('dialog', { name: 'Want a fuller Wrapped?' })
+    await expect(extras.getByRole('button', { name: 'Add PAT', exact: true })).toBeVisible()
+    await expect(extras.getByRole('button', { name: 'Add Copilot JSON' })).toHaveCount(0)
+    await extras.getByRole('button', { name: 'Okay, continue' }).click()
     await expect(page).toHaveURL(/#\/u\/monalisa\?.*year=2024/, { timeout: 30_000 })
     await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 90_000 })
 

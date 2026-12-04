@@ -5,7 +5,9 @@ import { ContributionWall } from '../components/ContributionWall.tsx'
 import { Icon } from '../components/icons.tsx'
 import type { IconName } from '../components/icons.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
+import { MoreStatsDialog } from '../components/MoreStatsDialog.tsx'
 import { BoostDisclosure } from '../../boost/BoostDisclosure.tsx'
+import { getBoostToken } from '../../boost/tokenStore.ts'
 import { LandingImport } from '../../copilotCli/LandingImport.tsx'
 import { getCopilotCliState } from '../../copilotCli/store.ts'
 import { OpenSaved } from '../../offline/OpenSaved.tsx'
@@ -53,6 +55,14 @@ const steps: { title: string; body: string }[] = [
   { title: 'Watch, download, share', body: 'Explore your stats, then grab the video and cards with one click.' },
 ]
 
+interface PendingWrapped {
+  username: string
+  year: number
+  missingPat: boolean
+  missingCopilot: boolean
+  importedYear: number | null
+}
+
 export function Landing({ navigate }: { navigate: Navigate }) {
   useDocumentTitle('GitHub Wrapped: your year in code, wrapped')
   const year = currentYear()
@@ -62,6 +72,21 @@ export function Landing({ navigate }: { navigate: Navigate }) {
     const state = getCopilotCliState()
     return state.usage && state.source === 'saved' ? state.usage.year : undefined
   })
+  const [selectedYear, setSelectedYear] = useState(rememberedYear ?? year)
+  const [pending, setPending] = useState<PendingWrapped | null>(null)
+  const [patOpenRequest, setPatOpenRequest] = useState(0)
+  const [copilotOpenRequest, setCopilotOpenRequest] = useState(0)
+  const unwrap = (username: string, selected: number) => {
+    const cli = getCopilotCliState()
+    const imported = cli.source === 'file' || cli.source === 'saved' ? cli.usage : null
+    const missingPat = !getBoostToken()
+    const missingCopilot = imported?.year !== selected
+    if (missingPat || missingCopilot) {
+      setPending({ username, year: selected, missingPat, missingCopilot, importedYear: imported?.year ?? null })
+    } else {
+      navigate({ name: 'results', username, year: selected })
+    }
+  }
   const focusForm = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
     window.setTimeout(() => document.querySelector<HTMLInputElement>('.wr-form input[name="username"]')?.focus(), 350)
@@ -88,15 +113,23 @@ export function Landing({ navigate }: { navigate: Navigate }) {
               <UsernameForm
                 initialYear={rememberedYear}
                 suggestedYear={suggestedYear}
-                onSubmit={(username, y) => navigate({ name: 'results', username, year: y })}
+                onYearChange={setSelectedYear}
+                onSubmit={unwrap}
                 onDemo={() => navigate({ name: 'demo', variant: 'heavy' })}
               />
             </div>
             <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
-              <BoostDisclosure />
+              <BoostDisclosure openRequest={patOpenRequest} />
             </div>
             <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
-              <LandingImport year={year} onYear={(y) => setSuggestedYear({ year: y })} />
+              <LandingImport
+                year={selectedYear}
+                openRequest={copilotOpenRequest}
+                onYear={(y) => {
+                  setSuggestedYear({ year: y })
+                  setSelectedYear(y)
+                }}
+              />
             </div>
             <div className="wr-hero__saved wr-rise" style={{ ['--i' as string]: 4 }}>
               <OpenSaved onOpened={() => navigate({ name: 'saved' })} />
@@ -209,6 +242,24 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           </ul>
         </div>
       </section>
+      {pending && (
+        <MoreStatsDialog
+          year={pending.year}
+          missingPat={pending.missingPat}
+          missingCopilot={pending.missingCopilot}
+          importedYear={pending.importedYear}
+          onDismiss={() => setPending(null)}
+          onContinue={() => {
+            setPending(null)
+            navigate({ name: 'results', username: pending.username, year: pending.year })
+          }}
+          onAdd={(source) => {
+            setPending(null)
+            if (source === 'pat') setPatOpenRequest((n) => n + 1)
+            else setCopilotOpenRequest((n) => n + 1)
+          }}
+        />
+      )}
     </>
   )
 }

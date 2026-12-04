@@ -2,6 +2,10 @@
 
 Your year on GitHub, as a short video and a handful of shareable cards. Type a username, get the story.
 
+When you submit a username, a short optional-stats popup explains any missing extras: a GitHub PAT for richer GitHub
+stats, or a Copilot JSON export for the selected year. Add opens the matching setup panel without clearing your
+username or year; **Okay, continue** uses your current choices. Neither extra is required.
+
 Everything runs **in your browser**. There is no server, no account and no analytics. This is a static site
 (Vite + React + TypeScript) hosted on GitHub Pages: <https://jamesmontemagno.github.io/wrapped/>.
 

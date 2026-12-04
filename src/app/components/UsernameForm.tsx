@@ -11,11 +11,12 @@ interface UsernameFormProps {
   initialYear?: number
   /** A fresh object each time the year should jump (for example when a Copilot export for another year loads). */
   suggestedYear?: { year: number }
+  onYearChange?: (year: number) => void
   onSubmit: (username: string, year: number) => void
   onDemo?: () => void
 }
 
-export function UsernameForm({ initialUsername = '', initialYear, suggestedYear, onSubmit, onDemo }: UsernameFormProps) {
+export function UsernameForm({ initialUsername = '', initialYear, suggestedYear, onYearChange, onSubmit, onDemo }: UsernameFormProps) {
   const uid = useId()
   const inputId = `${uid}-user`
   const errorId = `${uid}-error`
@@ -73,7 +74,15 @@ export function UsernameForm({ initialUsername = '', initialYear, suggestedYear,
         <div className="wr-form__year">
           <FormControl id={`${uid}-year`} size="large">
             <FormControl.Label visuallyHidden>Year</FormControl.Label>
-            <Select size="large" name="year" value={year} onChange={(e) => setYear(e.target.value)}>
+            <Select
+              size="large"
+              name="year"
+              value={year}
+              onChange={(e) => {
+                setYear(e.target.value)
+                onYearChange?.(Number(e.target.value))
+              }}
+            >
               {yearList.map((y) => (
                 <Select.Option key={y} value={String(y)}>
                   {y}
