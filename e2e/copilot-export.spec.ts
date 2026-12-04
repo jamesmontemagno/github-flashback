@@ -18,6 +18,29 @@ const exportFile = (year: number) => ({
 test.describe('copilot export', () => {
   test.describe.configure({ timeout: 240_000 })
 
+  test('shows export instructions as soon as the landing panel opens', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./')
+
+    const landing = page.getByTestId('landing-copilot')
+    const toggle = landing.getByRole('button', { name: /Use Copilot in the app/ })
+    const instructions = landing.getByRole('region', { name: 'How do I make the file?' })
+    await expect(instructions).toBeHidden()
+    await toggle.click()
+    await expect(instructions).toBeVisible()
+    await expect(instructions.locator('details')).toHaveCount(0)
+    await expect(instructions.getByRole('region', { name: 'Export command' })).toBeVisible()
+    await instructions.getByRole('button', { name: 'Windows PowerShell' }).click()
+    await expect(instructions.getByRole('region', { name: 'Export command' })).toContainText('irm ')
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(instructions).toBeVisible()
+      expect(await instructions.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    await toggle.click()
+    await expect(instructions).toBeHidden()
+  })
+
   test('landing drop zone blends the export into the dashboard and unlocks the Copilot downloads', async ({ page }, testInfo) => {
     const uploads: string[] = []
     page.on('request', (r) => {

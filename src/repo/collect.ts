@@ -347,7 +347,8 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       now: deps.clock,
       cache: cache?.http,
       onWait: (notice) => {
-        waitMessage = notice.seconds > 0 ? `Rate limit: waiting ${notice.seconds}s` : undefined
+        const prefix = notice.reason === 'search-pacing' ? 'Pacing GitHub requests:' : 'Rate limit: waiting'
+        waitMessage = notice.seconds > 0 ? `${prefix} ${notice.seconds}s` : undefined
         emit(notice.step ?? 'repo', waitMessage)
       },
     })

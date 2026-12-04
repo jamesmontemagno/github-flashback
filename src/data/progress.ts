@@ -31,7 +31,9 @@ const OPTIONAL_STEPS: Record<string, 'boost'> = {
 
 function waitMessage(notice: WaitNotice): string | undefined {
   if (notice.seconds <= 0) return undefined
-  const prefix = notice.reason === 'secondary-limit' ? 'GitHub asked us to slow down' : "Waiting for GitHub's rate limit"
+  const prefix = notice.reason === 'search-pacing'
+    ? 'Pacing GitHub requests'
+    : notice.reason === 'secondary-limit' ? 'GitHub asked us to slow down' : "Waiting for GitHub's rate limit"
   return `${prefix}... ${notice.seconds}s`
 }
 

@@ -568,12 +568,13 @@ describe('collectAll: progress', () => {
   })
 
   it('reports rate-limit waits through the message line', async () => {
-    // Nineteen searches against a 10/min budget force one wait for the window to reset.
+    // Searches are spread over the window; proactive pacing is distinct from an exhausted-budget wait.
     const { collect, progress } = setup()
     await collect()
     const waits = progress.flatMap((entry) => (entry.message ? [entry.message] : []))
     expect(waits.length).toBeGreaterThan(10)
-    expect(waits.every((message) => /^Waiting for GitHub's rate limit\.\.\. \d+s$/.test(message))).toBe(true)
+    expect(waits.some((message) => /^Pacing GitHub requests\.\.\. \d+s$/.test(message))).toBe(true)
+    expect(waits.every((message) => /^(?:Pacing GitHub requests|Waiting for GitHub's rate limit)\.\.\. \d+s$/.test(message))).toBe(true)
   })
 
   it('does not let a throwing progress callback break the run', async () => {
