@@ -2,6 +2,7 @@ import { Button } from '@primer/react-brand/esm'
 import type { Navigate } from '../router.ts'
 import { Icon } from '../components/icons.tsx'
 import { StatusPanel } from '../components/StatusPanel.tsx'
+import { isChunkLoadError } from '../staleBuild.ts'
 
 export function PageFallback() {
   return (
@@ -15,7 +16,9 @@ export function PageFallback() {
 }
 
 /** Last-resort screen when rendering throws. */
-export function CrashScreen({ onReset, navigate }: { onReset: () => void; navigate: Navigate }) {
+export function CrashScreen({ onReset, error, navigate }: { onReset: () => void; error?: Error; navigate: Navigate }) {
+  // React caches a failed lazy import, so re-rendering can't fetch the new build; only a page reload can.
+  const staleBuild = isChunkLoadError(error)
   return (
     <StatusPanel
       glyph="bang"
@@ -24,8 +27,12 @@ export function CrashScreen({ onReset, navigate }: { onReset: () => void; naviga
       role="alert"
       actions={
         <>
-          <Button variant="primary" onClick={onReset} leadingVisual={<Icon name="refresh" />}>
-            Try again
+          <Button
+            variant="primary"
+            onClick={staleBuild ? () => window.location.reload() : onReset}
+            leadingVisual={<Icon name="refresh" />}
+          >
+            {staleBuild ? 'Reload' : 'Try again'}
           </Button>
           <Button variant="secondary" onClick={() => navigate({ name: 'landing' })}>
             Back to start
@@ -33,7 +40,12 @@ export function CrashScreen({ onReset, navigate }: { onReset: () => void; naviga
         </>
       }
     >
-      <p>Part of the page hit an unexpected error. Your data never leaves your browser, so nothing is lost.</p>
+      <p>
+        {staleBuild
+          ? 'Wrapped was updated while this tab was open. Reload to get the latest version.'
+          : 'Part of the page hit an unexpected error.'}{' '}
+        Your data never leaves your browser, so nothing is lost.
+      </p>
     </StatusPanel>
   )
 }

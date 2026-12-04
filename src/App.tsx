@@ -44,7 +44,7 @@ function App() {
       </a>
       <SiteHeader route={route} />
       <main id="main" className="wr-main" tabIndex={-1} ref={mainRef}>
-        <ErrorBoundary resetKey={key} fallback={(reset) => <CrashScreen onReset={reset} navigate={navigate} />}>
+        <ErrorBoundary resetKey={key} fallback={(reset, error) => <CrashScreen onReset={reset} error={error} navigate={navigate} />}>
           <Suspense fallback={<PageFallback />}>
             {route.name === 'landing' && <Landing navigate={navigate} />}
             {route.name === 'about' && <About section={route.section} />}
