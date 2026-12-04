@@ -10,7 +10,7 @@ const port = process.argv[5] ?? '5212'
 const cols = { landscape: 3, square: 3, portrait: 3, story: 3 }
 const scale = { landscape: 0.42, square: 0.46, portrait: 0.46, story: 0.46 }
 mkdirSync('_shots', { recursive: true })
-const browser = await chromium.launch({ executablePath: 'C:/Users/jamont/AppData/Local/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe' })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? `${process.env.LOCALAPPDATA}/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe` })
 const report = []
 for (const data of datasets) {
   for (const size of sizes) {

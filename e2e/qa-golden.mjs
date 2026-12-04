@@ -15,8 +15,8 @@ const goldenDir = join(root, 'e2e', '__golden__')
 const diffDir = join(root, '_shots', 'qa-golden-diff')
 const update = process.argv.includes('--update')
 const port = 5212
-const localShell = 'C:/Users/jamont/AppData/Local/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe'
-const executablePath = process.env.QA_CHROMIUM ?? (existsSync(localShell) ? localShell : undefined)
+const localShell = `${process.env.LOCALAPPDATA}/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe`
+const executablePath = process.env.QA_CHROMIUM ?? process.env.CHROMIUM_PATH ?? (existsSync(localShell) ? localShell : undefined)
 
 /** [kind, size, theme] */
 const matrix = [

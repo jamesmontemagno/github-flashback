@@ -3,7 +3,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 4173
 // Cached browser builds here are older than this Playwright expects, so point at the headless shell when present.
-const localShell = 'C:/Users/jamont/AppData/Local/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe'
+const localShell = `${process.env.LOCALAPPDATA}/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe`
 const executablePath = process.env.CHROMIUM_PATH ?? (existsSync(localShell) ? localShell : undefined)
 // E2E_BASE_URL targets an already running server and skips the build + preview webServer.
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}/wrapped/`

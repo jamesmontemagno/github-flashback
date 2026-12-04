@@ -2,7 +2,7 @@ import { chromium } from '@playwright/test'
 import { existsSync, mkdirSync } from 'node:fs'
 
 export const BASE = process.env.POLISH_BASE ?? 'http://localhost:5211/wrapped/'
-const LOCAL_SHELL = 'C:/Users/jamont/AppData/Local/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe'
+const LOCAL_SHELL = `${process.env.LOCALAPPDATA}/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe`
 const CHROMIUM = process.env.CHROMIUM_PATH ?? (existsSync(LOCAL_SHELL) ? LOCAL_SHELL : undefined)
 
 mkdirSync('_shots', { recursive: true })

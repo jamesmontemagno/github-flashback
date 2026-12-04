@@ -28,3 +28,11 @@ e2e/__artifacts__
 *.sln
 *.sw?
 _shots
+
+# Personal exports and media never belong in the repo
+copilot-usage*.json
+*.db
+*.sqlite
+*.mp4
+*.webm
+*.zip

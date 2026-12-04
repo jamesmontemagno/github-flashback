@@ -6,7 +6,7 @@ mkdirSync('public', { recursive: true })
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROMIUM_PATH ??
-    'C:/Users/jamont/AppData/Local/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe',
+    `${process.env.LOCALAPPDATA}/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe`,
 })
 for (const job of ['og', 'icons']) {
   const page = await browser.newPage()

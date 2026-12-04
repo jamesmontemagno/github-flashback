@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test'
 const [name, width = '1440', height = '900'] = process.argv.slice(2)
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? 'C:/Users/jamont/AppData/Local/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe' })
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? `${process.env.LOCALAPPDATA}/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe` })
 const page = await browser.newPage({ viewport: { width: Number(width), height: Number(height) } })
 page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text()))
 page.on('pageerror', (e) => console.log('pageerror:', e.message))
