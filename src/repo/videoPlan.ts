@@ -1,11 +1,12 @@
 import type { VideoAspectId } from '../render/types.ts'
 import type { AudioCue, VideoScene } from '../video/types.ts'
+import { COPILOT_NAME, hasCopilot } from './compute.ts'
 import { isKnown } from './copy.ts'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 
 export type RepoVideoKind = 'recap' | 'thanks'
 type SceneData =
-  | { kind: 'intro' | 'totals' | 'rhythm' | 'languages' | 'outro' }
+  | { kind: 'intro' | 'totals' | 'rhythm' | 'languages' | 'copilot' | 'outro' }
   | { kind: 'credits'; people: Contributor[]; page: number; pages: number }
 export type RepoVideoScene = VideoScene & SceneData
 
@@ -28,9 +29,13 @@ export function repoVideoMetrics(stats: RepoStats): RepoVideoMetric[] {
   ].filter((m) => isKnown(m.stat))
 }
 
+/** How a contributor is named in the credits: `@login`, or "GitHub Copilot". */
+export const creditName = (person: Contributor): string => (person.kind === 'copilot' ? COPILOT_NAME : `@${person.login}`)
+
 export function creditPeople(stats: RepoStats): Contributor[] {
+  const key = (person: Contributor): string => creditName(person).replace(/^@/, '')
   return isKnown(stats.people.contributors)
-    ? [...stats.people.contributors.value].sort((a, b) => a.login.localeCompare(b.login, 'en', { sensitivity: 'base' }))
+    ? [...stats.people.contributors.value].sort((a, b) => key(a).localeCompare(key(b), 'en', { sensitivity: 'base' }))
     : []
 }
 
@@ -57,6 +62,7 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
     if (repoVideoMetrics(stats).length > 0) add({ kind: 'totals' }, 'What we built', 5.6)
     if (isKnown(stats.activity.months) && stats.activity.months.value.some((n) => n > 0)) add({ kind: 'rhythm' }, 'The busiest month', 4.8)
     if (isKnown(stats.languages) && stats.languages.value.length > 0) add({ kind: 'languages' }, 'The language mix', 4.8)
+    if (hasCopilot(stats)) add({ kind: 'copilot' }, 'Built with Copilot', 4.8)
   }
   const people = creditPeople(stats)
   const size = PAGE_SIZE[aspect]
@@ -77,6 +83,9 @@ export function repoVideoCues(scenes: RepoVideoScene[]): AudioCue[] {
     } else if (scene.kind === 'totals') {
       for (let i = 0; i < 8; i++) cues.push({ t: scene.start + 0.4 + i * 0.18, kind: 'tick', intensity: 0.35 + i * 0.05 })
       cues.push({ t: scene.start + 2, kind: 'hit', intensity: 0.8 })
+    } else if (scene.kind === 'copilot') {
+      cues.push({ t: scene.start + 0.5, kind: 'chime', intensity: 0.6 })
+      cues.push({ t: scene.start + 1.3, kind: 'hit', intensity: 0.7 })
     } else {
       cues.push({ t: scene.start + 0.7, kind: 'chime', intensity: 0.65 })
     }

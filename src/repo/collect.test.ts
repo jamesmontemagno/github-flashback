@@ -73,7 +73,9 @@ interface World {
   repo?: Response | Record<string, unknown>
   /** Runs first; return a Response to take over a request. */
   respond?: (call: RecordedCall) => Response | undefined
-  searchTotals?: Partial<Record<'prs' | 'merged' | 'unmerged' | 'issues' | 'closedIssues' | 'commits', number>>
+  searchTotals?: Partial<Record<'prs' | 'merged' | 'unmerged' | 'issues' | 'closedIssues' | 'commits' | 'copilotCoAuthored' | 'copilotAgentCommits' | 'copilotAgentPrs' | 'copilotReviewed', number>>
+  /** How many of the Copilot coding agent's pull requests in the answer are merged (default: none). */
+  copilotAgentMerged?: number
   starDates?: string[]
   commits?: unknown[]
 }
@@ -89,7 +91,11 @@ function createWorld(world: World = {}) {
   const clock = createFakeClock('2026-02-10T12:00:00Z')
   let searching = 0
   let maxSearching = 0
-  const totals = { prs: 40, merged: 30, unmerged: 4, issues: 25, closedIssues: 20, commits: 300, ...world.searchTotals }
+  const totals = {
+    prs: 40, merged: 30, unmerged: 4, issues: 25, closedIssues: 20, commits: 300,
+    copilotCoAuthored: 0, copilotAgentCommits: 0, copilotAgentPrs: 0, copilotReviewed: 0,
+    ...world.searchTotals,
+  }
   const history = starHistory(world.starDates ?? starTimes())
 
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -106,7 +112,20 @@ function createWorld(world: World = {}) {
       await Promise.resolve()
       searching--
       const q = url.searchParams.get('q') ?? ''
-      if (path === '/search/commits') return jsonResponse(searchBody(totals.commits))
+      if (path === '/search/commits') {
+        if (q.includes('"Co-authored-by: Copilot"')) return jsonResponse(searchBody(totals.copilotCoAuthored))
+        if (q.includes('author:copilot-swe-agent[bot]')) return jsonResponse(searchBody(totals.copilotAgentCommits))
+        return jsonResponse(searchBody(totals.commits))
+      }
+      if (q.includes('author:app/copilot-swe-agent')) {
+        const items = Array.from({ length: Math.min(totals.copilotAgentPrs, 100) }, (_, i) => ({
+          created_at: '2025-04-01T00:00:00Z',
+          closed_at: '2025-04-02T00:00:00Z',
+          pull_request: { merged_at: i < (world.copilotAgentMerged ?? 0) ? '2025-04-02T00:00:00Z' : null },
+        }))
+        return jsonResponse(searchBody(totals.copilotAgentPrs, items))
+      }
+      if (q.includes('reviewed-by:app/copilot-pull-request-reviewer')) return jsonResponse(searchBody(totals.copilotReviewed))
       if (q.includes('is:pr is:merged')) {
         const items = Array.from({ length: 30 }, (_, i) => dated(iso(Date.parse('2025-04-01T00:00:00Z') + i * DAY), iso(Date.parse('2025-04-01T00:00:00Z') + i * DAY + 6 * 3_600_000)))
         return jsonResponse(searchBody(totals.merged, items))
@@ -160,7 +179,9 @@ function createWorld(world: World = {}) {
   }) as typeof fetch
 
   const apiCalls = (needle: string): RecordedCall[] => calls.filter((c) => c.url.pathname.toLowerCase().includes(needle))
-  return { fetch: fetchImpl, calls, clock, apiCalls, maxSearching: () => maxSearching }
+  /** The repository's own commit-count search, not the Copilot commit searches. */
+  const commitCountSearches = (): RecordedCall[] => apiCalls('/search/commits').filter((c) => !/copilot/i.test(c.url.searchParams.get('q') ?? ''))
+  return { fetch: fetchImpl, calls, clock, apiCalls, commitCountSearches, maxSearching: () => maxSearching }
 }
 
 type Env = ReturnType<typeof createWorld>
@@ -230,12 +251,55 @@ describe('collectRepo: a typical past year', () => {
   })
 })
 
+describe('collectRepo: GitHub Copilot', () => {
+  const copilotTotals = { copilotCoAuthored: 120, copilotAgentCommits: 30, copilotAgentPrs: 12, copilotReviewed: 9 }
+
+  it('credits Copilot from four repository-scoped searches, once on the wall and in the contributor count', async () => {
+    const env = createWorld({
+      searchTotals: copilotTotals,
+      copilotAgentMerged: 10,
+      stats: {
+        contributors: [
+          ...contributorStats(),
+          { author: { login: 'Copilot', avatar_url: 'https://a.test/copilot', type: 'Bot' }, weeks: [{ w: Date.parse('2025-03-09T00:00:00Z') / 1000, c: 5 }] },
+          { author: { login: 'helper[bot]', avatar_url: 'https://a.test/helper', type: 'Bot' }, weeks: [{ w: Date.parse('2025-03-09T00:00:00Z') / 1000, c: 3 }] },
+        ],
+      },
+    })
+    const stats = await collectRepo(base, deps(env))
+    const queries = env.apiCalls('/search/').map((c) => c.url.searchParams.get('q') ?? '').filter((q) => /copilot/i.test(q))
+    expect(queries).toHaveLength(4)
+    expect(queries.every((q) => q.includes('repo:acme/widgets') && q.includes('2025-01-01..2025-12-31'))).toBe(true)
+
+    expect(stats.copilot.commits).toMatchObject({ value: 150, provenance: 'estimated' })
+    expect(stats.copilot.agentPullRequests.value).toBe(12)
+    expect(stats.copilot.agentPullRequestsMerged).toMatchObject({ value: 10, provenance: 'exact' })
+    expect(stats.copilot.reviewedPullRequests.value).toBe(9)
+
+    const wall = stats.people.contributors.value
+    expect(wall.map((c) => [c.login, c.commits, c.kind])).toEqual([['Copilot', 150, 'copilot'], ['ana', 40, undefined], ['ben', 7, undefined]])
+    expect(stats.totals.contributors.value).toBe(3)
+    expect(stats.people.bots).toBe(1)
+  })
+
+  it('leaves Copilot off when it did not help, and does not search an empty repository', async () => {
+    const quiet = await collectRepo(base, deps(createWorld()))
+    expect(quiet.people.contributors.value.some((c) => c.kind === 'copilot')).toBe(false)
+    expect(quiet.totals.contributors.value).toBe(2)
+
+    const env = createWorld({ searchTotals: copilotTotals, repo: { size: 0, stargazers_count: 0, forks_count: 0, created_at: '2025-11-01T00:00:00Z' } })
+    const empty = await collectRepo(base, deps(env))
+    expect(env.apiCalls('/search/').filter((c) => /copilot/i.test(c.url.searchParams.get('q') ?? ''))).toHaveLength(0)
+    expect(empty.copilot.commits.value).toBe(0)
+  })
+})
+
 describe('collectRepo: the current year', () => {
   it('reads daily commit activity and skips the commit search', async () => {
     const env = createWorld()
     const stats = await collectRepo({ ...base, year: 2026 }, deps(env))
     expect(env.apiCalls('/stats/commit_activity')).toHaveLength(1)
-    expect(env.apiCalls('/search/commits')).toHaveLength(0)
+    expect(env.commitCountSearches()).toHaveLength(0)
     expect(env.apiCalls('/search/')).toHaveLength(REPO_REQUEST_BUDGET.search - 1)
     expect(stats.isPartialYear).toBe(true)
     expect(stats.through).toBe('2026-02-10')
@@ -342,7 +406,7 @@ describe('collectRepo: statistics that GitHub is still computing', () => {
   it('searches for the current-year commit count when daily statistics never become ready', async () => {
     const env = createWorld({ stats: { commit_activity: { status: 202 }, contributors: { status: 202 } } })
     const stats = await collectRepo({ ...base, year: 2026 }, deps(env))
-    expect(env.apiCalls('/search/commits')).toHaveLength(1)
+    expect(env.commitCountSearches()).toHaveLength(1)
     expect(stats.totals.commits).toMatchObject({ value: 300, provenance: 'exact' })
     expect(stats.totals.commits.note).toContain('merge commits')
   })
@@ -352,7 +416,7 @@ describe('collectRepo: statistics that GitHub is still computing', () => {
     async ({ weeks }) => {
       const env = createWorld({ stats: { commit_activity: weeks } })
       const stats = await collectRepo({ ...base, year: 2026 }, deps(env))
-      expect(env.apiCalls('/search/commits')).toHaveLength(1)
+      expect(env.commitCountSearches()).toHaveLength(1)
       expect(stats.totals.commits.value).toBe(300)
     },
   )

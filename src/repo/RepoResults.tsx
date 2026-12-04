@@ -7,11 +7,13 @@ import { useCountUp, useInView } from '../app/hooks.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
+import { CopilotHeadIcon } from '../app/components/CopilotHeadIcon.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { jumpTo } from '../app/dashboard/Header.tsx'
 import { MiniBars } from '../app/dashboard/Summary.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
+import { COPILOT_NAME, hasCopilot } from './compute.ts'
 import { WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
 
@@ -309,7 +311,13 @@ function Numbers({ stats }: { stats: RepoStats }) {
           label="Contributors"
           icon="users"
           stat={totals.contributors}
-          sub={isKnown(totals.newContributors) && totals.newContributors.value > 0 ? `${statText(totals.newContributors)} made their first commit here.` : `People who committed in ${year}.`}
+          sub={
+            isKnown(totals.newContributors) && totals.newContributors.value > 0
+              ? `${statText(totals.newContributors)} made their first commit here.`
+              : stats.people.contributors.value.some((p) => p.kind === 'copilot')
+                ? `People who committed in ${year}, plus GitHub Copilot.`
+                : `People who committed in ${year}.`
+          }
         />
         <Tile label="Stars gained" icon="star" stat={totals.starsGained} sub={`${formatCompact(repo.stars)} stars in total.`} />
         <Tile label="Forks gained" icon="repo" stat={totals.forksGained} sub={`${formatCompact(repo.forks)} forks in total.`} />
@@ -393,20 +401,28 @@ function Rhythm({ stats }: { stats: RepoStats }) {
 }
 
 function WallItem({ person }: { person: Contributor }) {
+  const copilot = person.kind === 'copilot'
+  const name = copilot ? COPILOT_NAME : person.login
+  const commits = `${formatInt(person.commits)} ${plural(person.commits, 'commit')}`
   return (
-    <li className="rp-wall__item">
+    <li className={`rp-wall__item${copilot ? ' rp-wall__item--copilot' : ''}`}>
       <a
         className="rp-wall__link"
         href={person.url}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label={`${person.login}, ${formatInt(person.commits)} ${plural(person.commits, 'commit')} (opens GitHub profile in a new tab)`}
       >
-        <Face src={person.avatarUrl ?? ''} label={person.login} size={64} />
-        <span className="rp-wall__name">{person.login}</span>
-        <span className="rp-wall__count">
-          {formatInt(person.commits)} {plural(person.commits, 'commit')}
-        </span>
+        {copilot ? (
+          <span className="rp-wall__copilot">
+            <CopilotHeadIcon size={64} />
+          </span>
+        ) : (
+          <Face src={person.avatarUrl ?? ''} label={person.login} size={64} />
+        )}
+        <span className="rp-wall__name">{name}</span>
+        <span className="wr-sr-only">, </span>
+        <span className="rp-wall__count">{commits}</span>
+        <span className="wr-sr-only"> (opens {copilot ? 'the GitHub Copilot page' : 'GitHub profile'} in a new tab)</span>
       </a>
     </li>
   )
@@ -444,7 +460,8 @@ function People({ stats }: { stats: RepoStats }) {
           {people.truncated && <p className="rp-wall__note wr-muted">This is a partial contributor list. There may be more people to thank.</p>}
           {people.bots > 0 && (
             <p className="rp-wall__note wr-muted">
-              {formatInt(people.bots)} {plural(people.bots, 'bot')} helped too and {plural(people.bots, 'was', 'were')} left off the wall.
+              {formatInt(people.bots)} {list.some((p) => p.kind === 'copilot') ? 'other ' : ''}
+              {plural(people.bots, 'bot')} helped too and {plural(people.bots, 'was', 'were')} left off the wall.
             </p>
           )}
           {welcome.length > 0 && (
@@ -474,13 +491,52 @@ function People({ stats }: { stats: RepoStats }) {
         </>
       ) : people.contributors.provenance === 'exact' ? (
         <Quiet>
-          No contributor profiles to show for {repo.name} in {year}. Bot accounts are left off this wall. Thank you to everyone who helped build it.
+          No contributor profiles to show for {repo.name} in {year}. Bot accounts other than GitHub Copilot are left off this wall. Thank you to everyone who helped build it.
         </Quiet>
       ) : isKnown(people.contributors) ? (
         <Quiet>No GitHub profiles could be identified in this sample. That does not mean nobody contributed.</Quiet>
       ) : (
         <Quiet>GitHub could not provide the contributor list this time. Refresh the stats to try again.</Quiet>
       )}
+    </Section>
+  )
+}
+
+function CopilotSection({ stats }: { stats: RepoStats }) {
+  const { copilot, totals, repo, year } = stats
+  if (!hasCopilot(stats)) return null
+  const shown = (stat: RepoStat<number>): boolean => isKnown(stat) && stat.value > 0
+  const split = [
+    shown(copilot.agentCommits) ? `${statText(copilot.agentCommits)} by the coding agent` : null,
+    shown(copilot.coAuthoredCommits) ? `${statText(copilot.coAuthoredCommits)} co-authored` : null,
+  ].filter(Boolean)
+  const share = shown(copilot.commits) && shown(totals.commits) ? copilot.commits.value / totals.commits.value : null
+  return (
+    <Section
+      id="copilot"
+      eyebrow="The AI teammate"
+      title={`Copilot in ${repo.name}.`}
+      lead={
+        share !== null && share <= 1
+          ? `GitHub Copilot had a hand in about ${formatPercent(share)} of the commits to ${repo.name} in ${year}.`
+          : `How GitHub Copilot pitched in on ${repo.name} during ${year}.`
+      }
+    >
+      <div className="rp-copilot">
+        <span className="rp-copilot__head">
+          <CopilotHeadIcon size={112} />
+        </span>
+        <ul className="wr-tiles rp-copilot__tiles">
+          <Tile label="Copilot commits" icon="commit" stat={copilot.commits} sub={split.length > 0 ? split.join(' · ') : 'Commits written with Copilot.'} />
+          <Tile
+            label="Coding agent pull requests"
+            icon="pr"
+            stat={copilot.agentPullRequests}
+            sub={isKnown(copilot.agentPullRequestsMerged) ? `${statText(copilot.agentPullRequestsMerged)} merged.` : 'Opened by the Copilot coding agent.'}
+          />
+          <Tile label="Pull requests reviewed" icon="eye" stat={copilot.reviewedPullRequests} sub="Reviewed by Copilot code review." />
+        </ul>
+      </div>
     </Section>
   )
 }
@@ -708,6 +764,7 @@ export default function RepoResults({ stats, navigate, onRefresh }: { stats: Rep
           <Numbers stats={stats} />
           <Rhythm stats={stats} />
           <People stats={stats} />
+          <CopilotSection stats={stats} />
           <Speed stats={stats} />
           <Stack stats={stats} />
           <PersonalityCard stats={stats} />

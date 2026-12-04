@@ -8,8 +8,12 @@ import {
 } from '../render/index.ts'
 import { hashSeed } from '../util/rng.ts'
 import { VIDEO_FPS, type VideoProject } from '../video/types.ts'
-import { statText } from './copy.ts'
-import { creditColumns, creditNote, creditPeople, planRepoVideo, repoVideoCues, repoVideoMetrics, type RepoVideoKind, type RepoVideoScene } from './videoPlan.ts'
+import { drawMascot, loadMascot } from '../render/mascot.ts'
+import { isKnown, statText } from './copy.ts'
+import {
+  creditColumns, creditName, creditNote, creditPeople, planRepoVideo, repoVideoCues, repoVideoMetrics,
+  type RepoVideoKind, type RepoVideoMetric, type RepoVideoScene,
+} from './videoPlan.ts'
 import type { RepoStats } from './types.ts'
 
 const reveal = (t: number, at = 0, duration = 0.6): number => easeOutCubic(progress(t, at, at + duration))
@@ -29,6 +33,8 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   const period = stats.isPartialYear ? `${stats.year} through ${stats.through} (UTC)` : `${stats.year} activity`
   const body: Rect = { x: safe.x, y: safe.y + s(100), w: safe.w, h: safe.h - s(180) }
   let ownerAvatar: ImageSource | null = null
+  let copilotImage: ImageSource | null = null
+  const needsCopilot = scenes.some((scene) => scene.kind === 'copilot') || credits.some((p) => p.kind === 'copilot')
   const avatars = new Map<string, ImageSource | null>()
   let background: ReturnType<typeof createSurface> | undefined
   let loaded: Promise<void> | undefined
@@ -37,7 +43,8 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
     loaded ??= Promise.all([
       loadFonts(), loadLogo(),
       loadAvatar(stats.repo.avatarUrl, { size: 240 }).then((img) => { ownerAvatar = img }),
-      ...credits.map((p) => loadAvatar(p.avatarUrl, { size: 96 }).then((img) => { avatars.set(p.login, img) })),
+      needsCopilot ? loadMascot('pearl').then((img) => { copilotImage = img }) : null,
+      ...credits.filter((p) => p.kind !== 'copilot').map((p) => loadAvatar(p.avatarUrl, { size: 96 }).then((img) => { avatars.set(p.login, img) })),
     ]).then(() => undefined)
     return loaded
   }
@@ -141,6 +148,56 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
     footer(env, 'Current repository language mix; not historical usage')
   }
 
+  function copilot(env: DrawEnv, lt: number): void {
+    title(env, 'Built with GitHub Copilot.', lt)
+    const c = stats.copilot
+    const items: RepoVideoMetric[] = [
+      { label: 'Commits with Copilot', stat: c.commits },
+      { label: 'Agent PRs opened', stat: c.agentPullRequests },
+      { label: 'Agent PRs merged', stat: c.agentPullRequestsMerged },
+      { label: 'PRs reviewed by Copilot', stat: c.reviewedPullRequests },
+    ].filter((m) => isKnown(m.stat) && m.stat.value > 0)
+    const hero = items[0]
+    const heroBox = { x: body.x, y: body.y + s(108), w: body.w, h: body.h * 0.46 }
+    drawCard(env, heroBox, { radius: s(28), border: withAlpha(theme.accent, 0.45), alpha: reveal(lt, 0.1) })
+    const wide = heroBox.w > heroBox.h * 1.5
+    const headSize = wide ? Math.min(heroBox.h * 0.7, heroBox.w * 0.3) : Math.min(heroBox.h * 0.46, heroBox.w * 0.5)
+    const headX = wide ? heroBox.x + heroBox.w * 0.2 : heroBox.x + heroBox.w / 2
+    const headY = wide ? heroBox.y + heroBox.h / 2 : heroBox.y + heroBox.h * 0.3
+    const bob = Math.sin(lt * 2.2) * s(6)
+    drawMascot(env, 'pearl', headX, headY + bob, headSize * (0.85 + 0.15 * reveal(lt, 0.1, 0.8)), {
+      image: copilotImage, t: lt, glow: 0.5, alpha: reveal(lt, 0.1),
+    })
+    if (hero) {
+      const textX = wide ? heroBox.x + heroBox.w * 0.64 : heroBox.x + heroBox.w / 2
+      const textW = wide ? heroBox.w * 0.6 : heroBox.w - s(48)
+      drawText(env, statText({ ...hero.stat, value: Math.round(hero.stat.value * reveal(lt, 0.35, 1.5)) }),
+        textX, heroBox.y + heroBox.h * (wide ? 0.43 : 0.68),
+        { size: s(160), weight: 800, align: 'center', baseline: 'middle', color: theme.accent, alpha: reveal(lt, 0.2) },
+        { maxWidth: textW, minSize: s(72) })
+      drawText(env, hero.label, textX, heroBox.y + heroBox.h * (wide ? 0.76 : 0.87),
+        { size: s(38), align: 'center', weight: 600, alpha: reveal(lt, 0.5) }, { maxWidth: textW, minSize: s(26) })
+    }
+    const rest = items.slice(1)
+    const top = heroBox.y + heroBox.h + s(22)
+    const cols = L.orientation === 'landscape' ? Math.min(3, rest.length) : Math.min(2, rest.length)
+    const cells = L.grid(cols, Math.ceil(rest.length / Math.max(1, cols)), s(18),
+      { x: body.x, y: top, w: body.w, h: Math.max(0, body.y + body.h - top) })
+    rest.forEach((metric, i) => {
+      const box = cells[i]
+      if (!box) return
+      withState(env.ctx, () => {
+        env.ctx.globalAlpha *= reveal(lt, 0.6 + i * 0.12)
+        drawCard(env, box, { radius: s(20) })
+        drawText(env, statText(metric.stat), box.x + box.w / 2, box.y + box.h * 0.4,
+          { size: s(68), weight: 750, align: 'center', baseline: 'middle' }, { maxWidth: box.w - s(24), minSize: s(36) })
+        drawText(env, metric.label, box.x + box.w / 2, box.y + box.h * 0.76,
+          { size: s(28), color: theme.textMuted, align: 'center', baseline: 'middle' }, { maxWidth: box.w - s(20), minSize: s(20) })
+      })
+    })
+    footer(env, `${period} | Coding agent, co-authored commits and code review`)
+  }
+
   function people(env: DrawEnv, scene: Extract<RepoVideoScene, { kind: 'credits' }>, lt: number): void {
     title(env, 'Thank you, contributors.', lt)
     drawText(env, `Alphabetical, not ranked | ${scene.page + 1} / ${scene.pages}`, body.x, body.y + s(102),
@@ -157,8 +214,12 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
         env.ctx.globalAlpha *= p
         env.ctx.translate(0, (1 - p) * s(16))
         drawCard(env, box, { radius: s(18) })
-        drawAvatar(env, avatars.get(person.login) ?? null, box.x + s(48), box.y + box.h / 2, s(30), { monogram: person.login })
-        drawTextBlock(env, `@${person.login}`, { x: box.x + s(94), y: box.y + s(12), w: box.w - s(112), h: box.h - s(24) },
+        if (person.kind === 'copilot') {
+          drawMascot(env, 'pearl', box.x + s(48), box.y + box.h / 2, s(70), { image: copilotImage, t: lt, glow: 0 })
+        } else {
+          drawAvatar(env, avatars.get(person.login) ?? null, box.x + s(48), box.y + box.h / 2, s(30), { monogram: person.login })
+        }
+        drawTextBlock(env, creditName(person), { x: box.x + s(94), y: box.y + s(12), w: box.w - s(112), h: box.h - s(24) },
           { size: s(aspect === 'vertical' ? 40 : 36), weight: 650 }, { minSize: s(20), maxLines: 3, valign: 'middle', lineHeight: 1.1 })
       })
     })
@@ -188,6 +249,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
       case 'totals': return totals(env, lt)
       case 'rhythm': return rhythm(env, lt)
       case 'languages': return languages(env, lt)
+      case 'copilot': return copilot(env, lt)
       case 'credits': return people(env, scene, lt)
       case 'outro': return outro(env, lt)
     }

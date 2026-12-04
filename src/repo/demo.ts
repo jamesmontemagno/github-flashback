@@ -189,6 +189,12 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
     releasesTruncated: false,
     stars: { gained: 412, pages: 2 },
     forksGained: { gained: 97, atLeast: false },
+    copilot: {
+      agentCommits: { total: 140, incomplete: false },
+      coAuthoredCommits: { total: 380, incomplete: false },
+      agentPullRequests: { total: 52, incomplete: false, merged: 44, read: 52 },
+      reviewedPullRequests: { total: 160, incomplete: false },
+    },
     warnings: [],
     budget: { requests: 0, rateLimitedUntil: null, authenticated: false },
     demo: true,

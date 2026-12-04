@@ -37,7 +37,8 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
     } else if (p === '/repos/acme/widgets/languages') {
       data = { TypeScript: 1000, CSS: 250 }
     } else if (p.startsWith('/search/')) {
-      data = { total_count: p === '/search/commits' ? 40 : 6, incomplete_results: false, items: [] }
+      const copilot = /copilot/i.test(url.searchParams.get('q') ?? '')
+      data = { total_count: copilot ? 0 : p === '/search/commits' ? 40 : 6, incomplete_results: false, items: [] }
     }
     await route.fulfill({
       status, contentType: 'application/json', body: status === 204 ? '' : JSON.stringify(data),
@@ -80,6 +81,7 @@ test('repository videos offer both cuts and every format, with accessible reduce
   const credits = page.locator('#section-video details')
   await credits.locator('summary').click()
   await expect(credits).toContainText('@octocat')
+  await expect(credits).toContainText('GitHub Copilot')
   await expect(credits).not.toContainText('[bot]')
   for (const [label, aspect] of [['1:1', 'square'], ['16:9', 'landscape'], ['9:16', 'vertical']]) {
     await panel.getByRole('radio', { name: label!, exact: true }).click()
@@ -87,8 +89,10 @@ test('repository videos offer both cuts and every format, with accessible reduce
   }
   await page.setViewportSize({ width: 320, height: 780 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  const accessibility = await new AxeBuilder({ page }).include('#section-video').analyze()
+  const accessibility = await new AxeBuilder({ page }).include('#section-video').include('#section-copilot').include('#section-people').analyze()
   expect(accessibility.violations).toEqual([])
+  await expect(page.locator('#section-copilot')).toContainText('Copilot in Hello-World.')
+  await expect(page.locator('.rp-wall__name').first()).toHaveText('GitHub Copilot')
   const monthLabels = await page.locator('.rp-chart__axis span').allTextContents()
   expect(new Set(monthLabels).size).toBe(monthLabels.length)
   expect(errors).toEqual([])

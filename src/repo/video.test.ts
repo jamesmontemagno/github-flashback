@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { VideoAspectId } from '../render/types.ts'
 import { demoRepoStats } from './demo.ts'
-import { creditNote, planRepoVideo, repoVideoCues, repoVideoMetrics, type RepoVideoKind } from './videoPlan.ts'
+import { creditName, creditNote, creditPeople, planRepoVideo, repoVideoCues, repoVideoMetrics, type RepoVideoKind } from './videoPlan.ts'
 import { buildRepoVideoProject } from './video.ts'
 import { exact, sampled, unavailable } from './stat.ts'
+import type { RepoCopilot } from './types.ts'
 
 const stats = demoRepoStats(2024, new Date('2025-01-02T00:00:00Z'))
+const noCopilot: RepoCopilot = {
+  commits: unavailable(0), agentCommits: unavailable(0), coAuthoredCommits: unavailable(0),
+  agentPullRequests: unavailable(0), agentPullRequestsMerged: unavailable(0), reviewedPullRequests: unavailable(0),
+}
 
 describe('repository video cuts', () => {
   it('builds a recap ending in credits and a distinct gratitude cut without metric chapters', () => {
@@ -49,10 +54,28 @@ describe('repository video cuts', () => {
       activity: { ...stats.activity, months: unavailable([]) },
       languages: unavailable([]),
       people: { ...stats.people, contributors: unavailable([]) },
+      copilot: noCopilot,
     }
     expect(planRepoVideo(empty, 'recap', 'square').scenes.map((s) => s.kind)).toEqual(['intro', 'outro'])
     expect(creditNote(empty)).toContain('unavailable')
     expect(repoVideoMetrics({ ...empty, totals: { ...empty.totals, commits: exact(0) } })).toEqual([{ label: 'Commits', stat: exact(0) }])
+  })
+
+  it('gives GitHub Copilot a recap chapter and a named credit only when it helped', () => {
+    const recap = planRepoVideo(stats, 'recap', 'landscape').scenes.map((s) => s.kind)
+    expect(recap.indexOf('copilot')).toBe(recap.indexOf('languages') + 1)
+    expect(planRepoVideo(stats, 'thanks', 'landscape').scenes.some((s) => s.kind === 'copilot')).toBe(false)
+    const names = creditPeople(stats).map(creditName)
+    expect(names).toContain('GitHub Copilot')
+    expect(names.filter((n) => n !== 'GitHub Copilot').every((n) => n.startsWith('@'))).toBe(true)
+
+    const quiet = {
+      ...stats,
+      copilot: noCopilot,
+      people: { ...stats.people, contributors: { ...stats.people.contributors, value: stats.people.contributors.value.filter((c) => c.kind !== 'copilot') } },
+    }
+    expect(planRepoVideo(quiet, 'recap', 'landscape').scenes.some((s) => s.kind === 'copilot')).toBe(false)
+    expect(creditPeople(quiet).map(creditName)).not.toContain('GitHub Copilot')
   })
 
   it('keeps all-time and weekly-estimated credits explicit rather than attributing them exactly to this year', () => {

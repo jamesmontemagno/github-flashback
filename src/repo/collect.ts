@@ -14,9 +14,10 @@
  *           GET /repos/{o}/{r}/forks                   1   newest 100, to count forks created this year
  *           GET /repos/{o}/{r}/stargazers/history      ≤4  weekly star history, to count "stars gained" (≤3 pages cover a year)
  *   search  6 × GET /search/issues|commits             6   PRs opened / merged / closed unmerged, issues opened / closed, commits
+ *           4 × GET /search/issues|commits             4   GitHub Copilot: coding agent commits and PRs, co-authored commits, code reviews
  *
- * Typical report: about 15 requests (9 core + 6 search). Bounded fallback: 31 (25 core + 6 search), before client retries. Search requests are
- * strictly serial with a pause between them, so a report takes ~10 seconds. Every optional piece degrades to
+ * Typical report: about 19 requests (9 core + 10 search). Bounded fallback: 35 (25 core + 10 search), before client retries. Search requests are
+ * strictly serial with a pause between them, so a report takes ~15 seconds. Every optional piece degrades to
  * "n/a" with a warning instead of failing the report; only a missing repository, an invalid token, a rate limit on
  * the very first request or cancellation stop it.
  */
@@ -34,9 +35,11 @@ import { computeRepoStats, dailyFromCommitActivity } from './compute.ts'
 import { RepoNotFoundError } from './errors.ts'
 import { countStarsGained, STAR_HISTORY_PAGE_SIZE, type StarHistoryWeek } from './stars.ts'
 import type {
+  RawAgentPullRequests,
   RawCommitWeek,
   RawContributorStats,
   RawContributorSample,
+  RawCopilot,
   RawCount,
   RawForksResult,
   RawListedContributor,
@@ -51,10 +54,10 @@ import { commitActivityWindowStart, sundayOf } from './weeks.ts'
 
 export const REPO_REQUEST_BUDGET = {
   /** Requests a typical report sends (core and search together). */
-  typical: 15,
+  typical: 19,
   /** The most a report can send. */
-  worst: 31,
-  search: 6,
+  worst: 35,
+  search: 10,
 } as const
 
 const STAR_PAGES = 4
@@ -78,6 +81,7 @@ export const REPO_STEPS: readonly RepoStep[] = [
   { id: 'rhythm', label: 'Listening to the daily rhythm' },
   { id: 'prs', label: 'Reading pull requests' },
   { id: 'issues', label: 'Reading issues' },
+  { id: 'copilot', label: 'Spotting GitHub Copilot' },
   { id: 'releases', label: 'Checking releases and languages' },
   { id: 'stars', label: 'Counting stars and forks' },
 ]
@@ -141,6 +145,7 @@ function parseRepo(json: unknown): RawRepo {
 interface SearchItem {
   createdAt: string
   closedAt: string | null
+  merged: boolean
 }
 
 interface SearchPage {
@@ -154,7 +159,8 @@ function parseSearch(json: unknown): SearchPage {
   const items = expectArray(root.items, 'search items').flatMap((item): SearchItem[] => {
     const createdAt = str(dig(item, 'created_at'))
     if (!createdAt) return []
-    return [{ createdAt, closedAt: str(dig(item, 'pull_request', 'merged_at')) ?? str(dig(item, 'closed_at')) }]
+    const mergedAt = str(dig(item, 'pull_request', 'merged_at'))
+    return [{ createdAt, closedAt: mergedAt ?? str(dig(item, 'closed_at')), merged: mergedAt !== null }]
   })
   return { total: num(root.total_count), incomplete: bool(root.incomplete_results), items }
 }
@@ -267,6 +273,18 @@ const parseForkTimes = (json: unknown): number[] =>
 type StatsResult<T> = { kind: 'ready'; value: T } | { kind: 'empty' } | { kind: 'computing' }
 
 const toCount = (page: SearchPage): RawCount => ({ total: page.total, incomplete: page.incomplete })
+const toAgentPullRequests = (page: SearchPage): RawAgentPullRequests => ({
+  ...toCount(page),
+  merged: page.items.filter((item) => item.merged).length,
+  read: page.items.length,
+})
+const NO_COUNT: RawCount = { total: 0, incomplete: false }
+const noCopilot = (): RawCopilot => ({
+  agentCommits: NO_COUNT,
+  coAuthoredCommits: NO_COUNT,
+  agentPullRequests: { ...NO_COUNT, merged: 0, read: 0 },
+  reviewedPullRequests: NO_COUNT,
+})
 const timed = (items: SearchItem[]): RawTimedItem[] =>
   items.flatMap((item) => (item.closedAt ? [{ createdAt: item.createdAt, closedAt: item.closedAt }] : []))
 
@@ -373,6 +391,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     releasesTruncated: false,
     stars: null,
     forksGained: null,
+    copilot: null,
     warnings,
     budget: emptyBudget(client.authenticated),
   }
@@ -394,6 +413,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       releases: [],
       stars: { gained: 0, pages: 0 },
       forksGained: { gained: 0, atLeast: false },
+      copilot: noCopilot(),
     } satisfies Partial<RepoRaw>)
     for (const { id } of REPO_STEPS) finished.add(id)
     emit('stars')
@@ -472,9 +492,9 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
 
   // Search first, in priority order: the lane is serial and paced, everything else runs beside it.
   const sampleOf = (page: SearchPage): { count: RawCount; items: RawTimedItem[] } => ({ count: toCount(page), items: timed(page.items) })
-  const search = <T>(what: string, query: string, parse: (page: SearchPage) => T, kind: 'issues' | 'commits' = 'issues', perPage = 1): Promise<T | null> =>
+  const search = <T>(what: string, query: string, parse: (page: SearchPage) => T, kind: 'issues' | 'commits' = 'issues', perPage = 1, step = 'prs'): Promise<T | null> =>
     attempt(ctx, what, async () =>
-      parse(await client.get(`/search/${kind}?q=${query}&per_page=${perPage}`, parseSearch, { resource: 'search', step: 'prs' })),
+      parse(await client.get(`/search/${kind}?q=${query}&per_page=${perPage}`, parseSearch, { resource: 'search', step })),
     )
 
   const prsWork = tracked(
@@ -507,6 +527,23 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       : search('the commit count', q(`committer-date:${range}`), toCount, 'commits').then((count) => {
           raw.commits = count
         })
+
+  // GitHub Copilot has no user profile, so contributor stats can't name it: count its work with search instead.
+  const copilotWork = tracked(
+    'copilot',
+    skipStats
+      ? Promise.resolve().then(() => {
+          raw.copilot = noCopilot()
+        })
+      : Promise.all([
+          search('Copilot co-authored commits', q(`"Co-authored-by: Copilot" committer-date:${range}`), toCount, 'commits', 1, 'copilot'),
+          search('Copilot coding agent commits', q(`author:copilot-swe-agent[bot] committer-date:${range}`), toCount, 'commits', 1, 'copilot'),
+          search('Copilot coding agent pull requests', q(`is:pr author:app/copilot-swe-agent created:${range}`), toAgentPullRequests, 'issues', SAMPLE_SIZE, 'copilot'),
+          search('Copilot code reviews', q(`is:pr reviewed-by:app/copilot-pull-request-reviewer created:${range}`), toCount, 'issues', 1, 'copilot'),
+        ]).then(([coAuthoredCommits, agentCommits, agentPullRequests, reviewedPullRequests]) => {
+          raw.copilot = { agentCommits, coAuthoredCommits, agentPullRequests, reviewedPullRequests }
+        }),
+  )
 
   const commitsWork = tracked(
     'commits',
@@ -630,7 +667,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     ]),
   )
 
-  await Promise.all([prsWork, issuesWork, commitsWork, peopleWork, rhythmWork, releasesWork, starsWork])
+  await Promise.all([prsWork, issuesWork, commitsWork, copilotWork, peopleWork, rhythmWork, releasesWork, starsWork])
   raw.budget = { requests: client.requestsMade, rateLimitedUntil: state.rateLimitedUntil, authenticated: client.authenticated }
   if (state.rateLimitedUntil !== null) {
     ctx.warn("GitHub's rate limit cut this report short, so some numbers show as n/a.")

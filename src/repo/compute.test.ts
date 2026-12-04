@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeRepoStats, CONTRIBUTOR_STATS_CAP } from './compute.ts'
+import { computeRepoStats, CONTRIBUTOR_STATS_CAP, hasCopilot } from './compute.ts'
 import { demoRepoRaw, demoRepoStats } from './demo.ts'
 import { archetypes, pickPersonality, type PersonalityInput } from './personality.ts'
 import type { RawContributorStats, RepoRaw } from './types.ts'
@@ -96,7 +96,7 @@ describe('computeRepoStats with daily data (the demo fixture)', () => {
     expect(stats.notes.some((note) => /long-term/i.test(note))).toBe(true)
   })
 
-  it('builds a thank-you wall of humans, newest-to-the-project flagged, bots counted but left off', () => {
+  it('builds a thank-you wall of humans plus one GitHub Copilot entry, newest-to-the-project flagged, other bots counted but left off', () => {
     const { contributors, scope, bots } = stats.people
     expect(scope).toBe('year')
     expect(bots).toBe(1)
@@ -107,7 +107,16 @@ describe('computeRepoStats with daily data (the demo fixture)', () => {
     expect(stats.totals.newContributors.value).toBe(firstTime.length)
     expect(firstTime.length).toBeGreaterThan(0)
     expect(stats.totals.contributors.value).toBe(contributors.value.length)
-    expect(contributors.value.every((c) => c.url === `https://github.com/${c.login}`)).toBe(true)
+    const copilot = contributors.value.filter((c) => c.kind === 'copilot')
+    expect(copilot).toHaveLength(1)
+    expect(copilot[0]).toMatchObject({ login: 'Copilot', avatarUrl: null, url: 'https://github.com/features/copilot', firstTime: false })
+    expect(contributors.value.filter((c) => c.kind !== 'copilot').every((c) => c.url === `https://github.com/${c.login}`)).toBe(true)
+  })
+
+  it('scores the personality on people, not on Copilot’s wall entry', () => {
+    expect(stats.personality.id).toBe('welcoming-garden')
+    const withoutCopilot = computeRepoStats({ ...raw, copilot: null })
+    expect(withoutCopilot.personality.id).toBe(stats.personality.id)
   })
 
   it('reports the merge speed from the sample and says it is a sample of a larger total', () => {
@@ -376,5 +385,41 @@ describe('pickPersonality', () => {
         expect(text).not.toMatch(/undefined|NaN|null/)
       }
     }
+  })
+})
+
+describe('computeRepoStats: GitHub Copilot', () => {
+  const weeks: [string, number][] = [['2024-03-03', 6]]
+
+  it('has no Copilot section or wall entry when the Copilot searches did not run', () => {
+    const stats = computeRepoStats(blank({ contributorStats: [person('ana', weeks)] }))
+    expect(hasCopilot(stats)).toBe(false)
+    expect(stats.copilot.commits.provenance).toBe('unavailable')
+    expect(stats.people.contributors.value.map((c) => c.login)).toEqual(['ana'])
+    expect(stats.totals.contributors.value).toBe(1)
+  })
+
+  it('falls back to the commits GitHub lists for Copilot accounts, merging them into one entry', () => {
+    const stats = computeRepoStats(blank({
+      contributorStats: [person('ana', weeks), person('Copilot', [['2024-03-03', 4]], true), person('copilot-swe-agent[bot]', [['2024-03-10', 3]], true)],
+    }))
+    const copilot = stats.people.contributors.value.filter((c) => c.kind === 'copilot')
+    expect(copilot.map((c) => [c.login, c.commits])).toEqual([['Copilot', 7]])
+    expect(stats.people.bots).toBe(0)
+    expect(stats.totals.contributors.value).toBe(2)
+  })
+
+  it('counts merged agent pull requests exactly only when every one was read', () => {
+    const copilot = (total: number, read: number) => computeRepoStats(blank({
+      copilot: {
+        agentCommits: { total: 2, incomplete: false },
+        coAuthoredCommits: { total: 0, incomplete: false },
+        agentPullRequests: { total, incomplete: false, merged: 5, read },
+        reviewedPullRequests: { total: 0, incomplete: false },
+      },
+    })).copilot
+    expect(copilot(8, 8).agentPullRequestsMerged).toMatchObject({ value: 5, provenance: 'exact' })
+    expect(copilot(8, 8).commits).toMatchObject({ value: 2, provenance: 'exact' })
+    expect(copilot(140, 100).agentPullRequestsMerged).toMatchObject({ value: 5, atLeast: true })
   })
 })

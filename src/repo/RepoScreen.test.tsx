@@ -78,7 +78,7 @@ describe('RepoScreen without a repository', () => {
 
   it('offers the demo and says what a run costs', async () => {
     await mount({})
-    expect(host.textContent).toMatch(/about 15 of GitHub's 60 free requests/)
+    expect(host.textContent).toMatch(/about 19 of GitHub's 60 free requests/)
     await click(buttonByText('Try the demo'))
     expect(navigate).toHaveBeenCalledWith({ name: 'repo', owner: 'octocat', repo: 'Hello-World', year: 2024, demo: true })
   })

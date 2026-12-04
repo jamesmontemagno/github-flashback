@@ -48,6 +48,8 @@ export interface Contributor {
   commits: number
   /** Their first-ever commit to the repository landed this year. */
   firstTime: boolean
+  /** `copilot`: GitHub Copilot's combined entry (coding agent and co-authored commits), drawn with the Copilot head. */
+  kind?: 'copilot'
 }
 
 export interface LanguageSlice {
@@ -91,7 +93,7 @@ export interface RepoTotals {
   issuesOpened: RepoStat<number>
   issuesClosed: RepoStat<number>
   releases: RepoStat<number>
-  /** People who committed during the year (bots excluded). */
+  /** People who committed during the year, plus GitHub Copilot when it helped (other bots excluded). */
   contributors: RepoStat<number>
   /** People whose first-ever commit to the repository landed during the year. */
   newContributors: RepoStat<number>
@@ -124,7 +126,7 @@ export interface RepoPeople {
   contributors: RepoStat<Contributor[]>
   /** `year` = commits during the year; `all-time` = GitHub's lifetime list (used when yearly data is unavailable). */
   scope: 'year' | 'all-time'
-  /** Bots we left off the wall. */
+  /** Bots we left off the wall (GitHub Copilot is credited on the wall instead). */
   bots: number
   /** The underlying contributor or commit listing was capped or interrupted. */
   truncated: boolean
@@ -136,6 +138,22 @@ export interface RepoSpeed {
   mergedWithinDay: RepoStat<number | null>
   medianIssueCloseHours: RepoStat<number | null>
   medianFirstResponseHours: RepoStat<number | null>
+}
+
+/** GitHub Copilot's share of the year, from the Search API. */
+export interface RepoCopilot {
+  /** Coding agent commits plus commits co-authored with Copilot (a commit with both counts twice). */
+  commits: RepoStat<number>
+  /** Commits authored by the Copilot coding agent. */
+  agentCommits: RepoStat<number>
+  /** Commits with a `Co-authored-by: Copilot` trailer (Copilot in VS Code, the CLI and the app). */
+  coAuthoredCommits: RepoStat<number>
+  /** Pull requests the Copilot coding agent opened. */
+  agentPullRequests: RepoStat<number>
+  /** Of those, the ones that were merged. */
+  agentPullRequestsMerged: RepoStat<number>
+  /** Pull requests Copilot code review reviewed. */
+  reviewedPullRequests: RepoStat<number>
 }
 
 export interface RepoBudget {
@@ -158,6 +176,7 @@ export interface RepoStats {
   totals: RepoTotals
   activity: RepoActivity
   people: RepoPeople
+  copilot: RepoCopilot
   speed: RepoSpeed
   languages: RepoStat<LanguageSlice[]>
   releases: RepoStat<ReleaseEntry[]>
@@ -247,6 +266,21 @@ export interface RawCount {
   incomplete: boolean
 }
 
+export interface RawAgentPullRequests extends RawCount {
+  /** Merged pull requests among the `read` items GitHub returned. */
+  merged: number
+  read: number
+}
+
+export interface RawCopilot {
+  /** `author:copilot-swe-agent[bot]` commit search. */
+  agentCommits: RawCount | null
+  /** `"Co-authored-by: Copilot"` commit search. */
+  coAuthoredCommits: RawCount | null
+  agentPullRequests: RawAgentPullRequests | null
+  reviewedPullRequests: RawCount | null
+}
+
 export interface RawStarsResult {
   gained: number
   /** Number of star-history pages fetched. */
@@ -289,6 +323,8 @@ export interface RepoRaw {
   releasesTruncated: boolean
   stars: RawStarsResult | null
   forksGained: RawForksResult | null
+  /** GitHub Copilot searches; missing means they were not run. */
+  copilot?: RawCopilot | null
   warnings: string[]
   budget: RepoBudget
   demo?: boolean
