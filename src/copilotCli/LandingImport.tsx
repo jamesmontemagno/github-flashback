@@ -142,8 +142,8 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
               <span className="wr-cli-drop__title">Drop {COPILOT_EXPORT_FILE} here</span>
               <span className="wr-cli-drop__sub">or press to choose the file. Up to {maxMb} MB, read in this tab only.</span>
             </button>
-            <details className="wr-cli-details wr-copbar__how">
-              <summary>How do I make the file?</summary>
+            <section className="wr-copbar__how" aria-labelledby={`${panelId}-how`}>
+              <h3 id={`${panelId}-how`}>How do I make the file?</h3>
               <p className="wr-cli-note">
                 One command on your own computer. It needs <strong>Node 22.13 or newer</strong> and reads the Copilot history already on your machine, read-only: the
                 Copilot app, the CLI and VS Code Chat, in a single {COPILOT_EXPORT_FILE}. Add <code>--dry-run</code> to preview without writing anything.
@@ -156,7 +156,7 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
                 </a>{' '}
                 into it. It writes <code>agent-usage.jsonl</code>, which you can drop here too.
               </p>
-            </details>
+            </section>
           </div>
         )}
 

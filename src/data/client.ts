@@ -5,8 +5,8 @@
  *    Search API has a tiny primary budget (10/min anonymous, 30/min with a token) *and* an undocumented
  *    secondary limit that trips on bursts even when the primary budget is not exhausted.
  *  - Primary limits are waited out when the reset is close (<= maxWaitMs), otherwise surfaced as `RateLimitError`.
- *    Secondary limits honour `retry-after`, else back off 10s / 20s / 40s, then give up and trip a breaker so the
- *    rest of the run degrades quickly instead of stalling.
+ *    Secondary limits pause all lanes and honour `retry-after`, else back off 60s / 120s / 240s, bounded by
+ *    maxWaitMs, then give up and trip a breaker so the rest of the run degrades quickly instead of stalling.
  *  - Waits are reported through `onWait` (with a ~1s countdown) so the UI can say "Waiting for GitHub's rate limit... 12s".
  *  - Conditional requests (ETag) are used for token-less core calls when a cache is supplied. The cache is never
  *    used with a token, and the token is only ever sent to api.github.com. Nothing here logs or stores headers.
@@ -22,7 +22,7 @@ export const API_VERSION = '2022-11-28'
 export const JSON_ACCEPT = 'application/vnd.github+json'
 
 export type Resource = 'core' | 'search' | 'graphql'
-export type WaitReason = 'search-window' | 'core-window' | 'secondary-limit'
+export type WaitReason = 'search-pacing' | 'search-window' | 'core-window' | 'secondary-limit'
 
 export interface WaitNotice {
   reason: WaitReason
@@ -82,10 +82,11 @@ const GRAPHQL_PATH = '/graphql'
 const GRAPHQL_CONCURRENCY = 3
 const DEFAULT_CORE_CONCURRENCY = 3
 const DEFAULT_MAX_WAIT_MS = 90_000
-/** Pause between Search requests. Doubles (up to the cap) every time GitHub's secondary limit fires. */
-const BASE_SEARCH_GAP_MS = 1_200
+/** Stay below GitHub's Search budgets (30/min signed in, 10/min anonymous), even before headers arrive. */
+const AUTH_SEARCH_GAP_MS = 2_100
+const PUBLIC_SEARCH_GAP_MS = 6_100
 const MAX_SEARCH_GAP_MS = 8_000
-const SECONDARY_BACKOFF_SECONDS = [10, 20, 40]
+const SECONDARY_BACKOFF_SECONDS = [60, 120, 240]
 /** Used for `RateLimitError.resetAt` when GitHub gives no `retry-after`. */
 const DEFAULT_SECONDARY_RESET_SECONDS = 60
 const MAX_PRIMARY_WAITS = 2
@@ -122,16 +123,18 @@ export class GitHubClient {
   private readonly graphqlLane = new Lane(GRAPHQL_CONCURRENCY)
 
   private readonly limits = new Map<string, LimitState>()
-  private readonly pauseUntil: Record<Resource, number> = { core: 0, search: 0, graphql: 0 }
+  private pauseUntil = 0
+  private secondaryTripped: RateLimitError | null = null
   private readonly tripped: Partial<Record<Resource, RateLimitError>> = {}
   /** Once GitHub rejects the token, queued requests fail immediately instead of repeating the 401. */
   private invalidToken: InvalidTokenError | null = null
   private nextSearchAt = 0
-  private searchGapMs = BASE_SEARCH_GAP_MS
+  private searchGapMs: number
   private requests = 0
 
   constructor(options: ClientOptions = {}) {
     this.token = options.token?.trim() ? options.token.trim() : null
+    this.searchGapMs = this.token ? AUTH_SEARCH_GAP_MS : PUBLIC_SEARCH_GAP_MS
     this.signal = options.signal
     this.fetchImpl = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
     this.now = options.now ?? (() => Date.now())
@@ -215,7 +218,15 @@ export class GitHubClient {
       this.requests++
       const response = await this.send(`${API_ORIGIN}${path}`, body === undefined ? { headers } : { method: 'POST', headers, body })
       this.recordLimits(response.headers, resource)
-      if (resource === 'search') this.nextSearchAt = this.now() + this.searchGapMs
+      if (resource === 'search') {
+        const now = this.now()
+        const search = this.limits.get('search')
+        // Spread the remaining budget across its actual window instead of spending it in a burst.
+        const budgetGap = search && search.remaining !== null && search.reset !== null
+          ? Math.ceil(Math.max(0, search.reset * 1000 - now + RESET_MARGIN_MS) / (search.remaining + 1))
+          : 0
+        this.nextSearchAt = now + Math.max(this.searchGapMs, budgetGap)
+      }
 
       if (response.status === 304 && cached) return cached.value as T
       let failure: Failure
@@ -254,10 +265,11 @@ export class GitHubClient {
         const waitSeconds = failure.retryAfter ?? SECONDARY_BACKOFF_SECONDS[attempt]
         if (attempt >= SECONDARY_BACKOFF_SECONDS.length || waitSeconds === undefined || waitSeconds * 1000 > this.maxWaitMs) {
           const resetAt = Math.ceil(this.now() / 1000) + (failure.retryAfter ?? DEFAULT_SECONDARY_RESET_SECONDS)
-          throw this.trip(resource, new RateLimitError(resetAt, this.authenticated))
+          this.secondaryTripped = new RateLimitError(resetAt, this.authenticated)
+          throw this.secondaryTripped
         }
         this.searchGapMs = Math.min(this.searchGapMs * 2, MAX_SEARCH_GAP_MS)
-        this.pauseUntil[resource] = this.now() + waitSeconds * 1000
+        this.pauseUntil = Math.max(this.pauseUntil, this.now() + waitSeconds * 1000)
         continue
       }
 
@@ -298,6 +310,7 @@ export class GitHubClient {
   private async waitForBudget(resource: Resource, step: string | undefined): Promise<void> {
     for (;;) {
       if (this.invalidToken) throw this.invalidToken
+      if (this.secondaryTripped) throw this.secondaryTripped
       const tripped = this.tripped[resource]
       if (tripped) throw tripped
 
@@ -305,7 +318,7 @@ export class GitHubClient {
       let waitMs = 0
       let reason: WaitReason = resource === 'search' ? 'search-window' : 'core-window'
 
-      const secondaryPause = this.pauseUntil[resource] - now
+      const secondaryPause = this.pauseUntil - now
       if (secondaryPause > 0) {
         waitMs = secondaryPause
         reason = 'secondary-limit'
@@ -324,7 +337,7 @@ export class GitHubClient {
       const pacing = resource === 'search' ? this.nextSearchAt - now : 0
       if (waitMs <= 0 && pacing <= 0) return
       if (waitMs <= 0) {
-        await this.sleepImpl(pacing, this.signal)
+        await this.wait(pacing, 'search-pacing', step)
         continue
       }
       await this.wait(waitMs, reason, step)
