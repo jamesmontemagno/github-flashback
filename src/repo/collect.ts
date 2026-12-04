@@ -142,6 +142,17 @@ function parseRepo(json: unknown): RawRepo {
   }
 }
 
+/**
+ * With a token GitHub answers for private repositories the token can see. Repository Wrapped stays public-only, so
+ * the visibility comes back as a flag (a parser that throws would surface as a broken response, not "not found").
+ */
+function parseRepoMeta(json: unknown): { meta: RawRepo; isPublic: boolean } {
+  const meta = parseRepo(json)
+  const root = expectRecord(json, 'repository')
+  const visibility = str(root.visibility)
+  return { meta, isPublic: root.private !== true && (visibility === null || visibility === 'public') }
+}
+
 interface SearchItem {
   createdAt: string
   closedAt: string | null
@@ -349,7 +360,10 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   emit('repo')
   let meta: RawRepo
   try {
-    meta = await client.get(`/repos/${owner}/${repo}`, parseRepo, { step: 'repo' })
+    const answer = await client.get(`/repos/${owner}/${repo}`, parseRepoMeta, { step: 'repo' })
+    // Treated exactly like an anonymous visitor would see it: a private repository is "not found".
+    if (!answer.isPublic) throw new RepoNotFoundError(owner, repo)
+    meta = answer.meta
   } catch (error) {
     if (error instanceof HttpError && error.status === 404) throw new RepoNotFoundError(owner, repo, { cause: error })
     throw error

@@ -60,13 +60,20 @@ export interface TokenPanelProps {
   inputRef?: Ref<HTMLInputElement>
   /** Skips the intro paragraph and the "what you get" chips when the surrounding card already says it. */
   compact?: boolean
+  /**
+   * Shows the "Include private contributions" choice. Off where it cannot apply (Repository Wrapped is public-only),
+   * which also keeps the choice off for any token added there.
+   */
+  showPrivate?: boolean
+  /** The held token was just turned down by GitHub, so it is not described as active. */
+  rejected?: boolean
 }
 
 /**
  * Token entry for Boost. The pasted value lives in this component's state only until it is handed to the
  * memory-only token store, and it is cleared from the field the moment it is accepted.
  */
-export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: TokenPanelProps) {
+export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false, showPrivate = true, rejected = false }: TokenPanelProps) {
   const uid = useId()
   const inputId = `${uid}-token`
   const messageId = `${uid}-message`
@@ -98,7 +105,7 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
     setError(null)
     setValue('')
     setShown(false)
-    setBoostToken(candidate, { includePrivate })
+    setBoostToken(candidate, { includePrivate: showPrivate && includePrivate })
     onSaved?.()
   }
 
@@ -182,34 +189,41 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false }: 
           {error ?? ''}
         </p>
 
-        <div className="wr-token__private">
-          <label className="wr-token__toggle" htmlFor={`${uid}-private`}>
-            <input
-              id={`${uid}-private`}
-              type="checkbox"
-              checked={includePrivate}
-              onChange={(e) => changePrivate(e.target.checked)}
-              aria-describedby={`${uid}-private-note`}
-            />
-            <span>
-              <strong>Include private contributions</strong>
-              <span className="wr-token__toggle-state">{includePrivate ? 'On' : 'Off (default)'}</span>
-            </span>
-          </label>
-          <p id={`${uid}-private-note`} className="wr-token__toggle-note">
-            {includePrivate
-              ? 'On: private contributions and private-repository work count towards your numbers. Private repository names and pull request titles are never shown on cards, video or share text.'
-              : 'Off: Wrapped only uses numbers anyone could see on your profile. Nothing from private repositories is counted.'}{' '}
-            The contribution calendar follows your own GitHub profile setting, <em>Include private contributions on my
-            profile</em>, which GitHub applies to your public profile too.
+        {showPrivate ? (
+          <div className="wr-token__private">
+            <label className="wr-token__toggle" htmlFor={`${uid}-private`}>
+              <input
+                id={`${uid}-private`}
+                type="checkbox"
+                checked={includePrivate}
+                onChange={(e) => changePrivate(e.target.checked)}
+                aria-describedby={`${uid}-private-note`}
+              />
+              <span>
+                <strong>Include private contributions</strong>
+                <span className="wr-token__toggle-state">{includePrivate ? 'On' : 'Off (default)'}</span>
+              </span>
+            </label>
+            <p id={`${uid}-private-note`} className="wr-token__toggle-note">
+              {includePrivate
+                ? 'On: private contributions and private-repository work count towards your numbers. Private repository names and pull request titles are never shown on cards, video or share text.'
+                : 'Off: Wrapped only uses numbers anyone could see on your profile. Nothing from private repositories is counted.'}{' '}
+              The contribution calendar follows your own GitHub profile setting, <em>Include private contributions on my
+              profile</em>, which GitHub applies to your public profile too.
+            </p>
+          </div>
+        ) : (
+          <p className="wr-token__toggle-note">
+            Any PAT works here, even one with no scopes ticked: it only raises the request limit. Private repositories are
+            never read, even ones your token can see.
           </p>
-        </div>
+        )}
       </form>
 
       {holding && (
-        <p className="wr-token__active">
-          <Icon name="check" size={16} />
-          <span>A token is active in this tab.</span>
+        <p className={`wr-token__active ${rejected ? 'is-rejected' : ''}`}>
+          <Icon name={rejected ? 'lock' : 'check'} size={16} />
+          <span>{rejected ? 'GitHub turned down the token held in this tab.' : 'A token is active in this tab.'}</span>
           <button type="button" className="wr-link-button" onClick={forget}>
             Forget token
           </button>

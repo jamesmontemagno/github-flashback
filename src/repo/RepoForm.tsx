@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { currentYear, yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
+import { useHasBoostToken } from '../boost/tokenStore.ts'
 import { REPO_REQUEST_BUDGET } from './collect.ts'
 import { parseRepoInput } from './parse.ts'
 
@@ -22,6 +23,7 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo }: R
   const [year, setYear] = useState(String(initialYear ?? currentYear()))
   const [error, setError] = useState<string | null>(null)
   const years = yearOptions()
+  const boost = useHasBoostToken()
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -87,8 +89,9 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo }: R
         {error ?? ''}
       </p>
       <p id={hintId} className="rp-form__hint">
-        Public repositories only. Private ones look exactly like missing ones to GitHub. A run makes about{' '}
-        {REPO_REQUEST_BUDGET.typical} requests, of the 60 an hour GitHub gives you without a token.
+        {boost
+          ? `Public repositories only, even with a PAT. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 5,000 an hour your PAT allows.`
+          : `Public repositories only. Private ones look exactly like missing ones to GitHub. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 60 an hour GitHub gives you without a token.`}
       </p>
     </form>
   )

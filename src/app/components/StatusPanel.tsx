@@ -36,11 +36,13 @@ interface StatusPanelProps {
   title: string
   children: ReactNode
   actions?: ReactNode
+  /** Extra content under the actions, such as an optional token entry. */
+  footer?: ReactNode
   /** `alert` for failures so assistive tech announces them immediately. */
   role?: 'alert' | 'status'
 }
 
-export function StatusPanel({ glyph, eyebrow, title, children, actions, role }: StatusPanelProps) {
+export function StatusPanel({ glyph, eyebrow, title, children, actions, footer, role }: StatusPanelProps) {
   return (
     <section className="wr-status wr-container" aria-labelledby="status-title">
       <div className="wr-status__panel" role={role}>
@@ -51,6 +53,7 @@ export function StatusPanel({ glyph, eyebrow, title, children, actions, role }: 
           </h1>
           <div className="wr-status__body">{children}</div>
           {actions && <div className="wr-status__actions">{actions}</div>}
+          {footer}
         </div>
         <GlyphArt glyph={glyph} />
       </div>

@@ -231,6 +231,12 @@
   color: var(--text-strong);
 }
 
+.wr-token__active.is-rejected {
+  border-color: var(--border-default);
+  background: transparent;
+  color: var(--danger);
+}
+
 .wr-token__safety {
   display: grid;
   gap: var(--space-3);
@@ -385,9 +391,17 @@
   max-width: 640px;
 }
 
+.wr-boostbar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
 .wr-boostbar__toggle {
   appearance: none;
   display: flex;
+  flex: 1 1 18rem;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
@@ -464,6 +478,11 @@
 .wr-boostbar.is-on .wr-boostbar__icon {
   background: var(--gh-green-3);
   color: var(--text-on-green);
+}
+
+.wr-boostbar__forget {
+  flex: none;
+  font-size: var(--fs-small);
 }
 
 .wr-boostbar__panel[hidden] {
@@ -1070,6 +1089,7 @@ a.wr-pr__title:hover {
 
 @media (max-width: 640px), (pointer: coarse) {
   .wr-boostbar__toggle,
+  .wr-boostbar__forget,
   .wr-boost__bar .wr-link-button,
   .wr-token__active .wr-link-button {
     min-height: 2.75rem;

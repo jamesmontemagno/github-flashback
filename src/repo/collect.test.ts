@@ -597,6 +597,14 @@ describe('collectRepo: tokens', () => {
     expect(stats.budget.authenticated).toBe(true)
     expect(JSON.stringify(stats)).not.toContain('ghp_secret_value')
   })
+
+  it('treats a private repository the token can see as not found, after one request', async () => {
+    for (const visibility of [{ private: true, visibility: 'private' }, { private: false, visibility: 'internal' }]) {
+      const env = createWorld({ repo: visibility })
+      await expect(collectRepo({ ...base, token: 'ghp_secret_value' }, deps(env))).rejects.toBeInstanceOf(RepoNotFoundError)
+      expect(env.calls).toHaveLength(1)
+    }
+  })
 })
 
 describe('collectRepoRaw', () => {

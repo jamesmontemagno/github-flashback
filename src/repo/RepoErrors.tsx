@@ -1,11 +1,13 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@primer/react-brand/esm'
 import { type Navigate } from '../app/router.ts'
 import { formatClock, formatCountdown } from '../app/fmt.ts'
 import { useCountdown, useDocumentTitle } from '../app/hooks.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { StatusPanel } from '../app/components/StatusPanel.tsx'
-import { clearBoostToken, requestTokenPanel } from '../boost/tokenStore.ts'
+import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
+import { clearBoostToken } from '../boost/tokenStore.ts'
+import { REPO_REQUEST_BUDGET } from './collect.ts'
 import { DEMO_OWNER, DEMO_REPO } from './demo.ts'
 import type { RepoErrorInfo } from './errors.ts'
 import { RepoForm } from './RepoForm.tsx'
@@ -39,7 +41,7 @@ export function RepoError(props: RepoErrorProps) {
     case 'network':
       return <RepoNetwork {...props} />
     case 'invalid-token':
-      return <RepoInvalidToken {...props} />
+      return <RepoInvalidToken />
     default:
       return <RepoGeneric {...props} />
   }
@@ -96,6 +98,8 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
       role="alert"
       eyebrow="Rate limit reached"
       title="GitHub needs a breather."
+      // Saving a PAT here changes the report key, so the report starts again straight away with the higher limit.
+      footer={authenticated ? undefined : <BoostDisclosure variant="repo" />}
       actions={
         <>
           <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
@@ -116,7 +120,8 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
         </p>
       ) : (
         <p>
-          Without a token, GitHub allows <strong>60 requests an hour</strong> from one network, and a repository report needs about 15 of them.
+          Without a token, GitHub allows <strong>60 requests an hour</strong> from one network, and a repository report needs about{' '}
+          {REPO_REQUEST_BUDGET.typical} of them.
         </p>
       )}
       {error.resetAt ? (
@@ -132,21 +137,7 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
       ) : (
         <p>GitHub did not say exactly when, but it usually resets within the hour.</p>
       )}
-      {!authenticated && (
-        <small>
-          A PAT raises your limit to 5,000 requests an hour. That allowance belongs to the token’s owner, not to anyone else.{' '}
-          <button
-            type="button"
-            className="wr-link-button"
-            onClick={() => {
-              requestTokenPanel()
-              navigate({ name: 'landing' })
-            }}
-          >
-            Add a PAT
-          </button>
-        </small>
-      )}
+      {!authenticated && <small>Or add a PAT below to carry on now: the report starts again as soon as it is saved.</small>}
     </StatusPanel>
   )
 }
@@ -183,33 +174,30 @@ function RepoNetwork({ onRetry, navigate, year }: RepoErrorProps) {
   )
 }
 
-function RepoInvalidToken({ navigate }: RepoErrorProps) {
+function RepoInvalidToken() {
   useDocumentTitle('Token problem · GitHub Wrapped')
+  const [openRequest, setOpenRequest] = useState(0)
   return (
     <StatusPanel
       glyph="bang"
       role="alert"
       eyebrow="Token not accepted"
       title="GitHub did not accept that token."
+      // Either choice changes the report key, so the report starts again on its own.
+      footer={<BoostDisclosure variant="repo" rejected openRequest={openRequest} />}
       actions={
         <>
           <Button variant="primary" onClick={clearBoostToken}>
             Try without a token
           </Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              requestTokenPanel({ forget: true })
-              navigate({ name: 'landing' })
-            }}
-          >
-            Check your token
+          <Button variant="secondary" onClick={() => setOpenRequest((n) => n + 1)} leadingVisual={<Icon name="bolt" />}>
+            Paste a new PAT
           </Button>
         </>
       }
     >
       <p>It may have expired, been revoked, or been copied with a character missing. Repository Wrapped works fine without a token, using public data only.</p>
-      <small>Either choice forgets that token. It was only ever held in this tab, and nothing was saved anywhere.</small>
+      <small>The token was only ever held in this tab, and nothing was saved anywhere.</small>
     </StatusPanel>
   )
 }

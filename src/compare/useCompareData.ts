@@ -30,6 +30,7 @@ export interface CompareState {
 }
 
 const emptySide: SideState = { status: 'idle', progress: null, stats: null, error: null }
+const SIDES: readonly Side[] = ['a', 'b']
 
 export const initialCompareState: CompareState = {
   phase: 'idle',
@@ -97,6 +98,8 @@ export interface CompareData extends CompareState {
   /** Both profiles are ready. */
   pair: { a: WrappedStats; b: WrappedStats } | null
   retrySide: (side: Side) => void
+  /** Retry every side that failed, e.g. right after a PAT was added, replaced or forgotten. */
+  retryFailed: () => void
   /** Start over, re-reading the rate limit. */
   recheck: () => void
   /** Skip the heads-up and load anyway. */
@@ -109,9 +112,11 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
   const [state, dispatch] = useReducer(compareReducer, initialCompareState)
   const controller = useRef<AbortController | null>(null)
   const phaseRef = useRef<ComparePhase>('idle')
+  const sidesRef = useRef(state.sides)
   useEffect(() => {
     phaseRef.current = state.phase
-  }, [state.phase])
+    sidesRef.current = state.sides
+  }, [state.phase, state.sides])
 
   const target = useMemo(() => (a && b ? { a, b } : null), [a, b])
 
@@ -165,20 +170,23 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
     return () => controller.current?.abort()
   }, [targetKey, demo, start])
 
-  const retrySide = useCallback(
-    (side: Side) => {
-      if (!target || phaseRef.current === 'loading' || phaseRef.current === 'checking') return
+  const retry = useCallback(
+    (sides: readonly Side[]) => {
+      if (!target || sides.length === 0 || phaseRef.current === 'loading' || phaseRef.current === 'checking') return
       controller.current?.abort()
       const run = new AbortController()
       controller.current = run
-      dispatch({ type: 'queue', sides: [side] })
+      phaseRef.current = 'loading'
+      // The token may have been added, replaced or forgotten since the last run; the loader reads it just in time.
+      dispatch({ type: 'budget', budget: null, uncached: sides.length, authenticated: Boolean(getBoostToken()) })
+      dispatch({ type: 'queue', sides })
       dispatch({ type: 'phase', phase: 'loading' })
       void runCompare({
         a: target.a,
         b: target.b,
         year,
         signal: run.signal,
-        sides: [side],
+        sides,
         onEvent: (event) => {
           if (!run.signal.aborted) dispatch({ type: 'event', event })
         },
@@ -188,6 +196,9 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
     },
     [target, year],
   )
+
+  const retrySide = useCallback((side: Side) => retry([side]), [retry])
+  const retryFailed = useCallback(() => retry(SIDES.filter((side) => sidesRef.current[side].status === 'error')), [retry])
 
   const recheck = useCallback(() => void start(false), [start])
   const proceedAnyway = useCallback(() => void start(true), [start])
@@ -199,11 +210,12 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       sides: { a: demoSide(demoStats.a), b: demoSide(demoStats.b) },
       pair: demoStats,
       retrySide: () => undefined,
+      retryFailed: () => undefined,
       recheck: () => undefined,
       proceedAnyway: () => undefined,
     }
   }
 
   const pair = state.sides.a.stats && state.sides.b.stats ? { a: state.sides.a.stats, b: state.sides.b.stats } : null
-  return { ...state, pair, retrySide, recheck, proceedAnyway }
+  return { ...state, pair, retrySide, retryFailed, recheck, proceedAnyway }
 }

@@ -6,6 +6,8 @@ import { useSyncExternalStore } from 'react'
 
 let token: string | null = null
 let includePrivate = false
+/** Bumps whenever the held token changes (added, replaced or forgotten). Carries no token data. */
+let version = 0
 const listeners = new Set<() => void>()
 
 const notify = () => {
@@ -22,6 +24,7 @@ export function setBoostToken(next: string | null, options: { includePrivate?: b
   // The private-contributions choice belongs to a token session: without a token it is always the safe default (off).
   const nextPrivate = cleaned === null ? false : (options.includePrivate ?? includePrivate)
   if (cleaned === token && nextPrivate === includePrivate) return
+  if (cleaned !== token) version++
   token = cleaned
   includePrivate = nextPrivate
   notify()
@@ -44,6 +47,15 @@ export function useHasBoostToken(): boolean {
     subscribeBoostToken,
     () => token !== null,
     () => false,
+  )
+}
+
+/** A counter that changes whenever the token does, so a screen can re-run work after a replaced token. */
+export function useBoostTokenVersion(): number {
+  return useSyncExternalStore(
+    subscribeBoostToken,
+    () => version,
+    () => 0,
   )
 }
 

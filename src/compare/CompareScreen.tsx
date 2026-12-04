@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref, type Navigate } from '../app/router.ts'
+import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
+import { useHasBoostToken, useIncludePrivate } from '../boost/tokenStore.ts'
 import { CompareForm } from './CompareForm.tsx'
 import { CompareProgress } from './CompareProgress.tsx'
 import { CompareView } from './CompareView.tsx'
@@ -30,6 +32,9 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
   const editing = editingKey === routeKey
   const data = useCompareData({ a: target?.a, b: target?.b, year, demo })
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const holding = useHasBoostToken()
+  const includePrivate = useIncludePrivate()
+  const privateOn = holding && includePrivate
 
   const stage: Stage = !target || editing ? 'form' : data.pair ? 'view' : 'loading'
   const needsHand = data.phase === 'done' && (data.sides.a.status === 'error' || data.sides.b.status === 'error')
@@ -77,6 +82,7 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
             pairError={same ? 'Pick two different people to compare.' : null}
             onSubmit={submit}
           />
+          <BoostDisclosure variant="compare" />
           <ul className="wr-trust wr-cmp-trust" aria-label="Privacy at a glance">
             <li>
               <Icon name="lock" size={16} /> Runs in your browser
@@ -85,7 +91,15 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
               <Icon name="user" size={16} /> No sign-in
             </li>
             <li>
-              <Icon name="globe" size={16} /> Public data only
+              {privateOn ? (
+                <>
+                  <Icon name="eye" size={16} /> Private counts only for your own profile
+                </>
+              ) : (
+                <>
+                  <Icon name="globe" size={16} /> Public data only
+                </>
+              )}
             </li>
           </ul>
         </div>

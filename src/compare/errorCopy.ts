@@ -9,6 +9,8 @@ export interface SideErrorCopy {
   canRetry: boolean
   /** Wrong input: the visitor should edit the usernames instead. */
   canEdit: boolean
+  /** A PAT is the real fix: `add` one to lift the anonymous limit, or `check` the one GitHub turned down. */
+  tokenAction: 'add' | 'check' | null
 }
 
 const article = (word: string): string => (/^[aeiou]/i.test(word) ? 'an' : 'a')
@@ -21,6 +23,7 @@ export function sideErrorCopy(error: ErrorInfo, login: string): SideErrorCopy {
         body: 'Check the spelling, or edit the usernames to try someone else.',
         canRetry: false,
         canEdit: true,
+        tokenAction: null,
       }
     case 'unsupported': {
       const type = error.accountType?.toLowerCase() || 'non-personal account'
@@ -29,23 +32,27 @@ export function sideErrorCopy(error: ErrorInfo, login: string): SideErrorCopy {
         body: 'Head to head is for personal accounts, so pick a person instead.',
         canRetry: false,
         canEdit: true,
+        tokenAction: null,
       }
     }
     case 'rate-limit': {
       const reset = error.resetAt ? ` It resets around ${formatClock(error.resetAt)}.` : ''
+      const lift = error.authenticated ? '' : ' A PAT lifts it to 5,000 requests an hour.'
       return {
         title: 'GitHub asked us to pause',
-        body: `The hourly request limit for ${error.authenticated ? 'this token' : 'anonymous visitors'} was reached.${reset}`,
+        body: `The hourly request limit for ${error.authenticated ? 'this token' : 'anonymous visitors'} was reached.${reset}${lift}`,
         canRetry: true,
         canEdit: false,
+        tokenAction: error.authenticated ? null : 'add',
       }
     }
     case 'invalid-token':
       return {
         title: 'That access token was not accepted',
-        body: 'Remove or replace the token you added, then try again.',
+        body: 'It may have expired or been revoked. Paste a new PAT, or try without one.',
         canRetry: true,
         canEdit: false,
+        tokenAction: 'check',
       }
     case 'network':
       return {
@@ -53,6 +60,7 @@ export function sideErrorCopy(error: ErrorInfo, login: string): SideErrorCopy {
         body: 'Check your connection and try again.',
         canRetry: true,
         canEdit: false,
+        tokenAction: null,
       }
     default:
       return {
@@ -60,6 +68,7 @@ export function sideErrorCopy(error: ErrorInfo, login: string): SideErrorCopy {
         body: error.message || 'Please try again in a moment.',
         canRetry: true,
         canEdit: false,
+        tokenAction: null,
       }
   }
 }

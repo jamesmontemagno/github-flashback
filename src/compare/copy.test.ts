@@ -34,6 +34,13 @@ describe('sideErrorCopy', () => {
     expect(copy.body).toContain('resets around')
   })
 
+  it('points at a PAT only when one would actually help', () => {
+    expect(sideErrorCopy({ kind: 'rate-limit', message: 'x', authenticated: false }, 'mona').tokenAction).toBe('add')
+    expect(sideErrorCopy({ kind: 'rate-limit', message: 'x', authenticated: true }, 'mona').tokenAction).toBeNull()
+    expect(sideErrorCopy({ kind: 'invalid-token', message: 'x' }, 'mona').tokenAction).toBe('check')
+    expect(sideErrorCopy({ kind: 'network', message: 'x' }, 'mona').tokenAction).toBeNull()
+  })
+
   it('surfaces an unknown error message', () => {
     expect(sideErrorCopy({ kind: 'unknown', message: 'It broke' }, 'mona').body).toBe('It broke')
   })

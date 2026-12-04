@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { formatClock, formatCountdown, formatInt } from '../app/fmt.ts'
 import { useCountdown } from '../app/hooks.ts'
 import { progressFraction } from '../app/wrappedState.ts'
+import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
+import { clearBoostToken, useHasBoostToken } from '../boost/tokenStore.ts'
 import { estimateSeconds } from './budget.ts'
 import { sideErrorCopy } from './errorCopy.ts'
 import { compareProgressLabel } from './loader.ts'
@@ -47,16 +50,22 @@ interface SideRowProps {
   login: string
   state: SideState
   canRetry: boolean
+  holding: boolean
   onRetry: () => void
   onEdit: () => void
+  onAskToken: () => void
+  onDropToken: () => void
 }
 
-function SideRow({ side, login, state, canRetry, onRetry, onEdit }: SideRowProps) {
+function SideRow({ side, login, state, canRetry, holding, onRetry, onEdit, onAskToken, onDropToken }: SideRowProps) {
   const profile = state.stats?.profile
   const fraction = state.status === 'ready' ? 1 : state.status === 'loading' ? progressFraction(state.progress) : 0
   const reset = state.error?.kind === 'rate-limit' ? (state.error.resetAt ?? null) : null
   const countdown = useCountdown(reset)
   const copy = state.error ? sideErrorCopy(state.error, login) : null
+  // Once the rejected token is gone (or a fresh one is in), a plain retry is the right move again.
+  const check = copy?.tokenAction === 'check' && holding
+  const add = copy?.tokenAction === 'add' && !holding
   return (
     <li className={`wr-cmp-load__row wr-cmp-load__row--${state.status}`} data-side={side}>
       <Avatar login={login} url={profile?.avatarUrl || undefined} />
@@ -73,9 +82,25 @@ function SideRow({ side, login, state, canRetry, onRetry, onEdit }: SideRowProps
               {countdown !== null && countdown > 0 ? ` That is about ${formatCountdown(countdown)} from now.` : ''}
             </p>
             <div className="wr-cmp-load__error-actions">
-              {copy.canRetry && (
-                <Button type="button" variant="secondary" size="small" onClick={onRetry} disabled={!canRetry} leadingVisual={<Icon name="refresh" size={14} />}>
-                  Try @{login} again
+              {check ? (
+                <>
+                  <Button type="button" variant="secondary" size="small" onClick={onDropToken} disabled={!canRetry}>
+                    Try without a token
+                  </Button>
+                  <Button type="button" variant="secondary" size="small" onClick={onAskToken} leadingVisual={<Icon name="bolt" size={14} />}>
+                    Paste a new PAT
+                  </Button>
+                </>
+              ) : (
+                copy.canRetry && (
+                  <Button type="button" variant="secondary" size="small" onClick={onRetry} disabled={!canRetry} leadingVisual={<Icon name="refresh" size={14} />}>
+                    Try @{login} again
+                  </Button>
+                )
+              )}
+              {add && (
+                <Button type="button" variant="secondary" size="small" onClick={onAskToken} leadingVisual={<Icon name="bolt" size={14} />}>
+                  Add a PAT
                 </Button>
               )}
               {copy.canEdit && (
@@ -108,7 +133,7 @@ function SideRow({ side, login, state, canRetry, onRetry, onEdit }: SideRowProps
   )
 }
 
-function BudgetNotice({ data, onEdit }: { data: CompareData; onEdit: () => void }) {
+function BudgetNotice({ data, onEdit, onAskToken }: { data: CompareData; onEdit: () => void; onAskToken: () => void }) {
   const budget = data.budget
   const countdown = useCountdown(budget?.resetAt ?? null)
   if (!budget) return null
@@ -127,11 +152,14 @@ function BudgetNotice({ data, onEdit }: { data: CompareData; onEdit: () => void 
             {countdown !== null && countdown > 0 ? ` (in ${formatCountdown(countdown)})` : ''}
           </>
         ) : null}
-        .
+        . A PAT lifts the limit to 5,000 an hour.
       </p>
       <div className="wr-cmp-budget__actions">
         <Button type="button" variant="primary" onClick={data.recheck} leadingVisual={<Icon name="refresh" size={16} />}>
           Check again
+        </Button>
+        <Button type="button" variant="secondary" onClick={onAskToken} leadingVisual={<Icon name="bolt" size={16} />}>
+          Add a PAT
         </Button>
         <Button type="button" variant="secondary" onClick={data.proceedAnyway}>
           Try anyway
@@ -167,6 +195,30 @@ function progressAnnouncement(data: CompareData, logins: { a: string; b: string 
 export function CompareProgress({ data, logins, onEdit }: CompareProgressProps) {
   const idle = data.phase === 'loading' || data.phase === 'done'
   const waitSeconds = estimateSeconds(data.uncached, data.authenticated)
+  const holding = useHasBoostToken()
+  const [tokenRequest, setTokenRequest] = useState(0)
+  const [offered, setOffered] = useState(false)
+  const rejected = SIDES.some((side) => data.sides[side].error?.kind === 'invalid-token')
+  const limited =
+    (data.phase === 'blocked' && !data.authenticated) ||
+    SIDES.some((side) => {
+      const error = data.sides[side].error
+      return error?.kind === 'rate-limit' && !error.authenticated
+    })
+  // Stays put once shown, so saving a PAT (which clears the errors that brought it here) keeps focus in place.
+  if ((rejected || limited || tokenRequest > 0) && !offered) setOffered(true)
+  const askToken = () => setTokenRequest((n) => n + 1)
+  const dropToken = () => {
+    clearBoostToken()
+    data.retryFailed()
+  }
+  const tokenSaved = () => {
+    if (data.phase === 'blocked') data.recheck()
+    else data.retryFailed()
+  }
+  const tokenForgotten = () => {
+    if (data.phase !== 'blocked') data.retryFailed()
+  }
   return (
     <div className="wr-cmp-load">
       <p className="wr-sr-only" role="status" aria-live="polite">
@@ -178,7 +230,7 @@ export function CompareProgress({ data, logins, onEdit }: CompareProgressProps) 
           Checking GitHub’s request budget…
         </p>
       )}
-      {data.phase === 'blocked' && <BudgetNotice data={data} onEdit={onEdit} />}
+      {data.phase === 'blocked' && <BudgetNotice data={data} onEdit={onEdit} onAskToken={askToken} />}
       {(idle || data.phase === 'blocked') && (
         <ul className="wr-cmp-load__rows" aria-label="Loading progress">
           {SIDES.map((side) => (
@@ -188,11 +240,25 @@ export function CompareProgress({ data, logins, onEdit }: CompareProgressProps) 
               login={logins[side]}
               state={data.sides[side]}
               canRetry={data.phase === 'done'}
+              holding={holding}
               onRetry={() => data.retrySide(side)}
               onEdit={onEdit}
+              onAskToken={askToken}
+              onDropToken={dropToken}
             />
           ))}
         </ul>
+      )}
+      {offered && (
+        <div className="wr-cmp-load__token">
+          <BoostDisclosure
+            variant="compare"
+            rejected={rejected && holding}
+            openRequest={tokenRequest}
+            onSaved={tokenSaved}
+            onForgotten={tokenForgotten}
+          />
+        </div>
       )}
       {data.phase === 'loading' && waitSeconds > 0 && (
         <p className="wr-cmp-load__note wr-muted">

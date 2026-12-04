@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { mockNetwork } from './qa-mock.mjs'
 
@@ -76,12 +77,36 @@ test.describe('phase 2 (demo data)', () => {
     expect(calls).toEqual([])
   })
 
-  test('compare and repo entry forms render', async ({ page }) => {
+  test('compare and repo entry forms render, each with an optional PAT entry', async ({ page }) => {
     await mockNetwork(page, 'ok')
+    const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+    // Let the panel's reveal finish so axe measures resting colours, not a half-faded frame.
+    const settle = () =>
+      page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
+            .map((a) => a.finished.catch(() => null)),
+        ),
+      )
+
     await page.goto('./#/compare')
     await expect(page.getByRole('button', { name: /vs: swap the two usernames/i })).toBeVisible()
+    await page.getByRole('button', { name: /Add a GitHub PAT for faster comparisons/i }).click()
+    await expect(page.getByLabel('Personal access token (PAT)')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /Include private contributions/i })).toBeVisible()
+    await settle()
+    expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([])
+
     await page.goto('./#/repo')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.getByRole('button', { name: /Add a GitHub PAT for a higher limit/i }).click()
+    await expect(page.getByLabel('Personal access token (PAT)')).toBeVisible()
+    await expect(page.getByText(/Private repositories are\s+never read/)).toBeVisible()
+    await expect(page.getByRole('checkbox')).toHaveCount(0)
+    await settle()
+    expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([])
   })
 
   test('konami code celebrates without breaking the page', async ({ page }) => {

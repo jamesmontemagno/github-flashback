@@ -3,6 +3,10 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Route } from '../app/router.ts'
+import type { ErrorInfo } from '../app/wrappedState.ts'
+import { clearBoostToken, getBoostToken, setBoostToken } from '../boost/tokenStore.ts'
+import { CompareProgress } from './CompareProgress.tsx'
+import { initialCompareState, type CompareData, type SideState } from './useCompareData.ts'
 
 vi.mock('./CompareShare.tsx', () => ({
   default: () => <div data-testid="share-stub">share panel</div>,
@@ -107,5 +111,56 @@ describe('CompareScreen form', () => {
     await render(<CompareScreen a="mona" b="Mona" year={2025} navigate={vi.fn()} />)
     expect(host.querySelector('h1')?.textContent).toMatch(/Two developers/)
     expect(host.textContent).toContain('Pick two different people')
+  })
+
+  it('offers an optional PAT under the form, without leaving the page', async () => {
+    await render(<CompareScreen year={2024} navigate={vi.fn()} />)
+    const toggle = [...host.querySelectorAll('button')].find((b) => /Add a GitHub PAT for faster comparisons/.test(b.textContent ?? ''))
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false')
+    act(() => toggle!.click())
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true')
+    expect(host.querySelector('input[type="password"]')).toBeTruthy()
+  })
+})
+
+describe('CompareProgress token help', () => {
+  const TOKEN = `ghp_${'a'.repeat(36)}`
+  const failed = (error: ErrorInfo): SideState => ({ status: 'error', progress: null, stats: null, error })
+  const fakeData = (error: ErrorInfo): CompareData => ({
+    ...initialCompareState,
+    phase: 'done',
+    sides: { a: failed(error), b: failed(error) },
+    pair: null,
+    retrySide: vi.fn(),
+    retryFailed: vi.fn(),
+    recheck: vi.fn(),
+    proceedAnyway: vi.fn(),
+  })
+  const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))
+
+  afterEach(() => clearBoostToken())
+
+  it('lets a rate-limited visitor add a PAT in place, then retries the failed profiles', async () => {
+    const data = fakeData({ kind: 'rate-limit', message: 'x', authenticated: false })
+    await render(<CompareProgress data={data} logins={{ a: 'mona', b: 'hubot' }} onEdit={vi.fn()} />)
+    act(() => button('Add a PAT')!.click())
+    const input = host.querySelector<HTMLInputElement>('input[type="password"]')!
+    expect(document.activeElement).toBe(input)
+    expect(host.querySelector('input[type="checkbox"]')).toBeTruthy()
+    type(input, TOKEN)
+    act(() => button('Add PAT')!.click())
+    expect(getBoostToken()).toBe(TOKEN)
+    expect(data.retryFailed).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers to drop a rejected token and try again without it', async () => {
+    setBoostToken(TOKEN)
+    const data = fakeData({ kind: 'invalid-token', message: 'x' })
+    await render(<CompareProgress data={data} logins={{ a: 'mona', b: 'hubot' }} onEdit={vi.fn()} />)
+    expect(host.textContent).toContain('GitHub did not accept this PAT.')
+    expect(button('Try @mona again')).toBeUndefined()
+    act(() => button('Try without a token')!.click())
+    expect(getBoostToken()).toBeNull()
+    expect(data.retryFailed).toHaveBeenCalledTimes(1)
   })
 })
