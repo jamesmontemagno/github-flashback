@@ -46,6 +46,7 @@ summary and write nothing. The file is plain text: open it in any editor to chec
 | Copilot app | The session store | Per-session counts, models, tool names and token totals. One line (`client_name`) of each session's `workspace.yaml` tells the app and the CLI apart. |
 | Copilot CLI | The same session store | The same numbers, attributed to the CLI. |
 | VS Code | Chat logs in VS Code's own `User` folder | Only each request's **time, model name, token counts and elapsed time**. Prompts and replies are never read. |
+| App or CLI (unlabeled) | The same session store | Sessions with no `client_name` (older versions did not write one) or whose session folder was removed. Nothing on disk tells the app from the CLI for these, so they are not guessed. |
 | SDK and other | The same session store | Sessions from other clients, grouped together. |
 
 The database is opened read-only. The script exits with code `0` on success, `2` for a bad option, `3` for a database
@@ -127,6 +128,7 @@ The Copilot cards always use the Pearl theme.
 | "does not look like a readable SQLite database" (exit `3`) | Pass the session store with `--db <path to session-store.db>`. |
 | "No Copilot activity found for 2026" (exit `4`) | Pick another year with `--year`, or check `--db`. |
 | VS Code isn't listed | VS Code may keep its data elsewhere. Pass the `User` folder with `--vscode-dir`. |
+| "Access … is denied" or `EPERM` when run from `C:\` | Windows doesn't let normal users create files in the root of the system drive. Run `cd ~` first, then the command. |
 | "This does not look like a GitHub Wrapped Copilot export" | The site accepts `copilot-usage.json` from this script (and older `copilot-cli-usage.json` files). |
 | "larger than 8 MB" | A real export is tens of kilobytes. This is probably the wrong file. |
 
@@ -144,6 +146,7 @@ The Copilot cards always use the Pearl theme.
     "app": { /* body, see below */ },
     "cli": { /* body */ },
     "vscode": { /* body */ },
+    "unlabeled": { /* body */ },
     "other": { /* body */ }
   },
   "repos": { "owner/name": 12 }          // only with --include-repos

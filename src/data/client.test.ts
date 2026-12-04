@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createWrappedCache } from './cache.ts'
 import { GitHubClient, type ClientOptions, type WaitNotice } from './client.ts'
 import { AbortedError, HttpError, InvalidTokenError, NetworkError, RateLimitError } from './errors.ts'
@@ -51,7 +51,7 @@ describe('rate-limit accounting', () => {
 })
 
 describe('search throttle', () => {
-  it('bursts while the budget lasts, then waits for the window and announces the countdown', async () => {
+  it('paces a small remaining budget across its window and announces the reset countdown', async () => {
     const { api, github, notices, clock } = setup({ searchLimit: 3 })
     const started = clock.now()
 
@@ -59,12 +59,45 @@ describe('search throttle', () => {
 
     expect(github.searches()).toHaveLength(5)
     const announced = notices.filter((notice) => notice.reason === 'search-window')
-    expect(announced.length).toBeGreaterThan(10)
-    expect(announced[0].seconds).toBeGreaterThanOrEqual(50)
+    expect(announced.length).toBeGreaterThan(0)
     expect(announced.at(-1)?.seconds).toBe(0)
     expect(clock.now() - started).toBeGreaterThanOrEqual(55_000)
     // Never sent a request it knew would be refused.
     expect(github.calls.every((call) => call.url.pathname.startsWith('/search/'))).toBe(true)
+  })
+
+  it.each([
+    { token: undefined, gap: 6_100 },
+    { token: 'ghp_secret', gap: 2_100 },
+  ])('paces Search without headers at least $gap ms apart', async ({ token, gap }) => {
+    const sentAt: number[] = []
+    const { api, clock } = setup({
+      respond: () => {
+        sentAt.push(clock.now())
+        return jsonResponse(searchBody(1))
+      },
+    }, { token })
+    await Promise.all(Array.from({ length: 4 }, () => api.get(SEARCH, identity, { resource: 'search' })))
+    expect(sentAt).toHaveLength(4)
+    expect(sentAt.slice(1).every((time, i) => time - sentAt[i] >= gap)).toBe(true)
+  })
+
+  it('slows down proactively when Search headers report a nearly spent budget', async () => {
+    const sentAt: number[] = []
+    const { api, clock } = setup({
+      respond: () => {
+        sentAt.push(clock.now())
+        return jsonResponse(searchBody(1), { headers: {
+          'x-ratelimit-resource': 'search',
+          'x-ratelimit-limit': '30',
+          'x-ratelimit-remaining': '1',
+          'x-ratelimit-reset': String(Math.ceil(clock.now() / 1000) + 60),
+        } })
+      },
+    }, { token: 'ghp_secret' })
+    await api.get(SEARCH, identity, { resource: 'search' })
+    await api.get(SEARCH, identity, { resource: 'search' })
+    expect(sentAt[1] - sentAt[0]).toBeGreaterThanOrEqual(30_500)
   })
 
   it('keeps search requests strictly serial and in call order', async () => {
@@ -124,21 +157,63 @@ describe('search throttle', () => {
     expect(clock.now() - started).toBeGreaterThanOrEqual(7_000)
   })
 
-  it('backs off 10s/20s/40s without retry-after, then gives up and fails the rest fast', async () => {
+  it('backs off 60s/120s/240s without retry-after, then gives up and fails the rest fast', async () => {
     const { api, github, clock } = setup({
       respond: () => jsonResponse({ message: 'You have exceeded a secondary rate limit.' }, { status: 403 }),
-    })
+    }, { maxWaitMs: 300_000 })
     const started = clock.now()
     const failure = await api.get(SEARCH, identity, { resource: 'search' }).catch((error: unknown) => error)
 
     expect(failure).toBeInstanceOf(RateLimitError)
     expect((failure as RateLimitError).authenticated).toBe(false)
     expect(github.searches()).toHaveLength(4)
-    expect(clock.now() - started).toBeGreaterThanOrEqual(70_000)
+    expect(clock.now() - started).toBeGreaterThanOrEqual(420_000)
 
     const before = github.calls.length
     await expect(api.get(SEARCH, identity, { resource: 'search' })).rejects.toBeInstanceOf(RateLimitError)
     expect(github.calls.length).toBe(before)
+  })
+
+  it.each(['search', 'core', 'graphql'] as const)('pauses all lanes during a %s secondary-limit cooldown', async (resource) => {
+    vi.useFakeTimers()
+    try {
+      const sentAt: number[] = []
+      const fetcher: typeof fetch = async () => {
+        sentAt.push(Date.now())
+        return sentAt.length === 1
+          ? jsonResponse({ message: 'Secondary rate limit' }, { status: 403, headers: { 'retry-after': '7' } })
+          : jsonResponse({ data: { ok: true } })
+      }
+      const api = new GitHubClient({ fetch: fetcher, token: 'ghp_secret' })
+      const request = () => resource === 'graphql'
+        ? api.graphql('query { viewer { login } }', {}, identity)
+        : api.get(resource === 'search' ? SEARCH : USER, identity, { resource })
+      const limited = request()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sentAt).toHaveLength(1)
+      const search = api.get(SEARCH, identity, { resource: 'search' })
+      const core = api.get(USER, identity)
+      const graphql = api.graphql('query { viewer { login } }', {}, identity)
+      await vi.advanceTimersByTimeAsync(6_999)
+      expect(sentAt).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(10_000)
+      await Promise.all([limited, search, core, graphql])
+      expect(sentAt).toHaveLength(5)
+      expect(sentAt.slice(1).every((time) => time - sentAt[0] >= 7_000)).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+
+  it('stops every lane if secondary backoff would exceed the allowed wait', async () => {
+    const { api, github } = setup({
+      respond: () => jsonResponse({ message: 'Secondary rate limit' }, { status: 403 }),
+    }, { maxWaitMs: 30_000 })
+    await expect(api.get(SEARCH, identity, { resource: 'search' })).rejects.toBeInstanceOf(RateLimitError)
+    await expect(api.get(USER, identity)).rejects.toBeInstanceOf(RateLimitError)
+    await expect(api.graphql('query { viewer { login } }', {}, identity)).rejects.toBeInstanceOf(RateLimitError)
+    expect(github.calls).toHaveLength(1)
   })
 
   it('treats a 403 with exhausted budget as a primary limit and waits when the reset is near', async () => {

@@ -3,14 +3,18 @@ export const COPILOT_CLI_SCHEMA = 'github-wrapped.copilot-cli/1'
 /** Current schema written by `scripts/export-copilot-usage.mjs`: one aggregate body per Copilot surface. */
 export const COPILOT_USAGE_SCHEMA = 'github-wrapped.copilot/2'
 
-/** Where a Copilot session ran. `other` covers SDK and custom clients. */
-export type CopilotSurfaceId = 'app' | 'cli' | 'vscode' | 'other'
-export const COPILOT_SURFACE_IDS: readonly CopilotSurfaceId[] = ['app', 'cli', 'vscode', 'other']
+/**
+ * Where a Copilot session ran. `unlabeled` is an app or CLI session that does not record which one (older
+ * sessions, or ones whose folder was removed). `other` covers SDK and custom clients.
+ */
+export type CopilotSurfaceId = 'app' | 'cli' | 'vscode' | 'unlabeled' | 'other'
+export const COPILOT_SURFACE_IDS: readonly CopilotSurfaceId[] = ['app', 'cli', 'vscode', 'unlabeled', 'other']
 
 export const COPILOT_SURFACE_LABELS: Readonly<Record<CopilotSurfaceId, string>> = {
   app: 'Copilot app',
   cli: 'Copilot CLI',
   vscode: 'VS Code',
+  unlabeled: 'App or CLI (unlabeled)',
   other: 'SDK & other',
 }
 
