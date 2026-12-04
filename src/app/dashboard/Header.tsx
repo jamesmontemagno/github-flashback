@@ -65,11 +65,16 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
             Through {formatDate(stats.through, 'short')}
           </span>
         )}
+        {/* The year is fixed once a Wrapped is made; starting over is how people change it. */}
+        <button type="button" className="wr-button wr-dash-head__restart" onClick={() => navigate({ name: 'landing' })}>
+          <Icon name={mode === 'demo' ? 'search' : 'refresh'} size={16} />
+          {mode === 'demo' ? 'Use my username' : 'Start over'}
+        </button>
       </div>
 
       <div className="wr-dash-head__who">
         <div className="wr-dash-avatar">
-          <Face src={profile.avatarUrl} label={display} size={96} />
+          <Face src={profile.avatarUrl} label={display} size={112} />
         </div>
         <div className="wr-dash-head__names">
           <h1 className="wr-h1 wr-dash-title">
@@ -80,37 +85,31 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
             <ExternalLink href={profile.htmlUrl}>@{profile.login}</ExternalLink>
             {profile.bio && <span className="wr-dash-bio"> · {profile.bio}</span>}
           </p>
-          <p className="wr-lead wr-dash-headline">{commitsHeadline(stats)}</p>
-          {stats.isPartialYear && (
-            <p className="wr-dash-partial">
-              {stats.year} {mode === 'saved' ? 'was still in progress when this copy was saved' : 'is still in progress'}, so everything
-              below covers January 1 through {formatDate(stats.through, 'long')}.
-            </p>
+          <div className="wr-dash-summary">
+            <p className="wr-lead wr-dash-headline">{commitsHeadline(stats)}</p>
+            {stats.isPartialYear && (
+              <p className="wr-dash-partial">
+                {stats.year} {mode === 'saved' ? 'was still in progress when this copy was saved' : 'is still in progress'}, so everything
+                below covers January 1 through {formatDate(stats.through, 'long')}.
+              </p>
+            )}
+          </div>
+          {mode === 'demo' && (
+            <div className="wr-dash-variants" role="group" aria-label="Demo data variant">
+              {demoVariants.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  className="wr-seg"
+                  aria-pressed={variant === v}
+                  onClick={() => navigate({ name: 'demo', variant: v }, { replace: true })}
+                >
+                  {variantLabels[v]}
+                </button>
+              ))}
+            </div>
           )}
         </div>
-      </div>
-
-      <div className="wr-dash-controls">
-        {mode === 'demo' && (
-          <div className="wr-dash-variants" role="group" aria-label="Demo data variant">
-            {demoVariants.map((v) => (
-              <button
-                key={v}
-                type="button"
-                className="wr-seg"
-                aria-pressed={variant === v}
-                onClick={() => navigate({ name: 'demo', variant: v }, { replace: true })}
-              >
-                {variantLabels[v]}
-              </button>
-            ))}
-          </div>
-        )}
-        {/* The year is fixed once a Wrapped is made; starting over is how people change it. */}
-        <button type="button" className="wr-button" onClick={() => navigate({ name: 'landing' })}>
-          <Icon name={mode === 'demo' ? 'search' : 'refresh'} size={16} />
-          {mode === 'demo' ? 'Use my username' : 'Start over'}
-        </button>
       </div>
     </header>
   )

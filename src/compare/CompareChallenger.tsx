@@ -4,7 +4,7 @@ import { Button, FormControl, TextInput } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import type { Navigate } from '../app/router.ts'
 import { parseUsernameInput } from '../app/username.ts'
-import { useHasBoostToken, useIncludePrivate } from '../boost/tokenStore.ts'
+import { useHasBoostToken } from '../boost/tokenStore.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { CORE_COST_PER_USER } from './budget.ts'
 import { listCompareMemory, peekCompareMemory } from './loader.ts'
@@ -40,11 +40,9 @@ export function CompareChallenger({ id, a, b, year, navigate, onClose }: Compare
   const [value, setValue] = useState('')
   const [error, setError] = useState<string | null>(null)
   const holding = useHasBoostToken()
-  const includePrivate = useIncludePrivate()
-  const privateOn = holding && includePrivate
   const kept = keep === 'a' ? a : b
-  const keptLoaded = Boolean(peekCompareMemory(kept, year, holding, privateOn))
-  const loaded = listCompareMemory(year, holding, privateOn)
+  const keptLoaded = Boolean(peekCompareMemory(kept, year, holding))
+  const loaded = listCompareMemory(year, holding)
     .filter((stats) => !sameUser(loginOf(stats), a) && !sameUser(loginOf(stats), b))
     .slice(0, MAX_LOADED)
 

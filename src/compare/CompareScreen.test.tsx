@@ -63,6 +63,7 @@ describe('CompareScreen demo', () => {
     expect(heading?.textContent).toMatch(/Hubot/)
     expect(host.querySelectorAll('.wr-cmp-profile')).toHaveLength(2)
     expect(host.textContent).toContain('Demo')
+    expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
     expect(host.textContent).toContain('Commits')
     expect(host.textContent).toContain('Conversations joined')
     expect(host.textContent).not.toMatch(/comment/i)
@@ -99,7 +100,6 @@ describe('CompareScreen new challenger', () => {
           computeStats: (d) => person({ login: (d as unknown as { username: string }).username }),
         }),
         getToken: () => null,
-        getIncludePrivate: () => false,
       },
     })
 
@@ -188,6 +188,7 @@ describe('CompareScreen form', () => {
 
     expect(host.querySelector('h1')?.textContent).toMatch(/Two developers/)
     expect(document.title).toBe('Compare two developers · GitHub Wrapped')
+    expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
     const demo = [...host.querySelectorAll('a')].find((a) => /try the demo/i.test(a.textContent ?? ''))
     expect(demo?.getAttribute('href')).toBe('#/compare/octocat/hubot?year=2024&demo=1')
 

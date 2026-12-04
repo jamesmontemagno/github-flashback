@@ -4,7 +4,7 @@
  * and aborting stops everything quietly.
  */
 import { classifyError, isAbort, type ErrorInfo } from '../app/wrappedState.ts'
-import { getBoostToken, getIncludePrivate, getTokenLogin } from '../boost/tokenStore.ts'
+import { getBoostToken } from '../boost/tokenStore.ts'
 import type { CollectedData, CollectOptions, CollectProgress } from '../data/types.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import type { Side } from './rows.ts'
@@ -26,10 +26,6 @@ export interface LoaderDeps {
   isCached?: (login: string, year: number) => Promise<boolean>
   /** Read just in time; a public run never sees it. */
   getToken?: () => string | null
-  /** Whether the visitor allowed private contributions for token runs. Defaults to the in-memory choice (off). */
-  getIncludePrivate?: () => boolean
-  /** Owner of the held token, when known: private contributions are only requested for that account. */
-  getTokenLogin?: () => string | null
 }
 
 const defaultModules = async (): Promise<LoaderModules> => {
@@ -53,20 +49,20 @@ const defaultIsCached = async (login: string, year: number): Promise<boolean> =>
  */
 const memory = new Map<string, WrappedStats>()
 
-const memoryKey = (login: string, year: number, authenticated: boolean, includePrivate = false): string =>
-  `${login.toLowerCase()}:${year}:${authenticated ? (includePrivate ? 'auth-private' : 'auth') : 'pub'}`
+const memoryKey = (login: string, year: number, authenticated: boolean): string =>
+  `${login.toLowerCase()}:${year}:${authenticated ? 'auth' : 'pub'}`
 
 export function clearCompareMemory(): void {
   memory.clear()
 }
 
-export function peekCompareMemory(login: string, year: number, authenticated = false, includePrivate = false): WrappedStats | undefined {
-  return memory.get(memoryKey(login, year, authenticated, includePrivate))
+export function peekCompareMemory(login: string, year: number, authenticated = false): WrappedStats | undefined {
+  return memory.get(memoryKey(login, year, authenticated))
 }
 
 /** People already loaded in this tab for a year and mode, most recent first. Bringing one back costs no requests. */
-export function listCompareMemory(year: number, authenticated = false, includePrivate = false): WrappedStats[] {
-  const suffix = memoryKey('', year, authenticated, includePrivate)
+export function listCompareMemory(year: number, authenticated = false): WrappedStats[] {
+  const suffix = memoryKey('', year, authenticated)
   return [...memory.entries()]
     .filter(([key]) => key.endsWith(suffix))
     .map(([, stats]) => stats)
@@ -80,21 +76,14 @@ function scrub(error: unknown, token: string): void {
   if (error.stack?.includes(token)) error.stack = error.stack.split(token).join('[token]')
 }
 
-/** Private contributions belong only to the token's own account (unknown owner: the visitor's choice stands). */
-function ownsToken(login: string, deps: LoaderDeps): boolean {
-  const owner = (deps.getTokenLogin ?? getTokenLogin)()
-  return owner === null || owner.toLowerCase() === login.toLowerCase()
-}
-
 /** Profiles that would need real network work: not in memory and not freshly cached. */
 export async function countUncached(logins: readonly string[], year: number, deps: LoaderDeps = {}): Promise<number> {
   const authenticated = Boolean((deps.getToken ?? getBoostToken)())
-  const includePrivate = authenticated && (deps.getIncludePrivate ?? getIncludePrivate)()
   const isCached = deps.isCached ?? defaultIsCached
   const flags = await Promise.all(
     logins.map(
       async (login) =>
-        memory.has(memoryKey(login, year, authenticated, includePrivate && ownsToken(login, deps))) || (!authenticated && (await isCached(login, year))),
+        memory.has(memoryKey(login, year, authenticated)) || (!authenticated && (await isCached(login, year))),
     ),
   )
   return flags.filter((cached) => !cached).length
@@ -138,12 +127,10 @@ async function loadSide(
   side: Side,
   modules: LoaderModules,
   token: string | null,
-  includePrivate: boolean,
 ): Promise<void> {
   const login = side === 'a' ? opts.a : opts.b
   const { signal, onEvent } = opts
-  includePrivate = includePrivate && ownsToken(login, opts.deps ?? {})
-  const key = memoryKey(login, opts.year, Boolean(token), includePrivate)
+  const key = memoryKey(login, opts.year, Boolean(token))
   const remembered = memory.get(key)
   if (remembered) {
     onEvent({ type: 'ready', side, stats: remembered })
@@ -158,7 +145,7 @@ async function loadSide(
       onProgress: (progress) => {
         if (!signal.aborted) onEvent({ type: 'progress', side, progress })
       },
-      ...(token ? { token, includePrivate } : {}),
+      ...(token ? { token, includePrivate: false } : {}),
     })
     const stats = modules.computeStats(data)
     if (signal.aborted) return
@@ -174,7 +161,6 @@ async function loadSide(
 export async function runCompare(opts: RunCompareOptions): Promise<void> {
   const deps = opts.deps ?? {}
   const token = (deps.getToken ?? getBoostToken)()
-  const includePrivate = Boolean(token) && (deps.getIncludePrivate ?? getIncludePrivate)()
   const sides = opts.sides ?? (['a', 'b'] as const)
   let modules: LoaderModules
   try {
@@ -186,6 +172,6 @@ export async function runCompare(opts: RunCompareOptions): Promise<void> {
   }
   for (const side of sides) {
     if (opts.signal.aborted) return
-    await loadSide(opts, side, modules, token, includePrivate)
+    await loadSide(opts, side, modules, token)
   }
 }

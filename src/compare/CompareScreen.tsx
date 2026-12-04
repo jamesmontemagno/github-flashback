@@ -3,7 +3,6 @@ import { Icon } from '../app/components/icons.tsx'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref, type Navigate } from '../app/router.ts'
 import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
-import { useHasBoostToken, useIncludePrivate } from '../boost/tokenStore.ts'
 import { CompareChallenger } from './CompareChallenger.tsx'
 import { CompareForm } from './CompareForm.tsx'
 import { CompareProgress } from './CompareProgress.tsx'
@@ -26,6 +25,14 @@ export interface CompareScreenProps {
 
 type Stage = 'form' | 'loading' | 'view'
 
+function ComparePublicNotice() {
+  return (
+    <p className="wr-cmp-public-note">
+      <Icon name="globe" size={16} /> Public GitHub activity only for both profiles. Private activity is never included.
+    </p>
+  )
+}
+
 export default function CompareScreen({ a, b, year, demo = false, navigate }: CompareScreenProps) {
   const same = Boolean(a && b && sameUser(a, b))
   const target = a && b && !same ? { a, b } : null
@@ -38,10 +45,6 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
   const challengerToggleRef = useRef<HTMLButtonElement>(null)
   const data = useCompareData({ a: target?.a, b: target?.b, year, demo })
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const holding = useHasBoostToken()
-  const includePrivate = useIncludePrivate()
-  const privateOn = holding && includePrivate
-
   const stage: Stage = !target || editing ? 'form' : data.pair ? 'view' : 'loading'
   const needsHand = data.phase === 'done' && (data.sides.a.status === 'error' || data.sides.b.status === 'error')
   const verdict = useMemo(() => (data.pair ? compareVerdict(data.pair.a, data.pair.b) : null), [data.pair])
@@ -80,6 +83,7 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
           <p className="wr-lead wr-cmp-hero__lead">
             Put two public GitHub profiles side by side for a year. Everyone gets their moment, whether it is the most commits, the most reviews or the longest streak.
           </p>
+          <ComparePublicNotice />
           <CompareForm
             key={routeKey}
             initialA={a}
@@ -97,15 +101,7 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
               <Icon name="user" size={16} /> {isSignInEnabled() ? 'Read-only sign-in' : 'No sign-in'}
             </li>
             <li>
-              {privateOn ? (
-                <>
-                  <Icon name="eye" size={16} /> Private counts only for your own profile
-                </>
-              ) : (
-                <>
-                  <Icon name="globe" size={16} /> Public data only
-                </>
-              )}
+              <Icon name="globe" size={16} /> Public data only for both profiles
             </li>
           </ul>
         </div>
@@ -119,6 +115,7 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
         <div className="wr-cmp-hero__bg" aria-hidden="true" />
         <div className="wr-container wr-cmp-hero__inner">
           <p className="wr-eyebrow">Head to head · {year}</p>
+          <ComparePublicNotice />
           <h1 id="wr-cmp-title" ref={headingRef} tabIndex={-1} className="wr-cmp-hero__title wr-cmp-hero__title--load">
             {needsHand ? (
               <>One profile needs a hand</>
@@ -139,6 +136,7 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
 
   return (
     <div className="wr-container wr-section wr-cmp">
+      <ComparePublicNotice />
       <nav className="wr-cmp-toolbar" aria-label="Comparison options">
         <a className="wr-link-button" href={routeHref(emptyCompareRoute(year))}>
           New comparison

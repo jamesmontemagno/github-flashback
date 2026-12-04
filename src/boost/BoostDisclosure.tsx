@@ -49,7 +49,7 @@ function Copy({ variant, holding, rejected }: { variant: BoostVariant; holding: 
     variant === 'compare'
       ? [
           'Add a GitHub PAT for faster comparisons.',
-          'GitHub allows 60 requests an hour without one and 5,000 with one, so new profiles load with fewer pauses. Private contributions stay off unless you opt in.',
+          'GitHub allows 60 requests an hour without one and 5,000 with one, so new profiles load with fewer pauses. Comparisons always use public data for both profiles.',
         ]
       : variant === 'repo'
         ? [

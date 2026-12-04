@@ -39,7 +39,7 @@ async function run(
     signal: extra.signal ?? new AbortController().signal,
     onEvent: (event) => events.push(event),
     ...(extra.sides ? { sides: extra.sides } : {}),
-    deps: { loadModules: async () => h.modules, getToken: () => extra.token ?? null, getIncludePrivate: () => extra.includePrivate ?? false },
+    deps: { loadModules: async () => h.modules, getToken: () => extra.token ?? null },
   })
   return events
 }
@@ -169,17 +169,17 @@ describe('token handling', () => {
     expect(peekCompareMemory('mona', 2025, true)).toBeDefined()
   })
 
-  it('stays strictly public unless private contributions are switched on, and keeps the two apart', async () => {
+  it('always excludes private contributions, even when the visitor enabled them elsewhere', async () => {
     const strict = harness()
     await run(strict, { token: 'ghp_secret' })
     expect(strict.calls.every((c) => c.includePrivate === false)).toBe(true)
-    expect(peekCompareMemory('mona', 2025, true, true)).toBeUndefined()
 
+    clearCompareMemory()
     const open = harness()
     await run(open, { token: 'ghp_secret', includePrivate: true })
     expect(open.calls.map((c) => c.username)).toEqual(['mona', 'hubot'])
-    expect(open.calls.every((c) => c.includePrivate === true)).toBe(true)
-    expect(peekCompareMemory('mona', 2025, true, true)).toBeDefined()
+    expect(open.calls.every((c) => c.includePrivate === false)).toBe(true)
+    expect(peekCompareMemory('mona', 2025, true)).toBeDefined()
   })
 
   it('ignores the private switch without a token', async () => {
@@ -208,7 +208,6 @@ describe('listCompareMemory', () => {
     expect(logins(listCompareMemory(2025))).toEqual(['octocat', 'hubot', 'mona'])
     expect(logins(listCompareMemory(2024))).toEqual(['hubot', 'mona'])
     expect(logins(listCompareMemory(2025, true))).toEqual(['monalisa', 'mona'])
-    expect(listCompareMemory(2025, true, true)).toEqual([])
   })
 })
 
