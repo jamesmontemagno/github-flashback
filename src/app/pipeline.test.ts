@@ -45,13 +45,6 @@ describe('runPipeline', () => {
     expect(collectAll.mock.calls[1]?.[0]).toMatchObject({ includePrivate: true })
   })
 
-  it('only asks for the exact calendar when the run opted in', async () => {
-    await runPipeline(base())
-    expect(collectAll.mock.calls[0]?.[0]).not.toHaveProperty('exactCalendar')
-    await runPipeline({ ...base(), exactCalendar: true })
-    expect(collectAll.mock.calls[1]?.[0]).toMatchObject({ exactCalendar: true })
-  })
-
   it('stops quietly when the token was forgotten before a Boost run began', async () => {
     await expect(runPipeline({ ...base(), boost: true })).rejects.toBeInstanceOf(AbortedError)
     expect(collectAll).not.toHaveBeenCalled()

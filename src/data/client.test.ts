@@ -37,18 +37,15 @@ describe('rate-limit accounting', () => {
     expect(api.requestsMade).toBe(2)
   })
 
-  it('sends the documented GitHub headers and the token only to api.github.com', async () => {
+  it('sends the documented GitHub headers and the token', async () => {
     const { api, github } = setup({}, { token: ' ghp_secret ' })
     expect(api.authenticated).toBe(true)
     await api.get(USER, identity)
-    await api.getExternal('https://github-contributions-api.jogruber.de/v4/monalisa?y=2025', identity)
 
-    const [apiCall, externalCall] = github.calls
+    const [apiCall] = github.calls
     expect(apiCall.headers.get('accept')).toBe('application/vnd.github+json')
     expect(apiCall.headers.get('x-github-api-version')).toBe('2022-11-28')
     expect(apiCall.headers.get('authorization')).toBe('Bearer ghp_secret')
-    expect(externalCall.headers.get('authorization')).toBeNull()
-    expect(externalCall.headers.get('x-github-api-version')).toBeNull()
     expect(api.requestsMade).toBe(1)
   })
 })

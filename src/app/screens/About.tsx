@@ -119,7 +119,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'globe',
     title: 'Who sees your username',
-    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. Nobody else, unless you choose the optional “Use the exact calendar” button on a result. That one lookup also sends the username to github-contributions-api.jogruber.de, a community service that is not run by GitHub, and Wrapped asks you first.',
+    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. Nobody else: there are no third-party services and no analytics.',
   },
   {
     icon: 'users',
@@ -134,7 +134,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'user',
     title: 'Public data by default',
-    text: 'Without a token we can only see what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Wrapped is built from, and it needs no sign-in. The daily calendar is then an estimate built from public search results and is labelled that way. An optional “Use the exact calendar” button swaps it for the real graph from a community service, after telling you what it sends.',
+    text: 'Without a token we can only see what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Wrapped is built from, and it needs no sign-in. The daily calendar is then an estimate built from public search results and is labelled that way. Add a token to Boost and it becomes GitHub’s exact contribution calendar.',
   },
   {
     icon: 'bolt',
@@ -216,7 +216,7 @@ export default function About({ section }: { section?: AboutSection }) {
           id="about-methodology"
           eyebrow="Methodology"
           title="Where every number comes from."
-          lead="Official GitHub APIs by default, GitHub's GraphQL when you add a token, and a community calendar service only if you opt in. Here is each stat, its source and the fine print."
+          lead="Official GitHub APIs by default, and GitHub's GraphQL when you add a token. Here is each stat, its source and the fine print."
         >
           <ol className="wr-sources">
             {dataSources.map((s) => (
@@ -347,13 +347,8 @@ export default function About({ section }: { section?: AboutSection }) {
               >
                 API rate limits
                 <span className="wr-sr-only"> (opens in a new tab)</span>
-              </a>{' '}
-              and the{' '}
-              <a href="https://github.com/grubersjoe/github-contributions-api" target="_blank" rel="noopener noreferrer">
-                community contributions service
-                <span className="wr-sr-only"> (opens in a new tab)</span>
-              </a>{' '}
-              behind the optional exact calendar.
+              </a>
+              .
             </p>
           </div>
           <div className="wr-about__cta">

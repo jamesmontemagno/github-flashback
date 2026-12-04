@@ -38,26 +38,22 @@ export const dataSources: DataSourceNote[] = [
     stat: 'Contribution calendar: total, active days, streaks, busiest day/week/month, quiet stretch',
     source:
       'By default, GitHub\'s own APIs: the dates of the commits, pull requests and issues GitHub Search returns for you. ' +
-      'With a Boost token, GitHub\'s GraphQL contribution calendar, which is the same graph your profile shows. ' +
-      'Only if you choose "Use the exact calendar", the community service github-contributions-api.jogruber.de, which is not run by GitHub.',
-    query:
-      'GET /search/commits, /search/issues (default); GraphQL contributionsCollection.contributionCalendar (Boost); ' +
-      'GET https://github-contributions-api.jogruber.de/v4/{user}?y={year} (opt-in only)',
+      'With a Boost token, GitHub\'s GraphQL contribution calendar, which is the same graph your profile shows.',
+    query: 'GET /search/commits, /search/issues (default); GraphQL contributionsCollection.contributionCalendar (Boost)',
     caveat:
       'The default calendar is an estimate and a lower bound: GitHub Search skips some activity (reviews, other branches, repositories it does not index), ' +
       'so days can look quieter than they really were, and Wrapped says so wherever it shows these numbers. ' +
-      'The exact calendar counts commits, pull requests, issues and reviews the way your profile does. Choosing it sends your username to the ' +
-      'community service, so Wrapped asks first and only does it for that one lookup. ' +
+      'The Boost calendar is exact: it counts commits, pull requests, issues and reviews the way your profile does. ' +
       `${PRIVATE_NOTE} The Boost calendar follows your own GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile.`,
   },
   {
     id: 'year-over-year',
     stat: 'Your years on GitHub and the change compared with last year',
     source:
-      'Only the exact calendar (the opt-in community service, asked for each year since you joined). GitHub has no official per-year totals API that works without a token.',
-    query: 'GET https://github-contributions-api.jogruber.de/v4/{user}?y={year-1} (opt-in only)',
+      'Only with a Boost token: GitHub\'s GraphQL contribution calendar total for each year since you joined. GitHub has no per-year totals API that works without a token.',
+    query: 'GraphQL contributionsCollection(from, to).contributionCalendar.totalContributions, one per year (Boost)',
     caveat:
-      'Without the exact calendar these are not shown, rather than guessing. The current year is only partly over, ' +
+      'Without a token these are not shown, rather than guessing. The current year is only partly over, ' +
       'so it is compared against a full previous year. Hidden when last year could not be fetched.',
   },
   {

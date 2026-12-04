@@ -29,11 +29,6 @@ export interface CollectOptions {
    * lines changed, review outcomes and so on.
    */
   includePrivate?: boolean
-  /**
-   * Opt-in, per run. Asks the community service github-contributions-api.jogruber.de (not run by GitHub, and it
-   * learns the username) for the exact calendar and per-year totals. Off means no request to it, ever.
-   */
-  exactCalendar?: boolean
   signal?: AbortSignal
   onProgress?: (p: CollectProgress) => void
   /** Injectable clock for tests. */
@@ -214,7 +209,7 @@ export interface CollectedData {
   calendar: {
     /** every day Jan 1..through */
     days: DayCount[]
-    source: 'jogruber' | 'search-fallback' | 'graphql'
+    source: 'search-fallback' | 'graphql'
     /** total for year-1 (full year) when available, for year-over-year */
     previousYearTotal: number | null
   }

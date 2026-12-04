@@ -19,7 +19,7 @@
 
 ## Dependencies and limits
 
-- [x] `github-contributions-api.jogruber.de` (third party, receives the username) is **opt-in only**: no request unless the user presses "Use the exact calendar" and confirms the disclosure. Default runs use `api.github.com` and a search-derived lower bound; token runs use the official GraphQL calendar. Optional: self-host a calendar proxy so the opt-in no longer involves a third party.
+- [x] No third-party services: every request goes to `api.github.com`. Anonymous runs use a search-derived calendar (lower bound); token runs use the official GraphQL calendar and yearly totals.
 - [ ] Copilot usage: `GET /users/{u}/settings/billing/ai_credit/usage` is documented but empty for enterprise-managed seats; the non-empty response shape is unverified. The *Copilot Requests* PAT permission adds no stats and is deliberately never requested; the one Copilot-related permission to suggest is **Plan: read**.
 - [ ] Rate limits: unauthenticated is ~60 requests/hour/IP and 10 searches/minute; shared networks (offices, events) will hit it. Mitigations: result cache, cheaper search budget, and the optional token ("Boost"). Compare takes a couple of minutes for two users because of search pacing.
 - [ ] Browser matrix: MP4 export is tested in Chromium (Edge) only; Firefox and Safari are untested.
@@ -52,7 +52,7 @@ Automated parts: `POLISH_BASE=<site url> node e2e/live-smoke.mjs` (demo routes, 
 - [ ] Look up a known user for the current and a past year; dashboard loads.
 - [ ] `#/demo`, `#/demo?variant=boost`, `#/compare/octocat/hubot?demo=1`, `#/repo/octocat/Hello-World?demo=1` and `#/about/privacy` load; "Clear cached data" works.
 - [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage or IndexedDB, and reloading drops it. With "Include private contributions" off (the default) no private counts appear anywhere; turn it on and they do.
-- [ ] Anonymous run: the Network tab shows no request to `github-contributions-api.jogruber.de`. Press "Use the exact calendar", read the disclosure, confirm, and the full calendar and Years chapter appear.
+- [ ] Anonymous run: the Network tab shows requests to `api.github.com` only, and the calendar is labelled as an estimate. With a token, the exact calendar and the Years chapter appear.
 - [ ] Offline: on a result, Share → "Save for offline" and download the ZIP. Double-click `index.html` inside with the network off (it renders and makes no requests). On the landing page, "Open a saved Wrapped" with the ZIP shows the "Saved copy" banner and no token UI; a reload asks for the file again.
 - [ ] Play the video preview; export an MP4 in Chrome/Edge.
 - [ ] Download a PNG card; check the DevTools console for CSP violations.

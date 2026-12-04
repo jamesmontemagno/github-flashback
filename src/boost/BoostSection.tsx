@@ -483,7 +483,7 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
 }
 
 const ghosts: { icon: IconName; label: string }[] = [
-  { icon: 'calendar', label: 'Exact contribution calendar' },
+  { icon: 'calendar', label: 'Exact calendar and yearly totals' },
   { icon: 'code', label: 'Lines changed' },
   { icon: 'pr', label: 'Biggest pull request' },
   { icon: 'eye', label: 'Review outcomes' },

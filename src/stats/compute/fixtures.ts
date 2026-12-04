@@ -306,7 +306,7 @@ export function makeCollectedData(overrides?: DeepPartial<CollectedData>): Colle
     },
     orgs: [{ login: 'github', avatarUrl: 'https://avatars.githubusercontent.com/u/9919' }],
     repos: REPOS.map((r) => ({ ...r })),
-    calendar: { days, source: 'jogruber', previousYearTotal: Math.round(total * 0.8) },
+    calendar: { days, source: 'graphql', previousYearTotal: Math.round(total * 0.8) },
     counts: {
       commits: counted(commits.length * 10),
       pullRequests: counted(pullRequests.length),
