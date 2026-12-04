@@ -6,7 +6,8 @@ import { useCountdown, useDocumentTitle } from '../hooks.ts'
 import { Icon } from '../components/icons.tsx'
 import { StatusPanel } from '../components/StatusPanel.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
-import { clearBoostToken, requestTokenPanel } from '../../boost/tokenStore.ts'
+import { clearBoostToken, getTokenSource, requestTokenPanel } from '../../boost/tokenStore.ts'
+import { beginSignIn } from '../../auth/session.ts'
 import type { ErrorInfo } from '../wrappedState.ts'
 
 interface ScreenProps {
@@ -198,6 +199,23 @@ export function NetworkProblem({ onRetry, navigate }: ScreenProps) {
 
 export function InvalidToken({ navigate }: ScreenProps) {
   useDocumentTitle('Token problem · GitHub Wrapped')
+  if (getTokenSource() === 'github') {
+    return (
+      <StatusPanel
+        glyph="bang"
+        role="alert"
+        eyebrow="Signed out"
+        title="Your GitHub sign-in has expired."
+        actions={
+          <Button variant="primary" onClick={() => void beginSignIn(window.location.hash)}>
+            Sign in again
+          </Button>
+        }
+      >
+        <p>GitHub sign-ins last about eight hours, or the access was revoked. Sign in again to pick up where you left off.</p>
+      </StatusPanel>
+    )
+  }
   return (
     <StatusPanel
       glyph="bang"

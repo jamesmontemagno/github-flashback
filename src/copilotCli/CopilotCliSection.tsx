@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
-import type { WrappedStats } from '../stats/types.ts'
 import { Section } from '../app/dashboard/common.tsx'
 import { shouldBlend } from './blend.ts'
 import type { DashboardMode } from './blend.ts'
@@ -12,11 +11,21 @@ import './copilotCli.css'
 
 const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
 
+export interface CopilotCliSectionProps {
+  /** The Wrapped year (or, standalone, the year the how-to command exports). */
+  year: number
+  /** True when the loaded export was blended into the surrounding Wrapped. */
+  blended?: boolean
+  mode?: DashboardMode
+  /** On its own page (`#/copilot`): no Wrapped to blend into and no year mismatch to explain. */
+  standalone?: boolean
+}
+
 /**
  * The visitor's own Copilot usage (the Copilot app, the CLI and VS Code Chat), imported from a JSON export. Never
  * fetched, never uploaded. A saved copy never shows it: those files do not carry the export.
  */
-export function CopilotCliSection({ stats, mode = 'live' }: { stats: WrappedStats; mode?: DashboardMode }) {
+export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'live', standalone = false }: CopilotCliSectionProps) {
   const cli = useCopilotCliUsage()
   const imp = useCopilotImport()
   const [open, setOpen] = useState(false)
@@ -50,16 +59,20 @@ export function CopilotCliSection({ stats, mode = 'live' }: { stats: WrappedStat
   }
 
   const usage = cli.usage
-  const blended = usage !== null && stats.localCopilot !== undefined
-  const otherYear = usage !== null && cli.source !== 'example' && usage.year !== stats.year
+  const blended = usage !== null && blendedIn
+  const otherYear = !standalone && usage !== null && cli.source !== 'example' && usage.year !== year
   const status = note || imp.status
   return (
     <Section
       id="copilot-cli"
       eyebrow="Your Copilot usage"
-      title={usage ? 'Your Copilot year' : 'Your Copilot year (optional)'}
+      title={usage || standalone ? 'Your Copilot year' : 'Your Copilot year (optional)'}
       lead={
-        usage
+        standalone
+          ? usage
+            ? 'Built from the history on your own machine. Nothing on this page was uploaded.'
+            : 'Make one small summary file from the Copilot history on your computer, then drop it here. It is read in this tab and never sent anywhere.'
+          : usage
           ? blended
             ? 'Built from the history on your own machine, and blended into your video, cards and Copilot chapter. Nothing on this page was uploaded.'
             : 'Built from the history on your own machine. Nothing on this page was uploaded.'
@@ -69,7 +82,7 @@ export function CopilotCliSection({ stats, mode = 'live' }: { stats: WrappedStat
       <div className={`wr-cli ${dragging ? 'is-dragging' : ''}`} {...dropHandlers}>
         {otherYear && usage && (
           <p className="wr-cli-note wr-cli-yearnote" role="note" data-testid="copilot-year-mismatch">
-            This export is for {usage.year}, so it is not blended into this {stats.year} Wrapped. Pick {usage.year} at the top to see it in the video and cards.
+            This export is for {usage.year}, so it is not blended into this {year} Wrapped. Pick {usage.year} at the top to see it in the video and cards.
           </p>
         )}
         {usage ? (
@@ -90,15 +103,15 @@ export function CopilotCliSection({ stats, mode = 'live' }: { stats: WrappedStat
           />
         ) : (
           <Intake
-            year={stats.year}
+            year={year}
             open={open || imp.errors.length > 0}
             dragging={dragging}
             errors={imp.errors}
             onToggle={() => setOpen((v) => !v)}
             onExample={() => {
               imp.clearErrors()
-              loadCopilotCliExample(stats.year)
-              setNote(shouldBlend(mode, 'example') ? 'Showing made-up example data, blended into this demo.' : 'Showing made-up example data.')
+              loadCopilotCliExample(year)
+              setNote(!standalone && shouldBlend(mode, 'example') ? 'Showing made-up example data, blended into this demo.' : 'Showing made-up example data.')
             }}
             onFile={(file) => {
               setNote('')

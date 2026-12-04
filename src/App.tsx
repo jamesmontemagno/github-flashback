@@ -6,9 +6,13 @@ import { routeKey, useHashRoute } from './app/router.ts'
 import { Landing } from './app/screens/Landing.tsx'
 import { PageFallback, CrashScreen } from './app/screens/Fallbacks.tsx'
 import { EasterEggs } from './easter/EasterEggs.tsx'
+import { isSignInEnabled } from './auth/config.ts'
+import { SignInGate } from './auth/SignIn.tsx'
+import { useHasBoostToken } from './boost/tokenStore.ts'
 
 const About = lazy(() => import('./app/screens/About.tsx'))
 const CompareScreen = lazy(() => import('./compare/CompareScreen.tsx'))
+const CopilotScreen = lazy(() => import('./copilotCli/CopilotScreen.tsx'))
 const DemoScreen = lazy(() => import('./app/screens/DemoScreen.tsx'))
 const RepoScreen = lazy(() => import('./repo/RepoScreen.tsx'))
 const ResultsScreen = lazy(() => import('./app/screens/ResultsScreen.tsx'))
@@ -16,6 +20,9 @@ const SavedScreen = lazy(() => import('./offline/SavedScreen.tsx'))
 
 function App() {
   const { route, navigate } = useHashRoute()
+  const holding = useHasBoostToken()
+  // With sign-in configured, live lookups need GitHub access; the demo, About and saved wraps stay open to everyone.
+  const needsSignIn = isSignInEnabled() && !holding
   const mainRef = useRef<HTMLElement>(null)
   const key = routeKey(route)
   const firstRender = useRef(true)
@@ -49,16 +56,26 @@ function App() {
             {route.name === 'landing' && <Landing navigate={navigate} />}
             {route.name === 'about' && <About section={route.section} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
+            {route.name === 'copilot' && <CopilotScreen year={route.year} />}
             {route.name === 'saved' && <SavedScreen navigate={navigate} />}
-            {route.name === 'results' && (
-              <ResultsScreen username={route.username} year={route.year} navigate={navigate} />
-            )}
-            {route.name === 'compare' && (
-              <CompareScreen a={route.a} b={route.b} year={route.year} demo={route.demo} navigate={navigate} />
-            )}
-            {route.name === 'repo' && (
-              <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={navigate} />
-            )}
+            {route.name === 'results' &&
+              (needsSignIn ? (
+                <SignInGate title={`Sign in to unwrap @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
+              ) : (
+                <ResultsScreen username={route.username} year={route.year} navigate={navigate} />
+              ))}
+            {route.name === 'compare' &&
+              (needsSignIn && !route.demo ? (
+                <SignInGate title="Sign in to compare" onDemo={() => navigate({ name: 'compare', year: route.year, demo: true })} />
+              ) : (
+                <CompareScreen a={route.a} b={route.b} year={route.year} demo={route.demo} navigate={navigate} />
+              ))}
+            {route.name === 'repo' &&
+              (needsSignIn && !route.demo ? (
+                <SignInGate title="Sign in for Repository Wrapped" onDemo={() => navigate({ name: 'repo', year: route.year, demo: true })} />
+              ) : (
+                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={navigate} />
+              ))}
           </Suspense>
         </ErrorBoundary>
       </main>

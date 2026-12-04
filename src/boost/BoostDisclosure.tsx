@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { TokenPanel } from './TokenPanel.tsx'
+import { isPatEntryVisible } from '../auth/config.ts'
 import { clearBoostToken, peekTokenPanelRequest, takeTokenPanelRequest, useHasBoostToken } from './tokenStore.ts'
 import './boost.css'
 
@@ -69,9 +70,14 @@ function Copy({ variant, holding, rejected }: { variant: BoostVariant; holding: 
 
 /**
  * Optional token entry: a quiet one-line invitation that opens the token panel. On the landing page another screen
- * can ask for it to open (and for a rejected token to be dropped) via `requestTokenPanel`.
+ * can ask for it to open (and for a rejected token to be dropped) via `requestTokenPanel`. Hidden while
+ * "Sign in with GitHub" replaces it (see `isPatEntryVisible`).
  */
-export function BoostDisclosure({
+export function BoostDisclosure(props: BoostDisclosureProps) {
+  return isPatEntryVisible() ? <TokenDisclosure {...props} /> : null
+}
+
+function TokenDisclosure({
   openRequest = 0,
   variant = 'landing',
   defaultOpen = false,

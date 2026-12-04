@@ -52,7 +52,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
       <VoiceSection stats={stats} />
       {isSaved ? <SavedBoostSection stats={stats} /> : <BoostSection stats={stats} mode={mode} navigate={navigate} />}
       <CopilotSection stats={stats} />
-      <CopilotCliSection stats={stats} mode={mode} />
+      <CopilotCliSection year={stats.year} blended={stats.localCopilot !== undefined} mode={mode} />
       <ArchetypeSection stats={stats} />
       <Accuracy stats={stats} />
     </div>

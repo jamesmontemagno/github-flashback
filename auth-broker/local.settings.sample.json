@@ -1,0 +1,14 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "GITHUB_CLIENT_ID": "<your GitHub App client ID>",
+    "GITHUB_CLIENT_SECRET": "<your GitHub App client secret>",
+    "ALLOWED_ORIGINS": "http://localhost:5173",
+    "ALLOWED_REDIRECT_URIS": "http://localhost:5173/wrapped/"
+  },
+  "Host": {
+    "CORS": "http://localhost:5173"
+  }
+}

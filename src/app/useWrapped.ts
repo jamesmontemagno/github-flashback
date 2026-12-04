@@ -1,6 +1,6 @@
 /** `useWrapped(username, year)`: loads a Wrapped through the shared job store and exposes a simple state machine. */
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
-import { subscribeBoostToken, useHasBoostToken, useIncludePrivate } from '../boost/tokenStore.ts'
+import { subscribeBoostToken, useHasBoostToken, useIncludePrivate, useTokenLogin } from '../boost/tokenStore.ts'
 import { runPipeline } from './pipeline.ts'
 import { createResultCache, createWrappedStore } from './wrappedStore.ts'
 import type { WrappedStore } from './wrappedStore.ts'
@@ -35,7 +35,10 @@ export function useWrapped(username: string | null, year: number): UseWrapped {
   const [attempt, setAttempt] = useState(0)
   const boost = useHasBoostToken()
   const privateAllowed = useIncludePrivate()
-  const options = useMemo(() => ({ includePrivate: boost && privateAllowed }), [boost, privateAllowed])
+  const owner = useTokenLogin()
+  // Private contributions are only ever requested for the token's own account.
+  const privateForUser = privateAllowed && (owner === null || owner.toLowerCase() === (username ?? '').toLowerCase())
+  const options = useMemo(() => ({ includePrivate: boost && privateForUser }), [boost, privateForUser])
 
   useEffect(() => {
     if (!username) {

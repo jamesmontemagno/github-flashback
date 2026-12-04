@@ -1,0 +1,8 @@
+name: github-wrapped-auth-broker
+metadata:
+  template: functions-quickstart-typescript-azd@1.0.0
+services:
+  api:
+    project: .
+    language: ts
+    host: function

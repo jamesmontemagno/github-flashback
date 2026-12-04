@@ -7,22 +7,25 @@ import type { IconName } from '../components/icons.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
 import { MoreStatsDialog } from '../components/MoreStatsDialog.tsx'
 import { BoostDisclosure } from '../../boost/BoostDisclosure.tsx'
-import { getBoostToken } from '../../boost/tokenStore.ts'
+import { getBoostToken, useHasBoostToken, useTokenLogin, useTokenSource } from '../../boost/tokenStore.ts'
+import { isSignInEnabled } from '../../auth/config.ts'
+import { SignInPanel } from '../../auth/SignIn.tsx'
 import { LandingImport } from '../../copilotCli/LandingImport.tsx'
 import { getCopilotCliState } from '../../copilotCli/store.ts'
 import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { currentYear } from '../years.ts'
 import '../styles/landing.css'
 
-const trust: { icon: IconName; text: string }[] = [
+const trustFor = (signIn: boolean): { icon: IconName; text: string }[] => [
   { icon: 'lock', text: 'Runs entirely in your browser' },
-  { icon: 'user', text: 'No sign-in' },
+  signIn ? { icon: 'user', text: 'Read-only GitHub sign-in' } : { icon: 'user', text: 'No sign-in' },
   { icon: 'globe', text: 'Public data by default' },
 ]
 
 const ways: { icon: IconName; title: string; body: string; href: string }[] = [
   { icon: 'users', title: 'Compare two people', body: 'Put two public profiles side by side.', href: '#/compare' },
   { icon: 'repo', title: 'Repository Wrapped', body: 'The year of any public repository.', href: '#/repo' },
+  { icon: 'sparkle', title: 'Copilot Wrapped', body: 'Just your Copilot year, from a file. No sign-in.', href: '#/copilot' },
   { icon: 'bolt', title: 'See Boost in the demo', body: 'Exact numbers, on a sample profile.', href: '#/demo?variant=boost' },
 ]
 
@@ -49,9 +52,13 @@ const features: { icon: IconName; title: string; body: string }[] = [
   },
 ]
 
-const steps: { title: string; body: string }[] = [
-  { title: 'Type a username', body: 'Any public GitHub account. You can paste a profile link, too.' },
-  { title: 'We read public data', body: 'Straight from GitHub’s public API to your browser. Nothing passes through our servers.' },
+const stepsFor = (signIn: boolean): { title: string; body: string }[] => [
+  signIn
+    ? { title: 'Sign in with GitHub', body: 'Read-only access. Your username is filled in for you, and you can still unwrap anyone.' }
+    : { title: 'Type a username', body: 'Any public GitHub account. You can paste a profile link, too.' },
+  signIn
+    ? { title: 'We read your year', body: 'Straight from GitHub’s API to your browser. Your stats never pass through our servers.' }
+    : { title: 'We read public data', body: 'Straight from GitHub’s public API to your browser. Nothing passes through our servers.' },
   { title: 'Watch, download, share', body: 'Explore your stats, then grab the video and cards with one click.' },
 ]
 
@@ -76,6 +83,13 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   const [pending, setPending] = useState<PendingWrapped | null>(null)
   const [patOpenRequest, setPatOpenRequest] = useState(0)
   const [copilotOpenRequest, setCopilotOpenRequest] = useState(0)
+  const signIn = isSignInEnabled()
+  const holding = useHasBoostToken()
+  const login = useTokenLogin()
+  const source = useTokenSource()
+  const gated = signIn && !holding
+  const trust = trustFor(signIn)
+  const steps = stepsFor(signIn)
   const unwrap = (username: string, selected: number) => {
     const cli = getCopilotCliState()
     const imported = cli.source === 'file' || cli.source === 'saved' ? cli.usage : null
@@ -110,17 +124,26 @@ export function Landing({ navigate }: { navigate: Navigate }) {
               Made from public GitHub data, entirely in your browser.
             </p>
             <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
+              {gated ? (
+                <SignInPanel onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
+              ) : (
               <UsernameForm
+                key={login ?? 'anon'}
+                initialUsername={login ?? undefined}
+                privateFor={login}
                 initialYear={rememberedYear}
                 suggestedYear={suggestedYear}
                 onYearChange={setSelectedYear}
                 onSubmit={unwrap}
                 onDemo={() => navigate({ name: 'demo', variant: 'heavy' })}
               />
+              )}
             </div>
-            <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
-              <BoostDisclosure openRequest={patOpenRequest} />
-            </div>
+            {!gated && source !== 'github' && (
+              <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
+                <BoostDisclosure openRequest={patOpenRequest} />
+              </div>
+            )}
             <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
               <LandingImport
                 year={selectedYear}
@@ -176,7 +199,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           <div className="wr-section__head">
             <p className="wr-eyebrow">How it works</p>
             <h2 id="steps-title" className="wr-h2">
-              Three steps. No account needed.
+              {signIn ? 'Three steps. Read-only access.' : 'Three steps. No account needed.'}
             </h2>
           </div>
           <ol className="wr-step-list">

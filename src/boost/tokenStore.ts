@@ -4,8 +4,13 @@
  */
 import { useSyncExternalStore } from 'react'
 
+/** Where the held token came from: a pasted personal access token, or "Sign in with GitHub". */
+export type TokenSource = 'pat' | 'github'
+
 let token: string | null = null
 let includePrivate = false
+let login: string | null = null
+let source: TokenSource | null = null
 /** Bumps whenever the held token changes (added, replaced or forgotten). Carries no token data. */
 let version = 0
 const listeners = new Set<() => void>()
@@ -19,15 +24,45 @@ export function getBoostToken(): string | null {
   return token
 }
 
-export function setBoostToken(next: string | null, options: { includePrivate?: boolean } = {}): void {
+export interface SetTokenOptions {
+  includePrivate?: boolean
+  /** The account the token belongs to, when known (always known after "Sign in with GitHub"). */
+  login?: string | null
+  source?: TokenSource
+}
+
+export function setBoostToken(next: string | null, options: SetTokenOptions = {}): void {
   const cleaned = next?.trim() || null
+  const replaced = cleaned !== token
   // The private-contributions choice belongs to a token session: without a token it is always the safe default (off).
   const nextPrivate = cleaned === null ? false : (options.includePrivate ?? includePrivate)
-  if (cleaned === token && nextPrivate === includePrivate) return
-  if (cleaned !== token) version++
+  // Identity follows the token: a new token without identity details is an anonymous PAT.
+  const nextLogin = cleaned === null ? null : options.login !== undefined ? options.login : replaced ? null : login
+  const nextSource = cleaned === null ? null : (options.source ?? (replaced ? 'pat' : source))
+  if (!replaced && nextPrivate === includePrivate && nextLogin === login && nextSource === source) return
+  if (replaced) version++
   token = cleaned
   includePrivate = nextPrivate
+  login = nextLogin
+  source = nextSource
   notify()
+}
+
+/** The GitHub login of the held token, when known. */
+export function getTokenLogin(): string | null {
+  return login
+}
+
+export function useTokenLogin(): string | null {
+  return useSyncExternalStore(subscribeBoostToken, getTokenLogin, () => null)
+}
+
+export function getTokenSource(): TokenSource | null {
+  return source
+}
+
+export function useTokenSource(): TokenSource | null {
+  return useSyncExternalStore(subscribeBoostToken, getTokenSource, () => null)
 }
 
 export function clearBoostToken(): void {

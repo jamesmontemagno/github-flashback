@@ -1,6 +1,6 @@
 /**
  * Tiny hash router: `#/`, `#/u/<user>?year=YYYY`, `#/compare[/<a>/<b>]?year=`, `#/repo[/<owner>/<name>]?year=`,
- * `#/demo?variant=`, `#/saved` (a Wrapped opened from a saved file, held in memory only), `#/about`. Unknown hashes fall back to landing.
+ * `#/copilot?year=`, `#/demo?variant=`, `#/saved` (a Wrapped opened from a saved file, held in memory only), `#/about`. Unknown hashes fall back to landing.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SampleVariant } from '../stats/sample.ts'
@@ -14,6 +14,8 @@ export type Route =
   | { name: 'compare'; a?: string; b?: string; year: number; demo?: boolean }
   /** A single repository's year. `owner`/`repo` are absent on the empty form; `demo` uses sample data. */
   | { name: 'repo'; owner?: string; repo?: string; year: number; demo?: boolean }
+  /** Just the visitor's own Copilot export, no GitHub data and no sign-in. */
+  | { name: 'copilot'; year: number }
   | { name: 'demo'; variant: SampleVariant }
   /** A Wrapped opened from a saved ZIP or JSON file. The stats live in memory only (see src/offline/savedStore.ts). */
   | { name: 'saved' }
@@ -75,6 +77,7 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
     }
     return { name: 'landing' }
   }
+  if (head === 'copilot' && segments.length === 1) return { name: 'copilot', year }
   if (head === 'demo' && segments.length === 1) {
     const variant = query.get('variant')
     return { name: 'demo', variant: isVariant(variant) ? variant : 'heavy' }
@@ -103,6 +106,8 @@ export function routeHref(route: Route): string {
         route.owner && route.repo ? `#/repo/${encodeURIComponent(route.owner)}/${encodeURIComponent(route.repo)}` : '#/repo'
       return `${path}?year=${route.year}${route.demo ? '&demo=1' : ''}`
     }
+    case 'copilot':
+      return `#/copilot?year=${route.year}`
     case 'demo':
       return route.variant === 'heavy' ? '#/demo' : `#/demo?variant=${route.variant}`
     case 'saved':
@@ -121,6 +126,8 @@ export function routeKey(route: Route): string {
       return `compare:${route.a?.toLowerCase() ?? ''}:${route.b?.toLowerCase() ?? ''}:${route.year}:${route.demo ? 'demo' : ''}`
     case 'repo':
       return `repo:${route.owner?.toLowerCase() ?? ''}/${route.repo?.toLowerCase() ?? ''}:${route.year}:${route.demo ? 'demo' : ''}`
+    case 'copilot':
+      return `copilot:${route.year}`
     case 'demo':
       return 'demo'
     default:

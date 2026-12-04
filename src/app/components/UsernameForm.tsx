@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { parseUsernameInput } from '../username.ts'
+import { setIncludePrivate, useIncludePrivate } from '../../boost/tokenStore.ts'
 import { currentYear, yearOptions } from '../years.ts'
 import { Icon } from './icons.tsx'
 import '../styles/landing.css'
@@ -11,12 +12,22 @@ interface UsernameFormProps {
   initialYear?: number
   /** A fresh object each time the year should jump (for example when a Copilot export for another year loads). */
   suggestedYear?: { year: number }
+  /** The signed-in account: an "Include private contributions" choice appears while this username is typed. */
+  privateFor?: string | null
   onYearChange?: (year: number) => void
   onSubmit: (username: string, year: number) => void
   onDemo?: () => void
 }
 
-export function UsernameForm({ initialUsername = '', initialYear, suggestedYear, onYearChange, onSubmit, onDemo }: UsernameFormProps) {
+export function UsernameForm({
+  initialUsername = '',
+  initialYear,
+  suggestedYear,
+  privateFor = null,
+  onYearChange,
+  onSubmit,
+  onDemo,
+}: UsernameFormProps) {
   const uid = useId()
   const inputId = `${uid}-user`
   const errorId = `${uid}-error`
@@ -31,6 +42,9 @@ export function UsernameForm({ initialUsername = '', initialYear, suggestedYear,
   const years = yearOptions()
   // Keep an explicit out-of-range year selectable (e.g. arriving from a deep link).
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]
+  const includePrivate = useIncludePrivate()
+  const typed = parseUsernameInput(value)
+  const ownAccount = privateFor !== null && typed.ok && typed.username.toLowerCase() === privateFor.toLowerCase()
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -92,6 +106,15 @@ export function UsernameForm({ initialUsername = '', initialYear, suggestedYear,
           </FormControl>
         </div>
       </div>
+      {ownAccount && (
+        <label className="wr-form__private">
+          <input type="checkbox" checked={includePrivate} onChange={(e) => setIncludePrivate(e.target.checked)} />
+          <span>
+            Include private contributions
+            <span className="wr-form__private-hint">Counts work in private repositories. Off unless you turn it on.</span>
+          </span>
+        </label>
+      )}
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />}>
           Unwrap my year

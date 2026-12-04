@@ -3,6 +3,8 @@ import {
   clearBoostToken,
   getBoostToken,
   getIncludePrivate,
+  getTokenLogin,
+  getTokenSource,
   isPlausibleToken,
   markBoostUnlock,
   peekBoostUnlock,
@@ -56,6 +58,17 @@ describe('token holder', () => {
     expect(JSON.stringify({ ...sessionStorage })).not.toContain(TOKEN)
     expect(window.location.href).not.toContain(TOKEN)
     local.mockRestore()
+  })
+
+  it('tracks who the token belongs to, and a replaced token drops the old identity', () => {
+    setBoostToken(TOKEN, { login: 'octocat', source: 'github' })
+    expect(getTokenLogin()).toBe('octocat')
+    expect(getTokenSource()).toBe('github')
+    setBoostToken('ghp_zyxwvutsrqponmlkjihgfedcba9876543210')
+    expect(getTokenLogin()).toBeNull()
+    expect(getTokenSource()).toBe('pat')
+    clearBoostToken()
+    expect(getTokenSource()).toBeNull()
   })
 })
 

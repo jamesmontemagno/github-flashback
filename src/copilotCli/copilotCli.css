@@ -952,3 +952,9 @@
     animation-delay: calc(var(--c, 0) * 12ms + 150ms);
   }
 }
+
+/* The standalone page's title shares its row with the 'What you'll get' card, so it runs a step smaller than the landing hero. */
+.cp-hero .wr-hero__title {
+  font-size: clamp(2.5rem, 1rem + 3.3vw, 3.9rem);
+}
+

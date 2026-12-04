@@ -1,4 +1,5 @@
 import { brandConfig } from '../../brand/brand.config.ts'
+import { AccountControl } from '../../auth/SignIn.tsx'
 import type { Route } from '../router.ts'
 import { Invertocat, Lockup } from './Logo.tsx'
 import '../styles/layout.css'
@@ -19,6 +20,9 @@ export function SiteHeader({ route }: { route: Route }) {
           <a className="wr-nav__optional" href="#/repo" aria-current={route.name === 'repo' ? 'page' : undefined}>
             Repo
           </a>
+          <a className="wr-nav__optional" href="#/copilot" aria-current={route.name === 'copilot' ? 'page' : undefined}>
+            Copilot
+          </a>
           <a href="#/demo" aria-current={route.name === 'demo' ? 'page' : undefined}>
             Demo
           </a>
@@ -26,6 +30,7 @@ export function SiteHeader({ route }: { route: Route }) {
             About
           </a>
         </nav>
+        <AccountControl />
       </div>
     </header>
   )
@@ -44,6 +49,7 @@ export function SiteFooter() {
         <nav className="wr-footer__links" aria-label="Footer">
           <a href="#/compare">Compare</a>
           <a href="#/repo">Repo</a>
+          <a href="#/copilot">Copilot</a>
           <a href="#/demo">Demo</a>
           <a href="#/about/methodology">Methodology</a>
           <a href="#/about/privacy">Privacy</a>

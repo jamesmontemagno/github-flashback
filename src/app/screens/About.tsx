@@ -3,6 +3,7 @@ import { Icon } from '../components/icons.tsx'
 import type { IconName } from '../components/icons.tsx'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { dataSources } from '../../data/sources.ts'
+import { isSignInEnabled } from '../../auth/config.ts'
 import { clearCachedData } from '../clearCache.ts'
 import { useDocumentTitle } from '../hooks.ts'
 import type { AboutSection } from '../router.ts'
@@ -158,6 +159,20 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   },
 ]
 
+// With "Sign in with GitHub" configured, two answers change: a tiny token broker exists, and sign-in is how you start.
+const signInOverrides: Record<string, { title: string; text: string }> = {
+  'No server of our own': {
+    title: 'One tiny server, for sign-in only',
+    text: 'Your stats are fetched and computed inside your browser tab. The only server is a small sign-in broker: GitHub needs a secret to finish a sign-in, so the broker swaps GitHub’s one-time code for your access token and hands it straight back. It keeps nothing, logs no tokens, and never sees your stats.',
+  },
+  'Why there is no “Sign in with GitHub”': {
+    title: 'How “Sign in with GitHub” works',
+    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache or a log, and a reload forgets it. Signing out revokes it with GitHub. Sign-in fills in your username, but you can still unwrap or compare anyone. Private contributions are only ever counted for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
+  },
+}
+
+const privacyWithSignIn = privacy.map((item) => ({ ...item, ...signInOverrides[item.title] }))
+
 export default function About({ section }: { section?: AboutSection }) {
   useDocumentTitle(section ? `${sectionTitles[section]} · GitHub Wrapped` : 'Methodology & privacy · GitHub Wrapped')
   useEffect(() => {
@@ -293,7 +308,7 @@ export default function About({ section }: { section?: AboutSection }) {
           lead="Short version: it all happens on your device, and it uses public data unless you add a token."
         >
           <ul className="wr-privacy">
-            {privacy.map((item) => (
+            {(isSignInEnabled() ? privacyWithSignIn : privacy).map((item) => (
               <li key={item.title} className="wr-card wr-privacy__item">
                 <span className="wr-privacy__icon" aria-hidden="true">
                   <Icon name={item.icon} size={22} />

@@ -42,7 +42,7 @@ const safety: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'globe',
     title: 'Goes to GitHub, nowhere else',
-    text: 'This is a static site with no backend. Requests go from your browser straight to api.github.com.',
+    text: 'Your stats requests go from your browser straight to api.github.com. A token is never sent to our servers.',
   },
   {
     icon: 'refresh',

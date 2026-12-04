@@ -4,7 +4,7 @@
  * and aborting stops everything quietly.
  */
 import { classifyError, isAbort, type ErrorInfo } from '../app/wrappedState.ts'
-import { getBoostToken, getIncludePrivate } from '../boost/tokenStore.ts'
+import { getBoostToken, getIncludePrivate, getTokenLogin } from '../boost/tokenStore.ts'
 import type { CollectedData, CollectOptions, CollectProgress } from '../data/types.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import type { Side } from './rows.ts'
@@ -28,6 +28,8 @@ export interface LoaderDeps {
   getToken?: () => string | null
   /** Whether the visitor allowed private contributions for token runs. Defaults to the in-memory choice (off). */
   getIncludePrivate?: () => boolean
+  /** Owner of the held token, when known: private contributions are only requested for that account. */
+  getTokenLogin?: () => string | null
 }
 
 const defaultModules = async (): Promise<LoaderModules> => {
@@ -78,6 +80,12 @@ function scrub(error: unknown, token: string): void {
   if (error.stack?.includes(token)) error.stack = error.stack.split(token).join('[token]')
 }
 
+/** Private contributions belong only to the token's own account (unknown owner: the visitor's choice stands). */
+function ownsToken(login: string, deps: LoaderDeps): boolean {
+  const owner = (deps.getTokenLogin ?? getTokenLogin)()
+  return owner === null || owner.toLowerCase() === login.toLowerCase()
+}
+
 /** Profiles that would need real network work: not in memory and not freshly cached. */
 export async function countUncached(logins: readonly string[], year: number, deps: LoaderDeps = {}): Promise<number> {
   const authenticated = Boolean((deps.getToken ?? getBoostToken)())
@@ -86,7 +94,7 @@ export async function countUncached(logins: readonly string[], year: number, dep
   const flags = await Promise.all(
     logins.map(
       async (login) =>
-        memory.has(memoryKey(login, year, authenticated, includePrivate)) || (!authenticated && (await isCached(login, year))),
+        memory.has(memoryKey(login, year, authenticated, includePrivate && ownsToken(login, deps))) || (!authenticated && (await isCached(login, year))),
     ),
   )
   return flags.filter((cached) => !cached).length
@@ -134,6 +142,7 @@ async function loadSide(
 ): Promise<void> {
   const login = side === 'a' ? opts.a : opts.b
   const { signal, onEvent } = opts
+  includePrivate = includePrivate && ownsToken(login, opts.deps ?? {})
   const key = memoryKey(login, opts.year, Boolean(token), includePrivate)
   const remembered = memory.get(key)
   if (remembered) {

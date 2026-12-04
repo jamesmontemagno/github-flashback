@@ -12,6 +12,7 @@ import { compareRoute, emptyCompareRoute, sameUser } from './url.ts'
 import { useCompareData } from './useCompareData.ts'
 import { compareVerdict } from './verdict.ts'
 import './compare.css'
+import { isSignInEnabled } from '../auth/config.ts'
 
 const CompareShare = lazy(() => import('./CompareShare.tsx'))
 
@@ -93,7 +94,7 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
               <Icon name="lock" size={16} /> Runs in your browser
             </li>
             <li>
-              <Icon name="user" size={16} /> No sign-in
+              <Icon name="user" size={16} /> {isSignInEnabled() ? 'Read-only sign-in' : 'No sign-in'}
             </li>
             <li>
               {privateOn ? (

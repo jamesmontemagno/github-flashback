@@ -27,6 +27,7 @@ import { RepoForm } from './RepoForm.tsx'
 import { RepoLoading } from './RepoLoading.tsx'
 import { cacheReport, forgetCachedReport, getCachedReport, repoKey } from './session.ts'
 import type { RepoStats } from './types.ts'
+import { isSignInEnabled } from '../auth/config.ts'
 
 const RepoResults = lazy(() => import('./RepoResults.tsx'))
 
@@ -45,7 +46,7 @@ type Load =
 
 const trust: { icon: IconName; text: string }[] = [
   { icon: 'lock', text: 'Runs in your browser' },
-  { icon: 'user', text: 'No sign-in' },
+  isSignInEnabled() ? { icon: 'user', text: 'Read-only sign-in' } : { icon: 'user', text: 'No sign-in' },
   { icon: 'globe', text: 'Public repositories' },
 ]
 

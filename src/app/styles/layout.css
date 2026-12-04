@@ -86,8 +86,8 @@
   background: color-mix(in srgb, var(--gh-gray-3) 18%, transparent);
 }
 
-/* The lockup plus four links do not fit on a phone. Compare and Repo stay one tap away in the footer and the Landing row. */
-@media (max-width: 680px) {
+/* The lockup, five links and the account control do not fit narrow screens. Compare, Repo and Copilot stay one tap away in the footer and the Landing row. */
+@media (max-width: 800px) {
   .wr-nav a.wr-nav__optional {
     display: none;
   }

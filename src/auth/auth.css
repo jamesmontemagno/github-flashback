@@ -1,0 +1,155 @@
+/* ───────── Sign in with GitHub ───────── */
+.wr-signin {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.wr-signin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.wr-signin__button {
+  gap: var(--space-2);
+}
+
+.wr-signin__status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.wr-signin__status.is-error {
+  color: var(--danger);
+  font-weight: 550;
+}
+
+.wr-signin__pat > summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.wr-signin__pat > summary:hover {
+  color: var(--text-strong);
+}
+
+.wr-signin__pat[open] > summary {
+  margin-bottom: var(--space-3);
+}
+
+.wr-signin-gate__inner {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 44rem;
+}
+
+.wr-signin-gate__inner > * {
+  margin: 0;
+}
+
+/* Private-contributions choice under the username field (signed in, own account only) */
+.wr-form__private {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--text-strong);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.wr-form__private input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.2rem;
+  accent-color: var(--gh-green-4, #3fb950);
+}
+
+.wr-form__private-hint {
+  display: block;
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 0.9rem;
+}
+
+/* Header account control: the brand never shrinks; the control gets compact first. */
+.wr-header__inner > .wr-brand {
+  flex: none;
+}
+
+.wr-header__inner > .wr-nav {
+  margin-inline-start: auto;
+}
+
+.wr-account {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wr-account__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-strong);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--radius-pill);
+}
+
+.wr-account__avatar {
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+}
+
+.wr-account__login {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 12ch;
+}
+
+.wr-account__out {
+  white-space: nowrap;
+}
+
+.wr-header .wr-account__in {
+  gap: var(--space-2);
+  padding: 0.45rem 0.9rem;
+  white-space: nowrap;
+}
+
+.wr-header .wr-account__in .wr-invertocat {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 960px) {
+  .wr-account__login,
+  .wr-account__label {
+    display: none;
+  }
+
+  .wr-header .wr-account__in {
+    width: 40px;
+    min-width: 0;
+    height: 40px;
+    min-height: 0;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .wr-account__out {
+    font-size: 0.9rem;
+  }
+}
