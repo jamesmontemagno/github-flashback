@@ -27,6 +27,7 @@ import { sleep as defaultSleep } from '../data/async.ts'
 import { getSharedCache, type WrappedCache } from '../data/cache.ts'
 import { GitHubClient } from '../data/client.ts'
 import { attempt, makeContext, type CollectContext } from '../data/collectors/context.ts'
+import { parseRepoLanguageBytes } from '../data/languages.ts'
 import { addDays, rangeQuery, throughFor, yearStart } from '../data/dates.ts'
 import { AbortedError, HttpError } from '../data/errors.ts'
 import { bool, dig, expectArray, expectRecord, isRecord, num, str, strOr } from '../data/json.ts'
@@ -209,13 +210,6 @@ function parsePunchCard(json: unknown): [number, number, number][] {
     if (!Array.isArray(row) || row.length < 3) return []
     return [[num(row[0]), num(row[1]), num(row[2])]]
   })
-}
-
-function parseLanguages(json: unknown): Record<string, number> {
-  const root = expectRecord(json, 'languages')
-  const out: Record<string, number> = {}
-  for (const [name, bytes] of Object.entries(root)) out[name] = num(bytes)
-  return out
 }
 
 interface ReleasePage {
@@ -642,7 +636,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   const releasesWork = tracked(
     'releases',
     Promise.all([
-      attempt(ctx, 'languages', () => client.get(`${path}/languages`, parseLanguages, { step: 'releases' })).then((languages) => {
+      attempt(ctx, 'languages', () => client.get(`${path}/languages`, parseRepoLanguageBytes, { step: 'releases' })).then((languages) => {
         raw.languages = languages
       }),
       attempt(ctx, 'releases', async () => {

@@ -156,7 +156,15 @@ export const dataSources: DataSourceNote[] = [
     query: 'GET /users/{user}/repos?per_page=100&sort=pushed',
     caveat:
       'If you have more than 200 public repositories, we ask GitHub\'s repository search instead (q=user:{user} created:{range}). ' +
-      'The language and star highlights use the 200 most recently pushed repositories.',
+      'Primary-language fallback and star highlights use the 200 most recently pushed repositories.',
+  },
+  {
+    id: 'languages',
+    stat: 'Top programming languages',
+    source: 'GitHub REST API: language bytes in your most active repositories, plus primary language metadata for your own repositories.',
+    query: 'GET /repos/{owner}/{repo}/languages',
+    caveat:
+      'Byte-level language mixes are fetched for up to 8 repositories from your sampled activity. Other repositories count only their primary language when it is available; this is not a complete history of every file you worked on.',
   },
   {
     id: 'stars-given',

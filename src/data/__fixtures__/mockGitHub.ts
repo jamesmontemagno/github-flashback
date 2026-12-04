@@ -132,6 +132,9 @@ export function createMockGitHub(options: MockOptions = {}): MockGitHub {
     if (path === `/users/${USERNAME}/orgs`) return jsonResponse(orgs, { headers: core })
     if (path === `/users/${USERNAME}/repos`) return jsonResponse(repos, { headers: core })
     if (path === `/users/${USERNAME}/starred`) return jsonResponse(starred, { headers: core })
+    if (/^\/repos\/[^/]+\/[^/]+\/languages$/.test(path)) {
+      return jsonResponse({ TypeScript: 9000, JavaScript: 1000 }, { headers: core })
+    }
     return jsonResponse({ message: 'Not Found' }, { status: 404, headers: core })
   }
 

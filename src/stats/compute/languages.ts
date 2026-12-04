@@ -1,7 +1,6 @@
 /**
- * Language mix. Each repo contributes its primary language, weighted by the user's sampled activity in that
- * repo. Repos the user worked on but we know nothing about (other people's repos) carry no language, so when
- * no active repo has a language we fall back to counting the user's own repos (preferring ones pushed in the year).
+ * Language mix. The most active repos contribute their GitHub byte-level language breakdown, weighted by the
+ * user's sampled activity in that repo. Other known repos contribute their primary language.
  */
 import type { CollectedData } from '../../data/types.ts'
 import { languageColor } from '../../brand/languageColors.ts'
@@ -33,8 +32,15 @@ function weightedByActivity(data: CollectedData, activity: ReadonlyMap<string, R
   const known = repoLookup(data.repos)
   const buckets = new Map<string, Bucket>()
   for (const [key, entry] of activity) {
-    const language = known.get(key)?.language
-    if (language) addTo(buckets, language, entry.activity)
+    const bytes = data.repoLanguages?.[key]
+    const entries = bytes ? Object.entries(bytes).filter(([, count]) => count > 0) : []
+    const totalBytes = entries.reduce((sum, [, count]) => sum + count, 0)
+    if (totalBytes > 0) {
+      for (const [language, count] of entries) addTo(buckets, language, entry.activity * (count / totalBytes))
+    } else {
+      const language = known.get(key)?.language
+      if (language) addTo(buckets, language, entry.activity)
+    }
   }
   return buckets
 }

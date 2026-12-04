@@ -206,6 +206,8 @@ export interface CollectedData {
   orgs: { login: string; avatarUrl: string }[]
   /** Own public, non-fork-filtered list is NOT applied here: include forks, mark with `fork`. */
   repos: RawRepo[]
+  /** GitHub byte-level language breakdowns for up to 8 most-active repositories, keyed by lower-cased owner/name. */
+  repoLanguages?: Record<string, Record<string, number>>
   calendar: {
     /** every day Jan 1..through */
     days: DayCount[]

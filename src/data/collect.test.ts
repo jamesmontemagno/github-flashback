@@ -122,12 +122,31 @@ describe('collectAll: happy path', () => {
     expect(data.samples.reviewedThreads.map((thread) => thread.kind)).toEqual(['issue', 'pr'])
     expect(data.samples.commentedThreads[0]).toMatchObject({ author: 'hubot', comments: 87, repo: 'octo-org/platform' })
 
-    // 19 Search calls and 4 core calls: the budget the design promises.
+    // 19 Search calls, 4 base core calls, and at most 8 language breakdowns.
     expect(github.searches()).toHaveLength(19)
-    expect(github.apiCalls()).toHaveLength(23)
-    expect(data.rateLimit.requestsMade).toBe(23)
+    const languageCalls = github.calls.filter((call) => call.url.pathname.endsWith('/languages'))
+    expect(languageCalls.length).toBeLessThanOrEqual(8)
+    expect(Object.keys(data.repoLanguages ?? {})).toHaveLength(languageCalls.length)
+    expect(github.apiCalls()).toHaveLength(23 + languageCalls.length)
+    expect(data.rateLimit.requestsMade).toBe(23 + languageCalls.length)
     expect(data.rateLimit.search).toBeDefined()
     expect(data.rateLimit.limit).toBe(60)
+  })
+
+  it('uses byte-level language data from active repos and degrades cleanly when unavailable', async () => {
+    const { collect } = setup({
+      mock: {
+        respond: (call) =>
+          call.url.pathname.endsWith('/languages') ? jsonResponse({}, { status: 500 }) : undefined,
+      },
+    })
+
+    const data = await collect()
+
+    expect(data.repoLanguages).toEqual({})
+    expect(data.warnings).toContain(
+      "Couldn't get language breakdowns for your most active repositories: GitHub answered with HTTP 500.",
+    )
   })
 
   it('keeps the commit author-date UTC offset exactly as GitHub returns it', async () => {

@@ -24,6 +24,7 @@ import {
 import { attempt, makeContext } from './collectors/context.ts'
 import { collectCopilot } from './collectors/copilot.ts'
 import { fetchYearHistory } from './collectors/history.ts'
+import { collectRepoLanguages } from './collectors/languages.ts'
 import { fetchOrgs, fetchProfile } from './collectors/profile.ts'
 import { fetchRepos } from './collectors/repos.ts'
 import { fetchStarsGiven } from './collectors/starred.ts'
@@ -148,8 +149,26 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       })),
     )
     const starsWork = tracked('stars', fetchStarsGiven(ctx))
+    const repoLanguagesWork = Promise.all([commitsWork, prsWork, issuesWork]).then(async ([commits, prs, issues]) => {
+      const samples: CollectedData['samples'] = {
+        commits: commits.sample,
+        pullRequests: prs.sample,
+        issues: issues.sample,
+        reviewedThreads: [],
+        commentedThreads: [],
+      }
+      if (samples.commits.length + samples.pullRequests.length + samples.issues.length === 0) {
+        const [reviews, community] = await Promise.all([reviewsWork, communityWork])
+        samples.reviewedThreads = reviews.sample
+        samples.commentedThreads = community.commented.sample
+      }
+      return collectRepoLanguages(ctx, samples)
+    }).then((languages) => {
+      progress.finish('languages')
+      return languages
+    })
 
-    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven] =
+    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven, repoLanguages] =
       await Promise.all([
         commitsWork,
         prsWork,
@@ -161,6 +180,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
         boostWork,
         reposWork,
         starsWork,
+        repoLanguagesWork,
       ])
 
     if (repoBundle.listed && !repoBundle.listed.complete) {
@@ -189,6 +209,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       profile,
       orgs: repoBundle.orgs ?? [],
       repos: repoBundle.listed?.repos ?? [],
+      repoLanguages,
       calendar,
       counts: {
         commits: commits.counted,

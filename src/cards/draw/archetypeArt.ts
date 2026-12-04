@@ -23,7 +23,7 @@ function pixels(fr: Frame, rect: Rect, rows: Cells, accent: string, emptyAlpha =
   })
 }
 
-const SPROUT: Cells = ['.....o.o.....', '..##..#..##..', '.####.#.####.', '.####.#.####.', '..##..#..##..', '......#......', '......#......', '+++++++++++++', '+++++++++++++']
+const FLAG: Cells = ['..#..........', '..#####......', '..#######....', '..#########..', '..#######....', '..#####......', '..#..........', '..#..........', '..#..........', '.###.........', '+++++++++++++']
 const TRIAGE: Cells = ['##.##########', '##...........', '.............', '##.########..', '##...........', '.............', '##.#########.', '##...........']
 const CHECK: Cells = ['..........###', '.........###.', '........###..', '#......###...', '##....###....', '.##..###.....', '..######.....', '...####......', '....##.......']
 const STAIRS: Cells = ['.........###', '.........###', '......######', '......######', '...#########', '...#########', '######++++++', '######++++++']
@@ -101,7 +101,7 @@ export function drawArchetypeArt(fr: Frame, id: ArchetypeId, rect: Rect, accent:
     case 'open-source-wanderer':
       return constellation(fr, rect, accent)
     case 'the-pioneer':
-      return pixels(fr, rect, SPROUT, accent)
+      return pixels(fr, rect, FLAG, accent)
     case 'the-maintainer':
       return pixels(fr, rect, TRIAGE, accent)
     default:

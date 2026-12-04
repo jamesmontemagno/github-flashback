@@ -19,6 +19,7 @@ const STEPS: readonly StepDef[] = [
   { id: 'copilot', label: 'Checking in on Copilot...' },
   { id: 'boost', label: 'Adding up the exact numbers...' },
   { id: 'community', label: 'Eavesdropping on your conversations...' },
+  { id: 'languages', label: 'Checking your language mix...' },
   { id: 'wrap', label: 'Wrapping it all up...' },
 ]
 
