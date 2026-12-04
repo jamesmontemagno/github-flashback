@@ -6,6 +6,7 @@ import {
   type RenderEnv,
   type Theme,
   drawBackground,
+  drawAvatar,
   drawBigNumber,
   drawChip,
   drawEyebrow,
@@ -21,6 +22,7 @@ import {
   surfaceEnv,
 } from '../../render/index.ts'
 import { formatStatNumber, provenanceLabel } from '../../stats/copy.ts'
+import { cachedAvatar } from '../assets.ts'
 import { formatShortDate } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 
@@ -128,7 +130,10 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
   const tag = '#GitHubWrapped'
   const tagW = measureText(env, tag, { size: footerSize, weight: 600 })
   drawText(env, tag, safe.x + safe.w, footerY, { size: footerSize, weight: 600, color: theme.textMuted, align: 'right' })
-  drawText(env, `@${stats.username}`, safe.x, footerY, { size: footerSize, weight: 650, color: theme.text, alpha: 0.9 }, { maxWidth: Math.max(0, safe.w - tagW - f(28)), minSize: footerSize * 0.7 })
+  const faceR = footerSize * 0.72
+  const faceW = faceR * 2 + f(12)
+  drawAvatar(env, cachedAvatar(stats.profile.avatarUrl), safe.x + faceR, footerY - footerSize * 0.35, faceR, { monogram: stats.username })
+  drawText(env, `@${stats.username}`, safe.x + faceW, footerY, { size: footerSize, weight: 650, color: theme.text, alpha: 0.9 }, { maxWidth: Math.max(0, safe.w - tagW - faceW - f(28)), minSize: footerSize * 0.7 })
   const top = safe.y + (opts.bare ? 0 : logoH + f(30))
   const bottom = footerY - footerSize * 1.25 - f(20)
   const body: Rect = { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
