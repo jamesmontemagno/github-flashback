@@ -5,6 +5,8 @@ export interface SoundtrackPlayback {
   setMuted(muted: boolean): void
   /** Seconds of the soundtrack played so far (clamped to the buffer duration). */
   readonly currentTime: number
+  /** True once the audio device is actually producing sound, so `currentTime` is a trustworthy clock. */
+  readonly running: boolean
   /** Resolves when playback finishes naturally or `stop()` is called. */
   readonly ended: Promise<void>
 }
@@ -47,6 +49,9 @@ export function playSoundtrack(buffer: AudioBuffer, options: PlaybackOptions = {
     ended,
     get currentTime() {
       return Math.min(buffer.duration, offset + ctx.currentTime)
+    },
+    get running() {
+      return !stopped && ctx.state === 'running' && ctx.currentTime > 0
     },
     setMuted(muted) {
       if (stopped) return

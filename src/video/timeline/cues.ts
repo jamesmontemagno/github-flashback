@@ -30,28 +30,31 @@ export type VideoKind = 'main' | 'copilot'
 
 export const isCopilotScene = (id: string): id is CopilotSceneId => id.startsWith('copilot') && id !== 'copilot'
 
+/** Extra time every content scene holds its finished frame, so viewers can read it before the next scene arrives. */
+export const READ_HOLD = 1.2
+
+const hold = (n: number) => n + READ_HOLD
+
 /** Seconds each scene is on screen, before skip logic. */
 export const SCENE_LENGTH: Record<SceneId, number> = {
   intro: 4,
-  totals: 4.6,
-  busiest: 4.6,
-  rhythm: 3.6,
-  languages: 4,
-  repos: 4,
-  streak: 3.6,
-  years: 3.5,
-  prs: 3.6,
-  boost: 3.6,
-  copilot: 4.2,
-  archetype: 4.6,
+  totals: hold(4.6),
+  busiest: hold(4.6),
+  rhythm: hold(3.6),
+  languages: hold(4),
+  repos: hold(4),
+  streak: hold(3.6),
+  years: hold(3.5),
+  prs: hold(3.6),
+  boost: hold(3.6),
+  copilot: hold(4.2),
+  archetype: hold(4.6),
   outro: 4,
   copilotOpen: 3.6,
-  copilotSurfaces: 3.6,
-  copilotModels: 3.6,
-  copilotRhythm: 3.4,
+  copilotSurfaces: hold(3.6),
+  copilotModels: hold(3.6),
+  copilotRhythm: hold(3.4),
 }
-
-export const COPILOT_ZERO_LENGTH = 3
 
 const TITLES: Record<SceneId, string> = {
   intro: 'Intro',
@@ -68,7 +71,7 @@ const TITLES: Record<SceneId, string> = {
   archetype: 'Archetype',
   outro: 'Get yours',
   copilotOpen: 'Your AI year',
-    copilotSurfaces: 'Where you prompt',
+  copilotSurfaces: 'Where you prompt',
   copilotModels: 'Your models',
   copilotRhythm: 'Prompt rhythm',
 }
@@ -111,6 +114,8 @@ export function hasScene(stats: WrappedStats, id: SceneId): boolean {
       return hasLocalModels(stats)
     case 'copilotRhythm':
       return stats.localCopilot !== undefined && hourTotals(stats.localCopilot.hours).some((n) => n > 0)
+    case 'copilot':
+      return stats.copilot.detected
     case 'years':
       return hasYears(stats)
     case 'boost':
@@ -130,8 +135,7 @@ export function hasScene(stats: WrappedStats, id: SceneId): boolean {
   }
 }
 
-export function sceneLength(stats: WrappedStats, id: SceneId): number {
-  if (id === 'copilot' && !stats.copilot.detected) return COPILOT_ZERO_LENGTH
+export function sceneLength(id: SceneId): number {
   return SCENE_LENGTH[id]
 }
 
@@ -140,7 +144,7 @@ export function planScenes(stats: WrappedStats, kind: VideoKind = 'main'): { sce
   const scenes: VideoScene[] = []
   let at = 0
   for (const id of ids) {
-    const len = sceneLength(stats, id)
+    const len = sceneLength(id)
     scenes.push({ id, title: TITLES[id], start: round(at), end: round(at + len) })
     at += len
   }
@@ -162,7 +166,7 @@ function ticks(from: number, to: number, count: number): AudioCue[] {
 }
 
 /** Beats relative to each scene's start. The picture uses the same offsets, so sound and visuals stay locked. */
-export function sceneCues(stats: WrappedStats, id: SceneId, start: number, end: number): AudioCue[] {
+export function sceneCues(id: SceneId, start: number, end: number): AudioCue[] {
   const at = (dt: number) => round(Math.min(end - 0.05, start + dt))
   const whoosh: AudioCue = { t: round(Math.max(0, start - 0.1)), kind: 'whoosh', intensity: 0.7 }
   switch (id) {
@@ -200,7 +204,6 @@ export function sceneCues(stats: WrappedStats, id: SceneId, start: number, end: 
     case 'prs':
       return [whoosh, { t: at(0.6), kind: 'pop', intensity: 0.6 }, { t: at(1.3), kind: 'pop', intensity: 0.6 }, { t: at(2.0), kind: 'chime', intensity: 0.7 }]
     case 'copilot':
-      if (!stats.copilot.detected) return [whoosh, { t: at(0.6), kind: 'sparkle', intensity: 0.5 }, { t: at(1.6), kind: 'chime', intensity: 0.5 }]
       return [
         { t: round(Math.max(0, start - 0.5)), kind: 'riser', intensity: 0.6, duration: 0.5 },
         { t: at(0.1), kind: 'sparkle', intensity: 1 },
@@ -230,8 +233,8 @@ export function sceneCues(stats: WrappedStats, id: SceneId, start: number, end: 
   }
 }
 
-export function buildCues(stats: WrappedStats, scenes: readonly VideoScene[]): AudioCue[] {
-  const cues = scenes.flatMap((s) => sceneCues(stats, s.id as SceneId, s.start, s.end))
+export function buildCues(_stats: WrappedStats, scenes: readonly VideoScene[]): AudioCue[] {
+  const cues = scenes.flatMap((s) => sceneCues(s.id as SceneId, s.start, s.end))
   const duration = scenes.length ? scenes[scenes.length - 1].end : 0
   return cues
     .map((c) => ({ ...c, t: Math.max(0, Math.min(duration - 0.02, c.t)) }))

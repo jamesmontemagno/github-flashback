@@ -27,7 +27,7 @@ test('about sub-routes are linkable', async ({ page }) => {
 test('invalid username shows inline validation', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('textbox').first().fill('not a user!!')
-  await page.getByRole('button', { name: /unwrap/i }).first().click()
+  await page.getByRole('button', { name: /wrap up my year/i }).first().click()
   await expect(page.locator('.wr-form__error').first()).not.toBeEmpty()
 })
 

@@ -208,9 +208,44 @@
   font-size: var(--fs-small);
 }
 
-.wr-cli-command {
+.wr-cli-instructions,
+.wr-cli-command,
+.wr-cli-prompt {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
+}
+
+.wr-cli-prompt__steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.4rem;
+  list-style: decimal;
+  color: var(--text-default);
+  font-size: var(--fs-small);
+}
+
+.wr-cli-prompt__steps code {
+  overflow-wrap: anywhere;
+}
+
+.wr-cli-prompt__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.wr-cli-prompt__actions a {
+  color: var(--text-accent);
+  font-size: var(--fs-small);
+  text-underline-offset: 0.2em;
+}
+
+.wr-cli-prompt__fallback {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .wr-cli-tabs {
@@ -356,7 +391,8 @@
   gap: var(--space-2);
 }
 
-.wr-cli-paste textarea {
+.wr-cli-paste textarea,
+.wr-cli-prompt__fallback textarea {
   box-sizing: border-box;
   width: 100%;
   padding: 0.75rem;
@@ -369,7 +405,8 @@
   resize: vertical;
 }
 
-.wr-cli-paste textarea:focus-visible {
+.wr-cli-paste textarea:focus-visible,
+.wr-cli-prompt__fallback textarea:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

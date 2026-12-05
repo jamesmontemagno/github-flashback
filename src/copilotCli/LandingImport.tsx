@@ -3,8 +3,7 @@ import type { DragEvent } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { formatInt, plural } from '../app/fmt.ts'
 import { surfaceShares, usageBrand } from './blend.ts'
-import { AGENT_PROMPT_URL } from './commands.ts'
-import { CommandBlock } from './Intake.tsx'
+import { ExportInstructions } from './ExportInstructions.tsx'
 import { COPILOT_EXPORT_FILE, useCopilotImport } from './useCopilotImport.ts'
 import { useCopilotCliUsage } from './store.ts'
 import { COPILOT_CLI_LIMITS } from './types.ts'
@@ -102,7 +101,7 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
             </>
           ) : (
             <>
-              <strong>Use Copilot, Claude Code, Codex or another agent?</strong> Add your AI usage to blend it in. It stays in this tab.
+              <strong>Add Local AI Usage</strong> <span className="wr-copbar__hint">Copilot, Claude Code, Codex and more</span>
             </>
           )}
         </span>
@@ -139,23 +138,14 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
           <div className="wr-copbar__empty">
             <button ref={chooseFile} type="button" className={`wr-cli-drop ${dragging ? 'is-over' : ''}`} onClick={() => picker.current?.click()} data-testid="landing-copilot-drop">
               <UploadIcon />
-              <span className="wr-cli-drop__title">Drop {COPILOT_EXPORT_FILE} here</span>
-              <span className="wr-cli-drop__sub">or press to choose the file. Up to {maxMb} MB, read in this tab only.</span>
+              <span className="wr-cli-drop__title">Drop your usage files here</span>
+              <span className="wr-cli-drop__sub">
+                {COPILOT_EXPORT_FILE} or agent-usage.*.jsonl, or press to choose. Up to {maxMb} MB total, read in this tab only.
+              </span>
             </button>
             <section className="wr-copbar__how" aria-labelledby={`${panelId}-how`}>
               <h3 id={`${panelId}-how`}>How do I make the file?</h3>
-              <p className="wr-cli-note">
-                One command on your own computer. It needs <strong>Node 22.13 or newer</strong> and reads the Copilot history already on your machine, read-only: the
-                Copilot app, the CLI and VS Code Chat, in a single {COPILOT_EXPORT_FILE}. Add <code>--dry-run</code> to preview without writing anything.
-              </p>
-              <CommandBlock year={year} />
-              <p className="wr-cli-note">
-                Use Claude Code, Codex, OpenClaw or another agent? Paste{' '}
-                <a href={AGENT_PROMPT_URL} target="_blank" rel="noreferrer noopener">
-                  this prompt
-                </a>{' '}
-                into it. It writes its own <code>agent-usage.*.jsonl</code>. Run it in each agent you use, then drop the files here together.
-              </p>
+              <ExportInstructions year={year} />
             </section>
           </div>
         )}

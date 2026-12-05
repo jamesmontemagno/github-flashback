@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { sampleStatsWithLocalCopilot } from '../../copilotCli/sample.ts'
 import { sampleStats } from '../../stats/sample.ts'
-import { SCENE_LENGTH, buildCues, hasScene, planScenes } from './cues.ts'
+import { READ_HOLD, SCENE_LENGTH, buildCues, hasScene, planScenes } from './cues.ts'
 
 const kinds = ['heavy', 'light', 'no-copilot', 'boost'] as const
 
 describe('timeline plan', () => {
   for (const kind of kinds) {
-    it(`${kind}: scenes contiguous, cues sorted and in range, duration 36-52s`, () => {
+    it(`${kind}: scenes contiguous, cues sorted and in range, duration 45-66s`, () => {
       const stats = sampleStats(kind)
       const plan = planScenes(stats)
       const cues = buildCues(stats, plan.scenes)
-      expect(plan.duration).toBeGreaterThanOrEqual(36)
-      expect(plan.duration).toBeLessThanOrEqual(52)
+      expect(plan.duration).toBeGreaterThanOrEqual(45)
+      expect(plan.duration).toBeLessThanOrEqual(66)
       expect(plan.scenes[0]?.start).toBe(0)
       plan.scenes.forEach((s, i) => {
         if (i > 0) expect(s.start).toBeCloseTo(plan.scenes[i - 1]!.end, 6)
@@ -35,13 +35,13 @@ describe('timeline plan', () => {
     expect(plan.ids).not.toContain('boost')
   })
 
-  it('boost stats add the exact-numbers scene after prs and stay within 52s', () => {
+  it('boost stats add the exact-numbers scene after prs and stay within 66s', () => {
     const plan = planScenes(sampleStats('boost'))
     expect(plan.ids).toHaveLength(13)
     expect(plan.ids.indexOf('years')).toBe(plan.ids.indexOf('streak') + 1)
     expect(plan.ids.indexOf('boost')).toBe(plan.ids.indexOf('prs') + 1)
     expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration + SCENE_LENGTH.boost, 6)
-    expect(plan.duration).toBeLessThanOrEqual(52)
+    expect(plan.duration).toBeLessThanOrEqual(66)
   })
 
   it('years scene needs at least two usable years of history', () => {
@@ -108,20 +108,25 @@ describe('timeline plan', () => {
     const plan = planScenes(bare)
     expect(plan.ids).not.toContain('prs')
     expect(plan.ids).toHaveLength(11)
-    expect(plan.duration).toBeCloseTo(planScenes(full).duration - 3.6, 6)
+    expect(plan.duration).toBeCloseTo(planScenes(full).duration - SCENE_LENGTH.prs, 6)
     expect(plan.duration).toBeGreaterThanOrEqual(40)
-    expect(plan.duration).toBeLessThanOrEqual(52)
+    expect(plan.duration).toBeLessThanOrEqual(66)
     expect(plan.scenes.at(-1)?.end).toBeCloseTo(plan.duration, 6)
     plan.scenes.slice(1).forEach((s, i) => expect(s.start).toBeCloseTo(plan.scenes[i].end, 6))
     const cues = buildCues(bare, plan.scenes)
     expect(cues.every((c) => c.t >= 0 && c.t <= plan.duration)).toBe(true)
   })
 
-  it('always keeps a short copilot beat when copilot was not detected', () => {
+  it('omits the Copilot beat when no activity was detected', () => {
     const plan = planScenes(sampleStats('no-copilot'))
-    const sc = plan.scenes.find((s) => s.id === 'copilot')
-    expect(sc).toBeDefined()
-    expect(sc!.end - sc!.start).toBeCloseTo(3, 6)
+    expect(plan.ids).not.toContain('copilot')
+    expect(plan.ids).toHaveLength(11)
+    expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration - SCENE_LENGTH.copilot, 6)
+  })
+
+  it('holds each content scene long enough to read before moving on', () => {
+    const plan = planScenes(sampleStats('heavy'))
+    for (const s of plan.scenes.filter((x) => x.id !== 'intro' && x.id !== 'outro')) expect(s.end - s.start).toBeGreaterThanOrEqual(3.4 + READ_HOLD - 1e-6)
   })
 
   it('is deterministic', () => {
@@ -133,13 +138,13 @@ describe('timeline plan', () => {
 describe('timeline plan with a Copilot export', () => {
   const stats = sampleStatsWithLocalCopilot()
 
-  it('adds the export scenes right after the Copilot chapter and stays under a minute', () => {
+  it('adds the export scenes right after the Copilot chapter and stays under 80s', () => {
     const plan = planScenes(stats)
     const copilot = plan.ids.indexOf('copilot')
     expect(plan.ids.slice(copilot, copilot + 4)).toEqual(['copilot', 'copilotSurfaces', 'copilotModels', 'copilotRhythm'])
     expect(plan.ids).not.toContain('copilotOpen')
     expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration + SCENE_LENGTH.copilotSurfaces + SCENE_LENGTH.copilotModels + SCENE_LENGTH.copilotRhythm, 6)
-    expect(plan.duration).toBeLessThanOrEqual(60)
+    expect(plan.duration).toBeLessThanOrEqual(80)
   })
 
   it('leaves the plan alone without an export, even when the Copilot cut is asked for', () => {
@@ -152,7 +157,7 @@ describe('timeline plan with a Copilot export', () => {
     const plan = planScenes(stats, 'copilot')
     expect(plan.ids).toEqual(['copilotOpen', 'copilot', 'copilotSurfaces', 'copilotModels', 'copilotRhythm', 'outro'])
     expect(plan.duration).toBeGreaterThanOrEqual(15)
-    expect(plan.duration).toBeLessThanOrEqual(30)
+    expect(plan.duration).toBeLessThanOrEqual(36)
     plan.scenes.slice(1).forEach((s, i) => expect(s.start).toBeCloseTo(plan.scenes[i]!.end, 6))
     const cues = buildCues(stats, plan.scenes)
     plan.scenes.forEach((s) => expect(cues.some((c) => c.t >= s.start - 0.1 && c.t < s.end)).toBe(true))

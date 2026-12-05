@@ -47,7 +47,14 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   })
   await page.goto('./#/repo/acme/widgets?year=2026')
   const contributors = page.locator('.wr-tile').filter({ has: page.locator('.wr-tile__label', { hasText: /^Contributors$/ }) })
-  await expect(contributors.locator('.wr-sr-only')).toHaveText('2+', { timeout: 45_000 })
+  const waitForContributors = async (count: string) => {
+    await expect.poll(async () => {
+      await page.clock.runFor(7_000)
+      return contributors.locator('.wr-sr-only').allTextContents()
+    }, { timeout: 45_000, intervals: [100] }).toEqual([count])
+    await page.clock.resume()
+  }
+  await waitForContributors('2+')
   await expect(page.getByRole('button', { name: 'Contributors: at least', exact: true })).toBeVisible()
   await expect(page.locator('.rp-wall__name')).toHaveText(['alex', 'zora'])
   await page.getByRole('button', { name: 'Watch the video' }).click()
@@ -57,7 +64,7 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
 
   ready = true
   await page.getByRole('button', { name: 'Refresh stats' }).click()
-  await expect(contributors.locator('.wr-sr-only')).toHaveText('3')
+  await waitForContributors('3')
   await expect(page.getByRole('button', { name: 'Contributors: Exact', exact: true })).toBeVisible()
   expect(metadataCalls).toBe(2)
 })

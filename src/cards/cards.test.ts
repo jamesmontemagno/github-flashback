@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { sampleStats } from '../stats/sample.ts'
 import { sampleStatsWithLocalCopilot } from '../copilotCli/sample.ts'
-import { withoutLocalCopilot } from '../copilotCli/blend.ts'
+import { withLocalCopilot, withoutLocalCopilot } from '../copilotCli/blend.ts'
+import { buildUsage } from '../copilotCli/merge.ts'
 import { cards, cardKinds, altFor, copilotKinds, resolveThemeId } from './registry.ts'
 import { buildZip, fileNameFor, zipPlan } from './export.ts'
 import { rarityFor, serialFor, statFill } from './draw/trading.ts'
@@ -19,13 +20,16 @@ describe('registry', () => {
     }
   })
   it('offers the Phase 1 cards everywhere, years with two years of history, and boost only in Boost mode', () => {
-    const phase1 = cards.filter((c) => c.kind !== 'years' && c.kind !== 'boost' && c.group !== 'copilot')
+    const phase1 = cards.filter((c) => c.kind !== 'years' && c.kind !== 'boost' && c.kind !== 'copilot' && c.group !== 'copilot')
     for (const s of [sampleStats('heavy'), sampleStats('light'), sampleStats('no-copilot'), sampleStats('boost')]) {
       for (const c of phase1) expect(c.available(s)).toBe(true)
     }
     const years = cards.find((c) => c.kind === 'years')!
     const boost = cards.find((c) => c.kind === 'boost')!
+    const copilot = cards.find((c) => c.kind === 'copilot')!
     const heavy = sampleStats('heavy')
+    expect(copilot.available(heavy)).toBe(true)
+    expect(copilot.available(sampleStats('no-copilot'))).toBe(false)
     expect(years.available(heavy)).toBe(true)
     expect(years.available({ ...heavy, yearHistory: null })).toBe(false)
     expect(years.available({ ...heavy, yearHistory: undefined })).toBe(false)
@@ -57,6 +61,22 @@ describe('registry', () => {
     const onlyCli = { ...local, localCopilot: { ...local.localCopilot!, surfaces: local.localCopilot!.surfaces.filter((s) => s.id === 'cli') } }
     const open = cards.filter((c) => c.group === 'copilot' && c.available(onlyCli)).map((c) => c.kind)
     expect(open).toEqual(['copilot-models', 'copilot-cli'])
+  })
+  it('keeps the generic AI models card but hides Copilot cards for non-Copilot local usage', () => {
+    const local = sampleStatsWithLocalCopilot()
+    const usage = local.localCopilot!
+    const agentUsage = buildUsage({
+      schema: usage.schema,
+      year: usage.year,
+      generatedAt: usage.generatedAt,
+      surfaces: [{ ...usage.surfaces[0]!, id: 'claude-code' }],
+      repos: null,
+    })
+    const aiOnly = withLocalCopilot(sampleStats('no-copilot', usage.year), agentUsage)
+    expect(aiOnly.copilot.detected).toBe(false)
+    const available = cards.filter((c) => (c.kind === 'copilot' || c.group === 'copilot') && c.available(aiOnly))
+    expect(available.map((c) => c.kind)).toEqual(['copilot-models'])
+    expect(altFor('copilot-models', aiOnly)).toContain('Your AI models')
   })
 })
 

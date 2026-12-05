@@ -3,17 +3,17 @@ import type { Navigate } from '../router.ts'
 import { demoVariants } from '../router.ts'
 import type { SampleVariant } from '../../stats/sample.ts'
 import type { WrappedStats } from '../../stats/types.ts'
-import { commitsHeadline } from '../../stats/copy.ts'
+import { contributionsHeadline } from '../../stats/copy.ts'
 import { formatDate } from '../fmt.ts'
 import { Icon } from '../components/icons.tsx'
 import { ExternalLink, Face } from './common.tsx'
 
 export const sectionLinks = [
+  { id: 'numbers', label: 'The numbers', group: 'lead' },
   { id: 'video', label: 'Video', group: 'make' },
   { id: 'cards', label: 'Cards', group: 'make' },
   { id: 'share', label: 'Share', group: 'make' },
   { id: 'badge', label: 'Badge', group: 'make' },
-  { id: 'numbers', label: 'The numbers', group: 'story' },
   { id: 'years', label: 'Years', group: 'story' },
   { id: 'calendar', label: 'Calendar', group: 'story' },
   { id: 'rhythm', label: 'Rhythm', group: 'story' },
@@ -21,7 +21,7 @@ export const sectionLinks = [
   { id: 'voice', label: 'Voice', group: 'story' },
   { id: 'boost', label: 'Boost', group: 'story' },
   { id: 'copilot', label: 'Copilot', group: 'story' },
-  { id: 'copilot-cli', label: 'Your usage', group: 'story' },
+  { id: 'copilot-cli', label: 'AI Usage', group: 'story' },
   { id: 'you', label: 'You are…', group: 'story' },
 ] as const
 
@@ -86,7 +86,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
             {profile.bio && <span className="wr-dash-bio"> · {profile.bio}</span>}
           </p>
           <div className="wr-dash-summary">
-            <p className="wr-lead wr-dash-headline">{commitsHeadline(stats)}</p>
+            <p className="wr-lead wr-dash-headline">{contributionsHeadline(stats)}</p>
             {stats.isPartialYear && (
               <p className="wr-dash-partial">
                 {stats.year} {mode === 'saved' ? 'was still in progress when this copy was saved' : 'is still in progress'}, so everything
@@ -161,12 +161,13 @@ export function SectionNav({ hidden = [] }: { hidden?: readonly string[] }) {
     <nav className="wr-secnav" aria-label="Sections">
       <div className="wr-container wr-secnav__inner" ref={scrollerRef}>
         <ul>
+          <li className="wr-secnav__label" aria-hidden="true">Jump to</li>
           {links.map((s, i) => (
             <li key={s.id}>
               {i > 0 && links[i - 1]?.group !== s.group && <span className="wr-secnav__sep" aria-hidden="true" />}
               <button
                 type="button"
-                className={s.group === 'make' ? 'is-make' : undefined}
+                className={s.group === 'make' ? 'is-make' : s.group === 'lead' ? 'is-lead' : undefined}
                 aria-current={active === s.id ? 'location' : undefined}
                 onClick={() => jumpTo(s.id)}
               >

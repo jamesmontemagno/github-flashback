@@ -9,6 +9,7 @@ import type { CardKind } from './types.ts'
 import { renderCard } from './render.ts'
 import { buildZip, copyCardImage, copyText, downloadBlob, fileNameFor } from './export.ts'
 import { usageBrand } from '../copilotCli/blend.ts'
+import { CardShareBar } from '../share/CardShareBar.tsx'
 import './CardsGallery.css'
 
 const sizeIds = Object.keys(imageSizes) as ImageSizeId[]
@@ -148,6 +149,19 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
     downloadBlob(await r.blob(), fileNameFor({ year: stats.year, username: stats.username, kind: current.kind, size, theme: current.themeOverride ?? theme }))
     setStatus('Download started')
   }
+  const shareBlobs = useRef(new Map<string, Promise<Blob>>())
+  useEffect(() => shareBlobs.current.clear(), [stats])
+  const blobForCurrent = () => {
+    if (!current) return Promise.reject(new Error('No card open'))
+    const key = `${current.kind}:${size}:${theme}`
+    let p = shareBlobs.current.get(key)
+    if (!p) {
+      p = renderCard({ kind: current.kind, size, theme, stats }).then((r) => r.blob())
+      p.catch(() => shareBlobs.current.delete(key))
+      shareBlobs.current.set(key, p)
+    }
+    return p
+  }
   const copyImage = async () => {
     if (!current) return
     const r = await renderCard({ kind: current.kind, size, theme, stats })
@@ -208,7 +222,10 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
           {zip ? `Building ${zip.done}/${zip.total}…` : 'Download all (ZIP)'}
         </button>
       </div>
-      <p className="cg-note">{note.width}×{note.height} · {note.note}. The Copilot cards always use their own Pearl theme.</p>
+      <p className="cg-note">
+        {note.width}×{note.height} · {note.note}.
+        {available.some((c) => c.themeOverride === 'pearl') && ' Some cards always use their own Pearl theme.'}
+      </p>
       {zip && <progress className="cg-progress" value={zip.done} max={Math.max(1, zip.total)} aria-label="ZIP progress" />}
       <div className={`cg-grid cg-grid-${size}`}>
         {available.map((c, i) => (c.group ? null : <Tile key={c.kind} kind={c.kind} size={size} theme={c.themeOverride ?? theme} stats={stats} onOpen={() => setOpen(i)} />))}
@@ -229,7 +246,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
           </div>
         </div>
       )}
-      <p className="cg-status" role="status" aria-live="polite">{status}</p>
+      {open === null && <p className="cg-status" role="status" aria-live="polite">{status}</p>}
       <dialog ref={dialog} className="cg-dialog" onClose={() => setOpen(null)} onKeyDown={onKey} aria-label={current ? `${current.title} card` : 'Card preview'}>
         {current && (
           <div className="cg-dialog-body">
@@ -239,13 +256,20 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
               <button type="button" className="cg-chip" onClick={() => setOpen(null)} aria-label="Close preview">Close</button>
             </div>
             <div className="cg-stage" ref={stage} />
+            <CardShareBar
+              stats={stats}
+              blob={blobForCurrent}
+              fileName={fileNameFor({ year: stats.year, username: stats.username, kind: current.kind, size, theme: current.themeOverride ?? theme })}
+              onStatus={setStatus}
+            />
             <div className="cg-actions">
               <button type="button" className="cg-chip" onClick={() => step(-1)} aria-label="Previous card">←</button>
-              <button type="button" className="cg-primary" onClick={() => void download()}>Download PNG</button>
+              <button type="button" className="cg-chip" onClick={() => void download()}>Download PNG</button>
               <button type="button" className="cg-chip" onClick={() => void copyImage()}>Copy image</button>
               <button type="button" className="cg-chip" onClick={() => void copyAlt()}>Copy alt text</button>
               <button type="button" className="cg-chip" onClick={() => step(1)} aria-label="Next card">→</button>
             </div>
+            <p className="cg-status" role="status" aria-live="polite" data-testid="card-dialog-status">{status}</p>
           </div>
         )}
       </dialog>

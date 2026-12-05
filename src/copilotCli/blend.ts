@@ -92,12 +92,18 @@ export function classifyLocalCopilot(usage: CopilotCliUsage): CopilotStats['arch
   const modelCalls = copilot.reduce((sum, s) => sum + s.totals.modelCalls, 0)
   if (turns < t.minPrompts) return copilotArchetypeFor('copilot-curious')
 
+  // Unlabeled sessions are app or CLI without saying which, so they can't vote for a surface: judge shares without them.
+  const unlabeledTurns = copilot.find((s) => s.id === 'unlabeled')?.totals.turns ?? 0
+  const unlabeled = unlabeledTurns / turns
+  const labeledTurns = turns - unlabeledTurns
   const main = copilot
     .filter((s): s is CopilotSurfaceUsage & { id: 'app' | 'cli' | 'vscode' } => (MAIN_SURFACES as readonly SurfaceId[]).includes(s.id))
-    .map((s) => ({ id: s.id, share: s.totals.turns / turns }))
+    .filter(isActive)
+    .map((s) => ({ id: s.id, share: labeledTurns > 0 ? s.totals.turns / labeledTurns : 0 }))
     .sort((a, b) => b.share - a.share || (a.id < b.id ? -1 : 1))
   if (main.filter((s) => s.share >= t.usedShare).length >= t.hopperSurfaces) return copilotArchetypeFor('surface-hopper')
   if (modelCalls / turns >= t.wranglerCallsPerPrompt) return copilotArchetypeFor('agent-wrangler')
+  if (main.length === 0 && unlabeled > 0) return copilotArchetypeFor('pair-programmer')
   const top = main[0]
   const lead = top ? top.share - (main[1]?.share ?? 0) : 0
   if (top && top.share >= t.dominantShare && lead >= t.leadMargin) return copilotArchetypeFor(bySurface[top.id])

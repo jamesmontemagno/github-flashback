@@ -8,6 +8,7 @@ import {
   chronotypeLine,
   commentedThreadsLabel,
   commitsHeadline,
+  contributionsHeadline,
   copilotDetails,
   copilotLine,
   formatStatNumber,
@@ -123,6 +124,13 @@ describe('headline lines', () => {
     expect(commitsHeadline(withTotals(stats, { commits: exact(1) }))).toBe('You made 1 commit in 2025.')
     expect(commitsHeadline(withTotals(stats, { commits: { value: 0, provenance: 'unavailable' } }))).toMatch(/hiding/)
     expect(commitsHeadline(empty)).toMatch(/clean slate/)
+  })
+
+  it('leads the header with contributions, falling back to commits when unknown', () => {
+    expect(contributionsHeadline(withTotals(stats, { contributions: exact(1486) }))).toBe('You made 1,486 contributions in 2025.')
+    expect(contributionsHeadline(withTotals(stats, { contributions: exact(1) }))).toBe('You made 1 contribution in 2025.')
+    expect(contributionsHeadline(withTotals(stats, { contributions: exact(0) }))).toMatch(/no contributions/)
+    expect(contributionsHeadline(withTotals(stats, { contributions: { value: 0, provenance: 'unavailable' } }))).toBe(commitsHeadline(stats))
   })
 
   it('describes streaks and the clock', () => {

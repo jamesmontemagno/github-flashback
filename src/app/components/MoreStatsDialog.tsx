@@ -9,17 +9,33 @@ interface MoreStatsDialogProps {
   year: number
   missingPat: boolean
   missingCopilot: boolean
+  /** Offer private contributions: the visitor is signed in, unwrapping their own account, and has not opted in yet. */
+  offerPrivate?: boolean
+  includePrivate?: boolean
+  onIncludePrivate?: (next: boolean) => void
   importedYear: number | null
   onAdd: (source: 'pat' | 'copilot') => void
   onContinue: () => void
   onDismiss: () => void
 }
 
-export function MoreStatsDialog({ year, missingPat, missingCopilot, importedYear, onAdd, onContinue, onDismiss }: MoreStatsDialogProps) {
+export function MoreStatsDialog({
+  year,
+  missingPat,
+  missingCopilot,
+  offerPrivate = false,
+  includePrivate = false,
+  onIncludePrivate,
+  importedYear,
+  onAdd,
+  onContinue,
+  onDismiss,
+}: MoreStatsDialogProps) {
   const id = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const both = missingPat && missingCopilot
+  const count = [missingPat, missingCopilot, offerPrivate].filter(Boolean).length
+  const both = count > 1
   const copilotHead = brandConfig.assets.monaPearl
 
   useEffect(() => {
@@ -44,7 +60,7 @@ export function MoreStatsDialog({ year, missingPat, missingCopilot, importedYear
   return (
     <dialog
       ref={dialogRef}
-      className={`wr-extras${both ? '' : ' wr-extras--single'}`}
+      className={`wr-extras${count === 3 ? ' wr-extras--triple' : both ? '' : ' wr-extras--single'}`}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-intro`}
       onKeyDown={trapDialogTabKeyDown}
@@ -67,12 +83,44 @@ export function MoreStatsDialog({ year, missingPat, missingCopilot, importedYear
           <p className="wr-eyebrow">Optional power-ups</p>
           <h2 id={`${id}-title`} ref={titleRef} tabIndex={-1}>Want a fuller Wrapped?</h2>
           <p id={`${id}-intro`}>
-            Before we unwrap {year}, {both ? 'these two extras can' : 'this extra can'} bring more of your story into the picture.
+            Before we unwrap {year}, {count === 3 ? 'these extras can' : both ? 'these two extras can' : 'this extra can'} bring more of your story into the picture.
             {' '}Totally up to you.
           </p>
         </div>
 
         <div className="wr-extras__options">
+          {offerPrivate && (
+            <section className="wr-extras__option wr-extras__option--private" aria-labelledby={`${id}-private`}>
+              <div className="wr-extras__option-head">
+                <span className="wr-extras__icon"><Icon name="lock" size={26} /></span>
+                <div>
+                  <p className="wr-extras__label">Your whole year</p>
+                  <h3 id={`${id}-private`}>Include private contributions</h3>
+                </div>
+              </div>
+              <p>Count the work you did in private repositories, too. Without it, your Wrapped only shows public activity.</p>
+              <p className="wr-extras__privacy">
+                <Icon name="lock" size={16} />
+                <span>Off unless you turn it on. Read in your browser with your sign-in, never uploaded.</span>
+              </p>
+              <button
+                type="button"
+                className={`wr-button${includePrivate ? ' wr-extras__on' : ''}`}
+                aria-pressed={includePrivate}
+                onClick={() => onIncludePrivate?.(!includePrivate)}
+              >
+                {includePrivate ? (
+                  <>
+                    <Icon name="check" size={17} /> Private included
+                  </>
+                ) : (
+                  <>
+                    Include private <Icon name="eye" size={17} />
+                  </>
+                )}
+              </button>
+            </section>
+          )}
           {missingPat && (
             <section className="wr-extras__option" aria-labelledby={`${id}-pat`}>
               <div className="wr-extras__option-head">

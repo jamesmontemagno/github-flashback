@@ -117,7 +117,7 @@ export function UsernameForm({
       )}
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />}>
-          Unwrap my year
+          Wrap up my year
         </Button>
         {onDemo && (
           <Button type="button" variant="secondary" size="large" onClick={onDemo} leadingVisual={<Icon name="play" />}>

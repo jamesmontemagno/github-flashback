@@ -68,6 +68,17 @@
 .cg-stage .cg-big { max-height: 68vh; width: auto; max-width: 100%; border-radius: 10px; }
 .cg-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .cg-actions .cg-primary { margin-inline-start: 0; }
+.cg-share { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+.cg-share .cg-primary { margin-inline-start: 0; }
+.cg-share__nets { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.cg-net {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 999px;
+  border: 1px solid var(--cg-border); color: inherit; transition: background 0.15s ease, border-color 0.15s ease;
+}
+.cg-net:hover { border-color: var(--cg-accent); background: color-mix(in srgb, var(--cg-accent) 14%, transparent); }
+.cg-net:focus-visible { outline: 3px solid #4493f8; outline-offset: 2px; }
+.cg-dialog .cg-status { text-align: center; min-height: 1.4em; }
+@media (pointer: coarse) { .cg-net { width: 44px; height: 44px; } }
 @media (max-width: 600px) {
   .cg-primary { margin-inline-start: 0; width: 100%; }
 }

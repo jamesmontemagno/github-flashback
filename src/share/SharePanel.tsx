@@ -13,6 +13,7 @@ import { buildZip, downloadBlob, fileNameFor } from '../cards/export.ts'
 import { renderCard } from '../cards/render.ts'
 import type { ExportProgress, ExportSupport } from '../video/types.ts'
 import { AbortedError } from '../data/errors.ts'
+import { defaultVideoAspect } from '../video/aspect.ts'
 import { NetworkGlyph } from './icons.tsx'
 import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normalizeInstance } from './intents.ts'
 import type { NetworkId } from './intents.ts'
@@ -63,7 +64,7 @@ function Btn({ children, onClick, primary, disabled, busy, title, label, classNa
 }
 
 export default function SharePanel({ stats }: { stats: WrappedStats }) {
-  const [kind, setKind] = useState<CardKind>('summary')
+  const [wantedKind, setKind] = useState<CardKind>('summary')
   const [size, setSize] = useState<ImageSizeId>(() => (window.matchMedia?.('(pointer: coarse)').matches ? 'portrait' : 'landscape'))
   const sizeTouched = useRef(false)
   const [customText, setCustomText] = useState<string | null>(null)
@@ -81,6 +82,8 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
 
   const link = useMemo(() => deepLinkFor(stats), [stats])
   const defaultText = useMemo(() => buildShareText(stats, link), [stats, link])
+  const availableCards = useMemo(() => cards.filter((c) => c.available(stats)), [stats])
+  const kind = availableCards.some((c) => c.kind === wantedKind) ? wantedKind : 'summary'
   const text = customText ?? defaultText
   const def = getCard(kind)
   const dims = imageSizes[size]
@@ -88,7 +91,6 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   const title = `GitHub Wrapped ${stats.year}`
   const strategy = pickStrategy(caps)
   const previewReady = readyKey === `${kind}:${size}`
-  const availableCards = useMemo(() => cards.filter((c) => c.available(stats)), [stats])
 
   const getBlob = useCallback((k: CardKind, s: ImageSizeId): Promise<Blob> => {
     const key = `${k}:${s}`
@@ -423,7 +425,7 @@ function TextEditor({ text, defaultText, onChange, link }: { text: string; defau
 
 function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedStats; text: string; link: string; title: string; setStatus: (s: string) => void }) {
   const [support, setSupport] = useState<ExportSupport | null | undefined>(undefined)
-  const [aspect, setAspect] = useState<VideoAspectId>('vertical')
+  const [aspect, setAspect] = useState<VideoAspectId>(defaultVideoAspect)
   const [wantedKind, setWantedKind] = useState<'main' | 'copilot'>('main')
   const [progress, setProgress] = useState<ExportProgress | null>(null)
   const [error, setError] = useState('')
@@ -513,7 +515,7 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
         <div>
           <h3 className="sp-h">Share the video</h3>
           <p className="sp-help">
-            {kind === 'copilot' ? 'About 20 seconds' : hasExport ? 'About a minute' : 'About 45 seconds'}, made right here in your browser. Preparing takes a moment, then sharing is one tap.
+            {kind === 'copilot' ? 'About 25 seconds' : hasExport ? 'About 75 seconds' : 'About a minute'}, made right here in your browser. Preparing takes a moment, then sharing is one tap.
           </p>
         </div>
         <div className="sp-video-pickers">

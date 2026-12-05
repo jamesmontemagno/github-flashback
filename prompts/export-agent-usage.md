@@ -84,7 +84,7 @@ calendar day** and write one line per session per day it was active.
 
 Write `agent-usage.<harness>.jsonl` in the current folder, using your `harness` id with any `:` replaced by `-` (for
 example `agent-usage.claude-code.jsonl` or `agent-usage.other-my-harness.jsonl`). Do not overwrite another agent's
-`agent-usage.*.jsonl` file. The file is UTF-8, UTF-8, one compact JSON object per line, no comments, no blank lines.
+`agent-usage.*.jsonl` file. The file is UTF-8, one compact JSON object per line, no comments, no blank lines.
 The first line is the header; every other line is one session on one day. Number sessions `1, 2, 3, …` in the order
 you find them. The number only tells sessions apart; use the same number on every day of one session.
 
@@ -136,8 +136,8 @@ Example:
    no value contains a path separator, `@`, a URL, or any text other than model names, tool names and timestamps.
 2. Show me a short summary: your harness, sessions, active days, prompts, model calls, total tokens, top three
    models and the date range. Then show me the first three lines of the file so I can see what it holds.
-3. Tell me where the file is, and that I can drop it on GitHub Wrapped (the "Use Copilot in the app, CLI or VS Code?"
-   drop zone on the landing page accepts it).
+3. Tell me where the file is, and that I can drop it on GitHub Wrapped (the "Add Local AI Usage" drop zone on the
+   landing page accepts it).
 4. End with this tip, word for word: "To include all your agents, run this same prompt in each one (Claude Code, Codex,
    Copilot, …). Each writes its own `agent-usage.<harness>.jsonl`. Then drop them all on GitHub Wrapped at once, or ask
    any one agent to merge them with the merge prompt."

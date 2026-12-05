@@ -1,10 +1,10 @@
-/**
- * Copilot Wrapped: `#/copilot?year=`. Just the visitor's own Copilot export (the Copilot app, the CLI and VS Code
- * Chat), with no GitHub sign-in and no network: the file is read in this tab and never leaves it.
- */
+/** AI Wrapped: `#/copilot?year=`. The visitor's own local usage export is read in this tab, without GitHub sign-in. */
+import { FormControl, Select } from '@primer/react-brand/esm'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
+import type { Navigate } from '../app/router.ts'
+import { yearOptions } from '../app/years.ts'
 import { CopilotCliSection } from './CopilotCliSection.tsx'
 import { loadCopilotCliExample, useCopilotCliUsage } from './store.ts'
 import { usageBrand } from './blend.ts'
@@ -31,11 +31,14 @@ function scrollToImport() {
   section?.focus({ preventScroll: true })
 }
 
-export default function CopilotScreen({ year }: { year: number }) {
+export default function CopilotScreen({ year, navigate }: { year: number; navigate: Navigate }) {
   const cli = useCopilotCliUsage()
   const loaded = cli.usage !== null
   const brand = usageBrand(cli.usage)
-  useDocumentTitle(`${brand} Wrapped ${year} · GitHub Wrapped`)
+  const reportYear = cli.usage?.year ?? year
+  const years = yearOptions()
+  const yearList = years.includes(year) ? years : [year, ...years]
+  useDocumentTitle(`${brand} Wrapped ${reportYear} · GitHub Wrapped`)
   return (
     <>
       <section className="wr-hero rp-hero cp-hero" aria-labelledby="copilot-hero-title">
@@ -43,17 +46,32 @@ export default function CopilotScreen({ year }: { year: number }) {
         <div className="wr-container wr-hero__inner">
           <div className="wr-hero__copy">
             <p className="wr-eyebrow wr-rise" style={{ ['--i' as string]: 0 }}>
-              {brand} Wrapped · {year}
+              {brand} Wrapped · {reportYear}
             </p>
             <h1 id="copilot-hero-title" className="wr-hero__title wr-rise" style={{ ['--i' as string]: 1 }}>
               Your year with {brand},
               <span className="wr-hero__accent"> unwrapped.</span>
             </h1>
             <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
-              Every session, prompt and model from Copilot, Claude Code, Codex and other agents, built from the history already on your computer. No sign-in, and the
-              file never leaves this tab.
+              Explore sessions, prompts and models from the local history kept by Copilot, Claude Code, Codex and other
+              agents. No sign-in, and your export is read in this tab.
             </p>
-            <div className="wr-form__actions wr-rise" style={{ ['--i' as string]: 3 }}>
+            {!loaded && (
+              <div className="wr-form__year wr-rise" style={{ ['--i' as string]: 3 }}>
+                <FormControl id="ai-usage-year" size="large">
+                  <FormControl.Label>Year</FormControl.Label>
+                  <Select
+                    size="large"
+                    name="year"
+                    value={String(year)}
+                    onChange={(event) => navigate({ name: 'copilot', year: Number(event.target.value) }, { replace: true })}
+                  >
+                    {yearList.map((item) => <Select.Option key={item} value={String(item)}>{item}</Select.Option>)}
+                  </Select>
+                </FormControl>
+              </div>
+            )}
+            <div className="wr-form__actions wr-rise" style={{ ['--i' as string]: 4 }}>
               <button type="button" className="wr-button wr-button--primary" onClick={scrollToImport}>
                 <Icon name={loaded ? 'arrow-right' : 'sparkle'} size={18} /> {loaded ? `See my ${brand} year` : 'Add my AI usage'}
               </button>
@@ -100,7 +118,7 @@ export default function CopilotScreen({ year }: { year: number }) {
           </div>
         </div>
       </section>
-      <CopilotCliSection year={year} standalone />
+      <CopilotCliSection year={reportYear} standalone />
     </>
   )
 }

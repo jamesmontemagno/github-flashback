@@ -18,6 +18,9 @@ import { hasBoost, hasYears } from './mediaModel.ts'
 import type { CardDefinition, CardKind } from './types.ts'
 
 const always = (): boolean => true
+const hasCopilot = (stats: WrappedStats): boolean => stats.copilot.detected
+const hasCopilotSurface = (id: 'app' | 'cli' | 'vscode') => (stats: WrappedStats): boolean =>
+  hasCopilot(stats) && hasLocalSurface(id)(stats)
 
 /** Display order of the gallery. */
 export const cards: CardDefinition[] = [
@@ -29,13 +32,13 @@ export const cards: CardDefinition[] = [
   { kind: 'streak', title: 'Longest streak', description: 'Your hottest run', draw: drawStreak, alt: streakAlt, available: always },
   { kind: 'years', title: 'Your years', description: 'Your growth on GitHub, year by year', draw: drawYears, alt: yearsAlt, available: hasYears },
   { kind: 'boost', title: 'The exact numbers', description: 'Lines of code, biggest PR and reviews', draw: drawBoost, alt: boostAlt, available: hasBoost },
-  { kind: 'copilot', title: 'Copilot', description: 'Your year with Copilot', draw: drawCopilot, alt: copilotAlt, themeOverride: 'pearl', available: always },
+  { kind: 'copilot', title: 'Copilot', description: 'Your year with Copilot', draw: drawCopilot, alt: copilotAlt, themeOverride: 'pearl', available: hasCopilot },
   { kind: 'archetype', title: 'Archetype', description: 'The developer you were', draw: drawArchetype, alt: archetypeAlt, available: always },
   { kind: 'trading', title: 'Trading card', description: 'Collectible developer card', draw: drawTrading, alt: tradingAlt, available: always },
   { kind: 'copilot-models', title: 'Your models', description: 'Your most-used models, from your Copilot or agent usage', draw: drawCopilotModels, alt: copilotModelsAlt, themeOverride: 'pearl', group: 'copilot', available: hasLocalModels },
-  { kind: 'copilot-app', title: 'Copilot app', description: 'Your year in the Copilot app', draw: drawCopilotSurface('app'), alt: copilotSurfaceAlt('app'), themeOverride: 'pearl', group: 'copilot', available: hasLocalSurface('app') },
-  { kind: 'copilot-cli', title: 'Copilot CLI', description: 'Your year in the Copilot CLI', draw: drawCopilotSurface('cli'), alt: copilotSurfaceAlt('cli'), themeOverride: 'pearl', group: 'copilot', available: hasLocalSurface('cli') },
-  { kind: 'copilot-vscode', title: 'Copilot in VS Code', description: 'Your year in VS Code', draw: drawCopilotSurface('vscode'), alt: copilotSurfaceAlt('vscode'), themeOverride: 'pearl', group: 'copilot', available: hasLocalSurface('vscode') },
+  { kind: 'copilot-app', title: 'Copilot app', description: 'Your year in the Copilot app', draw: drawCopilotSurface('app'), alt: copilotSurfaceAlt('app'), themeOverride: 'pearl', group: 'copilot', available: hasCopilotSurface('app') },
+  { kind: 'copilot-cli', title: 'Copilot CLI', description: 'Your year in the Copilot CLI', draw: drawCopilotSurface('cli'), alt: copilotSurfaceAlt('cli'), themeOverride: 'pearl', group: 'copilot', available: hasCopilotSurface('cli') },
+  { kind: 'copilot-vscode', title: 'Copilot in VS Code', description: 'Your year in VS Code', draw: drawCopilotSurface('vscode'), alt: copilotSurfaceAlt('vscode'), themeOverride: 'pearl', group: 'copilot', available: hasCopilotSurface('vscode') },
 ]
 
 export const cardKinds: CardKind[] = cards.map((c) => c.kind)

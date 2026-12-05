@@ -83,7 +83,7 @@ export function useCopilotImport(onLoaded?: (usage: CopilotCliUsage) => void): C
     forgetCopilotCliUsage()
     setErrors([])
     setRememberFailed(false)
-    setStatus('Your Copilot data was forgotten.')
+    setStatus('Your AI usage was forgotten.')
   }, [])
 
   const remember = useCallback((on: boolean) => {

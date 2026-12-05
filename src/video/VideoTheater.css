@@ -1,0 +1,197 @@
+.vt {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(10px, 2vw, 24px);
+  border: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  color: #f0f6fc;
+  background: radial-gradient(120% 80% at 50% 0%, #0f2a18 0%, #05070a 60%);
+  overflow: hidden;
+}
+.vt::backdrop {
+  background: #05070a;
+}
+.vt :focus-visible {
+  outline: 3px solid #58a6ff;
+  outline-offset: 2px;
+}
+.vt-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vt-badge {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: #aff5b4;
+  background: rgb(46 160 67 / 0.15);
+  border: 1px solid rgb(63 185 80 / 0.5);
+}
+.vt-skip,
+.vt-btn,
+.vt-play {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 999px;
+  min-height: 44px;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+.vt-skip,
+.vt-btn {
+  font-size: 15px;
+  padding: 8px 18px;
+  color: #f0f6fc;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.25);
+}
+.vt-skip {
+  font-size: 16px;
+  background: #f0f6fc;
+  color: #0d1117;
+  border-color: #f0f6fc;
+}
+.vt-skip:hover,
+.vt-btn:hover:not(:disabled) {
+  border-color: #3fb950;
+}
+.vt-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.vt-play {
+  font-size: clamp(18px, 2.4vw, 24px);
+  padding: 14px 32px;
+  color: #fff;
+  background: #1f883d;
+  border: 0;
+  box-shadow: 0 10px 40px rgb(46 160 67 / 0.45);
+}
+.vt-play:hover {
+  background: #2da44e;
+}
+.vt-play:active,
+.vt-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.vt-stage {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  overflow: hidden;
+}
+.vt-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  border-radius: 16px;
+  background: #0d1117;
+  box-shadow: 0 20px 80px rgb(0 0 0 / 0.6);
+  cursor: pointer;
+}
+.vt-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 18px;
+  font-weight: 600;
+  color: #9198a1;
+  background: rgb(5 7 10 / 0.35);
+}
+.vt-overlay--end {
+  background: rgb(5 7 10 / 0.84);
+}
+.vt-end-title {
+  margin: 0;
+  font-size: clamp(24px, 4vw, 40px);
+  color: #f0f6fc;
+  text-align: center;
+}
+.vt-end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.vt-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vt-save {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 420px);
+}
+.vt-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.vt-btn--save {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.vt-save-progress {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.15);
+  overflow: hidden;
+}
+.vt-save-progress span {
+  display: block;
+  height: 100%;
+  background: #3fb950;
+  transition: width 0.2s;
+}
+.vt-save-status {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: 14px;
+  color: #c9d1d9;
+  text-align: center;
+}
+.vt-progress {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.15);
+  overflow: hidden;
+}
+.vt-progress span {
+  display: block;
+  height: 100%;
+  background: #3fb950;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-play,
+  .vt-btn,
+  .vt-skip {
+    transition: none;
+  }
+}

@@ -1,13 +1,14 @@
 import { Icon } from '../app/components/icons.tsx'
 import { Invertocat } from '../app/components/Logo.tsx'
 import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
-import { useHasBoostToken, useTokenLogin, useTokenSource } from '../boost/tokenStore.ts'
+import { getIncludePrivate, useHasBoostToken, useTokenLogin, useTokenSource } from '../boost/tokenStore.ts'
+import { requestUnwrap } from '../app/unwrapRequest.ts'
 import { isPatEntryVisible, isSignInEnabled } from './config.ts'
 import { beginSignIn, signOut, useSignInStatus } from './session.ts'
 import './auth.css'
 
 /** The "Sign in with GitHub" call to action, its progress and errors, and the hidden personal-access-token fallback. */
-export function SignInPanel({ onDemo, returnHash }: { onDemo?: () => void; returnHash?: string }) {
+export function SignInPanel({ onDemo, returnHash, compact = false }: { onDemo?: () => void; returnHash?: string; compact?: boolean }) {
   const status = useSignInStatus()
   const busy = status.kind === 'working' || status.kind === 'redirecting'
   return (
@@ -29,7 +30,7 @@ export function SignInPanel({ onDemo, returnHash }: { onDemo?: () => void; retur
           </button>
         )}
       </div>
-      <p id="wr-signin-status" className={`wr-signin__status ${status.kind === 'error' ? 'is-error' : ''}`} role="status" aria-live="polite">
+      <p id="wr-signin-status" className={`wr-signin__status ${compact && status.kind !== 'error' ? 'wr-sr-only' : ''} ${status.kind === 'error' ? 'is-error' : ''}`} role="status" aria-live="polite">
         {status.kind === 'error'
           ? status.message
           : 'Read-only access. Your token stays in this tab and is forgotten when you close it.'}
@@ -54,7 +55,19 @@ export function AccountControl() {
   if (holding && source === 'github' && login) {
     return (
       <div className="wr-account">
-        <a className="wr-account__who" href={`#/u/${encodeURIComponent(login)}`} aria-label={`Unwrap @${login}`} title={`Unwrap @${login}`}>
+        <a
+          className="wr-account__who"
+          href={`#/u/${encodeURIComponent(login)}`}
+          aria-label={`Unwrap @${login}`}
+          title={`Unwrap @${login}`}
+          onClick={(event) => {
+            if (getIncludePrivate() || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
+            // Private data is off: go through the landing page so the power-ups can offer it first.
+            event.preventDefault()
+            requestUnwrap(login)
+            if (window.location.hash !== '#/' && window.location.hash !== '') window.location.hash = '#/'
+          }}
+        >
           <img className="wr-account__avatar" src={`https://github.com/${encodeURIComponent(login)}.png?size=64`} alt="" width={28} height={28} />
           <span className="wr-account__login">@{login}</span>
         </a>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDocumentTitle } from '../hooks.ts'
 import type { Navigate } from '../router.ts'
 import { ContributionWall } from '../components/ContributionWall.tsx'
@@ -7,20 +7,15 @@ import type { IconName } from '../components/icons.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
 import { MoreStatsDialog } from '../components/MoreStatsDialog.tsx'
 import { BoostDisclosure } from '../../boost/BoostDisclosure.tsx'
-import { getBoostToken, useHasBoostToken, useTokenLogin, useTokenSource } from '../../boost/tokenStore.ts'
-import { isSignInEnabled } from '../../auth/config.ts'
+import { getBoostToken, getIncludePrivate, setIncludePrivate, useHasBoostToken, useIncludePrivate, useTokenLogin, useTokenSource } from '../../boost/tokenStore.ts'
+import { takeUnwrapRequest, useUnwrapRequestVersion } from '../unwrapRequest.ts'
+import { isPatEntryVisible, isSignInEnabled } from '../../auth/config.ts'
 import { SignInPanel } from '../../auth/SignIn.tsx'
 import { LandingImport } from '../../copilotCli/LandingImport.tsx'
 import { getCopilotCliState } from '../../copilotCli/store.ts'
 import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { currentYear } from '../years.ts'
 import '../styles/landing.css'
-
-const trustFor = (signIn: boolean): { icon: IconName; text: string }[] => [
-  { icon: 'lock', text: 'Runs entirely in your browser' },
-  signIn ? { icon: 'user', text: 'Read-only GitHub sign-in' } : { icon: 'user', text: 'No sign-in' },
-  { icon: 'globe', text: 'Public data by default' },
-]
 
 const ways: { icon: IconName; title: string; body: string; href: string }[] = [
   { icon: 'users', title: 'Compare two people', body: 'Put two public profiles side by side.', href: '#/compare' },
@@ -48,7 +43,7 @@ const features: { icon: IconName; title: string; body: string }[] = [
   {
     icon: 'sparkle',
     title: 'Copilot, counted',
-    body: 'See how much of your year had Copilot in the loop: agent pull requests, reviews and co-authored commits. Add your Copilot export to blend in the app, CLI and VS Code.',
+    body: 'See how much of your year had Copilot in the loop: agent pull requests, reviews and co-authored commits. Add your local usage from Copilot, Claude Code, Codex and more to blend it in.',
   },
 ]
 
@@ -67,6 +62,7 @@ interface PendingWrapped {
   year: number
   missingPat: boolean
   missingCopilot: boolean
+  offerPrivate: boolean
   importedYear: number | null
 }
 
@@ -83,24 +79,51 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   const [pending, setPending] = useState<PendingWrapped | null>(null)
   const [patOpenRequest, setPatOpenRequest] = useState(0)
   const [copilotOpenRequest, setCopilotOpenRequest] = useState(0)
+  const [privateNudged, setPrivateNudged] = useState<string | null>(null)
   const signIn = isSignInEnabled()
   const holding = useHasBoostToken()
   const login = useTokenLogin()
   const source = useTokenSource()
+  const includePrivate = useIncludePrivate()
   const gated = signIn && !holding
-  const trust = trustFor(signIn)
   const steps = stepsFor(signIn)
   const unwrap = (username: string, selected: number) => {
     const cli = getCopilotCliState()
     const imported = cli.source === 'file' || cli.source === 'saved' ? cli.usage : null
-    const missingPat = !getBoostToken()
+    const missingPat = isPatEntryVisible() && !getBoostToken()
     const missingCopilot = imported?.year !== selected
-    if (missingPat || missingCopilot) {
-      setPending({ username, year: selected, missingPat, missingCopilot, importedYear: imported?.year ?? null })
+    const ownAccount = !!getBoostToken() && login?.toLowerCase() === username.toLowerCase()
+    const key = `${username.toLowerCase()}:${selected}`
+    if (getIncludePrivate() && ownAccount) {
+      // Private reports skip the popup: offer Copilot data inline once, so nobody leaves the page by accident.
+      if (missingCopilot && privateNudged !== key) {
+        setPrivateNudged(key)
+        setCopilotOpenRequest((n) => n + 1)
+        return
+      }
+      navigate({ name: 'results', username, year: selected })
+      return
+    }
+    // Signed in and unwrapping their own account without private data: ask once in the power-ups.
+    const offerPrivate = ownAccount
+    if (missingPat || missingCopilot || offerPrivate) {
+      setPending({ username, year: selected, missingPat, missingCopilot, offerPrivate, importedYear: imported?.year ?? null })
     } else {
       navigate({ name: 'results', username, year: selected })
     }
   }
+  // The header's account link hands its click to this page so the same power-ups can be offered.
+  const unwrapRequest = useUnwrapRequestVersion()
+  const unwrapRef = useRef(unwrap)
+  const yearRef = useRef(selectedYear)
+  useEffect(() => {
+    unwrapRef.current = unwrap
+    yearRef.current = selectedYear
+  })
+  useEffect(() => {
+    const username = takeUnwrapRequest()
+    if (username) unwrapRef.current(username, yearRef.current)
+  }, [unwrapRequest])
   const focusForm = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
     window.setTimeout(() => document.querySelector<HTMLInputElement>('.wr-form input[name="username"]')?.focus(), 350)
@@ -115,9 +138,9 @@ export function Landing({ navigate }: { navigate: Navigate }) {
             <p className="wr-eyebrow wr-rise" style={{ ['--i' as string]: 0 }}>
               {year} edition
             </p>
-            <h1 id="hero-title" className="wr-hero__title wr-rise" style={{ ['--i' as string]: 1 }}>
-              Your year in code.
-              <span className="wr-hero__accent"> Wrapped.</span>
+            <h1 id="hero-title" className="wr-hero__title wr-hero__title--split wr-rise" style={{ ['--i' as string]: 1 }}>
+              <span className="wr-hero__line">Your year in code.</span>{' '}
+              <span className="wr-hero__accent wr-hero__line">Wrapped.</span>
             </h1>
             <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
               Every commit, pull request and late-night push, turned into a story you can watch, download and share.
@@ -125,7 +148,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
             </p>
             <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
               {gated ? (
-                <SignInPanel onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
+                <SignInPanel compact />
               ) : (
               <UsernameForm
                 key={login ?? 'anon'}
@@ -135,7 +158,6 @@ export function Landing({ navigate }: { navigate: Navigate }) {
                 suggestedYear={suggestedYear}
                 onYearChange={setSelectedYear}
                 onSubmit={unwrap}
-                onDemo={() => navigate({ name: 'demo', variant: 'heavy' })}
               />
               )}
             </div>
@@ -154,16 +176,8 @@ export function Landing({ navigate }: { navigate: Navigate }) {
                 }}
               />
             </div>
-            <div className="wr-hero__saved wr-rise" style={{ ['--i' as string]: 4 }}>
-              <OpenSaved onOpened={() => navigate({ name: 'saved' })} />
-            </div>
             <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
-              {trust.map((t) => (
-                <li key={t.text}>
-                  <Icon name={t.icon} size={18} />
-                  {t.text}
-                </li>
-              ))}
+              <li><Icon name="lock" size={18} /> Runs entirely in your browser</li>
             </ul>
           </div>
           <div className="wr-hero__visual">
@@ -177,7 +191,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           <div className="wr-section__head">
             <p className="wr-eyebrow">What you get</p>
             <h2 id="features-title" className="wr-h2">
-              Your whole year, <span className="wr-accent">unwrapped.</span>
+              Your whole year, <span className="wr-accent">wrapped.</span>
             </h2>
           </div>
           <ul className="wr-feature-grid">
@@ -226,7 +240,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
             <p className="wr-lead">It takes about as long as a coffee refill. Or look around with a demo profile first.</p>
             <div className="wr-cta__actions">
               <button type="button" className="wr-button wr-button--primary" onClick={focusForm}>
-                Unwrap my year <Icon name="arrow-up-right" size={18} />
+                Wrap up my year <Icon name="arrow-up-right" size={18} />
               </button>
               <a className="wr-button" href="#/demo">
                 <Icon name="play" size={18} /> See a demo
@@ -263,6 +277,9 @@ export function Landing({ navigate }: { navigate: Navigate }) {
               </li>
             ))}
           </ul>
+          <div className="wr-hero__saved">
+            <OpenSaved onOpened={() => navigate({ name: 'saved' })} acceptDrop={false} />
+          </div>
         </div>
       </section>
       {pending && (
@@ -270,6 +287,9 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           year={pending.year}
           missingPat={pending.missingPat}
           missingCopilot={pending.missingCopilot}
+          offerPrivate={pending.offerPrivate}
+          includePrivate={includePrivate}
+          onIncludePrivate={setIncludePrivate}
           importedYear={pending.importedYear}
           onDismiss={() => setPending(null)}
           onContinue={() => {

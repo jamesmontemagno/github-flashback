@@ -185,8 +185,8 @@ test.describe('compare new challenger', () => {
     })
     const toggle = page.getByRole('button', { name: 'New challenger' })
     const monaProfileHits = () => log.filter((path) => path.toLowerCase() === '/users/monalisa').length
-    // Search calls are paced about a second apart; run the fake clock forward instead of waiting a minute per profile.
-    await page.clock.install({ time: new Date('2025-06-01T12:00:00Z') })
+    // Run the fake clock forward through search pacing while keeping it aligned with the mock's response headers.
+    await page.clock.install()
     const waitForView = async (a: string, b: string) => {
       const title = `@${a} vs @${b} · 2024 · GitHub Wrapped`
       // Fetches and IndexedDB still take real time, so pause briefly between fake-clock jumps.

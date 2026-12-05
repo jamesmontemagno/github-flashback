@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { VideoAspectId } from '../render/index.ts'
+import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import type { ExportMeta, ExportProgress, ExportResult, ExportSupport, VideoProject } from './types.ts'
+import { nextPlayhead, type AudioClock } from './clock.ts'
+import { defaultVideoAspect } from './aspect.ts'
 import './VideoPanel.css'
 
-type Playback = { stop(): void; setMuted(m: boolean): void }
+type Playback = AudioClock & { stop(): void; setMuted(m: boolean): void }
 type Mode = 'video' | 'slides'
 
 const ASPECTS: { id: VideoAspectId; label: string; hint: string }[] = [
@@ -51,7 +54,7 @@ function usePrefersReducedMotion(): boolean {
 
 export default function VideoStudio<K extends string>({ cuts, buildProject, meta, label, onExport }: VideoStudioProps<K>) {
   const reduced = usePrefersReducedMotion()
-  const [aspect, setAspect] = useState<VideoAspectId>('vertical')
+  const [aspect, setAspect] = useState<VideoAspectId>(defaultVideoAspect)
   const [wantedKind, setWantedKind] = useState<K>(cuts[0].id)
   const kind = cuts.some((c) => c.id === wantedKind) ? wantedKind : cuts[0].id
   const project = useMemo<VideoProject>(() => buildProject(aspect, kind), [buildProject, aspect, kind])
@@ -128,7 +131,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
     let raf = 0
     const loop = (now: number) => {
       if (playingRef.current) {
-        tRef.current += Math.min(0.1, (now - lastRef.current) / 1000)
+        tRef.current = nextPlayhead(tRef.current, (now - lastRef.current) / 1000, playbackRef.current)
         if (tRef.current >= project.duration) {
           tRef.current = project.duration
           playingRef.current = false
@@ -224,9 +227,13 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
       tRef.current = next
       setTime(next)
       draw(next)
-      if (playingRef.current) void startAudioAt(next)
+      if (playingRef.current) {
+        // Drop the old soundtrack now: it would otherwise keep pulling the playhead back to where it was.
+        stopAudio()
+        void startAudioAt(next)
+      }
     },
-    [project, draw, startAudioAt],
+    [project, draw, startAudioAt, stopAudio],
   )
 
   const play = useCallback(() => {
@@ -373,6 +380,10 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
 
   return (
     <section ref={rootRef} className="vp" data-testid="video-panel" aria-label="Wrapped video" onKeyDown={onKey}>
+      <p className="vp-local-badge">
+        <Icon name="lock" size={18} />
+        <span><strong>No AI used to create this video.</strong> Rendered locally in your browser.</span>
+      </p>
       <div className="vp-head">
         <div className="vp-aspects" role="radiogroup" aria-label="Video format" onKeyDown={onRadioGroupKeyDown}>
           {ASPECTS.map((a) => (

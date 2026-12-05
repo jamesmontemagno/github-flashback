@@ -59,16 +59,16 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
   }
   add({ kind: 'intro' }, kind === 'thanks' ? 'For the contributors' : 'The repository year', 4.2)
   if (kind === 'recap') {
-    if (repoVideoMetrics(stats).length > 0) add({ kind: 'totals' }, 'What we built', 5.6)
-    if (isKnown(stats.activity.months) && stats.activity.months.value.some((n) => n > 0)) add({ kind: 'rhythm' }, 'The busiest month', 4.8)
-    if (isKnown(stats.languages) && stats.languages.value.length > 0) add({ kind: 'languages' }, 'The language mix', 4.8)
-    if (hasCopilot(stats)) add({ kind: 'copilot' }, 'Built with Copilot', 4.8)
+    if (repoVideoMetrics(stats).length > 0) add({ kind: 'totals' }, 'What we built', 6.6)
+    if (isKnown(stats.activity.months) && stats.activity.months.value.some((n) => n > 0)) add({ kind: 'rhythm' }, 'The busiest month', 5.8)
+    if (isKnown(stats.languages) && stats.languages.value.length > 0) add({ kind: 'languages' }, 'The language mix', 5.8)
+    if (hasCopilot(stats)) add({ kind: 'copilot' }, 'Built with Copilot', 5.8)
   }
   const people = creditPeople(stats)
   const size = PAGE_SIZE[aspect]
   const pages = Math.ceil(people.length / size)
   for (let page = 0; page < pages; page++) {
-    add({ kind: 'credits', people: people.slice(page * size, (page + 1) * size), page, pages }, `Contributor thanks ${page + 1} of ${pages}`, 5)
+    add({ kind: 'credits', people: people.slice(page * size, (page + 1) * size), page, pages }, `Contributor thanks ${page + 1} of ${pages}`, 6)
   }
   add({ kind: 'outro' }, 'Built together', 4.4)
   return { scenes, duration: at }

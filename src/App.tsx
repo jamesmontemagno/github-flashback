@@ -56,7 +56,7 @@ function App() {
             {route.name === 'landing' && <Landing navigate={navigate} />}
             {route.name === 'about' && <About section={route.section} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
-            {route.name === 'copilot' && <CopilotScreen year={route.year} />}
+            {route.name === 'copilot' && <CopilotScreen year={route.year} navigate={navigate} />}
             {route.name === 'saved' && <SavedScreen navigate={navigate} />}
             {route.name === 'results' &&
               (needsSignIn ? (

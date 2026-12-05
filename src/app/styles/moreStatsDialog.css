@@ -15,6 +15,10 @@
   width: min(540px, calc(100vw - 32px));
 }
 
+.wr-extras--triple {
+  width: min(1020px, calc(100vw - 32px));
+}
+
 .wr-extras[open] {
   display: flex;
   flex-direction: column;
@@ -101,6 +105,16 @@
 
 .wr-extras__option--copilot {
   --extras-accent: var(--gh-purple-1);
+}
+
+.wr-extras__option--private {
+  --extras-accent: var(--gh-green-3);
+}
+
+.wr-extras__option .wr-button.wr-extras__on {
+  border-color: var(--extras-accent);
+  background: color-mix(in srgb, var(--extras-accent) 16%, transparent);
+  color: var(--text-strong);
 }
 
 .wr-extras__option-head {

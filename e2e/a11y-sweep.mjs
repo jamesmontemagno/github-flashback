@@ -57,7 +57,7 @@ const subpage = async (p) => {
 
 const typeAndSubmit = async (p) => {
   await p.getByRole('textbox', { name: 'GitHub username' }).fill(USER)
-  await p.locator('.wr-form').getByRole('button', { name: 'Unwrap my year' }).click()
+  await p.locator('.wr-form').getByRole('button', { name: 'Wrap up my year' }).click()
   await p.waitForSelector('dialog[open]')
   await p.waitForTimeout(600)
 }

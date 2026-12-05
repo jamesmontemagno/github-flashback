@@ -45,7 +45,10 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
   const size = videoSizes[opts.aspect]
   const dims = { width: size.width, height: size.height }
   const kind = resolveKind(stats, opts.kind)
-  const baseTheme = kind === 'copilot' ? themes.pearl : (opts.theme ?? themeForAccent(stats.archetype.accent))
+  const baseTheme = kind === 'copilot' ? themes.pearl : (opts.theme ?? themes.dark)
+  const sceneTheme = (id: string): Theme => isPearlScene(id)
+    ? themes.pearl
+    : id === 'archetype' ? themeForAccent(stats.archetype.accent) : baseTheme
   const { scenes, duration } = planScenes(stats, kind)
   const cues = buildCues(stats, scenes)
   const seed = hashSeed(`${stats.username}:${stats.year}`)
@@ -103,11 +106,11 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
       const alpha = Math.min(a0, a1)
       if (alpha <= 0.001) return
       const id = scene.id as SceneId
-      const theme = isPearlScene(id) ? themes.pearl : baseTheme
+      const theme = sceneTheme(id)
       const env = { ctx, size: dims, theme, dpr: 1 }
       ctx.save()
       ctx.globalAlpha = alpha
-      if (isPearlScene(id) && baseTheme !== themes.pearl) paintBackground(ctx, themes.pearl, tt, 0.12, 0.3, seed + 3)
+      if (theme !== baseTheme) paintBackground(ctx, theme, tt, 0.12, 0.3, seed + 3)
       const lift = (1 - a0) * layout.s(26) - (1 - a1) * layout.s(26)
       ctx.translate(0, lift)
       SCENE_DRAW[id]({ env, L: layout, stats, lt: tt - scene.start, dur: scene.end - scene.start, seed, assets, baseTheme, kind })
@@ -115,7 +118,7 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
     })
 
     const current = scenes.find((sc) => tt < sc.end) ?? scenes[scenes.length - 1]
-    drawBrandHeader({ ctx, theme: current && isPearlScene(current.id) ? themes.pearl : baseTheme }, layout, { label: String(stats.year) })
+    drawBrandHeader({ ctx, theme: current ? sceneTheme(current.id) : baseTheme }, layout, { label: String(stats.year) })
 
     const p = duration > 0 ? tt / duration : 0
     const h = layout.s(6)

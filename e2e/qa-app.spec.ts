@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mockNetwork } from './qa-mock.mjs'
+import { mockNetwork, waitForMockedReport } from './qa-mock.mjs'
 
 // All network traffic is mocked (api.github.com, avatars). Set LIVE=1 to also run the live smoke test.
 const sections = ['numbers', 'calendar', 'rhythm', 'work', 'voice', 'copilot', 'you', 'video', 'cards', 'share']
@@ -7,16 +7,17 @@ const sections = ['numbers', 'calendar', 'rhythm', 'work', 'voice', 'copilot', '
 test.describe('lookup flows (mocked)', () => {
   test('happy path: form -> loading -> dashboard with every section', async ({ page }) => {
     await mockNetwork(page, 'ok', { delay: 150 })
+    await page.clock.install()
     await page.goto('./')
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
-    await page.getByRole('button', { name: /unwrap my year/i }).first().click()
+    await page.getByRole('button', { name: /wrap up my year/i }).first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Okay, continue' }).click()
     await expect(page.getByRole('heading', { name: /unwrapping your year/i })).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Loading progress' })).toBeVisible()
     await expect(page).toHaveURL(/#\/u\/monalisa/)
 
     test.setTimeout(150_000)
-    await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 90_000 })
+    await waitForMockedReport(page)
     await expect(page.locator('main h1').first()).toBeVisible()
     for (const id of sections) await expect(page.locator(`#section-${id}`), `section ${id}`).toBeAttached()
     await expect(page.getByRole('heading', { name: 'Your year, as a video.' })).toBeAttached()
@@ -26,9 +27,10 @@ test.describe('lookup flows (mocked)', () => {
   test('deep link and year param load the matching year without the form', async ({ page }) => {
     const log: string[] = []
     await mockNetwork(page, 'ok', { log })
+    await page.clock.install()
     test.setTimeout(150_000)
     await page.goto('./#/u/monalisa?year=2024')
-    await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 90_000 })
+    await waitForMockedReport(page)
     await expect(page.locator('main h1').first()).toContainText('2024')
     // Official-first: an anonymous run never contacts the third-party calendar host unless the user opts in.
     expect(log).not.toContain('calendar')
@@ -66,6 +68,39 @@ test.describe('lookup flows (mocked)', () => {
 })
 
 test.describe('dashboard interactions (demo data)', () => {
+  test('no-Copilot reports keep the getting-started chapter without a video beat or card', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./#/demo?variant=no-copilot')
+    const copilot = page.locator('#section-copilot')
+    await expect(copilot).toContainText('Copilot is waiting for you')
+    await expect(copilot.getByRole('link', { name: /Meet Copilot/ })).toHaveAttribute('href', 'https://github.com/features/copilot')
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Copilot', exact: true })).toHaveCount(1)
+
+    await page.locator('#section-video').scrollIntoViewIfNeeded()
+    const video = page.getByTestId('video-panel')
+    await expect(video).toBeVisible({ timeout: 30_000 })
+    await expect(video.getByText('Copilot', { exact: true })).toHaveCount(0)
+
+    await page.locator('#section-cards').scrollIntoViewIfNeeded()
+    const gallery = page.getByTestId('cards-gallery')
+    await expect(gallery).toBeVisible({ timeout: 30_000 })
+    await expect(gallery.getByRole('button', { name: /Open Copilot card preview/i })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Power user', exact: true }).click()
+    await expect(page.locator('#section-copilot')).toHaveCount(1)
+    await page.locator('#section-share').scrollIntoViewIfNeeded()
+    const share = page.getByTestId('share-panel')
+    await expect(share).toBeVisible({ timeout: 30_000 })
+    await share.getByTestId('share-kind').selectOption('copilot')
+    await expect(share.getByTestId('share-kind')).toHaveValue('copilot')
+
+    await page.getByRole('button', { name: 'No Copilot', exact: true }).click()
+    await expect(copilot).toContainText('Copilot is waiting for you')
+    await expect(share.getByTestId('share-kind')).toHaveValue('summary')
+    await expect(share.getByTestId('share-kind').locator('option[value="copilot"]')).toHaveCount(0)
+    await expect(share.locator('.sp-meta')).toContainText('Summary')
+  })
+
   test('cards gallery: theme/size radios, preview dialog and stepping', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')

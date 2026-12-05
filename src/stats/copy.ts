@@ -74,6 +74,13 @@ export function commitsHeadline(stats: WrappedStats): string {
   return `You made ${formatStatNumber(commits)} ${plural(commits.value, 'commit')} in ${stats.year}.`
 }
 
+export function contributionsHeadline(stats: WrappedStats): string {
+  const total = stats.totals.contributions
+  if (!known(total)) return commitsHeadline(stats)
+  if (total.value <= 0) return `A clean slate: no contributions in ${stats.year} yet.`
+  return `You made ${formatStatNumber(total)} ${plural(total.value, 'contribution')} in ${stats.year}.`
+}
+
 export function streakLine(stats: WrappedStats): string {
   const { longestStreak } = stats.calendar
   if (longestStreak.days <= 0) return 'Your first streak starts with your next contribution.'

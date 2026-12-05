@@ -1,5 +1,6 @@
 // Mocks api.github.com + the contributions calendar API for the QA e2e suite, using the data layer's own fixtures.
 import { readFileSync } from 'node:fs'
+import { expect } from '@playwright/test'
 
 const fx = (name) => JSON.parse(readFileSync(new URL(`../src/data/__fixtures__/${name}.json`, import.meta.url), 'utf8'))
 const F = {
@@ -28,8 +29,10 @@ const cors = {
   'access-control-expose-headers': 'x-ratelimit-limit, x-ratelimit-remaining, x-ratelimit-reset, x-ratelimit-resource, etag, retry-after',
 }
 const rl = (resource) => ({
-  'x-ratelimit-limit': '60', 'x-ratelimit-remaining': '50', 'x-ratelimit-resource': resource,
-  'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + 3600), ...cors,
+  'x-ratelimit-limit': resource === 'search' ? '10' : '60',
+  'x-ratelimit-remaining': resource === 'search' ? '9' : '50',
+  'x-ratelimit-resource': resource,
+  'x-ratelimit-reset': String(Math.ceil(Date.now() / 1000) + (resource === 'search' ? 60 : 3600)), ...cors,
 })
 const json = (route, data, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { ...rl('core'), ...headers }, body: JSON.stringify(data) })
@@ -58,4 +61,13 @@ export async function mockNetwork(page, mode = 'ok', opts = {}) {
   await page.route('https://avatars.githubusercontent.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#8250df"/></svg>' }),
   )
+}
+
+/** Advance the browser clock through the real search pacing while network responses remain mocked. */
+export async function waitForMockedReport(page) {
+  await expect.poll(async () => {
+    await page.clock.runFor(7_000)
+    return page.locator('#section-numbers').count()
+  }, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(0)
+  await page.clock.resume()
 }

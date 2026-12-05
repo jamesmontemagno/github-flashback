@@ -40,9 +40,27 @@ function levelFor(index: number): 1 | 2 | 3 | 4 {
   return h < 2 ? 1 : h < 5 ? 2 : h < 8 ? 3 : 4
 }
 
+/** Routine search pacing shorter than this stays silent; only real limits or long pauses are worth a banner. */
+const NOTABLE_PACING_SECONDS = 10
+
+const isPacing = (message: string | undefined): boolean => !!message && /^pacing/i.test(message)
+
+function waitSecondsOf(message: string | undefined): number | null {
+  if (!isPacing(message)) return parseWaitSeconds(message)
+  const match = /(\d+)\s*s\b/i.exec(message ?? '')
+  return match ? Number(match[1]) : null
+}
+
+/** Whether a wait message deserves the "slow down" banner rather than passing silently. */
+function isNotableWait(message: string | undefined): boolean {
+  if (!message) return false
+  if (!isPacing(message)) return true
+  return (waitSecondsOf(message) ?? 0) >= NOTABLE_PACING_SECONDS
+}
+
 /** Seconds left on a "waiting 12s" style message, restarting when the message changes. */
 function useWaitCountdown(message: string | undefined): { seconds: number | null; text: string | null } {
-  const parsed = parseWaitSeconds(message)
+  const parsed = waitSecondsOf(message)
   const [deadline, setDeadline] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
@@ -80,7 +98,9 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
   const elapsed = useElapsed()
   const [captionIndex, setCaptionIndex] = useState(0)
   const [avatarOk, setAvatarOk] = useState(true)
-  const wait = useWaitCountdown(progress?.message)
+  const notableWait = isNotableWait(progress?.message)
+  const wait = useWaitCountdown(notableWait ? progress?.message : undefined)
+  const pacing = isPacing(progress?.message)
   const hasToken = useHasBoostToken()
 
   useEffect(() => {
@@ -156,7 +176,7 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
 
       {wait.text && (
         <div className="wr-wait" role="status">
-          <strong>GitHub asked us to slow down</strong>
+          <strong>{pacing ? 'Taking it slow to stay within GitHub’s limits' : 'GitHub asked us to slow down'}</strong>
           {wait.seconds !== null ? (
             <span>
               Resuming in <span className="wr-wait__count">{formatCountdown(wait.seconds)}</span>. No need to do anything.

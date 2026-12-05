@@ -48,6 +48,12 @@ describe('classifyLocalCopilot', () => {
   it('ignores the catch-all surface when picking a home', () => {
     expect(idOf(withSplit({ other: 900, cli: 100 }))).toBe('copilot-curious')
   })
+
+  it('judges surfaces without unlabeled app-or-CLI sessions, which cannot vote for either', () => {
+    expect(idOf(withSplit({ unlabeled: 700, cli: 300 }))).toBe('terminal-native')
+    expect(idOf(withSplit({ unlabeled: 900 }))).toBe('pair-programmer')
+    expect(idOf(withSplit({ unlabeled: 900 }, LOCAL_ARCHETYPE_THRESHOLDS.wranglerCallsPerPrompt))).toBe('agent-wrangler')
+  })
 })
 
 describe('surfaceShares and localHighlights', () => {

@@ -4,7 +4,7 @@ import {
   type Ctx2D, type DrawEnv, type ImageSource, type Rect, type VideoAspectId,
   createSurface, drawAvatar, drawBackground, drawBars, drawBrandHeader, drawCard, drawConfetti,
   drawEyebrow, drawGlow, drawText, drawTextBlock, easeInOutCubic, easeOutCubic, fillRoundRect,
-  loadAvatar, loadFonts, loadLogo, makeLayout, progress, surfaceEnv, themeForAccent, videoSizes, withAlpha, withState,
+  loadAvatar, loadFonts, loadLogo, makeLayout, progress, surfaceEnv, themes, videoSizes, withAlpha, withState,
 } from '../render/index.ts'
 import { hashSeed } from '../util/rng.ts'
 import { VIDEO_FPS, type VideoProject } from '../video/types.ts'
@@ -23,7 +23,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   const size = { width, height }
   const L = makeLayout(size)
   const { s, safe } = L
-  const theme = themeForAccent(stats.personality.accent)
+  const theme = themes.dark
   const seed = hashSeed(`repo:${stats.repo.fullName}:${stats.year}:${kind}`)
   const { scenes, duration } = planRepoVideo(stats, kind, aspect)
   const cues = repoVideoCues(scenes)

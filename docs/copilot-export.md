@@ -9,7 +9,8 @@ Nothing leaves your machine. The script makes no network requests, and the site 
 
 ## Make the file
 
-You need Node.js 22.13 or newer (Node 24 LTS recommended). There is nothing to install.
+Choose **PowerShell** or **Bash** under **Add Local AI Usage** on the site to copy the command for your selected year.
+Both use Node.js 22.13 or newer (Node 24 LTS recommended); no npm packages are needed.
 
 ```bash
 # macOS / Linux
@@ -17,8 +18,8 @@ curl -fsSLO https://raw.githubusercontent.com/jamesmontemagno/wrapped/main/scrip
 ```
 
 ```powershell
-# Windows (PowerShell)
-irm https://raw.githubusercontent.com/jamesmontemagno/wrapped/main/scripts/export-copilot-usage.mjs -OutFile export-copilot-usage.mjs; node export-copilot-usage.mjs --year 2026
+# PowerShell
+Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/jamesmontemagno/wrapped/main/scripts/export-copilot-usage.mjs' -OutFile 'export-copilot-usage.mjs' -UseBasicParsing -ErrorAction Stop; if ($?) { node export-copilot-usage.mjs --year 2026 }
 ```
 
 Working from a clone of this repo, run `node scripts/export-copilot-usage.mjs --year 2026` instead.
@@ -60,17 +61,23 @@ and credentials. Repository names are included only if you pass `--include-repos
 ## Not using Copilot? Use the prompt
 
 Claude Code, Codex, OpenClaw, Gemini CLI and most other coding agents also keep local history, in their own formats.
-Instead of a script per tool, paste [`prompts/export-agent-usage.md`](../prompts/export-agent-usage.md) into the agent
-itself. The agent reads **only its own** history (never another tool's folders), read-only with a small local script,
+Choose **Prompt** under **Add Local AI Usage**, copy the prompt for your selected year, and paste it into the coding
+agent on your computer. Review any permissions the agent requests. You can also copy the text between the lines in
+[`prompts/export-agent-usage.md`](../prompts/export-agent-usage.md), replacing `YEAR` with the year you want.
+The prompt asks the agent to read **only its own** history (never another tool's folders), read-only with a small local script,
 and writes `agent-usage.<harness>.jsonl`, such as `agent-usage.claude-code.jsonl`: a header line, then one line per session per local day with counts only (prompts, model
-calls, tokens, models, file-edit tool counts, active minutes and the local start time with no time zone). The same
-privacy rules apply: no prompts, replies, titles, paths, repository names, commands or credentials, and no network.
+calls, tokens, models, file-edit tool counts, active minutes and the local start time with no time zone). It asks for
+no prompts, replies, titles, paths, repository names, commands or credentials in the export, and no network requests.
+Your agent may use a cloud model, so review its permissions and privacy settings before running the prompt.
 
-To include several agents, run the same prompt in each one, then drop all the `agent-usage.*.jsonl` files on the drop
-zone at once. Or give any one agent the merge prompt at the end of the same page: it joins the exported files (and
+To include several agents, run the same prompt in each one, including Copilot if desired, then select all the same-year
+`agent-usage.*.jsonl` files on the drop zone at once. Copilot app and CLI share a history, so run the prompt in only one
+of them. A new import replaces the previous selection. Or give any one agent the merge prompt at the end of the same
+page: it joins the exported files (and
 nothing else) into one `agent-usage.jsonl`, keeping each agent's header. The page refuses a merge that would double
 count: two exports from the same harness, exports for different years, or the same surface in two exports. A
-`copilot-usage.json` from the script still loads on its own. The page adds it up in your browser (totals, streaks, busiest day,
+`copilot-usage.json` from the script must be loaded on its own; it cannot be combined with agent JSONL files. The page
+adds the selected export up in your browser (totals, streaks, busiest day,
 weekday-by-hour rhythm) and shows each harness by name, such as Claude Code or Codex, next to any Copilot surfaces.
 The line format is `github-wrapped.agent-usage/1`; [`prompts/agent-usage.schema.json`](../prompts/agent-usage.schema.json)
 is its JSON Schema. Fields outside the schema are ignored, never read.
@@ -85,8 +92,8 @@ card and scenes lead with prompts, models and tokens instead.
 
 ## Add it to GitHub Wrapped
 
-1. On the landing page, under the username form, choose **Use Copilot in the app, CLI or VS Code?**
-2. Drop `copilot-usage.json` on the drop zone, or click it to pick the file. You can also drop it anywhere on the page.
+1. On the landing page, under the username form, choose **Add Local AI Usage**.
+2. Drop your export on the drop zone, or click it to pick the file. You can also drop it anywhere on the page.
 3. Enter your username. If the file is for a different year, the year switches to match it.
 
 No file handy? **Try an example** (Dashboard, Copilot section) loads sample data so you can see everything.

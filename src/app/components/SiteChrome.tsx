@@ -21,7 +21,7 @@ export function SiteHeader({ route }: { route: Route }) {
             Repo
           </a>
           <a className="wr-nav__optional" href="#/copilot" aria-current={route.name === 'copilot' ? 'page' : undefined}>
-            Copilot
+            AI Usage
           </a>
           <a href="#/demo" aria-current={route.name === 'demo' ? 'page' : undefined}>
             Demo
@@ -49,7 +49,7 @@ export function SiteFooter() {
         <nav className="wr-footer__links" aria-label="Footer">
           <a href="#/compare">Compare</a>
           <a href="#/repo">Repo</a>
-          <a href="#/copilot">Copilot</a>
+          <a href="#/copilot">AI Usage</a>
           <a href="#/demo">Demo</a>
           <a href="#/about/methodology">Methodology</a>
           <a href="#/about/privacy">Privacy</a>

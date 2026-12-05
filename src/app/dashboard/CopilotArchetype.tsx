@@ -7,7 +7,7 @@ import type { ImageSource } from '../../render/images.ts'
 import { themes } from '../../render/themes.ts'
 import { copilotLine } from '../../stats/copy.ts'
 import { formatCompact, formatInt, formatPercent, plural } from '../fmt.ts'
-import { localHighlights } from '../../copilotCli/blend.ts'
+import { hasCopilotActivity, localHighlights } from '../../copilotCli/blend.ts'
 import { modelLabel } from '../../copilotCli/derive.ts'
 import { useInView, useReducedMotion } from '../hooks.ts'
 import { Icon } from '../components/icons.tsx'
@@ -142,6 +142,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
   const { copilot } = stats
   const premium = copilot.premium
   const local = stats.localCopilot ? localHighlights(stats.localCopilot) : null
+  const hasLocalCopilot = stats.localCopilot ? hasCopilotActivity(stats.localCopilot) : false
   const localModels = stats.localCopilot ? stats.localCopilot.models.slice(0, 4) : []
   const maxLocalModel = Math.max(1, ...localModels.map((m) => m.requests))
   const showPublicModels = !local && !!premium && premium.byModel.length > 0
@@ -153,7 +154,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
       eyebrow="Copilot"
       title="You and Copilot."
       lead={
-        local
+        hasLocalCopilot
           ? 'Agent pull requests and reviews from public GitHub data, plus your own Copilot history from the export you added.'
           : 'Agent pull requests, code reviews and pairing sessions, as far as public GitHub data can tell.'
       }

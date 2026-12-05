@@ -6,7 +6,7 @@ import { mockNetwork } from './qa-mock.mjs'
 
 const TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Want a fuller Wrapped?' })
-const submit = (page: Page) => page.locator('.wr-form').getByRole('button', { name: 'Unwrap my year' }).click()
+const submit = (page: Page) => page.locator('.wr-form').getByRole('button', { name: 'Wrap up my year' }).click()
 const exportFile = (year: number) => ({
   name: 'copilot-usage.json',
   mimeType: 'application/json',
@@ -36,7 +36,7 @@ test('validates first, offers both missing extras, and looks up only after conti
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'GitHub username' })).toHaveValue('https://github.com/monalisa')
   await expect(page.getByRole('combobox', { name: 'Year', exact: true })).toHaveValue('2024')
-  await expect(page.locator('.wr-form').getByRole('button', { name: 'Unwrap my year' })).toBeFocused()
+  await expect(page.locator('.wr-form').getByRole('button', { name: 'Wrap up my year' })).toBeFocused()
   expect(calls).toEqual([])
   expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
 
@@ -187,7 +187,7 @@ for (const valid of [true, false]) {
 test('the demo bypasses the popup and its sample export does not count as a personal JSON', async ({ page }) => {
   await mockNetwork(page, 'ok')
   await page.goto('./')
-  await page.locator('.wr-form').getByRole('button', { name: 'See a demo' }).click()
+  await page.getByRole('link', { name: 'See a demo', exact: true }).click()
   await expect(dialog(page)).toHaveCount(0)
   const heading = page.locator('main h1').first()
   await expect(heading).toContainText(/\b20\d{2}\b/)
@@ -240,7 +240,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(modal.getByRole('button', { name: 'Okay, continue' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(modal).toHaveCount(0)
-    await expect(page.locator('.wr-form').getByRole('button', { name: 'Unwrap my year' })).toBeFocused()
+    await expect(page.locator('.wr-form').getByRole('button', { name: 'Wrap up my year' })).toBeFocused()
     await expect(page.getByRole('textbox', { name: 'GitHub username' })).toHaveValue('monalisa')
     expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
   })
