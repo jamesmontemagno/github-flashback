@@ -437,7 +437,8 @@
   font-size: var(--fs-small);
 }
 
-.wr-cmp-demo-chip {
+.wr-cmp-demo-chip,
+.wr-cmp-fresh {
   margin-left: auto;
 }
 
@@ -1454,6 +1455,10 @@
   .wr-cmp-demo-chip {
     margin-left: 0;
     white-space: normal;
+  }
+
+  .wr-cmp-fresh {
+    margin-left: 0;
   }
 
   .wr-cmp-load__row {

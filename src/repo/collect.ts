@@ -99,7 +99,7 @@ export interface CollectRepoOptions {
   year: number
   signal?: AbortSignal
   onProgress?: (progress: RepoProgress) => void
-  /** Optional personal token (see `getBoostToken`). With a token nothing is cached. */
+  /** Optional personal token (see `getBoostToken`). With a token no API responses are cached (the finished report may be, see `session.ts`). */
   token?: string | null
   client?: GitHubClient
   /** Defaults to the current time. */

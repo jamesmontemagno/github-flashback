@@ -10,7 +10,8 @@ import type { WrappedState } from './wrappedState.ts'
 let defaultStore: WrappedStore | null = null
 function getStore(): WrappedStore {
   if (!defaultStore) {
-    // Memory-only: the data layer already persists raw results (IndexedDB, 1h/24h), so stats are never stored twice.
+    // Memory-only: the data layer already saves raw results in the browser (IndexedDB, see data/freshness.ts), so
+    // stats are never stored twice.
     const store = createWrappedStore(runPipeline, createResultCache(null))
     // Whenever the token is added, changed or forgotten, nothing produced under the old one may be served again.
     subscribeBoostToken(() => store.invalidateBoost())
@@ -23,6 +24,8 @@ export interface UseWrapped {
   state: WrappedState
   /** Re-runs the load (e.g. after a rate-limit wait or when back online). */
   retry: () => void
+  /** Fetches the current result again from GitHub, skipping the copy saved in this browser. */
+  refresh: () => void
 }
 
 /**
@@ -53,6 +56,11 @@ export function useWrapped(username: string | null, year: number): UseWrapped {
 
   // A stale result from the previous (user, year, mode) must never flash while the next one starts.
   const expectedKey = username ? wrappedKey(username, year, boost, options) : null
+  const refresh = useCallback(() => {
+    if (!expectedKey) return
+    getStore().refresh(expectedKey)
+    setAttempt((n) => n + 1)
+  }, [expectedKey])
   const effective: WrappedState =
     expectedKey && state.status !== 'idle' && state.key !== expectedKey
       ? { status: 'loading', key: expectedKey, progress: null }
@@ -60,5 +68,5 @@ export function useWrapped(username: string | null, year: number): UseWrapped {
         ? { status: 'loading', key: expectedKey, progress: null }
         : state
 
-  return { state: effective, retry }
+  return { state: effective, retry, refresh }
 }

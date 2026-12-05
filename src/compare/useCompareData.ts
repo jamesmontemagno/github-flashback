@@ -111,6 +111,8 @@ export interface CompareData extends CompareState {
   recheck: () => void
   /** Skip the heads-up and load anyway. */
   proceedAnyway: () => void
+  /** Fetch both profiles again from GitHub, skipping copies saved in this browser (the rate-limit check still runs). */
+  refresh: () => void
 }
 
 const demoSide = (stats: WrappedStats): SideState => ({ status: 'ready', progress: null, stats, error: null })
@@ -126,6 +128,8 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
   }, [state.phase, state.sides])
 
   const target = useMemo(() => (a && b ? { a, b } : null), [a, b])
+  // Set by `refresh` and kept through a rate-limit heads-up (so "load anyway" still refreshes) until a load starts.
+  const refreshPending = useRef(false)
 
   const demoStats = useMemo(() => (demo && target ? demoPair(target.a, target.b, year) : null), [demo, target, year])
 
@@ -139,7 +143,8 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       dispatch({ type: 'reset', sides: ['a', 'b'], key: compareKey(target.a, target.b, year) })
       dispatch({ type: 'phase', phase: 'checking' })
       const authenticated = Boolean(getBoostToken())
-      const uncached = await countUncached([target.a, target.b], year)
+      const refresh = refreshPending.current
+      const uncached = refresh ? 2 : await countUncached([target.a, target.b], year)
       if (signal.aborted) return
       let budget: BudgetAssessment | null = null
       if (!skipBudget && !authenticated && uncached > 0) {
@@ -152,11 +157,13 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
         return
       }
       dispatch({ type: 'phase', phase: 'loading' })
+      refreshPending.current = false
       await runCompare({
         a: target.a,
         b: target.b,
         year,
         signal,
+        ...(refresh ? { refresh } : {}),
         onEvent: (event) => {
           if (!signal.aborted) dispatch({ type: 'event', event })
         },
@@ -169,6 +176,7 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
   const targetKey = target ? compareKey(target.a, target.b, year) : ''
 
   useEffect(() => {
+    refreshPending.current = false
     if (demo || !targetKey) {
       dispatch({ type: 'reset', sides: [], key: targetKey })
       return
@@ -209,6 +217,11 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
 
   const recheck = useCallback(() => void start(false), [start])
   const proceedAnyway = useCallback(() => void start(true), [start])
+  const refresh = useCallback(() => {
+    if (phaseRef.current === 'loading' || phaseRef.current === 'checking') return
+    refreshPending.current = true
+    void start(false)
+  }, [start])
 
   if (demo && demoStats) {
     return {
@@ -220,6 +233,7 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       retryFailed: () => undefined,
       recheck: () => undefined,
       proceedAnyway: () => undefined,
+      refresh: () => undefined,
     }
   }
 
@@ -227,5 +241,5 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
   const current: CompareState =
     state.key === targetKey ? state : { ...initialCompareState, key: targetKey, phase: 'checking', sides: { a: queuedSide, b: queuedSide } }
   const pair = current.sides.a.stats && current.sides.b.stats ? { a: current.sides.a.stats, b: current.sides.b.stats } : null
-  return { ...current, pair, retrySide, retryFailed, recheck, proceedAnyway }
+  return { ...current, pair, retrySide, retryFailed, recheck, proceedAnyway, refresh }
 }

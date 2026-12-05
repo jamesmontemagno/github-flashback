@@ -25,7 +25,7 @@ import type { RepoErrorInfo } from './errors.ts'
 import { RepoError } from './RepoErrors.tsx'
 import { RepoForm } from './RepoForm.tsx'
 import { RepoLoading } from './RepoLoading.tsx'
-import { cacheReport, forgetCachedReport, getCachedReport, repoKey } from './session.ts'
+import { cacheReport, forgetCachedReport, getCachedReport, loadSavedReport, repoKey } from './session.ts'
 import type { RepoStats } from './types.ts'
 import { isSignInEnabled } from '../auth/config.ts'
 
@@ -138,50 +138,81 @@ function Report({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Na
   )
 }
 
-/** Loads one live report. `key` changes whenever the repository, year, token (added, replaced or forgotten) or retry count does. */
+/** A saved report shown because GitHub's rate limit stopped a new one. */
+function withRateLimitNote(stats: RepoStats, storedAt: number): RepoStats {
+  const saved = new Date(storedAt).toISOString().slice(0, 10)
+  return { ...stats, warnings: [...stats.warnings, `GitHub's rate limit was reached, so this is the report saved on ${saved}.`] }
+}
+
+/**
+ * Loads one live report: this tab's memory first, then a usable copy saved in the browser, then GitHub. `refresh`
+ * goes straight to GitHub (a saved copy is still the fallback when the rate limit gets in the way). `key` changes
+ * whenever the repository, year, token (added, replaced or forgotten) or refresh count does.
+ */
 function useLiveReport(owner: string | undefined, repo: string | undefined, year: number, enabled: boolean) {
   const boost = useHasBoostToken()
   const tokenVersion = useBoostTokenVersion()
-  const [attempt, setAttempt] = useState(0)
-  const [load, setLoad] = useState<Load | null>(null)
   const live = enabled && !!owner && !!repo
-  const key = live ? `${repoKey(owner, repo, year)}|${boost ? `token-${tokenVersion}` : 'anon'}|${attempt}` : null
-  // A finished report for this tab costs no requests; token runs are never cached.
-  const cached = live && !boost ? getCachedReport(owner, repo, year) : undefined
+  const id = live ? repoKey(owner, repo, year) : null
+  // Counted for the report on screen only: opening another repository or year (or coming back) resets it, so a
+  // report refreshed earlier is served from memory or its saved copy again instead of being fetched once more.
+  const [refreshes, setRefreshes] = useState<{ id: string | null; n: number }>({ id, n: 0 })
+  if (refreshes.id !== id) setRefreshes({ id, n: 0 })
+  const attempt = refreshes.id === id ? refreshes.n : 0
+  const [load, setLoad] = useState<Load | null>(null)
+  const key = live ? `${id}|${boost ? `token-${tokenVersion}` : 'anon'}|${attempt}` : null
+  const cached = live && attempt === 0 ? getCachedReport(owner, repo, year, boost) : undefined
 
   useEffect(() => {
     if (!live || !key || cached) return
     const controller = new AbortController()
     const { signal } = controller
-    collectRepo({
-      owner,
-      repo,
-      year,
-      signal,
-      token: repoToken(),
-      onProgress: (progress) => {
-        if (signal.aborted) return
-        setLoad((prev) => (prev && prev.key === key && prev.status !== 'loading' ? prev : { key, status: 'loading', progress }))
-      },
-    })
-      .then((stats) => {
-        if (signal.aborted) return
-        cacheReport(stats, stats.budget.authenticated)
-        setLoad({ key, status: 'ready', stats })
+    const fail = async (error: unknown) => {
+      const info = classifyRepoError(error, `${owner}/${repo}`)
+      const saved = info.kind === 'rate-limit' ? await loadSavedReport(owner, repo, year, { fallback: true }) : undefined
+      if (signal.aborted) return
+      setLoad(saved ? { key, status: 'ready', stats: withRateLimitNote(saved.stats, saved.storedAt) } : { key, status: 'error', error: info })
+    }
+    const collect = () =>
+      collectRepo({
+        owner,
+        repo,
+        year,
+        signal,
+        token: repoToken(),
+        onProgress: (progress) => {
+          if (signal.aborted) return
+          setLoad((prev) => (prev && prev.key === key && prev.status !== 'loading' ? prev : { key, status: 'loading', progress }))
+        },
       })
-      .catch((error: unknown) => {
+        .then((stats) => {
+          if (signal.aborted) return
+          cacheReport(stats, stats.budget.authenticated)
+          setLoad({ key, status: 'ready', stats })
+        })
+        .catch((error: unknown) => {
+          if (!signal.aborted) void fail(error)
+        })
+    if (attempt > 0) {
+      void collect()
+    } else {
+      void loadSavedReport(owner, repo, year).then((saved) => {
         if (signal.aborted) return
-        setLoad({ key, status: 'error', error: classifyRepoError(error, `${owner}/${repo}`) })
+        if (saved) setLoad({ key, status: 'ready', stats: saved.stats })
+        else void collect()
       })
+    }
     return () => controller.abort()
-  }, [live, key, cached, owner, repo, year])
+  }, [live, key, cached, owner, repo, year, attempt])
 
   const state: Load | null =
     !live || !key ? null : cached ? { key, status: 'ready', stats: cached } : load && load.key === key ? load : { key, status: 'loading', progress: null }
-  return { state, retry: () => {
-    if (owner && repo) forgetCachedReport(owner, repo, year)
-    setAttempt((n) => n + 1)
-  } }
+  const refresh = () => {
+    if (!owner || !repo || !id) return
+    forgetCachedReport(owner, repo, year)
+    setRefreshes((prev) => ({ id, n: (prev.id === id ? prev.n : 0) + 1 }))
+  }
+  return { state, retry: refresh }
 }
 
 export default function RepoScreen({ owner, repo, year, demo, navigate }: RepoScreenProps) {

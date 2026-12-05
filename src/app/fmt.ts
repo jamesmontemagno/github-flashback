@@ -53,6 +53,29 @@ export function formatDate(date: string, style: 'long' | 'short' | 'monthDay' = 
   return new Intl.DateTimeFormat('en-US', { ...opts, timeZone: 'UTC' }).format(d)
 }
 
+const relativeFmt = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' })
+const AGE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['minute', 60_000],
+  ['hour', 3_600_000],
+  ['day', 86_400_000],
+]
+
+/** 0 -> "just now", 5 minutes -> "5 minutes ago", 26 hours -> "yesterday", 3 days -> "3 days ago". */
+export function formatAge(ms: number): string {
+  if (!(ms >= 60_000)) return 'just now'
+  let unit: Intl.RelativeTimeFormatUnit = 'minute'
+  let size = 60_000
+  for (const [candidate, candidateSize] of AGE_STEPS) {
+    if (ms >= candidateSize) [unit, size] = [candidate, candidateSize]
+  }
+  return relativeFmt.format(-Math.floor(ms / size), unit)
+}
+
+/** Epoch milliseconds -> "Mar 12, 2026, 3:04 PM" in the visitor's time zone. */
+export function formatTimestamp(ms: number): string {
+  return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(ms)
+}
+
 export function weekdayOf(date: string): number {
   return parseIso(date).getUTCDay()
 }

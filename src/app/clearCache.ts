@@ -1,12 +1,12 @@
-import { clearCache } from '../data/cache.ts'
+import { CACHE_STORES, clearCache } from '../data/cache.ts'
 
 /**
- * Removes everything Wrapped keeps in the browser: the IndexedDB cache created by `src/data/cache.ts`
- * plus the data layer's in-memory fallback (via its `clearCache()`).
- * Resolves `true` when an IndexedDB cache was found and emptied.
+ * Removes everything Wrapped keeps in the browser: the IndexedDB cache created by `src/data/cache.ts` (API
+ * responses, saved public and Boost results, repository reports) plus the data layer's in-memory fallback
+ * (via its `clearCache()`). Resolves `true` when an IndexedDB cache was found and emptied.
  */
 const DB_NAME = 'github-wrapped'
-const STORES = ['http', 'results']
+const STORES: readonly string[] = CACHE_STORES
 
 export async function clearCachedData(factory: IDBFactory | undefined = globalThis.indexedDB): Promise<boolean> {
   const cleared = await clearIndexedDb(factory)

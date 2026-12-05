@@ -1,5 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Freshness } from '../app/components/Freshness.tsx'
 import { Icon } from '../app/components/icons.tsx'
+import { formatTimestamp } from '../app/fmt.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref, type Navigate } from '../app/router.ts'
 import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
@@ -9,6 +11,7 @@ import { CompareProgress } from './CompareProgress.tsx'
 import { CompareView } from './CompareView.tsx'
 import { compareRoute, emptyCompareRoute, sameUser } from './url.ts'
 import { useCompareData } from './useCompareData.ts'
+import type { WrappedStats } from '../stats/types.ts'
 import { compareVerdict } from './verdict.ts'
 import './compare.css'
 import { isSignInEnabled } from '../auth/config.ts'
@@ -31,6 +34,16 @@ function ComparePublicNotice() {
       <Icon name="globe" size={16} /> Public GitHub activity only for both profiles. Private activity is never included.
     </p>
   )
+}
+
+/** The older of the two fetch times (that is how stale the comparison is), with both in the tooltip. */
+function oldestFetch(a: WrappedStats, b: WrappedStats): { at: number; detail: string } | null {
+  const times = [a, b].map((stats) => ({ login: stats.username, at: stats.fetchedAt ? Date.parse(stats.fetchedAt) : NaN }))
+  if (times.some((t) => !Number.isFinite(t.at))) return null
+  return {
+    at: Math.min(...times.map((t) => t.at)),
+    detail: times.map((t) => `@${t.login}: ${formatTimestamp(t.at)}`).join(', '),
+  }
 }
 
 export default function CompareScreen({ a, b, year, demo = false, navigate }: CompareScreenProps) {
@@ -133,6 +146,7 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
   }
 
   if (!data.pair || !verdict || !target) return null
+  const fetched = demo ? null : oldestFetch(data.pair.a, data.pair.b)
 
   return (
     <div className="wr-container wr-section wr-cmp">
@@ -160,6 +174,16 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
           <span className="wr-chip wr-chip--accent wr-cmp-demo-chip">
             <Icon name="sparkle" size={14} /> Demo · sample data, nothing was fetched
           </span>
+        )}
+        {fetched && (
+          <Freshness
+            className="wr-cmp-fresh"
+            fetchedAt={fetched.at}
+            detail={fetched.detail}
+            onRefresh={data.refresh}
+            refreshLabel="Refresh both"
+            refreshName="Refresh both profiles from GitHub"
+          />
         )}
       </nav>
       {challengerOpen && (

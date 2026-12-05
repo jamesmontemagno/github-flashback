@@ -286,6 +286,8 @@ export interface WrappedStats {
   username: string
   year: number
   generatedAt: string
+  /** When the underlying data was fetched from GitHub (older than `generatedAt` when it came from the browser cache). */
+  fetchedAt?: string
   /** true when `year` is the current year (data runs "through today"). */
   isPartialYear: boolean
   /** last day covered, `YYYY-MM-DD` */

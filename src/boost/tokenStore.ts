@@ -85,6 +85,11 @@ export function useHasBoostToken(): boolean {
   )
 }
 
+/** Changes whenever the held token does. Carries no token data. */
+export function getBoostTokenVersion(): number {
+  return version
+}
+
 /** A counter that changes whenever the token does, so a screen can re-run work after a replaced token. */
 export function useBoostTokenVersion(): number {
   return useSyncExternalStore(

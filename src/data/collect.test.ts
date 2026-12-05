@@ -604,31 +604,58 @@ describe('collectAll: result cache', () => {
     expect(second.progress.at(-1)).toMatchObject({ done: first.progress[0].total, total: first.progress[0].total })
   })
 
-  it('keeps past years for 24 hours', async () => {
+  it('keeps a finished past year for 30 days', async () => {
     const cache = freshCache()
     await setup({ deps: { cache } }).collect()
 
-    const within = setup({ deps: { cache }, start: '2026-03-13T11:00:00Z' })
+    const within = setup({ deps: { cache }, start: '2026-04-10T11:00:00Z' })
     await within.collect()
     expect(within.github.calls).toHaveLength(0)
 
-    const after = setup({ deps: { cache }, start: '2026-03-13T13:00:00Z' })
+    const after = setup({ deps: { cache }, start: '2026-04-11T13:00:00Z' })
     await after.collect()
     expect(after.github.calls.length).toBeGreaterThan(0)
   })
 
-  it('keeps the current year for one hour', async () => {
+  it('keeps the current year until the UTC day changes', async () => {
     const cache = freshCache()
     await setup({ deps: { cache }, options: { year: 2026 } }).collect()
 
-    const within = setup({ deps: { cache }, options: { year: 2026 }, start: '2026-03-12T12:45:00Z' })
+    const within = setup({ deps: { cache }, options: { year: 2026 }, start: '2026-03-12T23:30:00Z' })
     await within.collect()
     expect(within.github.calls).toHaveLength(0)
 
-    const after = setup({ deps: { cache }, options: { year: 2026 }, start: '2026-03-12T13:30:00Z' })
+    const after = setup({ deps: { cache }, options: { year: 2026 }, start: '2026-03-13T00:30:00Z' })
     const data = await after.collect()
     expect(after.github.calls.length).toBeGreaterThan(0)
-    expect(data.through).toBe('2026-03-12')
+    expect(data.through).toBe('2026-03-13')
+  })
+
+  it('fetches again on refresh and saves the new result', async () => {
+    const cache = freshCache()
+    await setup({ deps: { cache } }).collect()
+
+    const refreshed = setup({ deps: { cache }, start: '2026-03-12T15:00:00Z' })
+    const data = await refreshed.collect({ refresh: true })
+    expect(refreshed.github.calls.length).toBeGreaterThan(0)
+    expect(data.fetchedAt).toBe('2026-03-12T15:00:00.000Z')
+    expect((await cache.results.get(USERNAME, 2025))?.data.fetchedAt).toBe('2026-03-12T15:00:00.000Z')
+  })
+
+  it('still falls back to the saved result when a refresh hits the rate limit', async () => {
+    const cache = freshCache()
+    const original = await setup({ deps: { cache } }).collect()
+    const limited = setup({ deps: { cache }, mock: { coreLimit: 0 }, start: '2026-03-12T15:00:00Z' })
+    const stale = await limited.collect({ refresh: true })
+    expect(stale.fetchedAt).toBe(original.fetchedAt)
+    expect(stale.warnings.at(-1)).toContain('saved on 2026-03-12')
+  })
+
+  it('does not fall back to a result saved more than 90 days ago', async () => {
+    const cache = freshCache()
+    await setup({ deps: { cache } }).collect()
+    const limited = setup({ deps: { cache }, mock: { coreLimit: 0 }, start: '2026-06-12T12:00:00Z' })
+    await expect(limited.collect()).rejects.toThrow()
   })
 
   it('does not reuse a cached result across usernames or years', async () => {
@@ -645,11 +672,11 @@ describe('collectAll: result cache', () => {
     expect(await cache.results.get(USERNAME, 2025)).toBeUndefined()
   })
 
-  it('never reads or writes the cache for token runs, and never stores the token', async () => {
+  it('saves token runs apart, only for the same token owner and mode, without ETags or the token', async () => {
     const cache = freshCache()
-    await setup({ deps: { cache } }).collect()
+    const publicData = await setup({ deps: { cache } }).collect()
     const authed = setupBoost({}, { deps: { cache } })
-    const data = await authed.collect({ token: 'ghp_secret_value' })
+    const data = await authed.collect({ token: 'ghp_secret_value', viewer: 'MonaLisa' })
 
     expect(authed.github.calls.length).toBeGreaterThan(0)
     expect(JSON.stringify(data)).not.toContain('ghp_secret_value')
@@ -659,13 +686,40 @@ describe('collectAll: result cache', () => {
     expect(authed.fake.requests.length).toBeGreaterThan(0)
     expect(authed.fake.requests.every((request) => request.headers.get('authorization') === 'Bearer ghp_secret_value')).toBe(true)
     expect(data.boost).not.toBeNull()
+
+    const saved = await cache.results.get(USERNAME, 2025, { mode: 'boost', viewer: 'monalisa' })
+    expect(saved?.data).toEqual(data)
+    expect(JSON.stringify(saved)).not.toContain('ghp_secret_value')
+    // The public result is untouched and never replaced by the Boost one.
+    expect((await cache.results.get(USERNAME, 2025))?.data).toEqual(publicData)
+
+    const again = setupBoost({}, { deps: { cache } })
+    expect(await again.collect({ token: 'ghp_other_value', viewer: 'monalisa' })).toEqual(data)
+    expect(again.github.calls).toHaveLength(0)
+
+    const otherOwner = setupBoost({}, { deps: { cache } })
+    await otherOwner.collect({ token: 'ghp_other_value', viewer: 'octocat' })
+    expect(otherOwner.github.calls.length).toBeGreaterThan(0)
+
+    const withPrivate = setupBoost({}, { deps: { cache } })
+    await withPrivate.collect({ token: 'ghp_secret_value', viewer: 'MonaLisa', includePrivate: true })
+    expect(withPrivate.github.calls.length).toBeGreaterThan(0)
+  })
+
+  it('neither reads nor saves token runs when the token owner is unknown', async () => {
+    const cache = freshCache()
+    await setupBoost({}, { deps: { cache } }).collect({ token: 'ghp_secret_value', viewer: 'MonaLisa' })
+    const unknown = setupBoost({}, { deps: { cache } })
+    await unknown.collect({ token: 'ghp_secret_value' })
+    expect(unknown.github.calls.length).toBeGreaterThan(0)
+    expect(await cache.results.get(USERNAME, 2025, { mode: 'boost' })).toBeUndefined()
   })
 
   it('returns the saved result with a warning when GitHub is rate limited on core', async () => {
     const cache = freshCache()
     const original = await setup({ deps: { cache } }).collect()
 
-    const limited = setup({ deps: { cache }, mock: { coreLimit: 0 }, start: '2026-03-15T12:00:00Z' })
+    const limited = setup({ deps: { cache }, mock: { coreLimit: 0 }, start: '2026-04-15T12:00:00Z' })
     const stale = await limited.collect()
 
     expect(stale.fetchedAt).toBe(original.fetchedAt)
@@ -679,7 +733,7 @@ describe('collectAll: result cache', () => {
 
     const limited = setup({
       deps: { cache },
-      start: '2026-03-15T12:00:00Z',
+      start: '2026-04-15T12:00:00Z',
       mock: {
         respond: (call) =>
           call.url.pathname.startsWith('/search/')
@@ -689,7 +743,7 @@ describe('collectAll: result cache', () => {
                   status: 403,
                   headers: {
                     'x-ratelimit-remaining': '0',
-                    'x-ratelimit-reset': String(Math.ceil(Date.parse('2026-03-15T12:00:00Z') / 1000) + 3600),
+                    'x-ratelimit-reset': String(Math.ceil(Date.parse('2026-04-15T12:00:00Z') / 1000) + 3600),
                     'x-ratelimit-resource': 'search',
                   },
                 },

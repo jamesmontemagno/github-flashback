@@ -5,6 +5,7 @@ import type { SampleVariant } from '../../stats/sample.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { contributionsHeadline } from '../../stats/copy.ts'
 import { formatDate } from '../fmt.ts'
+import { Freshness } from '../components/Freshness.tsx'
 import { Icon } from '../components/icons.tsx'
 import { ExternalLink, Face } from './common.tsx'
 
@@ -40,6 +41,8 @@ interface HeaderProps {
   mode: 'live' | 'demo' | 'saved'
   navigate: Navigate
   variant?: SampleVariant
+  /** Live mode: fetch the stats again from GitHub, skipping the copy saved in this browser. */
+  onRefresh?: () => void
 }
 
 const variantLabels: Record<SampleVariant, string> = {
@@ -49,7 +52,7 @@ const variantLabels: Record<SampleVariant, string> = {
   boost: 'With Boost',
 }
 
-export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps) {
+export function DashboardHeader({ stats, mode, navigate, variant, onRefresh }: HeaderProps) {
   const { profile } = stats
   const display = profile.name?.trim() || profile.login
 
@@ -64,6 +67,9 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
             <Icon name="calendar" size={14} />
             Through {formatDate(stats.through, 'short')}
           </span>
+        )}
+        {mode === 'live' && stats.fetchedAt && (
+          <Freshness fetchedAt={stats.fetchedAt} onRefresh={onRefresh} refreshName="Refresh these stats from GitHub" />
         )}
         {/* The year is fixed once a Wrapped is made; starting over is how people change it. */}
         <button type="button" className="wr-button wr-dash-head__restart" onClick={() => navigate({ name: 'landing' })}>

@@ -29,6 +29,13 @@ export interface CollectOptions {
    * lines changed, review outcomes and so on.
    */
   includePrivate?: boolean
+  /**
+   * Token runs only: the token owner's login. Boost results are saved under it and only ever served back to that
+   * same account; without it a token run neither reads nor saves results.
+   */
+  viewer?: string | null
+  /** Skip a saved result and fetch again. A saved one is still the fallback if GitHub's rate limit gets in the way. */
+  refresh?: boolean
   signal?: AbortSignal
   onProgress?: (p: CollectProgress) => void
   /** Injectable clock for tests. */

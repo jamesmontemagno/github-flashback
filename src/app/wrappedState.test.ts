@@ -124,6 +124,33 @@ describe('createWrappedStore', () => {
     expect(c.actions).toEqual([expect.objectContaining({ type: 'success', fromCache: true })])
   })
 
+  it('refreshes a key once: one new run that skips saved copies, shared by a quick remount', async () => {
+    const runs: { refresh?: boolean }[] = []
+    const store = createWrappedStore(async ({ refresh }) => {
+      runs.push({ refresh })
+      return sampleStats('light')
+    }, createResultCache(null))
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})()
+    await flush()
+    expect(runs).toEqual([{ refresh: undefined }])
+
+    store.refresh('octocat:2025')
+    const first = store.subscribe('octocat:2025', 'octocat', 2025, () => {})
+    first() // StrictMode-style unmount...
+    const again = collect()
+    store.subscribe('octocat:2025', 'octocat', 2025, again.listener)
+    await flush()
+    expect(runs).toEqual([{ refresh: undefined }, { refresh: true }])
+    expect(again.actions.at(-1)).toMatchObject({ type: 'success' })
+    expect(again.actions.at(-1)).not.toHaveProperty('fromCache')
+
+    // Afterwards the refreshed result is remembered again.
+    const later = collect()
+    store.subscribe('octocat:2025', 'octocat', 2025, later.listener)
+    expect(later.actions).toEqual([expect.objectContaining({ type: 'success', fromCache: true })])
+    expect(runs).toHaveLength(2)
+  })
+
   it('aborts after the last subscriber leaves, but survives a quick remount', async () => {
     vi.useFakeTimers()
     try {
@@ -192,6 +219,15 @@ describe('createResultCache', () => {
     now += 6_000
     expect(createResultCache(storage, () => now, 5_000).get('octocat:2025')).toBeNull()
     expect(map.size).toBe(0)
+  })
+
+  it('misses once the fetch behind a result is too old, even inside the TTL', () => {
+    const now = Date.parse('2026-03-01T12:00:00Z')
+    const cache = createResultCache(null, () => now, 5_000)
+    cache.set('mona:2025', { ...sampleStats('heavy', 2025), fetchedAt: '2026-01-10T00:00:00.000Z' })
+    cache.set('hubot:2025', { ...sampleStats('heavy', 2025), fetchedAt: '2026-02-28T12:00:00.000Z' })
+    expect(cache.get('mona:2025')).toBeNull()
+    expect(cache.get('hubot:2025')?.fetchedAt).toBe('2026-02-28T12:00:00.000Z')
   })
 
   it('survives broken storage', () => {

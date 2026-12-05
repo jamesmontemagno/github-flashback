@@ -1,9 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createWrappedCache, isFresh, resultKey, resultTtlMs, type StoredResult } from './cache.ts'
+import { demoRepoStats } from '../repo/demo.ts'
+import { createWrappedCache, resultKey } from './cache.ts'
+import { MAX_RETENTION_MS } from './freshness.ts'
 import type { CollectedData } from './types.ts'
-
-const HOUR = 3_600_000
-const stored = (year: number, storedAt: number): StoredResult => ({ data: { year } as CollectedData, storedAt })
 
 interface FakeRequest<T> {
   result: T | undefined
@@ -17,11 +16,16 @@ interface FakeRequest<T> {
 interface FakeIndexedDbOptions {
   blockOpen?: boolean
   failClear?: boolean
+  /** Start as an existing database of this version, with these stores and entries. */
+  existing?: { version: number; stores: Record<string, Record<string, unknown>> }
 }
 
-/** Just enough of IndexedDB for cache.ts: key/value stores, count, clear and an empty `storedAt` cursor. */
+/** Just enough of IndexedDB for cache.ts: versioned key/value stores, count, clear and a `storedAt` key cursor. */
 function createFakeIndexedDB(options: FakeIndexedDbOptions = {}) {
-  const stores = new Map<string, Map<string, unknown>>()
+  const stores = new Map<string, Map<string, unknown>>(
+    Object.entries(options.existing?.stores ?? {}).map(([name, values]) => [name, new Map(Object.entries(values))]),
+  )
+  let version = options.existing?.version ?? 0
   const entries = (name: string): Map<string, unknown> => {
     const store = stores.get(name)
     if (!store) throw new Error(`No object store ${name}`)
@@ -55,7 +59,26 @@ function createFakeIndexedDB(options: FakeIndexedDbOptions = {}) {
         if (options.failClear) throw new Error('clear failed')
         return request(() => void entries(name).clear())
       },
-      index: () => ({ openKeyCursor: () => request(() => null) }),
+      index: () => ({
+        openKeyCursor: () => {
+          const sorted = [...entries(name).entries()]
+            .map(([primaryKey, value]) => ({ key: (value as { storedAt: number }).storedAt, primaryKey }))
+            .sort((a, b) => a.key - b.key)
+          let position = 0
+          const req: FakeRequest<unknown> = { result: undefined, error: null, onsuccess: null, onerror: null }
+          const step = () => {
+            tx.pending++
+            setTimeout(() => {
+              const item = sorted[position]
+              req.result = item ? { ...item, continue: () => (position++, step()) } : null
+              req.onsuccess?.()
+              if (--tx.pending === 0) setTimeout(() => tx.oncomplete?.())
+            })
+          }
+          step()
+          return req
+        },
+      }),
     })
     return { tx, objectStore }
   }
@@ -74,7 +97,7 @@ function createFakeIndexedDB(options: FakeIndexedDbOptions = {}) {
   }
 
   const factory = {
-    open: () => {
+    open: (_name: string, requested: number) => {
       const req: FakeRequest<typeof db> = {
         result: db,
         error: null,
@@ -85,7 +108,10 @@ function createFakeIndexedDB(options: FakeIndexedDbOptions = {}) {
       }
       setTimeout(() => {
         if (options.blockOpen) return req.onblocked?.()
-        if (stores.size === 0) req.onupgradeneeded?.()
+        if (requested > version) {
+          version = requested
+          req.onupgradeneeded?.()
+        }
         req.onsuccess?.()
       })
       return req
@@ -93,27 +119,104 @@ function createFakeIndexedDB(options: FakeIndexedDbOptions = {}) {
   } as unknown as IDBFactory
 
   const size = () => [...stores.values()].reduce((total, store) => total + store.size, 0)
-  return { factory, size }
+  const records = () => [...stores.values()].flatMap((store) => [...store.values()])
+  return { factory, size, records, storeNames: () => [...stores.keys()], version: () => version }
 }
 
-describe('result TTL', () => {
-  const now = new Date('2026-03-12T12:00:00Z')
-
-  it('is one hour for the current year and a day for past years', () => {
-    expect(resultTtlMs(2026, now)).toBe(HOUR)
-    expect(resultTtlMs(2025, now)).toBe(24 * HOUR)
-  })
-
-  it('expires entries at the boundary and ignores entries from the future', () => {
-    expect(isFresh(stored(2026, now.getTime() - HOUR + 1), now)).toBe(true)
-    expect(isFresh(stored(2026, now.getTime() - HOUR), now)).toBe(false)
-    expect(isFresh(stored(2025, now.getTime() - 23 * HOUR), now)).toBe(true)
-    expect(isFresh(stored(2025, now.getTime() - 25 * HOUR), now)).toBe(false)
-    expect(isFresh(stored(2025, now.getTime() + HOUR), now)).toBe(false)
-  })
-
-  it('keys results case-insensitively by username and year', () => {
+describe('result keys', () => {
+  it('keys public results case-insensitively by username and year', () => {
     expect(resultKey('MonaLisa', 2025)).toBe('monalisa:2025')
+  })
+
+  it('keys Boost results by mode and token owner, and refuses an unknown owner', () => {
+    expect(resultKey('MonaLisa', 2025, { mode: 'boost', viewer: 'MonaLisa' })).toBe('monalisa:2025:boost:monalisa')
+    expect(resultKey('octocat', 2025, { mode: 'boost-private', viewer: 'Mona' })).toBe('octocat:2025:boost-private:mona')
+    expect(resultKey('MonaLisa', 2025, { mode: 'boost' })).toBeNull()
+    expect(resultKey('MonaLisa', 2025, { mode: 'boost', viewer: '  ' })).toBeNull()
+  })
+})
+
+describe('Boost results', () => {
+  const data = { username: 'MonaLisa', year: 2025 } as CollectedData
+
+  it('are only handed back to the same token owner and mode, never to public lookups', async () => {
+    const { results } = createWrappedCache({ indexedDB: null })
+    await results.set(data, 42, { mode: 'boost-private', viewer: 'MonaLisa' })
+    expect(await results.get('monalisa', 2025, { mode: 'boost-private', viewer: 'monalisa' })).toEqual({ data, storedAt: 42 })
+    expect(await results.get('monalisa', 2025, { mode: 'boost-private', viewer: 'octocat' })).toBeUndefined()
+    expect(await results.get('monalisa', 2025, { mode: 'boost-private' })).toBeUndefined()
+    expect(await results.get('monalisa', 2025, { mode: 'boost', viewer: 'monalisa' })).toBeUndefined()
+    expect(await results.get('monalisa', 2025)).toBeUndefined()
+  })
+
+  it('are not saved without a known token owner', async () => {
+    const idb = createFakeIndexedDB()
+    const { results } = createWrappedCache({ indexedDB: idb.factory })
+    await results.set(data, 42, { mode: 'boost', viewer: null })
+    expect(idb.size()).toBe(0)
+  })
+
+  it('never return an entry whose stamp does not match its key', async () => {
+    const idb = createFakeIndexedDB({
+      existing: { version: 2, stores: { http: {}, repos: {}, results: { 'monalisa:2025:boost:octocat': { v: 2, data, storedAt: 1, mode: 'boost', viewer: 'mona' } } } },
+    })
+    const { results } = createWrappedCache({ indexedDB: idb.factory })
+    expect(await results.get('monalisa', 2025, { mode: 'boost', viewer: 'octocat' })).toBeUndefined()
+  })
+
+  it('store the result and its owner, nothing else', async () => {
+    const idb = createFakeIndexedDB()
+    const { results } = createWrappedCache({ indexedDB: idb.factory })
+    await results.set(data, 42, { mode: 'boost', viewer: 'MonaLisa' })
+    expect(idb.records()).toEqual([{ v: 2, data, storedAt: 42, mode: 'boost', viewer: 'monalisa' }])
+  })
+})
+
+describe('repository reports', () => {
+  it('round-trip per repository and year, case-insensitively', async () => {
+    const { repos } = createWrappedCache({ indexedDB: null })
+    const stats = demoRepoStats(2024)
+    await repos.set(stats, 7)
+    expect(await repos.get(stats.repo.owner.toUpperCase(), stats.repo.name.toUpperCase(), 2024)).toEqual({ stats, storedAt: 7 })
+    expect(await repos.get(stats.repo.owner, stats.repo.name, 2023)).toBeUndefined()
+  })
+
+  it('ignore reports from another schema version', async () => {
+    const { repos } = createWrappedCache({ indexedDB: null })
+    const stats = { ...demoRepoStats(2024), schemaVersion: -1 } as unknown as ReturnType<typeof demoRepoStats>
+    await repos.set(stats, 7)
+    expect(await repos.get(stats.repo.owner, stats.repo.name, 2024)).toBeUndefined()
+  })
+})
+
+describe('IndexedDB', () => {
+  const data = { username: 'MonaLisa', year: 2025 } as CollectedData
+
+  it('upgrades a version 1 database without losing saved results', async () => {
+    const saved = { v: 2, data, storedAt: 5 }
+    const idb = createFakeIndexedDB({ existing: { version: 1, stores: { http: {}, results: { 'monalisa:2025': saved } } } })
+    const cache = createWrappedCache({ indexedDB: idb.factory })
+    expect(await cache.results.get('monalisa', 2025)).toEqual({ data, storedAt: 5 })
+    expect(idb.version()).toBe(2)
+    expect(idb.storeNames().sort()).toEqual(['http', 'repos', 'results'])
+    await cache.repos.set(demoRepoStats(2024), 6)
+    expect(idb.size()).toBe(2)
+  })
+
+  it('drops entries past retention and the oldest ones past the cap', async () => {
+    const idb = createFakeIndexedDB()
+    const { results } = createWrappedCache({ indexedDB: idb.factory })
+    const start = Date.UTC(2026, 0, 1)
+    await results.set({ username: 'old', year: 2025 } as CollectedData, start)
+    await results.set({ username: 'kept', year: 2025 } as CollectedData, start + 1)
+    await results.set(data, start + MAX_RETENTION_MS + 1)
+    expect(await results.get('old', 2025)).toBeUndefined()
+    expect(await results.get('kept', 2025)).toBeDefined()
+
+    for (let index = 0; index < 30; index++) await results.set({ username: `u${index}`, year: 2025 } as CollectedData, start + MAX_RETENTION_MS + 2 + index)
+    expect(idb.size()).toBe(24)
+    expect(await results.get('u29', 2025)).toBeDefined()
+    expect(await results.get('kept', 2025)).toBeUndefined()
   })
 })
 
@@ -140,6 +243,14 @@ describe('in-memory fallback', () => {
     expect(await http.get('k159')).toMatchObject({ value: 159 })
   })
 
+  it('drops entries past retention', async () => {
+    const { results } = createWrappedCache({ indexedDB: null })
+    await results.set({ username: 'old', year: 2025 } as CollectedData, 1)
+    await results.set({ username: 'new', year: 2025 } as CollectedData, MAX_RETENTION_MS + 2)
+    expect(await results.get('old', 2025)).toBeUndefined()
+    expect(await results.get('new', 2025)).toBeDefined()
+  })
+
   it('falls back to memory when IndexedDB cannot be opened', async () => {
     const broken = {
       open: () => {
@@ -164,9 +275,13 @@ describe('clearing', () => {
     const cache = createWrappedCache({ indexedDB: null })
     await cache.http.set('k', { etag: 'e', value: 1, storedAt: 1 })
     await cache.results.set(data, 1)
+    await cache.results.set(data, 1, { mode: 'boost', viewer: 'monalisa' })
+    await cache.repos.set(demoRepoStats(2024), 1)
     await cache.clear()
     expect(await cache.http.get('k')).toBeUndefined()
     expect(await cache.results.get('monalisa', 2025)).toBeUndefined()
+    expect(await cache.results.get('monalisa', 2025, { mode: 'boost', viewer: 'monalisa' })).toBeUndefined()
+    expect(await cache.repos.get(demoRepoStats(2024).repo.owner, demoRepoStats(2024).repo.name, 2024)).toBeUndefined()
   })
 
   it('removes every IndexedDB entry, including ones written by another instance', async () => {
@@ -174,7 +289,8 @@ describe('clearing', () => {
     const writer = createWrappedCache({ indexedDB: idb.factory })
     await writer.http.set('k', { etag: 'e', value: 1, storedAt: 1 })
     await writer.results.set(data, 1)
-    expect(idb.size()).toBe(2)
+    await writer.repos.set(demoRepoStats(2024), 1)
+    expect(idb.size()).toBe(3)
 
     await createWrappedCache({ indexedDB: idb.factory }).clear()
 

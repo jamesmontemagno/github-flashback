@@ -63,7 +63,7 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await expect(page.locator('#section-video')).toContainText('2026 identified contributors (partial list)')
 
   ready = true
-  await page.getByRole('button', { name: 'Refresh stats' }).click()
+  await page.getByRole('button', { name: 'Refresh this report from GitHub' }).click()
   await waitForContributors('3')
   await expect(page.getByRole('button', { name: 'Contributors: Exact', exact: true })).toBeVisible()
   expect(metadataCalls).toBe(2)
