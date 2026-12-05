@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { Section } from '../app/dashboard/common.tsx'
-import { shouldBlend } from './blend.ts'
+import { shouldBlend, usageBrand } from './blend.ts'
 import type { DashboardMode } from './blend.ts'
 import { Intake } from './Intake.tsx'
 import { Report } from './Report.tsx'
@@ -54,7 +54,7 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
       if (!hasFiles(event)) return
       event.preventDefault()
       setDragging(false)
-      void acceptFile(event.dataTransfer.files[0])
+      void acceptFile(Array.from(event.dataTransfer.files))
     },
   }
 
@@ -62,21 +62,22 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
   const blended = usage !== null && blendedIn
   const otherYear = !standalone && usage !== null && cli.source !== 'example' && usage.year !== year
   const status = note || imp.status
+  const brand = usageBrand(usage)
   return (
     <Section
       id="copilot-cli"
-      eyebrow="Your Copilot usage"
-      title={usage || standalone ? 'Your Copilot year' : 'Your Copilot year (optional)'}
+      eyebrow={`Your ${brand} usage`}
+      title={usage || standalone ? `Your ${brand} year` : `Your ${brand} year (optional)`}
       lead={
         standalone
           ? usage
             ? 'Built from the history on your own machine. Nothing on this page was uploaded.'
-            : 'Make one small summary file from the Copilot history on your computer, then drop it here. It is read in this tab and never sent anywhere.'
+            : 'Make one small summary file from the Copilot or agent history on your computer, then drop it here. It is read in this tab and never sent anywhere.'
           : usage
           ? blended
-            ? 'Built from the history on your own machine, and blended into your video, cards and Copilot chapter. Nothing on this page was uploaded.'
+            ? 'Built from the history on your own machine, and blended into your video and cards. Nothing on this page was uploaded.'
             : 'Built from the history on your own machine. Nothing on this page was uploaded.'
-          : 'GitHub’s public data can’t see what happens in the Copilot app, your terminal or VS Code Chat. Add your own export and it is blended into everything above.'
+          : 'GitHub’s public data can’t see what happens in Copilot, Claude Code, Codex or other agents on your machine. Add your own export and it is blended into everything above.'
       }
     >
       <div className={`wr-cli ${dragging ? 'is-dragging' : ''}`} {...dropHandlers}>
@@ -113,9 +114,9 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
               loadCopilotCliExample(year)
               setNote(!standalone && shouldBlend(mode, 'example') ? 'Showing made-up example data, blended into this demo.' : 'Showing made-up example data.')
             }}
-            onFile={(file) => {
+            onFile={(files) => {
               setNote('')
-              void acceptFile(file)
+              void acceptFile(files)
             }}
             onPaste={(text) => {
               setNote('')
@@ -143,11 +144,12 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
         <input
           ref={picker}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.jsonl,application/json"
+          multiple
           hidden
           onChange={(event) => {
             setNote('')
-            void acceptFile(event.target.files?.[0])
+            void acceptFile(Array.from(event.target.files ?? []))
             event.target.value = ''
           }}
         />

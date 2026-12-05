@@ -99,11 +99,11 @@ export function MoreStatsDialog({ year, missingPat, missingCopilot, importedYear
                   {copilotHead ? <CopilotHeadIcon size={48} /> : <Icon name="sparkle" size={26} />}
                 </span>
                 <div>
-                  <p className="wr-extras__label">Your Copilot chapter</p>
-                  <h3 id={`${id}-copilot`}>Bring your Copilot JSON</h3>
+                  <p className="wr-extras__label">Your AI usage</p>
+                                    <h3 id={`${id}-copilot`}>Bring your Copilot or agent usage</h3>
                 </div>
               </div>
-              <p>Add prompt counts, models, tokens and app, CLI and VS Code activity to your recap. Unlock Copilot-only videos and cards, too.</p>
+              <p>Add prompt counts, models and tokens from Copilot, Claude Code, Codex and other agents to your recap. Unlock AI-only videos and cards, too.</p>
               {importedYear !== null && importedYear !== year && (
                 <p className="wr-extras__year">Your current export covers {importedYear}. Add a {year} export to include it in this Wrapped.</p>
               )}
@@ -112,7 +112,7 @@ export function MoreStatsDialog({ year, missingPat, missingCopilot, importedYear
                 <span>Aggregate totals only, read in your browser. Your file is never uploaded.</span>
               </p>
               <button type="button" className="wr-button" onClick={() => finish(() => onAdd('copilot'))}>
-                Add Copilot JSON <Icon name="arrow-right" size={17} />
+                Add AI usage <Icon name="arrow-right" size={17} />
               </button>
             </section>
           )}

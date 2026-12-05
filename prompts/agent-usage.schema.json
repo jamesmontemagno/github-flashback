@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jamesmontemagno/wrapped/blob/main/prompts/agent-usage.schema.json",
+  "title": "GitHub Wrapped agent-usage log line (github-wrapped.agent-usage/1)",
+  "description": "One line of agent-usage.<harness>.jsonl. The first line is a header; every other line is one session on one local day. A merged agent-usage.jsonl is several such files joined, each starting with its own header. Counts only: no prompts, replies, titles, paths, repository names, commands or credentials.",
+  "oneOf": [{ "$ref": "#/$defs/header" }, { "$ref": "#/$defs/session" }],
+  "$defs": {
+    "harness": {
+      "type": "string",
+      "description": "A known harness id, or other:<name>.",
+      "pattern": "^(claude-code|codex|openclaw|cursor|gemini-cli|opencode|aider|cline|windsurf|copilot-app|copilot-cli|copilot-vscode|copilot-other|other:[a-z0-9][a-z0-9._-]{0,31})$"
+    },
+    "count": { "type": ["integer", "null"], "minimum": 0 },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "schema", "year", "harness"],
+      "properties": {
+        "type": { "const": "header" },
+        "schema": { "const": "github-wrapped.agent-usage/1" },
+        "year": { "type": "integer", "minimum": 2020, "maximum": 2100 },
+        "generatedAt": { "type": "string", "format": "date-time" },
+        "harness": { "$ref": "#/$defs/harness" }
+      }
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "session", "start", "prompts"],
+      "properties": {
+        "type": { "const": "session" },
+        "surface": { "$ref": "#/$defs/harness" },
+        "session": {
+          "description": "Opaque counter (1, 2, 3, ...). Never the real session id.",
+          "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,40}$" }]
+        },
+        "start": {
+          "type": "string",
+          "description": "Local wall-clock time of the first event that day. No time zone.",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$"
+        },
+        "minutes": { "type": ["number", "null"], "minimum": 0, "maximum": 1440 },
+        "prompts": { "type": "integer", "minimum": 0 },
+        "responses": { "$ref": "#/$defs/count" },
+        "modelCalls": { "$ref": "#/$defs/count" },
+        "inputTokens": { "$ref": "#/$defs/count" },
+        "outputTokens": { "$ref": "#/$defs/count" },
+        "cacheReadTokens": { "$ref": "#/$defs/count" },
+        "cacheWriteTokens": { "$ref": "#/$defs/count" },
+        "reasoningTokens": { "$ref": "#/$defs/count" },
+        "premiumRequests": { "type": ["number", "null"], "minimum": 0 },
+        "models": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["requests"],
+            "properties": {
+              "requests": { "type": "integer", "minimum": 0 },
+              "tokens": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "tools": {
+          "description": "File-edit tool calls by built-in tool name.",
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

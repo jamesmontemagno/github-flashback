@@ -7,6 +7,7 @@ import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { CopilotCliSection } from './CopilotCliSection.tsx'
 import { loadCopilotCliExample, useCopilotCliUsage } from './store.ts'
+import { usageBrand } from './blend.ts'
 import '../app/styles/landing.css'
 import '../app/styles/dashboard.css'
 import '../repo/repo.css'
@@ -18,10 +19,10 @@ const trust: { icon: IconName; text: string }[] = [
 ]
 
 const gets: { icon: IconName; title: string; body: string }[] = [
-  { icon: 'comment', title: 'Sessions and prompts', body: 'How often you reached for Copilot, and how much you asked.' },
+  { icon: 'comment', title: 'Sessions and prompts', body: 'How often you reached for Copilot or your agents, and how much you asked.' },
   { icon: 'calendar', title: 'Your rhythm', body: 'Busiest day, longest streak and the hours you worked with it.' },
-  { icon: 'sparkle', title: 'Models and surfaces', body: 'The Copilot app, the CLI and VS Code Chat, and the models behind them.' },
-  { icon: 'bolt', title: 'Tokens and premium requests', body: 'What Copilot read and wrote, estimated from your own history.' },
+  { icon: 'sparkle', title: 'Models and surfaces', body: 'Copilot in the app, the CLI and VS Code, Claude Code, Codex and more, and the models behind them.' },
+  { icon: 'bolt', title: 'Tokens and premium requests', body: 'What your models read and wrote, estimated from your own history.' },
 ]
 
 function scrollToImport() {
@@ -31,9 +32,10 @@ function scrollToImport() {
 }
 
 export default function CopilotScreen({ year }: { year: number }) {
-  useDocumentTitle(`Copilot Wrapped ${year} · GitHub Wrapped`)
   const cli = useCopilotCliUsage()
   const loaded = cli.usage !== null
+  const brand = usageBrand(cli.usage)
+  useDocumentTitle(`${brand} Wrapped ${year} · GitHub Wrapped`)
   return (
     <>
       <section className="wr-hero rp-hero cp-hero" aria-labelledby="copilot-hero-title">
@@ -41,19 +43,19 @@ export default function CopilotScreen({ year }: { year: number }) {
         <div className="wr-container wr-hero__inner">
           <div className="wr-hero__copy">
             <p className="wr-eyebrow wr-rise" style={{ ['--i' as string]: 0 }}>
-              Copilot Wrapped · {year}
+              {brand} Wrapped · {year}
             </p>
             <h1 id="copilot-hero-title" className="wr-hero__title wr-rise" style={{ ['--i' as string]: 1 }}>
-              Your year with Copilot,
+              Your year with {brand},
               <span className="wr-hero__accent"> unwrapped.</span>
             </h1>
             <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
-              Every session, prompt and model from the Copilot app, the CLI and VS Code Chat, built from the history already on your computer. No sign-in, and the
+              Every session, prompt and model from Copilot, Claude Code, Codex and other agents, built from the history already on your computer. No sign-in, and the
               file never leaves this tab.
             </p>
             <div className="wr-form__actions wr-rise" style={{ ['--i' as string]: 3 }}>
               <button type="button" className="wr-button wr-button--primary" onClick={scrollToImport}>
-                <Icon name={loaded ? 'arrow-right' : 'sparkle'} size={18} /> {loaded ? 'See my Copilot year' : 'Add my Copilot export'}
+                <Icon name={loaded ? 'arrow-right' : 'sparkle'} size={18} /> {loaded ? `See my ${brand} year` : 'Add my AI usage'}
               </button>
               {!loaded && (
                 <button

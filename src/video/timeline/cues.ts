@@ -67,10 +67,10 @@ const TITLES: Record<SceneId, string> = {
   copilot: 'Copilot',
   archetype: 'Archetype',
   outro: 'Get yours',
-  copilotOpen: 'Your Copilot year',
-  copilotSurfaces: 'Where you use Copilot',
+  copilotOpen: 'Your AI year',
+    copilotSurfaces: 'Where you prompt',
   copilotModels: 'Your models',
-  copilotRhythm: 'Copilot rhythm',
+  copilotRhythm: 'Prompt rhythm',
 }
 
 const ORDER: SceneId[] = [

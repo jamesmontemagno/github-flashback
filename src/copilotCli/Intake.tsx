@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { ExternalLink } from '../app/dashboard/common.tsx'
 import { Icon } from '../app/components/icons.tsx'
-import { DOCS_URL, RAW_SCRIPT_URL, exportCommand } from './commands.ts'
+import { AGENT_PROMPT_URL, DOCS_URL, RAW_SCRIPT_URL, exportCommand } from './commands.ts'
 import type { Platform } from './commands.ts'
 import { COPILOT_CLI_LIMITS } from './types.ts'
 import { COPILOT_EXPORT_FILE } from './useCopilotImport.ts'
@@ -89,7 +89,7 @@ interface IntakeProps {
   open: boolean
   onToggle: () => void
   onExample: () => void
-  onFile: (file: File | undefined) => void
+  onFile: (files: File[]) => void
   onPaste: (text: string) => void
   errors: string[]
   dragging: boolean
@@ -113,10 +113,10 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
             <Icon name="lock" size={14} />
             Private by design
           </span>
-          <h3 className="wr-h3">Bring your Copilot into the story</h3>
+          <h3 className="wr-h3">Bring your AI usage into the story</h3>
           <p className="wr-muted">
-            GitHub’s public API can’t see what you do in the Copilot app, the CLI or VS Code Chat, but each keeps a history on
-            your own machine. Make one tiny summary file there, drop it here, and your year with Copilot appears, right in this tab.
+            GitHub’s public API can’t see what you do in Copilot, Claude Code, Codex or other agents, but each keeps a history on
+                        your own machine. Make one tiny summary file there, drop it here, and your year with them appears, right in this tab.
           </p>
         </div>
         <div className="wr-cli-card__actions">
@@ -187,6 +187,10 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
                 You can open the file in any text editor before you use it.{' '}
                 <ExternalLink href={DOCS_URL}>See exactly what it contains</ExternalLink>
               </p>
+              <p className="wr-cli-note">
+                Use Claude Code, Codex, OpenClaw or another agent? Paste <ExternalLink href={AGENT_PROMPT_URL}>this prompt</ExternalLink> into it. It
+                writes its own <code>agent-usage.*.jsonl</code>. Run it in each agent you use, then drop the files here together.
+              </p>
             </section>
 
             <section className="wr-cli-step" aria-labelledby={`${uid}-s2`}>
@@ -212,10 +216,11 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
               <input
                 ref={fileInput}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.jsonl,application/json"
+                multiple
                 hidden
                 onChange={(event) => {
-                  onFile(event.target.files?.[0])
+                  onFile(Array.from(event.target.files ?? []))
                   event.target.value = ''
                 }}
               />

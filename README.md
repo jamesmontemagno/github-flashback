@@ -37,7 +37,7 @@ Everything runs **in your browser**. There is no server, no account and no analy
 | **Compare with a friend** | `#/compare/<a>/<b>?year=` | Head to head, round by round, with a playful verdict and a share card. Both profiles always use public data, even when signed in. `&demo=1` runs with no network. |
 | **Repo Wrapped** | `#/repo/<owner>/<name>?year=` | A repository's year: commits, contributors, issues, PRs, releases, stars gained (see limits), a share card, and two browser-generated videos: **Repo recap** and **Contributor thanks**. Both offer 9:16 / 1:1 / 16:9 downloads with music and alphabetical credits for every available contributor. |
 | **README badge** | Dashboard → Badge | A self-contained SVG (card, wide or pill; light and dark) to commit to your `<user>/<user>` profile repo, with copy-paste snippets and a 3-step guide. |
-| **Copilot export** | Landing → "Use Copilot in the app, CLI or VS Code?", and Dashboard → Copilot | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; drop it into the page and it never leaves the browser. It is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. See [docs/copilot-export.md](docs/copilot-export.md). |
+| **Copilot export** | Landing → "Use Copilot in the app, CLI or VS Code?", and Dashboard → Copilot | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; drop it into the page and it never leaves the browser. It is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. Using Claude Code, Codex, OpenClaw or another agent? Paste [prompts/export-agent-usage.md](prompts/export-agent-usage.md) into it: it reads only that agent's own history and writes `agent-usage.<harness>.jsonl` (counts only, one line per session per day). Run it in each agent you use, then drop the files together on the same drop zone (or have one agent merge them); each harness is shown by name. See [docs/copilot-export.md](docs/copilot-export.md). |
 | **Easter eggs** | Everywhere | The Konami code, a Mona cameo and a New Year toast. Reduced-motion safe. |
 
 `#/demo?variant=heavy|light|no-copilot|boost` renders the whole dashboard from sample data with no network.
@@ -108,6 +108,7 @@ src/
   video/      scenes, timeline, audio, preview panel, WebCodecs/mediabunny MP4 export
   share/      share panel (link, text, preview)
 scripts/    export-copilot-usage.mjs (local Copilot app, CLI and VS Code history → aggregates JSON)
+prompts/    export-agent-usage.md (paste into each coding agent → agent-usage.<harness>.jsonl; includes a merge prompt) and its JSON Schema
 e2e/        Playwright specs and QA scripts (axe, video, golden cards, README shots)
 harness/    standalone dev pages (asset generation)
 docs/       launch checklist, Copilot export guide, screenshots

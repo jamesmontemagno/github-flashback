@@ -95,7 +95,7 @@ export function SaveOfflineButton({ stats }: { stats: WrappedStats }) {
       </p>
       {stats.localCopilot && (
         <p className="of-hint" data-testid="offline-copilot-note">
-          Your Copilot export is not saved in this file. The ZIP holds your public GitHub numbers only.
+          Your AI usage export is not saved in this file. The ZIP holds your public GitHub numbers only.
         </p>
       )}
       <p className="sp-status" role="status" aria-live="polite" data-testid="offline-status">

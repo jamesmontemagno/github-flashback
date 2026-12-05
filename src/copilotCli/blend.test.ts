@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleStats } from '../stats/sample.ts'
 import type { CopilotArchetypeId } from '../stats/types.ts'
-import { LOCAL_ARCHETYPE_THRESHOLDS, classifyLocalCopilot, hasLocalCopilot, localHighlights, shouldBlend, surfaceShares, withLocalCopilot, withoutLocalCopilot } from './blend.ts'
+import { LOCAL_ARCHETYPE_THRESHOLDS, classifyLocalCopilot, hasLocalCopilot, localHighlights, shouldBlend, surfaceShares, usageBrand, withLocalCopilot, withoutLocalCopilot } from './blend.ts'
 import { modelLabel } from './derive.ts'
 import { exampleUsage } from './fixture.ts'
 import { buildUsage } from './merge.ts'
@@ -132,5 +132,27 @@ describe('modelLabel', () => {
     ['auto', 'Auto'],
   ])('%s -> %s', (id, label) => {
     expect(modelLabel(id)).toBe(label)
+  })
+})
+
+describe('exports with other agents', () => {
+  const agents = (split: Record<string, number>) => withSplit(split as Partial<Record<CopilotSurfaceId, number>>)
+
+  it('says Copilot only when every active surface is Copilot', () => {
+    expect(usageBrand(withSplit({ cli: 40, vscode: 10 }))).toBe('Copilot')
+    expect(usageBrand(agents({ cli: 40, 'claude-code': 10 }))).toBe('AI')
+    expect(usageBrand(null)).toBe('AI')
+  })
+
+  it('reads the Copilot archetype from the Copilot surfaces only', () => {
+    expect(classifyLocalCopilot(agents({ cli: 40, 'claude-code': 400 })).id).toBe('terminal-native')
+    expect(classifyLocalCopilot(agents({ cli: 5, 'claude-code': 400 })).id).toBe('copilot-curious')
+  })
+
+  it('leaves the Copilot chapter as GitHub reported it when the export has no Copilot activity', () => {
+    const stats = sampleStats('no-copilot', YEAR)
+    const blended = withLocalCopilot(stats, agents({ 'claude-code': 50, codex: 20 }))
+    expect(blended.localCopilot).toBeDefined()
+    expect(blended.copilot).toBe(stats.copilot)
   })
 })
