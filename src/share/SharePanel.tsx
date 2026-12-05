@@ -520,8 +520,8 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
               <button type="button" role="radio" aria-checked={kind === 'main'} tabIndex={radioTabIndex(kind === 'main')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('main')} title="Your whole year, with your Copilot export folded in">
                 Full year
               </button>
-              <button type="button" role="radio" aria-checked={kind === 'copilot'} tabIndex={radioTabIndex(kind === 'copilot')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('copilot')} title="A short cut with just your Copilot year">
-                Copilot only
+              <button type="button" role="radio" aria-checked={kind === 'copilot'} tabIndex={radioTabIndex(kind === 'copilot')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('copilot')} title="A short cut with just your Copilot or agent usage">
+                AI usage only
               </button>
             </div>
           )}

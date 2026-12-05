@@ -42,7 +42,7 @@ import type { ImageSource, loadAvatar } from '../../render/index.ts'
 import { commentedThreadsLabel, chronotypeLine, copilotLine, provenanceLabel } from '../../stats/copy.ts'
 import { formatCompact, formatDurationHours, formatLongDate, formatNumber, formatPercent, hourLabel, monthName, plural, weekdayName } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
-import { localHighlights } from '../../copilotCli/blend.ts'
+import { localHighlights, usageBrand } from '../../copilotCli/blend.ts'
 import { chronotype, hourTotals, peakSlot, weekendShare } from '../../copilotCli/derive.ts'
 import { activeSurfaces, modelsModel } from '../../copilotCli/mediaModel.ts'
 import type { SceneId, VideoKind } from './cues.ts'
@@ -357,7 +357,7 @@ function copilotRhythm(c: SceneCtx): void {
         : 'Most of your prompts land in the middle of the day.'
   drawRhythm(c, {
     hourly: hourTotals(usage.hours),
-    eyebrow: 'YOUR COPILOT RHYTHM',
+    eyebrow: `YOUR ${usageBrand(usage).toUpperCase()} RHYTHM`,
     title: CHRONO[tone.kind] ?? 'Rhythm',
     line,
     weekend: weekendShare(usage.hours),
@@ -589,7 +589,7 @@ function copilot(c: SceneCtx): void {
     tiles.push({ v: local.prompts, label: `prompts · ${formatNumber(local.sessions)} ${plural(local.sessions, 'session')}` })
     tiles.push({ v: local.tokens, label: local.modelCalls > 0 ? `tokens · ${formatCompact(local.modelCalls)} model calls` : 'tokens', fmt: formatCompact })
     if (cp.codingAgentPrs.value > 0) tiles.push({ v: cp.codingAgentPrs.value, label: cp.codingAgentPrsMerged.value > 0 ? `agent PRs · ${formatNumber(cp.codingAgentPrsMerged.value)} merged` : 'agent PRs' })
-    else tiles.push({ v: local.activeDays, label: 'active days with Copilot' })
+    else tiles.push({ v: local.activeDays, label: `active days with ${usageBrand(stats.localCopilot)}` })
     if (local.topModel) tiles.push({ v: 0, text: local.topModel.label, label: `top model · ${formatCompact(local.topModel.requests)} calls` })
   } else {
     tiles.push({ v: cp.codingAgentPrs.value, label: cp.codingAgentPrsMerged.value > 0 ? `agent PRs · ${formatNumber(cp.codingAgentPrsMerged.value)} merged` : 'agent PRs' })
@@ -618,7 +618,7 @@ function copilot(c: SceneCtx): void {
     drawText(env, t.label, 0, ch * 0.28, { size: s(21), color: env.theme.textMuted, align: 'center', baseline: 'middle' }, { maxWidth: cw * 0.92, minSize: s(12) })
     env.ctx.restore()
   })
-  footnote(c, local ? 'From your own Copilot export. It never left this device.' : 'Co-authored commits are detected from commit trailers', rv(lt, 2.5))
+  footnote(c, local ? `From your own ${usageBrand(stats.localCopilot)} usage. It never left this device.` : 'Co-authored commits are detected from commit trailers', rv(lt, 2.5))
 }
 
 /* ------------------------------------------------- copilot (your export) */
@@ -659,7 +659,7 @@ function copilotOpen(c: SceneCtx): void {
   ctx.scale(sc, sc)
   drawText(env, String(stats.year), 0, 0, { size: yearSize, weight: 800, color: theme.accent, align: al, baseline: 'middle', alpha: clamp(yp, 0, 1) }, { maxWidth: tw / sc })
   ctx.restore()
-  headline(c, 'with Copilot', tx, ty + yearSize * 0.62, s(isWide ? 70 : 72), 0.55, al, tw)
+  headline(c, `with ${usageBrand(usage)}`, tx, ty + yearSize * 0.62, s(isWide ? 70 : 72), 0.55, al, tw)
   const cp = easeOutCubic(progress(lt, 1.2, 2.4))
   const pillY = ty + yearSize * 0.62 + s(60)
   drawPill(env, `${formatNumber(Math.round(high.prompts * cp))} ${plural(high.prompts, 'prompt')} · ${formatCompact(high.tokens * cp)} tokens`, tx, pillY, { size: s(isWide ? 30 : 28), weight: 700, align: isWide ? 'left' : 'center', alpha: rv(lt, 1.1, 0.4), dot: theme.accent, maxWidth: tw })

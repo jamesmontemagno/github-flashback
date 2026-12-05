@@ -32,7 +32,7 @@ export const cards: CardDefinition[] = [
   { kind: 'copilot', title: 'Copilot', description: 'Your year with Copilot', draw: drawCopilot, alt: copilotAlt, themeOverride: 'pearl', available: always },
   { kind: 'archetype', title: 'Archetype', description: 'The developer you were', draw: drawArchetype, alt: archetypeAlt, available: always },
   { kind: 'trading', title: 'Trading card', description: 'Collectible developer card', draw: drawTrading, alt: tradingAlt, available: always },
-  { kind: 'copilot-models', title: 'Copilot models', description: 'Your most-used models, from your Copilot export', draw: drawCopilotModels, alt: copilotModelsAlt, themeOverride: 'pearl', group: 'copilot', available: hasLocalModels },
+  { kind: 'copilot-models', title: 'Your models', description: 'Your most-used models, from your Copilot or agent usage', draw: drawCopilotModels, alt: copilotModelsAlt, themeOverride: 'pearl', group: 'copilot', available: hasLocalModels },
   { kind: 'copilot-app', title: 'Copilot app', description: 'Your year in the Copilot app', draw: drawCopilotSurface('app'), alt: copilotSurfaceAlt('app'), themeOverride: 'pearl', group: 'copilot', available: hasLocalSurface('app') },
   { kind: 'copilot-cli', title: 'Copilot CLI', description: 'Your year in the Copilot CLI', draw: drawCopilotSurface('cli'), alt: copilotSurfaceAlt('cli'), themeOverride: 'pearl', group: 'copilot', available: hasLocalSurface('cli') },
   { kind: 'copilot-vscode', title: 'Copilot in VS Code', description: 'Your year in VS Code', draw: drawCopilotSurface('vscode'), alt: copilotSurfaceAlt('vscode'), themeOverride: 'pearl', group: 'copilot', available: hasLocalSurface('vscode') },

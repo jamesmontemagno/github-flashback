@@ -4,7 +4,7 @@ import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
-import { surfaceShares, localHighlights } from './blend.ts'
+import { surfaceShares, localHighlights, usageBrand } from './blend.ts'
 import {
   calendarLayout,
   describeDay,
@@ -241,7 +241,7 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
     <div className="wr-card wr-cli-panel">
       <h3 className="wr-h3">Your model mix</h3>
       <p className="wr-muted wr-card__sub">
-        Share of model calls, including the ones Copilot made on its own. {formatInt(usage.models.length)} {plural(usage.models.length, 'model')} in the mix.
+        Share of model calls, including the ones {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} made on {usageBrand(usage) === 'Copilot' ? 'its' : 'their'} own. {formatInt(usage.models.length)} {plural(usage.models.length, 'model')} in the mix.
       </p>
       {rows.length === 0 ? (
         <p className="wr-muted">No model calls recorded.</p>
@@ -259,7 +259,7 @@ function ToolsCard({ usage }: { usage: CopilotCliUsage }) {
   const max = Math.max(1, ...usage.tools.map((t) => t.count))
   return (
     <div className="wr-card wr-cli-panel">
-      <h3 className="wr-h3">Where Copilot touched your files</h3>
+      <h3 className="wr-h3">Where {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} touched your files</h3>
       <p className="wr-muted wr-card__sub">How many times it edited, created or patched files for you. Counts only; no file names.</p>
       {usage.tools.length === 0 ? (
         <p className="wr-muted">No file edits recorded.</p>
@@ -272,7 +272,7 @@ function ToolsCard({ usage }: { usage: CopilotCliUsage }) {
 
 const TEAM: ReadonlyArray<{ key: keyof CopilotCliUsage['initiators']; label: string; className: string }> = [
   { key: 'user', label: 'Your prompts', className: 'user' },
-  { key: 'agent', label: 'Copilot’s own steps', className: 'agent' },
+  { key: 'agent', label: 'The agent’s own steps', className: 'agent' },
   { key: 'subAgent', label: 'Sub-agents', className: 'sub' },
   { key: 'other', label: 'Housekeeping', className: 'other' },
 ]
@@ -334,12 +334,12 @@ function Surfaces({ usage }: { usage: CopilotCliUsage }) {
   const untracked = rows.filter((r) => !r.surface.premiumTracked)
   return (
     <div className="wr-card wr-cli-panel" data-testid="copilot-surfaces">
-      <h3 className="wr-h3">Where you use Copilot</h3>
+      <h3 className="wr-h3">Where you use {usageBrand(usage)}</h3>
       <p className="wr-muted wr-card__sub">
         Share of your prompts in each place. {rows.length} {plural(rows.length, 'surface')} in your export.
       </p>
       <Bars
-        label="Prompts by Copilot surface"
+        label={`Prompts by ${usageBrand(usage) === 'Copilot' ? 'Copilot surface' : 'agent'}`}
         rows={rows.map((r) => {
           const premium = r.surface.premiumTracked ? `≈${formatInt(r.surface.totals.premiumRequests)} premium` : 'premium n/a'
           return {
@@ -381,6 +381,7 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
   const cacheShare = totals.inputTokens > 0 ? totals.cacheReadTokens / totals.inputTokens : 0
   const exported = usage.generatedAt ? formatDate(usage.generatedAt.slice(0, 10), 'short') : null
   const { premiumKnown, premiumAtLeast } = localHighlights(usage)
+  const brand = usageBrand(usage)
 
   return (
     <div className="wr-cli wr-cli--loaded">
@@ -432,13 +433,13 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
       <div className="wr-card wr-cli-headline">
         <span className="wr-chip wr-chip--accent">
           <Icon name="sparkle" size={14} />
-          Copilot · {usage.year}
+          {brand} · {usage.year}
         </span>
         <h3 className="wr-h2">{words.title}</h3>
         <p className="wr-lead">{words.lines.join(' ')}</p>
       </div>
 
-      <ul className="wr-tiles" aria-label="Copilot statistics">
+      <ul className="wr-tiles" aria-label={`${brand} statistics`}>
         <Tile
           label="Sessions"
           icon="commit"
@@ -453,7 +454,7 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
           icon="bolt"
           value={tokens}
           format={formatCompact}
-          sub={cacheShare > 0.05 ? `${formatPercent(cacheShare)} of what Copilot read came from cache` : 'Input plus output'}
+          sub={cacheShare > 0.05 ? `${formatPercent(cacheShare)} of what ${brand} read came from cache` : 'Input plus output'}
         />
         <Tile
           label="Premium requests"
@@ -501,7 +502,7 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
             icon="sparkle"
             label="Reasoning tokens"
             value={formatCompact(totals.reasoningTokens)}
-            sub="Thinking Copilot did before it answered"
+            sub={`Thinking ${brand} did before it answered`}
           />
         )}
       </ul>
@@ -518,7 +519,7 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
       <Repos usage={usage} />
 
       <p className="wr-cli-foot wr-muted">
-        Numbers come from the history your own Copilot keeps on your machine (the app, the CLI and VS Code Chat), summarised by the export script. The
+        Numbers come from the history your own {brand === 'Copilot' ? 'Copilot' : 'agents'} keep on your machine, summarised by the export script or prompt. The
         premium-request figure is an estimate, not a bill. {cli.notes.length > 0 && cli.notes.join(' ')}
       </p>
     </div>

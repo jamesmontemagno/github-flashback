@@ -1,5 +1,6 @@
 import { type Layout, type Rect, type RenderEnv, drawBigNumber, drawChip, drawMascot, drawText, drawTextBlock, fillRoundRect, formatNumber, splitRect, withAlpha } from '../../render/index.ts'
 import { COPILOT_SURFACE_LABELS } from '../../copilotCli/types.ts'
+import { usageBrand } from '../../copilotCli/blend.ts'
 import { type MainCopilotSurface, type ModelRow, type ModelsModel, type SurfaceModel, MAIN_COPILOT_SURFACES, modelsModel, surfaceModel } from '../../copilotCli/mediaModel.ts'
 import { formatCompact, hourLabel, plural } from '../../stats/format.ts'
 import type { WrappedStats } from '../../stats/types.ts'
@@ -10,14 +11,14 @@ import { type ChipSpec, type Frame, type RankRow, beginFrame, caption, drawRankR
 
 const pct = (share: number): string => (share > 0 && share < 0.005 ? '<1%' : `${Math.round(share * 100)}%`)
 
-function fallback(fr: Frame, title: string): void {
+function fallback(fr: Frame, title: string, brand: 'Copilot' | 'AI'): void {
   const { env, body, theme, f } = fr
   const orbS = Math.min(body.w * 0.5, body.h * 0.5)
   drawMascot(env, 'pearl', body.x + body.w - orbS * 0.5, body.y + orbS * 0.5, orbS, { image: cachedPearlMascot(), glow: 1 })
   const w = body.w * (fr.landscape ? 0.6 : 0.96)
-  eyebrow(fr, 'Your year with Copilot', body.x, body.y + f(12), w)
+  eyebrow(fr, `Your year with ${brand}`, body.x, body.y + f(12), w)
   drawTextBlock(env, title, { x: body.x, y: body.y + f(40) + (fr.landscape ? 0 : orbS * 0.9), w, h: f(200) }, { size: f(64), weight: 780 }, { lineHeight: 1.05, maxLines: 3, minSize: f(30) })
-  drawTextBlock(env, 'Add your Copilot export on the first page to unlock this card.', { x: body.x, y: body.y + f(260) + (fr.landscape ? 0 : orbS * 0.9), w, h: f(120) }, { size: f(30), weight: 520, color: theme.textMuted }, { lineHeight: 1.3, maxLines: 3, minSize: f(18) })
+  drawTextBlock(env, brand === 'Copilot' ? 'Add your Copilot export on the first page to unlock this card.' : 'Add your AI usage on the first page to unlock this card.', { x: body.x, y: body.y + f(260) + (fr.landscape ? 0 : orbS * 0.9), w, h: f(120) }, { size: f(30), weight: 520, color: theme.textMuted }, { lineHeight: 1.3, maxLines: 3, minSize: f(18) })
 }
 
 /** Height a flowed chip block will take, so the content above can be laid out around it. */
@@ -126,7 +127,7 @@ export function drawCopilotSurface(id: MainCopilotSurface): (env: RenderEnv, sta
     const { body, f, theme } = fr
     const m = stats.localCopilot ? surfaceModel(stats.localCopilot, id) : null
     if (!m) {
-      fallback(fr, `Your ${COPILOT_SURFACE_LABELS[id]} year`)
+      fallback(fr, `Your ${COPILOT_SURFACE_LABELS[id]} year`, 'Copilot')
       return
     }
     const color = theme.chart[SURFACE_COLOR[id]] ?? theme.accent
@@ -134,7 +135,7 @@ export function drawCopilotSurface(id: MainCopilotSurface): (env: RenderEnv, sta
       eyebrow: m.label,
       value: m.prompts,
       unit: plural(m.prompts, 'prompt'),
-      note: m.shared ? `${pct(m.share)} of your Copilot prompts` : 'All of your Copilot prompts',
+      note: m.shared ? `${pct(m.share)} of your ${usageBrand(stats.localCopilot)} prompts` : `All of your ${usageBrand(stats.localCopilot)} prompts`,
       chips: surfaceChips(m, color),
     }
     const hasModels = m.models.length > 0
@@ -162,7 +163,7 @@ export function copilotSurfaceAlt(id: MainCopilotSurface): (stats: WrappedStats)
     const label = COPILOT_SURFACE_LABELS[id]
     if (!m) return `${label} card for @${stats.username} in ${stats.year}: add your Copilot export to see it.`
     const parts = [`${formatNumber(m.prompts)} ${plural(m.prompts, 'prompt')} across ${formatNumber(m.sessions)} ${plural(m.sessions, 'session')}`]
-    if (m.shared) parts.push(`${pct(m.share)} of all Copilot prompts`)
+    if (m.shared) parts.push(`${pct(m.share)} of all ${usageBrand(stats.localCopilot)} prompts`)
     if (m.peakHour !== null) parts.push(`busiest around ${hourLabel(m.peakHour)}`)
     const top = m.models[0]
     if (top) parts.push(`most-used model ${top.label}`)
@@ -187,7 +188,7 @@ export function drawCopilotModels(env: RenderEnv, stats: WrappedStats, L: Layout
   const { body, f } = fr
   const m = stats.localCopilot ? modelsModel(stats.localCopilot) : null
   if (!m) {
-    fallback(fr, 'Your Copilot models')
+    fallback(fr, 'Your models', 'AI')
     return
   }
   const rest = m.rows.slice(1)
@@ -210,8 +211,8 @@ export function drawCopilotModels(env: RenderEnv, stats: WrappedStats, L: Layout
 
 export function copilotModelsAlt(stats: WrappedStats): string {
   const m = stats.localCopilot ? modelsModel(stats.localCopilot) : null
-  if (!m) return `Copilot models card for @${stats.username} in ${stats.year}: add your Copilot export to see it.`
-  return `Your Copilot models for @${stats.username} in ${stats.year}: ${m.rows.map((r, i) => `${i + 1}. ${r.label} (${pct(r.share)})`).join(', ')}.`
+  if (!m) return `Models card for @${stats.username} in ${stats.year}: add your AI usage to see it.`
+    return `Your ${usageBrand(stats.localCopilot)} models for @${stats.username} in ${stats.year}: ${m.rows.map((r, i) => `${i + 1}. ${r.label} (${pct(r.share)})`).join(', ')}.`
 }
 
 export { MAIN_COPILOT_SURFACES }

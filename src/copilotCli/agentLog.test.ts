@@ -38,7 +38,7 @@ describe('parseCopilotCliUsage: agent-usage logs', () => {
     expect(usage.hours[3]?.[9]).toBe(14)
     expect(usage.days.find((d) => d.date === '2026-03-05')).toEqual({ date: '2026-03-05', sessions: 2, turns: 5, tokens: 431 })
     expect(usage.tools.map((t) => t.name).sort()).toEqual(['Edit', 'apply_patch'])
-    expect(localCopilotLines(usage)[0]).toBe('19 agent prompts across Claude Code and Codex')
+    expect(localCopilotLines(usage)[0]).toBe('19 AI prompts across Claude Code and Codex')
   })
 
   it('never keeps fields outside the schema, such as prompt text or paths', () => {

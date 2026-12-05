@@ -25,7 +25,7 @@ const trustFor = (signIn: boolean): { icon: IconName; text: string }[] => [
 const ways: { icon: IconName; title: string; body: string; href: string }[] = [
   { icon: 'users', title: 'Compare two people', body: 'Put two public profiles side by side.', href: '#/compare' },
   { icon: 'repo', title: 'Repository Wrapped', body: 'The year of any public repository.', href: '#/repo' },
-  { icon: 'sparkle', title: 'Copilot Wrapped', body: 'Just your Copilot year, from a file. No sign-in.', href: '#/copilot' },
+  { icon: 'sparkle', title: 'AI Wrapped', body: 'Just your Copilot or agent year, from a file. No sign-in.', href: '#/copilot' },
   { icon: 'bolt', title: 'See Boost in the demo', body: 'Exact numbers, on a sample profile.', href: '#/demo?variant=boost' },
 ]
 

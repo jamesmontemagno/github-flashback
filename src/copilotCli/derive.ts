@@ -172,7 +172,7 @@ export function headline(usage: CopilotCliUsage): Headline {
       : activeDays >= 120
         ? 'That is a proper habit.'
         : activeDays >= 40
-          ? 'A regular with Copilot.'
+          ? 'A regular, prompt after prompt.'
           : activeDays >= 10
             ? 'Getting comfortable in there.'
             : 'A promising start.'

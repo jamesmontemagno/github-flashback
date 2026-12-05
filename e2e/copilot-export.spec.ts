@@ -23,7 +23,7 @@ test.describe('copilot export', () => {
     await page.goto('./')
 
     const landing = page.getByTestId('landing-copilot')
-    const toggle = landing.getByRole('button', { name: /Use Copilot in the app/ })
+    const toggle = landing.getByRole('button', { name: /Use Copilot, Claude Code/ })
     const instructions = landing.getByRole('region', { name: 'How do I make the file?' })
     await expect(instructions).toBeHidden()
     await toggle.click()
@@ -50,17 +50,17 @@ test.describe('copilot export', () => {
     await page.goto('./')
 
     const landing = page.getByTestId('landing-copilot')
-    await expect(landing).toContainText('Use Copilot in the app, CLI or VS Code?')
-    await landing.getByRole('button', { name: /Use Copilot in the app/ }).click()
+    await expect(landing).toContainText('Use Copilot, Claude Code, Codex or another agent?')
+    await landing.getByRole('button', { name: /Use Copilot, Claude Code/ }).click()
     await landing.locator('input[type="file"]').setInputFiles(exportFile(2024))
-    await expect(landing).toContainText('Copilot export added', { timeout: 15_000 })
+    await expect(landing).toContainText('Copilot usage added', { timeout: 15_000 })
     await expect(landing).toContainText('It stays in this tab')
 
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
     await page.getByRole('button', { name: /unwrap my year/i }).first().click()
     const extras = page.getByRole('dialog', { name: 'Want a fuller Wrapped?' })
     await expect(extras.getByRole('button', { name: 'Add PAT', exact: true })).toBeVisible()
-    await expect(extras.getByRole('button', { name: 'Add Copilot JSON' })).toHaveCount(0)
+    await expect(extras.getByRole('button', { name: 'Add AI usage' })).toHaveCount(0)
     await extras.getByRole('button', { name: 'Okay, continue' }).click()
     await expect(page).toHaveURL(/#\/u\/monalisa\?.*year=2024/, { timeout: 30_000 })
     await expect(page.locator('#section-numbers')).toBeAttached({ timeout: 90_000 })
@@ -76,8 +76,8 @@ test.describe('copilot export', () => {
     const kinds = video.getByTestId('video-kind')
     await expect(kinds).toBeVisible()
     await expect(kinds.getByRole('radio', { name: 'Full year' })).toHaveAttribute('aria-checked', 'true')
-    await kinds.getByRole('radio', { name: 'Copilot only' }).click()
-    await expect(kinds.getByRole('radio', { name: 'Copilot only' })).toHaveAttribute('aria-checked', 'true')
+    await kinds.getByRole('radio', { name: 'AI usage only' }).click()
+    await expect(kinds.getByRole('radio', { name: 'AI usage only' })).toHaveAttribute('aria-checked', 'true')
 
     // The cards add a Copilot group with its own ZIP.
     const cards = page.locator('#section-cards')

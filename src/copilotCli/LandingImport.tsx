@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { formatInt, plural } from '../app/fmt.ts'
-import { surfaceShares } from './blend.ts'
+import { surfaceShares, usageBrand } from './blend.ts'
 import { AGENT_PROMPT_URL } from './commands.ts'
 import { CommandBlock } from './Intake.tsx'
 import { COPILOT_EXPORT_FILE, useCopilotImport } from './useCopilotImport.ts'
@@ -97,12 +97,12 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
         <span className="wr-copbar__text">
           {loaded ? (
             <>
-              <strong>Copilot export added.</strong> {formatInt(loaded.totals.turns)} {plural(loaded.totals.turns, 'prompt')} in {loaded.year}
+              <strong>{usageBrand(loaded)} usage added.</strong> {formatInt(loaded.totals.turns)} {plural(loaded.totals.turns, 'prompt')} in {loaded.year}
               {surfaces.length > 0 ? ` across ${surfaces.join(', ')}` : ''}. It stays in this tab.
             </>
           ) : (
             <>
-              <strong>Use Copilot in the app, CLI or VS Code?</strong> Add your export to blend it in. It stays in this tab.
+              <strong>Use Copilot, Claude Code, Codex or another agent?</strong> Add your AI usage to blend it in. It stays in this tab.
             </>
           )}
         </span>

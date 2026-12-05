@@ -113,10 +113,10 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
             <Icon name="lock" size={14} />
             Private by design
           </span>
-          <h3 className="wr-h3">Bring your Copilot into the story</h3>
+          <h3 className="wr-h3">Bring your AI usage into the story</h3>
           <p className="wr-muted">
-            GitHub’s public API can’t see what you do in the Copilot app, the CLI or VS Code Chat, but each keeps a history on
-            your own machine. Make one tiny summary file there, drop it here, and your year with Copilot appears, right in this tab.
+            GitHub’s public API can’t see what you do in Copilot, Claude Code, Codex or other agents, but each keeps a history on
+                        your own machine. Make one tiny summary file there, drop it here, and your year with them appears, right in this tab.
           </p>
         </div>
         <div className="wr-cli-card__actions">

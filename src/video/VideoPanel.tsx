@@ -7,7 +7,7 @@ import VideoStudio from './VideoStudio.tsx'
 
 const CUTS = [
   { id: 'main', label: 'Full year', hint: 'Your whole year, with your Copilot export folded in' },
-  { id: 'copilot', label: 'Copilot only', hint: 'A short cut with just your Copilot year' },
+  { id: 'copilot', label: 'AI usage only', hint: 'A short cut with just your Copilot or agent usage' },
 ] as const
 
 export default function VideoPanel({ stats }: { stats: WrappedStats }) {
