@@ -56,8 +56,9 @@ export interface BassStep {
   interval: number
 }
 
-export function buildBassPattern(rng: Rng): BassStep[] {
-  const rhythm = pick(rng, BASS_RHYTHMS)
+export function buildBassPattern(rng: Rng, rhythms?: readonly number[]): BassStep[] {
+  const allowed = (rhythms ?? []).map((i) => BASS_RHYTHMS[i]).filter((r): r is readonly number[] => r !== undefined)
+  const rhythm = pick(rng, allowed.length > 0 ? allowed : BASS_RHYTHMS)
   return rhythm.map((priority, step) => {
     const roll = rng()
     const interval = step >= 8 && roll < 0.28 ? 12 : step === 14 && roll > 0.8 ? 7 : 0

@@ -6,6 +6,7 @@
  * The live preview and the export call the SAME `renderFrame`, so what you see is what you download.
  */
 import type { Ctx2D, Size, VideoAspectId } from '../render/types.ts'
+import type { MusicStyleId } from './audio/styles.ts'
 
 export const VIDEO_FPS = 30
 
@@ -48,6 +49,8 @@ export interface VideoProject {
   cues: AudioCue[]
   /** Deterministic seed for audio + particle randomness (derive from username+year). */
   seed: number
+  /** Soundtrack flavour, usually the viewer's archetype. Omitted = default upbeat style. */
+  musicStyle?: MusicStyleId
   /** Load fonts/images used by the frames. Must resolve before the first renderFrame. */
   preload(): Promise<void>
   /** Draw the complete frame at time `t` seconds (0..duration). Must be pure w.r.t. `t` (no wall-clock). */
@@ -67,6 +70,12 @@ export interface SoundtrackInput {
   cues: AudioCue[]
   scenes: VideoScene[]
   seed: number
+  style?: MusicStyleId
+}
+
+/** The soundtrack input for a project (single source so every caller passes the same style). */
+export function soundtrackInputFor(project: VideoProject): SoundtrackInput {
+  return { duration: project.duration, cues: project.cues, scenes: project.scenes, seed: project.seed, style: project.musicStyle }
 }
 
 export type ExportFormat = 'mp4' | 'webm'

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
+import { soundtrackInputFor } from './types.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { buildVideoProject } from './timeline/index.ts'
 import { nextPlayhead, type AudioClock } from './clock.ts'
@@ -47,7 +48,7 @@ export default function VideoTheater({ stats, onClose }: { stats: WrappedStats; 
 
   const loadAudio = useCallback(() => {
     audioRef.current ??= import('./audio/index.ts')
-      .then((m) => m.renderSoundtrack({ duration: project.duration, cues: project.cues, scenes: project.scenes, seed: project.seed }))
+      .then((m) => m.renderSoundtrack(soundtrackInputFor(project)))
       .catch(() => null)
     return audioRef.current
   }, [project])

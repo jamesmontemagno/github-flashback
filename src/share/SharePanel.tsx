@@ -12,6 +12,7 @@ import type { CardKind } from '../cards/types.ts'
 import { buildZip, downloadBlob, fileNameFor } from '../cards/export.ts'
 import { renderCard } from '../cards/render.ts'
 import type { ExportProgress, ExportSupport } from '../video/types.ts'
+import { soundtrackInputFor } from '../video/types.ts'
 import { AbortedError } from '../data/errors.ts'
 import { defaultVideoAspect } from '../video/aspect.ts'
 import { NetworkGlyph } from './icons.tsx'
@@ -470,7 +471,7 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
     try {
       const [exp, tl, au] = await Promise.all([import('../video/export/index.ts'), import('../video/timeline/index.ts'), import('../video/audio/index.ts').catch(() => null)])
       const project = tl.buildVideoProject(stats, { aspect, kind })
-      const audio = au ? await au.renderSoundtrack({ duration: project.duration, cues: project.cues, scenes: project.scenes, seed: project.seed }).catch(() => null) : null
+      const audio = au ? await au.renderSoundtrack(soundtrackInputFor(project)).catch(() => null) : null
       await project.preload()
       if (ac.signal.aborted) throw new AbortedError()
       const res = await exp.exportVideo({

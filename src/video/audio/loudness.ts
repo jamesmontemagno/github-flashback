@@ -25,6 +25,9 @@ export interface MasterReport {
 export const toDb = (linear: number): number => (linear > 0 ? 20 * Math.log10(linear) : -Infinity)
 export const fromDb = (db: number): number => 10 ** (db / 20)
 
+/** Background-music loudness: ~5 LU under streaming level (-14) so the soundtrack sits behind the visuals. */
+export const MUSIC_TARGET_LUFS = -19
+
 interface Biquad {
   b0: number
   b1: number
@@ -216,7 +219,7 @@ export function masterChannels(
   sampleRate: number,
   options: MasterOptions = {},
 ): MasterReport {
-  const { targetLufs = -14, ceilingDb = -1.5, fadeIn = 0.3, fadeOut = 1.5 } = options
+  const { targetLufs = MUSIC_TARGET_LUFS, ceilingDb = -1.5, fadeIn = 0.3, fadeOut = 1.5 } = options
   const ceiling = fromDb(ceilingDb)
   applyFades(channels, sampleRate, fadeIn, fadeOut)
   const initial = measureLoudness(channels, sampleRate)

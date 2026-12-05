@@ -12,6 +12,7 @@ import {
   planSoundtrack,
   resolveCues,
 } from './plan.ts'
+import { MUSIC_STYLES } from './styles.ts'
 
 const scene = (id: string, start: number, end: number): VideoScene => ({ id, title: id, start, end })
 
@@ -171,5 +172,54 @@ describe('describeSoundtrack', () => {
     const intro = description.sections[0]
     expect(intro?.layers).toEqual(['pad', 'arp'])
     expect(description.counts.cues).toBe(input.cues.length)
+  })
+})
+
+describe('archetype music styles', () => {
+  const input = realisticSoundtrackInput(20260101)
+
+  it('keeps the default soundtrack unchanged when no style is given', () => {
+    expect(JSON.stringify(planSoundtrack({ ...input, style: 'default' }))).toBe(JSON.stringify(planSoundtrack(input)))
+  })
+
+  it('applies each style tempo range and progression set', () => {
+    for (const style of Object.values(MUSIC_STYLES)) {
+      const plan = planSoundtrack({ ...input, style: style.id })
+      expect(plan.style).toBe(style.id)
+      expect(plan.bpm).toBeGreaterThanOrEqual(style.tempo.min)
+      expect(plan.bpm).toBeLessThanOrEqual(style.tempo.max)
+      expect(style.progressions).toContain(plan.progressionId)
+    }
+  })
+
+  it('gives contrasting archetypes audibly different grooves', () => {
+    const chill = planSoundtrack({ ...input, style: 'steady-builder' })
+    const punchy = planSoundtrack({ ...input, style: 'the-closer' })
+    expect(chill.bpm).toBeLessThan(punchy.bpm)
+    const kicks = (p: typeof chill): number => p.drums.filter((d) => d.kind === 'kick').length
+    expect(kicks(chill)).toBeLessThan(kicks(punchy))
+    // Half-time: kicks only on beat 1, beat 3 or the and-of-3 pickup; the backbeat clap sits alone on beat 3.
+    const stepOf = (t: number): number => Math.round(((t - chill.anchorT) / (chill.beat / 4)) % 16 + 16) % 16
+    const groove = chill.drums.filter((d) => d.t < chill.anchorT - 1e-6)
+    const kickSteps = new Set(groove.filter((d) => d.kind === 'kick').map((d) => stepOf(d.t)))
+    expect([...kickSteps].every((s) => s === 0 || s === 8 || s === 10)).toBe(true)
+    expect(kickSteps.has(10)).toBe(true)
+    const claps = groove.filter((d) => d.kind === 'clap')
+    expect(claps.length).toBeGreaterThan(0)
+    expect(claps.every((d) => stepOf(d.t) === 8)).toBe(true)
+    expect(claps.some((c) => groove.some((d) => d.kind === 'kick' && Math.abs(d.t - c.t) < 1e-6))).toBe(false)
+    const layers = describeSoundtrack({ ...input, style: 'steady-builder' }).sections.flatMap((s) => s.layers)
+    expect(layers).toContain('kick-half-time')
+    expect(layers).not.toContain('kick')
+  })
+
+  it('swings off-beat 16ths for shuffled styles', () => {
+    const plan = planSoundtrack({ ...input, style: 'steady-builder' })
+    const stepDur = plan.beat / 4
+    const offGrid = plan.drums.filter((d) => d.kind === 'hat' || d.kind === 'openHat').some((d) => {
+      const steps = (d.t - plan.anchorT) / stepDur
+      return Math.abs(steps - Math.round(steps)) > 0.1
+    })
+    expect(offGrid).toBe(true)
   })
 })

@@ -1,5 +1,6 @@
 /** Plain-data shapes produced by the soundtrack planner and consumed by the WebAudio renderer. */
 import type { AudioCueKind } from '../types.ts'
+import type { MusicStyleId } from './styles.ts'
 import type { ChordSpec, KeySignature } from './theory.ts'
 
 export interface ResolvedCue {
@@ -65,6 +66,8 @@ export interface DuckPoint {
 
 export interface SoundtrackPlan {
   seed: number
+  /** Music style id (archetype or 'default'). */
+  style: MusicStyleId
   duration: number
   bpm: number
   /** seconds per beat */
@@ -98,6 +101,8 @@ export interface SoundtrackSection {
 }
 
 export interface SoundtrackDescription {
+  style: MusicStyleId
+  mood: string
   bpm: number
   key: string
   progression: string

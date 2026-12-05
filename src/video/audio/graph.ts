@@ -4,11 +4,15 @@ import type { Rng } from '../../util/rng.ts'
 import { generateImpulse, generateNoise, saturationCurve } from './fx.ts'
 import { intensityAt } from './intensity.ts'
 import type { SoundtrackPlan } from './planTypes.ts'
+import { musicStyle } from './styles.ts'
+import type { MusicTimbre } from './styles.ts'
 
 export type BusName = 'music' | 'drums' | 'fx'
 
 export interface SynthGraph {
   ctx: BaseAudioContext
+  /** Per-style sound design (see styles.ts). */
+  timbre: MusicTimbre
   buses: Record<BusName, GainNode>
   reverbSend: GainNode
   delaySend: GainNode
@@ -29,6 +33,7 @@ const PREMASTER_TRIM = 0.3
 
 export function createGraph(ctx: BaseAudioContext, plan: SoundtrackPlan): SynthGraph {
   const sampleRate = ctx.sampleRate
+  const timbre = musicStyle(plan.style).timbre
   const premaster = ctx.createGain()
 
   const buses: Record<BusName, GainNode> = {
@@ -63,7 +68,7 @@ export function createGraph(ctx: BaseAudioContext, plan: SoundtrackPlan): SynthG
   reverbLow.type = 'lowpass'
   reverbLow.frequency.value = 7500
   const reverbReturn = ctx.createGain()
-  reverbReturn.gain.value = 0.34
+  reverbReturn.gain.value = 0.34 * timbre.reverb
   reverbSend.connect(convolver)
   convolver.connect(reverbHigh)
   reverbHigh.connect(reverbLow)
@@ -127,6 +132,7 @@ export function createGraph(ctx: BaseAudioContext, plan: SoundtrackPlan): SynthG
 
   return {
     ctx,
+    timbre,
     buses,
     reverbSend,
     delaySend,

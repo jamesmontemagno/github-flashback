@@ -29,6 +29,8 @@ import {
   voiceChord,
 } from './theory.ts'
 import type { ChordSpec } from './theory.ts'
+import { musicStyle } from './styles.ts'
+import type { MusicStyle } from './styles.ts'
 
 /** Intensity thresholds at which layers enter. */
 export const LAYER = {
@@ -98,11 +100,16 @@ export function beatPhaseError(dt: number, beat: number): number {
  * Tempo from the seed, nudged toward whichever tempo in 100..120 bpm lands scene cuts closest to beats
  * (measured against the anchor downbeat), so musical changes line up with visual ones.
  */
-export function chooseTempo(seed: number, sceneStarts: readonly number[], anchorT: number): number {
+export function chooseTempo(
+  seed: number,
+  sceneStarts: readonly number[],
+  anchorT: number,
+  range: { min: number; max: number } = TEMPO_RANGE,
+): number {
   const rng = layerStream(seed, 0)
-  let best: number = TEMPO_RANGE.min
+  let best: number = range.min
   let bestScore = Infinity
-  for (let bpm = TEMPO_RANGE.min; bpm <= TEMPO_RANGE.max; bpm++) {
+  for (let bpm = range.min; bpm <= range.max; bpm++) {
     const beat = 60 / bpm
     const jitter = rng()
     let err = 0
@@ -153,8 +160,10 @@ const isCopilot = (id: string): boolean => id.toLowerCase().includes('copilot')
 export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
   const duration = Math.max(1, input.duration)
   const scenes = [...input.scenes].sort((a, b) => a.start - b.start)
+  const style = musicStyle(input.style)
   const sceneLevels = sceneIntensities(scenes)
-  const intensity = (t: number): number => intensityAt(scenes, sceneLevels, t)
+  const baseIntensity = (t: number): number => intensityAt(scenes, sceneLevels, t)
+  const intensity = (t: number): number => clamp(baseIntensity(t) + style.energy, 0, 1)
   const cues = resolveCues(input.cues, duration)
   const anchorT = findAnchor(cues, scenes, duration)
 
@@ -162,12 +171,13 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
     input.seed,
     scenes.slice(1).map((s) => s.start),
     anchorT,
+    style.tempo,
   )
   const beat = 60 / bpm
   const barDuration = beat * 4
   const stepDur = beat / 4
 
-  const template = chooseProgression(layerStream(input.seed, 1))
+  const template = chooseProgression(layerStream(input.seed, 1), style.progressions)
   const key = chooseKey(layerStream(input.seed, 2), template.mode)
   const chords = progressionChords(template, key)
   const tonic = tonicChord(key)
@@ -189,7 +199,7 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
   }
 
   const motif = buildMotif(layerStream(input.seed, 3))
-  const bassPattern = buildBassPattern(layerStream(input.seed, 4))
+  const bassPattern = buildBassPattern(layerStream(input.seed, 4), style.bassRhythms)
   const rngDrums = layerStream(input.seed, 5)
   const rngHuman = layerStream(input.seed, 6)
   const rngSparkle = layerStream(input.seed, 7)
@@ -218,13 +228,13 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
       })
     }
 
-    const ladder = chordLadder(bar.chord, 8, 60)
+    const ladder = chordLadder(bar.chord, 8, style.arpLow)
     const sparkleLadder = chordLadder(bar.chord, 12, 72)
     const phraseBar = mod(bar.index - anchorBar, 4)
     const bassSteps: { t: number; step: number }[] = []
 
     for (let s = 0; s < STEPS_PER_BAR; s++) {
-      const t = bar.start + s * stepDur
+      const t = bar.start + s * stepDur + (s % 2 === 1 ? style.swing * stepDur : 0)
       if (t < -eps || t >= duration) continue
       const i = intensity(t)
       const inBreak = hasBreak && t >= breakStart - eps && t < anchorT - eps
@@ -249,10 +259,13 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
       }
 
       if (!inBreak) {
-        const full = i >= LAYER.kickFull
-        if (beatStep && (full || (i >= LAYER.kickHalf && beatIndex % 2 === 0))) {
+        const full = i >= LAYER.kickFull && !style.halfTime
+        // Half-time: once the backbeat clap owns beat 3, the kick moves off it to a pickup on the and-of-3.
+        const backbeat = style.halfTime && i >= LAYER.kickFull
+        if (beatStep && (full || (i >= LAYER.kickHalf && beatIndex % 2 === 0)) && !(backbeat && s === 8)) {
           drums.push({ t, kind: 'kick', vel: (beatIndex === 0 ? 0.95 : 0.85) + 0.05 * i, pan: 0 })
         }
+        if (backbeat && s === 10) drums.push({ t, kind: 'kick', vel: 0.72 + 0.05 * i, pan: 0 })
         if (i >= LAYER.hatOffbeat && s % 4 === 2) {
           drums.push({
             t,
@@ -269,7 +282,7 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
             pan: (rngDrums() - 0.5) * 0.6,
           })
         }
-        if (i >= LAYER.clap && s % 8 === 4) {
+        if (style.halfTime ? backbeat && s === 8 : i >= LAYER.clap && s % 8 === 4) {
           drums.push({ t, kind: 'clap', vel: 0.55 + 0.2 * i, pan: 0 })
         }
         if (phraseBar === 3 && i >= LAYER.fill && i < LAYER.hat16 && s >= 12) {
@@ -330,6 +343,7 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
   const byTime = <T extends { t: number }>(a: T, b: T): number => a.t - b.t
   return {
     seed: input.seed,
+    style: style.id,
     duration,
     bpm,
     beat,
@@ -364,13 +378,27 @@ export function planIntensityAt(plan: SoundtrackPlan, t: number): number {
   return intensityAt(plan.scenes, plan.sceneLevels, t)
 }
 
+/** Layers a style actually plays at an intensity: its energy offset shifts the thresholds and half-time changes the kit. */
+function styleLayers(style: MusicStyle, intensity: number, copilot: boolean): string[] {
+  const shifted = clamp(intensity + style.energy, 0, 1)
+  const layers = activeLayers(shifted, copilot)
+  if (!style.halfTime) return layers
+  const kit = layers.filter((l) => l !== 'kick' && l !== 'kick-half' && l !== 'clap')
+  if (shifted >= LAYER.kickFull) kit.push('kick-half-time', 'clap')
+  else if (shifted >= LAYER.kickHalf) kit.push('kick-half')
+  return kit
+}
+
 export function describeSoundtrack(input: SoundtrackInput): SoundtrackDescription {
   const plan = planSoundtrack(input)
   const chordSymbols: string[] = []
   for (const bar of plan.bars) {
     if (!chordSymbols.includes(bar.chord.symbol)) chordSymbols.push(bar.chord.symbol)
   }
+  const style = musicStyle(plan.style)
   return {
+    style: plan.style,
+    mood: style.mood,
     bpm: plan.bpm,
     key: plan.key.name,
     progression: plan.progressionId,
@@ -383,7 +411,7 @@ export function describeSoundtrack(input: SoundtrackInput): SoundtrackDescriptio
         start: scene.start,
         end: scene.end,
         intensity: plan.sceneLevels[idx] as number,
-        layers: activeLayers(planIntensityAt(plan, mid), isCopilot(scene.id)),
+        layers: styleLayers(style, planIntensityAt(plan, mid), isCopilot(scene.id)),
       }
     }),
     counts: {

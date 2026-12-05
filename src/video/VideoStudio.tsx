@@ -4,6 +4,7 @@ import type { VideoAspectId } from '../render/index.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import type { ExportMeta, ExportProgress, ExportResult, ExportSupport, VideoProject } from './types.ts'
+import { soundtrackInputFor } from './types.ts'
 import { nextPlayhead, type AudioClock } from './clock.ts'
 import { defaultVideoAspect } from './aspect.ts'
 import './VideoPanel.css'
@@ -156,7 +157,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
     const promise = (async (): Promise<AudioBuffer | null> => {
       try {
         const mod = await import('./audio/index.ts')
-        const buf = await mod.renderSoundtrack({ duration: project.duration, cues: project.cues, scenes: project.scenes, seed: project.seed })
+        const buf = await mod.renderSoundtrack(soundtrackInputFor(project))
         audioBufferRef.current = buf
         audioKeyRef.current = key
         setAudioState('ready')

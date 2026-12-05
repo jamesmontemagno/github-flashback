@@ -152,6 +152,29 @@ export const PROGRESSIONS: readonly ProgressionTemplate[] = [
       { semis: 0, quality: 'maj' },
     ],
   },
+  {
+    // I - iii - vi - ii: soft and reflective (lo-fi / late night styles).
+    id: 'nocturne',
+    mode: 'major',
+    steps: [
+      { semis: 0, quality: 'maj' },
+      { semis: 4, quality: 'min' },
+      { semis: 9, quality: 'min' },
+      { semis: 2, quality: 'min' },
+    ],
+  },
+  {
+    // I - IV - bVI - bVII: cinematic, heroic lift. The borrowed bVI-bVII climb lands on I at every phrase
+    // start and at the anchor, instead of sitting on I for two bars before the finale.
+    id: 'heroic',
+    mode: 'mixolydian',
+    steps: [
+      { semis: 0, quality: 'maj' },
+      { semis: 5, quality: 'maj' },
+      { semis: 8, quality: 'maj' },
+      { semis: 10, quality: 'maj' },
+    ],
+  },
 ]
 
 export function chooseKey(rng: Rng, mode: ScaleMode): KeySignature {
@@ -159,8 +182,10 @@ export function chooseKey(rng: Rng, mode: ScaleMode): KeySignature {
   return { rootPc, mode, name: `${noteName(rootPc)} ${mode}` }
 }
 
-export function chooseProgression(rng: Rng): ProgressionTemplate {
-  return pick(rng, PROGRESSIONS)
+/** Picks a progression, optionally limited to `ids` (unknown ids are ignored; an empty match falls back to all). */
+export function chooseProgression(rng: Rng, ids?: readonly string[]): ProgressionTemplate {
+  const allowed = ids ? PROGRESSIONS.filter((p) => ids.includes(p.id)) : []
+  return pick(rng, allowed.length > 0 ? allowed : PROGRESSIONS.slice(0, 6))
 }
 
 /** Chords of a progression resolved against a key. */

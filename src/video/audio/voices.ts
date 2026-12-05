@@ -14,7 +14,7 @@ export function playPad(graph: SynthGraph, event: PadEvent): void {
 
   const filter = createFilter(ctx)
   filter.type = 'lowpass'
-  const cutoff = 650 + 2700 * event.brightness
+  const cutoff = (650 + 2700 * event.brightness) * graph.timbre.tone
   filter.frequency.value = cutoff
   filter.Q.value = 0.7
 
@@ -59,7 +59,7 @@ export function playPad(graph: SynthGraph, event: PadEvent): void {
 }
 
 export function playPluck(graph: SynthGraph, event: NoteEvent, brightness: number): void {
-  const { ctx } = graph
+  const { ctx, timbre } = graph
   const hz = midiToHz(event.midi)
   const decay = Math.max(0.22, event.dur * 1.1)
   const stop = event.t + decay + 0.1
@@ -70,15 +70,16 @@ export function playPluck(graph: SynthGraph, event: NoteEvent, brightness: numbe
   const filter = createFilter(ctx)
   filter.type = 'lowpass'
   filter.Q.value = 2.2
-  const open = 1800 + 5200 * brightness * event.vel
+  const open = (1800 + 5200 * brightness * event.vel) * timbre.tone
   filter.frequency.setValueAtTime(open, event.t)
   filter.frequency.exponentialRampToValueAtTime(520, event.t + decay * 0.8)
 
-  const a = oscillator(ctx, 'sawtooth', hz, event.t, stop, -7)
-  const b = oscillator(ctx, 'sawtooth', hz, event.t, stop, 7)
+  const a = oscillator(ctx, timbre.arpWave, hz, event.t, stop, -7)
+  const b = oscillator(ctx, timbre.arpWave, hz, event.t, stop, 7)
   const sub = oscillator(ctx, 'sine', hz, event.t, stop)
   const mix = ctx.createGain()
-  mix.gain.value = 0.5
+  // A square carries ~4.8 dB more power than a saw or triangle of the same peak, so trim it to keep the arp in balance.
+  mix.gain.value = timbre.arpWave === 'square' ? 0.3 : 0.5
   const subGain = ctx.createGain()
   subGain.gain.value = 0.35
   a.connect(mix)

@@ -128,7 +128,7 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
     ctx.restore()
   }
 
-  return { aspect: opts.aspect, size: dims, duration, fps: VIDEO_FPS, scenes, cues, seed, preload, renderFrame }
+  return { aspect: opts.aspect, size: dims, duration, fps: VIDEO_FPS, scenes, cues, seed, musicStyle: stats.archetype?.id, preload, renderFrame }
 }
 
 
