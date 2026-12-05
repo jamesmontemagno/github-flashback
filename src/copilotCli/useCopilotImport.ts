@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { formatInt, plural } from '../app/fmt.ts'
 import { looksLikeAgentLog } from './agentLog.ts'
+import { usageBrand } from './blend.ts'
 import { forgetCopilotCliUsage, loadCopilotCliText, setRememberCopilotCli } from './store.ts'
 import { COPILOT_CLI_LIMITS } from './types.ts'
 import type { CopilotCliUsage } from './types.ts'
@@ -41,7 +42,7 @@ export function useCopilotImport(onLoaded?: (usage: CopilotCliUsage) => void): C
       setErrors([])
       setRememberFailed(false)
       const { turns, activeDays } = result.usage.totals
-      setStatus(`Loaded your Copilot export: ${formatInt(turns)} ${plural(turns, 'prompt')} across ${formatInt(activeDays)} ${plural(activeDays, 'day')}.`)
+      setStatus(`Loaded your ${usageBrand(result.usage)} usage: ${formatInt(turns)} ${plural(turns, 'prompt')} across ${formatInt(activeDays)} ${plural(activeDays, 'day')}.`)
       onLoaded?.(result.usage)
       return true
     },

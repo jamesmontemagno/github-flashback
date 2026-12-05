@@ -8,6 +8,7 @@ import { altFor, cards, copilotKinds, getCard, selectableThemeIds } from './regi
 import type { CardKind } from './types.ts'
 import { renderCard } from './render.ts'
 import { buildZip, copyCardImage, copyText, downloadBlob, fileNameFor } from './export.ts'
+import { usageBrand } from '../copilotCli/blend.ts'
 import './CardsGallery.css'
 
 const sizeIds = Object.keys(imageSizes) as ImageSizeId[]
@@ -177,9 +178,9 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
     try {
       const blob = await buildZip(stats, { sizes: sizeIds, themes: ['dark'], kinds: copilotKinds }, { onProgress: (done, total) => setZip({ done, total }) })
       downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-copilot.zip`)
-      setStatus('Copilot set download started')
+      setStatus(`${usageBrand(stats.localCopilot)} set download started`)
     } catch {
-      setStatus('Could not build the Copilot set')
+      setStatus(`Could not build the ${usageBrand(stats.localCopilot)} set`)
     } finally {
       setZip(null)
     }
@@ -216,11 +217,11 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
         <div className="cg-copilot" data-testid="copilot-cards">
           <div className="cg-copilot-head">
             <div>
-              <h3 className="cg-copilot-title">From your Copilot export</h3>
+              <h3 className="cg-copilot-title">From your {usageBrand(stats.localCopilot)} usage</h3>
               <p className="cg-copilot-sub">Cards built from the file you added. They stay on this device.</p>
             </div>
             <button type="button" className="cg-primary" onClick={() => void downloadCopilotSet()} disabled={zip !== null} data-testid="copilot-zip">
-              Download Copilot set (ZIP)
+              Download {usageBrand(stats.localCopilot)} set (ZIP)
             </button>
           </div>
           <div className={`cg-grid cg-grid-${size}`}>

@@ -20,6 +20,7 @@ import { copyImage, copyPlainText, detectCaps, nativeShare, pickStrategy, runPri
 import type { ShareCaps } from './flow.ts'
 import { clear as clearStore, getPrepared, getVersion, mainFlavor, releaseUrls, setPrepared, subscribe, urlFor, videoKey } from './exportStore.ts'
 import { SaveOfflineButton } from '../offline/SaveOfflineButton.tsx'
+import { usageBrand } from '../copilotCli/blend.ts'
 import './SharePanel.css'
 
 const THEME = 'dark' as const
@@ -429,6 +430,7 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
   const abort = useRef<AbortController | null>(null)
   useSyncExternalStore(subscribe, getVersion, getVersion)
   const hasExport = !!stats.localCopilot
+  const brand = usageBrand(stats.localCopilot)
   const kind = hasExport ? wantedKind : 'main'
   const key = videoKey(stats.username, stats.year, aspect, kind === 'copilot' ? 'copilot' : mainFlavor(stats))
   const prepared = getPrepared(key)
@@ -517,10 +519,10 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
         <div className="sp-video-pickers">
           {hasExport && (
             <div className="sp-seg" role="radiogroup" aria-label="Video cut" data-testid="share-video-kind" onKeyDown={onRadioGroupKeyDown}>
-              <button type="button" role="radio" aria-checked={kind === 'main'} tabIndex={radioTabIndex(kind === 'main')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('main')} title="Your whole year, with your Copilot export folded in">
+              <button type="button" role="radio" aria-checked={kind === 'main'} tabIndex={radioTabIndex(kind === 'main')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('main')} title={`Your whole year, with your ${brand} usage folded in`}>
                 Full year
               </button>
-              <button type="button" role="radio" aria-checked={kind === 'copilot'} tabIndex={radioTabIndex(kind === 'copilot')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('copilot')} title="A short cut with just your Copilot or agent usage">
+              <button type="button" role="radio" aria-checked={kind === 'copilot'} tabIndex={radioTabIndex(kind === 'copilot')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('copilot')} title={`A short cut with just your ${brand} usage`}>
                 AI usage only
               </button>
             </div>
