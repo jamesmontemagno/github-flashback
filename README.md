@@ -21,6 +21,7 @@ Everything runs **in your browser**. There is no server, no account and no analy
 - Stats for any username and year: commits, pull requests, issues, reviews, languages, busiest day / month / hour, streaks, top repositories.
 - Copilot signals with provenance labels (`exact`, `sampled`, `detected`, `estimated`) so you can see how each number was obtained.
 - A dashboard with story sections, a **video studio** (13 scenes, synthesized soundtrack, 9:16 / 16:9 / 1:1, MP4 export), an **11-card gallery** in four sizes and five themes (PNG, copy, ZIP) and a **share panel**.
+- The video end screen renders a downloadable file only when you click **Download video**. **Share video** opens platform choices for your Wrapped link; attach the downloaded video yourself, or share the prepared file through your device's share sheet.
 - Resilient loading: rate-limit countdown, friendly 404, offline screen, a search-based calendar estimate when no exact calendar is available, short result cache.
 - **Save for offline:** one click builds a ZIP with a self-contained `index.html`, `wrapped.json`, every card as a PNG and your video if you already rendered it. Open it later with no network, or import it back on the landing page.
 - Accessibility: skip link, visible focus, reduced-motion support, text equivalents for charts, axe-checked.

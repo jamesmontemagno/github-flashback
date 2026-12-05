@@ -2,7 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import VideoTheater from './VideoTheater.tsx'
-import type { WrappedStats } from '../stats/types.ts'
+import { sampleStats } from '../stats/sample.ts'
 
 const renderFrame = vi.fn()
 vi.mock('./timeline/index.ts', () => ({
@@ -12,9 +12,11 @@ vi.mock('./timeline/index.ts', () => ({
   })),
 }))
 vi.mock('./audio/index.ts', () => ({ renderSoundtrack: vi.fn(async () => null), playSoundtrack: vi.fn() }))
+const detectExportSupport = vi.fn(async () => ({ mp4: true, webm: false, preferred: 'mp4' }))
+vi.mock('./export/index.ts', () => ({ detectExportSupport: () => detectExportSupport(), exportVideo: vi.fn() }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-const stats = { username: 'octocat', year: 2025 } as WrappedStats
+const stats = sampleStats()
 let host: HTMLDivElement
 let root: Root
 
@@ -53,5 +55,24 @@ describe('video theater', () => {
     await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />))
     await act(async () => root.render(<div />))
     expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('ends playback and offers sharing without preparing a downloadable file', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />))
+    const play = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Play my 2025'))!
+    await act(async () => play.click())
+    const frame = vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0]
+    await act(async () => {
+      for (let i = 1; i <= 25; i++) frame(i * 100)
+      await vi.dynamicImportSettled()
+    })
+    expect(host.textContent).toContain('That was your 2025.')
+    expect(host.textContent).toContain('Download video')
+    expect(detectExportSupport).not.toHaveBeenCalled()
+    const share = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Share video'))!
+    await act(async () => share.click())
+    expect(host.querySelectorAll('.vt-share-networks a')).toHaveLength(4)
+    expect(detectExportSupport).not.toHaveBeenCalled()
   })
 })

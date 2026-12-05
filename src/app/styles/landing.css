@@ -213,6 +213,13 @@
   padding: var(--space-5) 0;
 }
 
+@media (min-width: 1024px) {
+  .wr-hero__visual {
+    align-self: start;
+    margin-block-start: clamp(3rem, 6vw, 5.5rem);
+  }
+}
+
 .wr-wall {
   position: relative;
   perspective: 1800px;

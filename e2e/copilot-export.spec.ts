@@ -74,6 +74,38 @@ test.describe('copilot export', () => {
     await expect(instructions).toBeHidden()
   })
 
+  test('keeps the desktop hero artwork in place when local AI usage expands', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('./')
+    await page.evaluate(() => document.fonts.ready)
+
+    const toggle = page.getByTestId('landing-copilot').getByRole('button', { name: /Add Local AI Usage/ })
+    const visual = page.locator('.wr-hero__visual')
+    const visualTop = () => visual.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)
+
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const before = await visualTop()
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(Math.abs((await visualTop()) - before)).toBeLessThan(1)
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(Math.abs((await visualTop()) - before)).toBeLessThan(1)
+    }
+
+    await page.setViewportSize({ width: 390, height: 900 })
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const stacked = await page.evaluate(() => {
+      const copy = document.querySelector('.wr-hero__copy')!.getBoundingClientRect()
+      const visual = document.querySelector('.wr-hero__visual')!.getBoundingClientRect()
+      return visual.top >= copy.bottom
+    })
+    expect(stacked).toBe(true)
+  })
+
   test('AI Usage page supports choosing a year and importing multiple agent files', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.emulateMedia({ reducedMotion: 'reduce' })

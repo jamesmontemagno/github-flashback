@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TheaterSave from './TheaterSave.tsx'
 import type { VideoProject } from './types.ts'
 import { sampleStats } from '../stats/sample.ts'
-import { clear } from '../share/exportStore.ts'
+import { clear, getPrepared, mainFlavor, setPrepared, videoKey } from '../share/exportStore.ts'
 
 const exportVideo = vi.fn()
 const detectExportSupport = vi.fn()
@@ -14,13 +14,17 @@ vi.mock('../cards/export.ts', () => ({ downloadBlob: (...a: unknown[]) => downlo
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const stats = sampleStats()
-const project = { size: { width: 1920, height: 1080 }, preload: async () => {} } as unknown as VideoProject
-const audio = async () => null
+const preload = vi.fn(async () => {})
+const project = { size: { width: 1920, height: 1080 }, preload } as unknown as VideoProject
+const audio = vi.fn(async () => null)
+const key = videoKey(stats.username, stats.year, 'landscape', mainFlavor(stats))
+const video = { blob: new Blob(['v'], { type: 'video/mp4' }), fileName: 'wrapped.mp4' }
 let host: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
   clear()
+  exportVideo.mockReset()
   detectExportSupport.mockResolvedValue({ mp4: true, webm: false, preferred: 'mp4' })
   host = document.createElement('div')
   document.body.append(host)
@@ -38,51 +42,111 @@ const button = (label: string) => [...host.querySelectorAll('button')].find((b) 
 const mount = () => act(async () => root.render(<TheaterSave stats={stats} project={project} aspect="landscape" audio={audio} />))
 
 describe('theater save', () => {
-  it('renders the video file as soon as the end screen shows, then downloads in one click', async () => {
-    exportVideo.mockResolvedValue({ blob: new Blob(['v'], { type: 'video/mp4' }), fileName: 'wrapped.mp4' })
+  it('waits for Download before preparing a file and reuses it for later downloads', async () => {
+    exportVideo.mockResolvedValue(video)
     await mount()
-    await vi.waitFor(() => expect(exportVideo).toHaveBeenCalledTimes(1))
+    expect(detectExportSupport).not.toHaveBeenCalled()
+    expect(exportVideo).not.toHaveBeenCalled()
+    expect(audio).not.toHaveBeenCalled()
+    expect(preload).not.toHaveBeenCalled()
     await act(async () => button('Download video').click())
-    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'wrapped.mp4')
+    await vi.waitFor(() => expect(exportVideo).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(video.blob, video.fileName))
+    await act(async () => button('Download video').click())
+    expect(downloadBlob).toHaveBeenCalledTimes(2)
+    expect(exportVideo).toHaveBeenCalledTimes(1)
   })
 
-  it('remembers a click made while the file is still rendering', async () => {
+  it('downloads when rendering finishes and prevents duplicate renders', async () => {
     let finish: (v: unknown) => void = () => {}
     exportVideo.mockReturnValue(new Promise((r) => (finish = r)))
     await mount()
-    await vi.waitFor(() => expect(exportVideo).toHaveBeenCalled())
     await act(async () => button('Download video').click())
-    expect(host.textContent).toContain('Downloading when ready')
-    await act(async () => finish({ blob: new Blob(['v']), fileName: 'wrapped.mp4' }))
+    await vi.waitFor(() => expect(exportVideo).toHaveBeenCalled())
+    const downloading = button('Preparing download')
+    expect(downloading.disabled).toBe(true)
+    await act(async () => downloading.click())
+    expect(exportVideo).toHaveBeenCalledTimes(1)
+    expect(downloadBlob).not.toHaveBeenCalled()
+    await act(async () => finish(video))
     expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'wrapped.mp4')
   })
 
-  it('shares the file through the native share sheet when the browser supports it', async () => {
+  it('offers platform composers without generating or downloading a video', async () => {
+    await mount()
+    await act(async () => button('Share video').click())
+    expect(button('Share video').getAttribute('aria-expanded')).toBe('true')
+    const links = [...host.querySelectorAll('.vt-share-networks a')]
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['X', 'LinkedIn', 'Bluesky', 'Threads'])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      expect.stringContaining('x.com/intent'),
+      expect.stringContaining('linkedin.com/sharing'),
+      expect.stringContaining('bsky.app/intent'),
+      expect.stringContaining('threads.net/intent'),
+    ])
+    expect(host.textContent).toContain('download it and attach the file')
+    await act(async () => button('Share video').click())
+    expect(host.querySelector('.vt-share-networks')).toBeNull()
+    expect(exportVideo).not.toHaveBeenCalled()
+    expect(detectExportSupport).not.toHaveBeenCalled()
+    expect(downloadBlob).not.toHaveBeenCalled()
+  })
+
+  it('shares the link through the native sheet without generating a video', async () => {
     const share = vi.fn(async () => {})
     vi.stubGlobal('navigator', { ...navigator, share, canShare: () => true })
-    exportVideo.mockResolvedValue({ blob: new Blob(['v'], { type: 'video/mp4' }), fileName: 'wrapped.mp4' })
     await mount()
-    await vi.waitFor(() => expect(exportVideo).toHaveBeenCalled())
     await act(async () => button('Share video').click())
+    await act(async () => button('More sharing options').click())
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: expect.any(String), files: undefined }))
+    expect(exportVideo).not.toHaveBeenCalled()
+    expect(downloadBlob).not.toHaveBeenCalled()
+  })
+
+  it('shares an already prepared file through the native sheet', async () => {
+    const share = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...navigator, share, canShare: () => true })
+    setPrepared(key, { ...video, aspect: 'landscape', source: 'studio' })
+    await mount()
+    await act(async () => button('Share video').click())
+    await act(async () => button('More sharing options').click())
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ files: [expect.any(File)] }))
     expect(host.textContent).toContain('Shared')
+    expect(exportVideo).not.toHaveBeenCalled()
   })
 
-  it('downloads and opens X when files cannot be shared', async () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    exportVideo.mockResolvedValue({ blob: new Blob(['v']), fileName: 'wrapped.mp4' })
-    await mount()
-    await vi.waitFor(() => expect(exportVideo).toHaveBeenCalled())
-    await act(async () => button('Share video').click())
-    expect(downloadBlob).toHaveBeenCalled()
-    expect(open).toHaveBeenCalledWith(expect.stringContaining('x.com/intent'), '_blank', 'noopener,noreferrer')
-  })
-
-  it('stays out of the way when the browser cannot export video', async () => {
+  it('keeps link sharing available when the browser cannot export video', async () => {
     detectExportSupport.mockResolvedValue({ mp4: false, webm: false, preferred: null })
     await mount()
-    await act(async () => {})
-    expect(host.querySelector('[data-testid="theater-save"]')).toBeNull()
+    await act(async () => button('Download video').click())
+    await vi.waitFor(() => expect(host.textContent).toContain('This browser cannot export video'))
+    expect(button('Download video').disabled).toBe(true)
+    await act(async () => button('Share video').click())
+    expect(host.querySelectorAll('.vt-share-networks a')).toHaveLength(4)
     expect(exportVideo).not.toHaveBeenCalled()
+  })
+
+  it('allows retrying a failed download', async () => {
+    exportVideo.mockRejectedValueOnce(new Error('Encoder failed')).mockResolvedValueOnce(video)
+    await mount()
+    await act(async () => button('Download video').click())
+    await vi.waitFor(() => expect(host.textContent).toContain('We couldn’t make the video file'))
+    await act(async () => button('Retry download').click())
+    await vi.waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(video.blob, video.fileName))
+    expect(exportVideo).toHaveBeenCalledTimes(2)
+  })
+
+  it('cancels a pending render when the end screen closes', async () => {
+    let finish: (v: unknown) => void = () => {}
+    exportVideo.mockReturnValue(new Promise((r) => (finish = r)))
+    await mount()
+    await act(async () => button('Download video').click())
+    await vi.waitFor(() => expect(exportVideo).toHaveBeenCalled())
+    const signal = exportVideo.mock.calls[0]![0].signal as AbortSignal
+    await act(async () => root.render(<div />))
+    expect(signal.aborted).toBe(true)
+    await act(async () => finish(video))
+    expect(getPrepared(key)).toBeUndefined()
+    expect(downloadBlob).not.toHaveBeenCalled()
   })
 })
