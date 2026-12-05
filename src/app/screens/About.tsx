@@ -130,7 +130,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'clock',
     title: 'Cached in your browser',
-    text: 'To spare GitHub’s rate limit, results are kept in your browser’s own storage (IndexedDB) for up to an hour (current year) or a day (past years). It holds public API responses and the finished stats for a handful of recent lookups. A Boost token is never written there, and neither are results fetched with one. Use the button below to clear it.',
+    text: 'To spare GitHub’s rate limit, finished Wrapped, Compare and Repository Wrapped results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted with a token are saved under that GitHub account and shown again only when a token for the same account is in use. The token itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
   },
   {
     icon: 'user',
@@ -140,7 +140,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'bolt',
     title: 'Boost: an optional personal access token (PAT)',
-    text: 'If you want extra stats public data cannot provide (an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage), you can add a personal access token (PAT) you create yourself. Which stats appear depends on its permissions and your GitHub account. Fine-grained PATs can be configured read-only; the optional classic repo scope can grant write access even though Wrapped only sends read requests. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. The PAT stays only in this tab’s memory and is sent only to api.github.com. It never goes into a URL, local storage, a cache or a log, and a reload forgets it. You can forget it with one click and revoke it in your GitHub settings. Boost describes the PAT owner’s own account, and the rate limit is that person’s allowance.',
+    text: 'If you want extra stats public data cannot provide (an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage), you can add a personal access token (PAT) you create yourself. Which stats appear depends on its permissions and your GitHub account. Fine-grained PATs can be configured read-only; the optional classic repo scope can grant write access even though Wrapped only sends read requests. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. The PAT stays only in this tab’s memory and is sent only to api.github.com. It never goes into a URL, local storage, a cache or a log, and a reload forgets it. The stats counted with it are saved in this browser for your account (see “Cached in your browser”). You can forget it with one click and revoke it in your GitHub settings. Boost describes the PAT owner’s own account, and the rate limit is that person’s allowance.',
   },
   {
     icon: 'lock',
@@ -167,7 +167,7 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Why there is no “Sign in with GitHub”': {
     title: 'How “Sign in with GitHub” works',
-    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache or a log, and a reload forgets it. Signing out revokes it with GitHub. Sign-in fills in your username, but you can still unwrap or compare anyone. Private contributions are only ever counted for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
+    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache or a log, and a reload forgets it. Signing out revokes it with GitHub. The stats counted while signed in stay saved in this browser for your account until you clear them (see “Cached in your browser”). Sign-in fills in your username, but you can still unwrap or compare anyone. Private contributions are only ever counted for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
   },
 }
 

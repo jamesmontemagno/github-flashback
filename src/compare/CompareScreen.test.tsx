@@ -87,7 +87,7 @@ describe('CompareScreen new challenger', () => {
   const findButton = (text: RegExp) => [...host.querySelectorAll('button')].find((b) => text.test(b.textContent ?? ''))
 
   /** Loads a pair into the tab memory with fake modules, the way an earlier comparison would have. */
-  const seed = (a: string, b: string) =>
+  const seed = (a: string, b: string, fetchedAt: Record<string, string> = {}) =>
     runCompare({
       a,
       b,
@@ -97,7 +97,10 @@ describe('CompareScreen new challenger', () => {
       deps: {
         loadModules: async () => ({
           collectAll: async (o) => ({ username: o.username }) as unknown as CollectedData,
-          computeStats: (d) => person({ login: (d as unknown as { username: string }).username }),
+          computeStats: (d) => {
+            const login = (d as unknown as { username: string }).username
+            return { ...person({ login }), ...(fetchedAt[login] ? { fetchedAt: fetchedAt[login] } : {}) }
+          },
         }),
         getToken: () => null,
       },
@@ -145,6 +148,28 @@ describe('CompareScreen new challenger', () => {
     act(() => chips[0].click())
     expect(navigate).toHaveBeenLastCalledWith({ name: 'compare', a: 'octocat', b: 'hubot', year: 2025 })
   }, 15_000)
+
+  it('dates the comparison by its older profile and refreshes both from GitHub', async () => {
+    const hubotFetched = new Date(Date.now() - 3 * 3_600_000).toISOString()
+    await seed('mona', 'hubot', { mona: new Date(Date.now() - 60_000).toISOString(), hubot: hubotFetched })
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchSpy)
+    try {
+      await render(<CompareScreen a="mona" b="hubot" year={2025} navigate={vi.fn()} />)
+      const refresh = await waitFor(() => host.querySelector<HTMLButtonElement>('button[aria-label="Refresh both profiles from GitHub"]'))
+      expect(refresh.textContent).toBe('Refresh both')
+      const time = host.querySelector('.wr-cmp-toolbar time')!
+      expect(time.getAttribute('datetime')).toBe(hubotFetched)
+      expect(time.textContent).toBe('3 hours ago')
+      expect(time.getAttribute('title')).toMatch(/@mona: .*, @hubot: /)
+
+      act(() => refresh.click())
+      await waitFor(() => (host.textContent?.includes('Warming up') ? true : null))
+      expect(fetchSpy).toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 
   it('checks a typed challenger and closes on Escape', async () => {
     const navigate = vi.fn<(route: Route) => void>()
@@ -238,6 +263,7 @@ describe('CompareProgress token help', () => {
     retrySide: vi.fn(),
     retryFailed: vi.fn(),
     recheck: vi.fn(),
+    refresh: vi.fn(),
     proceedAnyway: vi.fn(),
   })
   const button = (text: string) => [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))

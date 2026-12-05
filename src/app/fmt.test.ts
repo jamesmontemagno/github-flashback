@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, formatCountdown, formatDate, formatHours, formatInt, hourLabel, plural, weekdayOf } from './fmt.ts'
+import { clamp, formatAge, formatCountdown, formatDate, formatHours, formatInt, hourLabel, plural, weekdayOf } from './fmt.ts'
 import { statBadge } from './provenance.ts'
 
 describe('fmt', () => {
@@ -33,6 +33,17 @@ describe('fmt', () => {
     expect(formatCountdown(12.2)).toBe('13s')
     expect(formatCountdown(125)).toBe('2m 05s')
     expect(formatCountdown(-4)).toBe('0s')
+  })
+})
+
+describe('formatAge', () => {
+  it('says how long ago data was fetched in the largest whole unit', () => {
+    expect(formatAge(0)).toBe('just now')
+    expect(formatAge(59_000)).toBe('just now')
+    expect(formatAge(5 * 60_000 + 30_000)).toBe('5 minutes ago')
+    expect(formatAge(3 * 3_600_000)).toBe('3 hours ago')
+    expect(formatAge(26 * 3_600_000)).toBe('yesterday')
+    expect(formatAge(40 * 86_400_000)).toBe('40 days ago')
   })
 })
 

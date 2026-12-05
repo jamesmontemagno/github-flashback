@@ -4,6 +4,7 @@
  */
 import { AbortedError } from '../data/errors.ts'
 import { getBoostToken } from '../boost/tokenStore.ts'
+import { resolveTokenViewer } from '../boost/viewer.ts'
 import type { Runner } from './wrappedStore.ts'
 
 /** Makes sure an error can never carry the token into a message the UI might render or a log might capture. */
@@ -13,14 +14,16 @@ function scrub(error: unknown, token: string): void {
   if (error.stack?.includes(token)) error.stack = error.stack.split(token).join('[token]')
 }
 
-export const runPipeline: Runner = async ({ username, year, signal, onProgress, boost, includePrivate }) => {
+export const runPipeline: Runner = async ({ username, year, signal, onProgress, boost, includePrivate, refresh }) => {
   // Read the token only here, just in time; a public run never sees it.
   const token = boost ? getBoostToken() : null
   // The visitor forgot the token between subscribing and starting: nothing to run, and nothing to show.
   if (boost && !token) throw new AbortedError()
-  const [{ collectAll }, { computeStats }] = await Promise.all([
+  const [{ collectAll }, { computeStats }, viewer] = await Promise.all([
     import('../data/collect.ts'),
     import('../stats/compute/index.ts'),
+    // Saved Boost results belong to the token's owner; without a known owner they are neither read nor saved.
+    token ? resolveTokenViewer() : Promise.resolve(null),
   ])
   try {
     const data = await collectAll({
@@ -28,7 +31,8 @@ export const runPipeline: Runner = async ({ username, year, signal, onProgress, 
       year,
       signal,
       onProgress,
-      ...(token ? { token, includePrivate: includePrivate === true } : {}),
+      ...(refresh ? { refresh: true } : {}),
+      ...(token ? { token, includePrivate: includePrivate === true, viewer } : {}),
     })
     return computeStats(data)
   } catch (error) {

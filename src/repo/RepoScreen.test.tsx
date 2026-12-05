@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearBoostToken } from '../boost/tokenStore.ts'
-import { cacheReport, clearCachedReports, getCachedReport } from './session.ts'
+import { createWrappedCache, type WrappedCache } from '../data/cache.ts'
+import { cacheReport, clearCachedReports, getCachedReport, resetReportCache, setReportCache } from './session.ts'
 import { demoRepoStats } from './demo.ts'
 import RepoScreen from './RepoScreen.tsx'
 
@@ -11,6 +12,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 let host: HTMLDivElement
 let root: Root | null = null
+let browser: WrappedCache
 const navigate = vi.fn()
 
 const mount = async (props: { owner?: string; repo?: string; year?: number; demo?: boolean }) => {
@@ -45,6 +47,8 @@ beforeEach(() => {
   host = document.createElement('div')
   document.body.append(host)
   navigate.mockReset()
+  browser = createWrappedCache({ indexedDB: null })
+  setReportCache(browser)
 })
 
 afterEach(async () => {
@@ -54,6 +58,7 @@ afterEach(async () => {
   root = null
   host.remove()
   clearCachedReports()
+  resetReportCache()
   clearBoostToken()
   vi.unstubAllGlobals()
 })
@@ -120,12 +125,74 @@ describe('RepoScreen live', () => {
     const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
     vi.stubGlobal('fetch', fetchSpy)
     await mount({ owner: stats.repo.owner, repo: stats.repo.name })
-    await settle(() => expect(buttonByText('Refresh stats')).toBeTruthy())
+    await settle(() => expect(buttonByText('Refresh')).toBeTruthy())
     expect(fetchSpy).not.toHaveBeenCalled()
-    await click(buttonByText('Refresh stats'))
+    await click(buttonByText('Refresh'))
     expect(getCachedReport(stats.repo.owner, stats.repo.name, 2024)).toBeUndefined()
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(buttonByText('Cancel')).toBeTruthy()
+  })
+
+  it('shows a report saved in this browser, dated, without asking GitHub until a refresh', async () => {
+    const stats = { ...demoRepoStats(2024), demo: false }
+    await browser.repos.set(stats, Date.now())
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchSpy)
+    await mount({ owner: stats.repo.owner, repo: stats.repo.name })
+    await settle(() => expect(host.querySelector(`time[datetime="${stats.generatedAt}"]`)).toBeTruthy())
+    expect(host.textContent).toContain('Updated')
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await click(host.querySelector('button[aria-label="Refresh this report from GitHub"]'))
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(buttonByText('Cancel')).toBeTruthy()
+  })
+
+  it('counts a refresh for that report only, so coming back to it does not fetch it again', async () => {
+    const a = { ...demoRepoStats(2024), demo: false }
+    const b = { ...a, repo: { ...a.repo, name: 'Spoon-Knife', fullName: `${a.repo.owner}/Spoon-Knife` } }
+    await browser.repos.set(a, Date.now())
+    await browser.repos.set(b, Date.now())
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchSpy)
+    const show = async (name: string) => {
+      await act(async () => {
+        root!.render(<RepoScreen year={2024} navigate={navigate} owner={a.repo.owner} repo={name} />)
+      })
+      await settle(() => expect(host.querySelector('button[aria-label="Refresh this report from GitHub"]')).toBeTruthy())
+    }
+
+    await mount({ owner: a.repo.owner, repo: a.repo.name })
+    await settle(() => expect(host.querySelector('button[aria-label="Refresh this report from GitHub"]')).toBeTruthy())
+    await click(host.querySelector('button[aria-label="Refresh this report from GitHub"]'))
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+
+    await show(b.repo.name)
+    expect(host.textContent).toContain('Spoon-Knife')
+    await show(a.repo.name)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('falls back to an older saved report, with a note, when the rate limit is reached', async () => {
+    const stats = { ...demoRepoStats(2024), demo: false }
+    const storedAt = Date.now() - 40 * 86_400_000
+    await browser.repos.set(stats, storedAt)
+    const reset = String(Math.floor(Date.now() / 1000) + 3_000)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+            status: 403,
+            headers: { 'content-type': 'application/json', 'x-ratelimit-remaining': '0', 'x-ratelimit-limit': '60', 'x-ratelimit-reset': reset },
+          }),
+        ),
+      ),
+    )
+    await mount({ owner: stats.repo.owner, repo: stats.repo.name })
+    const day = new Date(storedAt).toISOString().slice(0, 10)
+    await settle(() => expect(host.textContent).toContain(`GitHub's rate limit was reached, so this is the report saved on ${day}.`))
+    expect(host.textContent).not.toContain('GitHub needs a breather.')
   })
 
   it('turns a 404 into the friendly not-found screen that also mentions private repositories', async () => {

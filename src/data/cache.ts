@@ -1,31 +1,35 @@
 /**
- * Best-effort browser cache. Two kinds of entries:
+ * Best-effort browser cache, scoped to this origin. Three kinds of entries:
  *  - `http`: ETag + parsed body of public, token-less GET requests (core API only; the Search API sends no ETags).
- *  - `results`: the final `CollectedData` per `username:year`, with a TTL (1h current year, 24h past years).
+ *  - `results`: the final `CollectedData` per `username:year` (+ mode). Public results are shared by every visitor
+ *    of this browser; Boost (token) results are keyed and stamped with the token owner's login and only ever handed
+ *    back to that same account, once it holds a token again.
+ *  - `repos`: finished Repository Wrapped reports per `owner/name:year` (public repository data only).
  *
+ * Every entry carries `storedAt`; `freshness.ts` decides whether it is shown as is or fetched again.
  * Uses IndexedDB when present and silently falls back to an in-memory Map (jsdom, private modes, quota errors).
- * Nothing token-related is ever stored: callers must not use the cache for authenticated runs, because
- * authenticated search results can include private repositories.
+ * The token itself is never stored, and neither are request headers.
  */
+import type { RepoStats } from '../repo/types.ts'
+import { REPO_SCHEMA_VERSION } from '../repo/types.ts'
+import { MAX_RETENTION_MS } from './freshness.ts'
 import type { CollectedData } from './types.ts'
 
 const DB_NAME = 'github-wrapped'
-const DB_VERSION = 1
+/** Version 2 adds the `repos` store. */
+const DB_VERSION = 2
 const HTTP_STORE = 'http'
 const RESULT_STORE = 'results'
-const MAX_HTTP_ENTRIES = 150
-const MAX_RESULT_ENTRIES = 12
+const REPO_STORE = 'repos'
+export const CACHE_STORES = [HTTP_STORE, RESULT_STORE, REPO_STORE] as const
+const MAX_ENTRIES: Record<StoreName, number> = { http: 150, results: 24, repos: 12 }
 /**
  * Bump when the shape of parsed bodies or `CollectedData` changes so stale entries are ignored. Version 2: results
  * saved earlier could contain data from a third-party calendar service and must not be served.
  */
 const CACHE_VERSION = 2
 
-const HOUR_MS = 3_600_000
-const CURRENT_YEAR_TTL_MS = HOUR_MS
-const PAST_YEAR_TTL_MS = 24 * HOUR_MS
-
-type StoreName = typeof HTTP_STORE | typeof RESULT_STORE
+type StoreName = (typeof CACHE_STORES)[number]
 
 interface StoredRecord {
   /** Cache schema version. */
@@ -57,28 +61,52 @@ export interface StoredResult {
   storedAt: number
 }
 
+/** `public`: no token. `boost`: token, strictly public numbers. `boost-private`: token, private contributions allowed. */
+export type ResultMode = 'public' | 'boost' | 'boost-private'
+
+export interface ResultScope {
+  mode: ResultMode
+  /** The token owner's login. Required for Boost modes; without it nothing is read or written. */
+  viewer?: string | null
+}
+
+const PUBLIC_SCOPE: ResultScope = { mode: 'public' }
+
 export interface ResultCache {
-  get(username: string, year: number): Promise<StoredResult | undefined>
-  set(data: CollectedData, storedAt: number): Promise<void>
+  get(username: string, year: number, scope?: ResultScope): Promise<StoredResult | undefined>
+  set(data: CollectedData, storedAt: number, scope?: ResultScope): Promise<void>
+}
+
+export interface StoredRepoReport {
+  stats: RepoStats
+  storedAt: number
+}
+
+export interface RepoReportCache {
+  get(owner: string, repo: string, year: number): Promise<StoredRepoReport | undefined>
+  set(stats: RepoStats, storedAt: number): Promise<void>
 }
 
 export interface WrappedCache {
   http: HttpCache
   results: ResultCache
-  /** Removes every entry from both stores. Never rejects. */
+  repos: RepoReportCache
+  /** Removes every entry from every store. Never rejects. */
   clear(): Promise<void>
 }
 
-export function resultKey(username: string, year: number): string {
-  return `${username.toLowerCase()}:${year}`
+const normalizedViewer = (scope: ResultScope): string | null => scope.viewer?.trim().toLowerCase() || null
+
+/** `null` when the scope cannot be cached (a Boost mode without a known token owner). */
+export function resultKey(username: string, year: number, scope: ResultScope = PUBLIC_SCOPE): string | null {
+  const base = `${username.toLowerCase()}:${year}`
+  if (scope.mode === 'public') return base
+  const viewer = normalizedViewer(scope)
+  return viewer ? `${base}:${scope.mode}:${viewer}` : null
 }
 
-export function resultTtlMs(year: number, now: Date): number {
-  return year === now.getUTCFullYear() ? CURRENT_YEAR_TTL_MS : PAST_YEAR_TTL_MS
-}
-
-export function isFresh(stored: StoredResult, now: Date): boolean {
-  return now.getTime() - stored.storedAt < resultTtlMs(stored.data.year, now) && stored.storedAt <= now.getTime()
+export function repoReportKey(owner: string, repo: string, year: number): string {
+  return `${owner.toLowerCase()}/${repo.toLowerCase()}:${year}`
 }
 
 class MemoryStore implements KeyValueStore {
@@ -92,7 +120,9 @@ class MemoryStore implements KeyValueStore {
     let entries = this.stores.get(store)
     if (!entries) this.stores.set(store, (entries = new Map()))
     entries.set(key, value)
-    const max = store === HTTP_STORE ? MAX_HTTP_ENTRIES : MAX_RESULT_ENTRIES
+    const cutoff = value.storedAt - MAX_RETENTION_MS
+    for (const [k, v] of entries) if ((v as StoredRecord).storedAt < cutoff) entries.delete(k)
+    const max = MAX_ENTRIES[store]
     if (entries.size > max) {
       const oldest = [...entries.entries()]
         .map(([k, v]) => [k, (v as StoredRecord).storedAt] as const)
@@ -129,11 +159,17 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
     const request = factory.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
-      for (const name of [HTTP_STORE, RESULT_STORE]) {
-        db.createObjectStore(name).createIndex('storedAt', 'storedAt')
+      // Upgrades keep the stores (and entries) an older version created.
+      for (const name of CACHE_STORES) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name).createIndex('storedAt', 'storedAt')
       }
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      const db = request.result
+      // Let a newer version of the site (in another tab) upgrade the database instead of being blocked by us.
+      db.onversionchange = () => db.close()
+      resolve(db)
+    }
     request.onerror = () => reject(request.error ?? new Error('Could not open IndexedDB'))
     request.onblocked = () => reject(new Error('IndexedDB open was blocked'))
   })
@@ -156,19 +192,22 @@ class IndexedDbStore implements KeyValueStore {
   }
 
   async set(store: StoreName, key: string, value: StoredRecord): Promise<void> {
-    const max = store === HTTP_STORE ? MAX_HTTP_ENTRIES : MAX_RESULT_ENTRIES
+    const max = MAX_ENTRIES[store]
+    const cutoff = value.storedAt - MAX_RETENTION_MS
     const tx = this.db.transaction(store, 'readwrite')
     const objectStore = tx.objectStore(store)
     objectStore.put(value, key)
-    // Evict the oldest entries, chained through request callbacks so the transaction stays active.
+    // Oldest first: drop entries past retention, then any excess over the cap. Chained through request callbacks
+    // so the transaction stays active.
     const countRequest = objectStore.count()
     countRequest.onsuccess = () => {
       let excess = countRequest.result - max
-      if (excess <= 0) return
       const cursorRequest = objectStore.index('storedAt').openKeyCursor()
       cursorRequest.onsuccess = () => {
         const cursor = cursorRequest.result
-        if (!cursor || excess <= 0) return
+        if (!cursor) return
+        const expired = typeof cursor.key === 'number' && cursor.key < cutoff
+        if (!expired && excess <= 0) return
         objectStore.delete(cursor.primaryKey)
         excess--
         cursor.continue()
@@ -178,9 +217,8 @@ class IndexedDbStore implements KeyValueStore {
   }
 
   async clear(): Promise<void> {
-    const tx = this.db.transaction([HTTP_STORE, RESULT_STORE], 'readwrite')
-    tx.objectStore(HTTP_STORE).clear()
-    tx.objectStore(RESULT_STORE).clear()
+    const tx = this.db.transaction([...CACHE_STORES], 'readwrite')
+    for (const name of CACHE_STORES) tx.objectStore(name).clear()
     await idbTransactionDone(tx)
   }
 }
@@ -240,6 +278,13 @@ interface VersionedHttpEntry extends HttpCacheEntry {
 
 interface VersionedResult extends StoredResult {
   v: number
+  /** Absent on entries saved before Boost results were kept: those are public. */
+  mode?: ResultMode
+  viewer?: string
+}
+
+interface VersionedRepoReport extends StoredRepoReport {
+  v: number
 }
 
 function isHttpEntry(value: unknown): value is VersionedHttpEntry {
@@ -247,9 +292,27 @@ function isHttpEntry(value: unknown): value is VersionedHttpEntry {
   return !!entry && entry.v === CACHE_VERSION && typeof entry.etag === 'string' && 'value' in entry
 }
 
-function isResult(value: unknown): value is VersionedResult {
+function isResult(value: unknown, scope: ResultScope): value is VersionedResult {
   const entry = value as Partial<VersionedResult> | undefined
-  return !!entry && entry.v === CACHE_VERSION && typeof entry.storedAt === 'number' && !!entry.data
+  if (!entry || entry.v !== CACHE_VERSION || typeof entry.storedAt !== 'number' || !entry.data) return false
+  // Defence in depth on top of the key: a Boost entry is only ever handed back to the account that saved it.
+  if ((entry.mode ?? 'public') !== scope.mode) return false
+  return scope.mode === 'public' || (!!entry.viewer && entry.viewer === normalizedViewer(scope))
+}
+
+function isRepoReport(value: unknown): value is VersionedRepoReport {
+  const entry = value as Partial<VersionedRepoReport> | undefined
+  const stats = entry?.stats as Partial<RepoStats> | undefined
+  return (
+    !!entry &&
+    entry.v === CACHE_VERSION &&
+    typeof entry.storedAt === 'number' &&
+    !!stats &&
+    stats.schemaVersion === REPO_SCHEMA_VERSION &&
+    typeof stats.year === 'number' &&
+    typeof stats.through === 'string' &&
+    typeof stats.repo?.owner === 'string'
+  )
 }
 
 export interface CreateCacheOptions {
@@ -271,12 +334,28 @@ export function createWrappedCache(options: CreateCacheOptions = {}): WrappedCac
       },
     },
     results: {
-      async get(username, year) {
-        const entry = await store.get(RESULT_STORE, resultKey(username, year))
-        return isResult(entry) ? { data: entry.data, storedAt: entry.storedAt } : undefined
+      async get(username, year, scope = PUBLIC_SCOPE) {
+        const key = resultKey(username, year, scope)
+        if (!key) return undefined
+        const entry = await store.get(RESULT_STORE, key)
+        return isResult(entry, scope) ? { data: entry.data, storedAt: entry.storedAt } : undefined
       },
-      async set(data, storedAt) {
-        await store.set(RESULT_STORE, resultKey(data.username, data.year), { v: CACHE_VERSION, data, storedAt })
+      async set(data, storedAt, scope = PUBLIC_SCOPE) {
+        const key = resultKey(data.username, data.year, scope)
+        if (!key) return
+        const viewer = normalizedViewer(scope)
+        const record: StoredRecord = { v: CACHE_VERSION, data, storedAt, mode: scope.mode }
+        if (scope.mode !== 'public' && viewer) record.viewer = viewer
+        await store.set(RESULT_STORE, key, record)
+      },
+    },
+    repos: {
+      async get(owner, repo, year) {
+        const entry = await store.get(REPO_STORE, repoReportKey(owner, repo, year))
+        return isRepoReport(entry) ? { stats: entry.stats, storedAt: entry.storedAt } : undefined
+      },
+      async set(stats, storedAt) {
+        await store.set(REPO_STORE, repoReportKey(stats.repo.owner, stats.repo.name, stats.year), { v: CACHE_VERSION, stats, storedAt })
       },
     },
     clear: () => store.clear(),
@@ -292,8 +371,8 @@ export function getSharedCache(): WrappedCache {
 }
 
 /**
- * Removes every cached HTTP response and stored result (IndexedDB and the in-memory fallback) used by
- * `collectAll`. Resolves quietly when IndexedDB is unavailable or blocked.
+ * Removes every cached HTTP response, stored result and repository report (IndexedDB and the in-memory fallback).
+ * Resolves quietly when IndexedDB is unavailable or blocked.
  */
 export async function clearCache(): Promise<void> {
   try {

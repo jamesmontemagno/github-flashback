@@ -607,6 +607,7 @@ describe('collectRepo: tokens', () => {
         },
       },
       results: { get: () => Promise.resolve(undefined), set: () => Promise.resolve() },
+      repos: { get: () => Promise.resolve(undefined), set: () => Promise.resolve() },
       clear: () => Promise.resolve(),
     }
     return { cache, touched: () => count }

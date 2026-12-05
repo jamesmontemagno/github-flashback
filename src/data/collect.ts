@@ -1,7 +1,7 @@
 /**
  * `collectAll`: gathers everything the Wrapped stats need from public GitHub data, entirely in the browser.
  *
- * Flow: validate -> (fresh cached result? done) -> profile (fails fast, saves search budget) -> fan out the
+ * Flow: validate -> (usable saved result and no refresh? done) -> profile (fails fast, saves search budget) -> fan out the
  * repos/orgs, stars and the Search plan concurrently -> assemble `CollectedData`. The calendar is rebuilt from the
  * dated search results unless a token's GraphQL calendar is available. Every request goes to api.github.com.
  *
@@ -9,7 +9,7 @@
  * hits before anything useful was fetched rejects. Every other problem degrades the affected stat
  * (`Counted.ok = false`) and adds a human-readable entry to `warnings`.
  */
-import { getSharedCache, isFresh, type StoredResult, type WrappedCache } from './cache.ts'
+import { getSharedCache, type ResultScope, type StoredResult, type WrappedCache } from './cache.ts'
 import { GitHubClient, type ClientOptions } from './client.ts'
 import { collectBoost, reconcileBoost } from './collectors/boost.ts'
 import { fallbackDays } from './collectors/calendar.ts'
@@ -29,6 +29,7 @@ import { fetchOrgs, fetchProfile } from './collectors/profile.ts'
 import { fetchRepos } from './collectors/repos.ts'
 import { fetchStarsGiven } from './collectors/starred.ts'
 import { throughFor, yearStart } from './dates.ts'
+import { assessFreshness, isRetained } from './freshness.ts'
 import { AbortedError, RateLimitError, UserNotFoundError } from './errors.ts'
 import { ProgressTracker } from './progress.ts'
 import type { CollectedData, CollectOptions, RawBoost } from './types.ts'
@@ -77,13 +78,17 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
   const authenticated = Boolean(options.token?.trim())
   // A token run only sees private repositories when the visitor explicitly allowed it.
   const includePrivate = authenticated && options.includePrivate === true
-  // Token runs can see private-repository search results, so they never read or write the shared cache.
-  const cache = authenticated ? null : deps.cache === undefined ? getSharedCache() : deps.cache
+  const viewer = authenticated ? options.viewer?.trim() || null : null
+  const shared = deps.cache === undefined ? getSharedCache() : deps.cache
+  // Token results are saved apart from public ones, per mode and per token owner; with no known owner, not at all.
+  const scope: ResultScope = authenticated ? { mode: includePrivate ? 'boost-private' : 'boost', viewer } : { mode: 'public' }
+  const results = authenticated && !viewer ? null : (shared?.results ?? null)
   const progress = new ProgressTracker(options.onProgress, { boost: authenticated })
   progress.start()
 
-  const stored = await cache?.results.get(login, year).catch(() => undefined)
-  if (stored && isFresh(stored, now) && stored.data.through === through) {
+  const saved = await results?.get(login, year, scope).catch(() => undefined)
+  const stored = saved && isRetained(saved.storedAt, now) ? saved : undefined
+  if (stored && !options.refresh && assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable) {
     progress.complete()
     return stored.data
   }
@@ -94,7 +99,8 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     fetch: deps.fetch,
     sleep: deps.sleep,
     now: deps.clock,
-    cache: cache?.http,
+    // ETag responses are only ever shared for token-less requests (the client enforces this too).
+    cache: authenticated ? null : shared?.http,
     onWait: (notice) => progress.wait(notice),
   })
 
@@ -241,8 +247,8 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       progress.complete()
       return staleResult(stored)
     }
-    if (cache && !rateLimited && degradedStats(data) === 0) {
-      await cache.results.set(data, now.getTime()).catch(() => undefined)
+    if (results && !rateLimited && degradedStats(data) === 0) {
+      await results.set(data, now.getTime(), scope).catch(() => undefined)
     }
     progress.complete()
     return data

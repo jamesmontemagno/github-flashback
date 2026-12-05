@@ -24,7 +24,9 @@ describe('computeStats: shape and determinism', () => {
     const b = compute()
     expect(a).toEqual(b)
     expect(JSON.parse(JSON.stringify(a))).toEqual(a)
-    expect(Object.keys(a).sort()).toEqual(Object.keys(sampleStats()).sort())
+    // Demo stats were never fetched, so only live stats carry the optional fetch date.
+    expect(Object.keys(a).sort()).toEqual([...Object.keys(sampleStats()), 'fetchedAt'].sort())
+    expect(a.fetchedAt).toBe(makeCollectedData().fetchedAt)
     expect(a.schemaVersion).toBe(1)
     expect(a.generatedAt).toBe(FIXTURE_NOW.toISOString())
     expect(a.mode).toBe('public')

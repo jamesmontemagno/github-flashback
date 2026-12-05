@@ -1,36 +1,57 @@
-/** Briefly reuse finished reports in this tab, without trapping visitors on an incomplete snapshot. */
+/**
+ * Finished Repository Wrapped reports, remembered so revisiting one costs no requests.
+ *
+ *  - Complete reports are kept in memory for this tab and saved in the browser (IndexedDB via `data/cache.ts`). They
+ *    hold public repository data only (Repository Wrapped never reads private repositories, even with a token), so
+ *    they are shared by every visitor of this browser and served while `data/freshness.ts` says they are usable.
+ *  - Incomplete snapshots (warnings, contributor numbers GitHub was still computing) stay in memory for a minute and
+ *    only for the same kind of visit (with or without a token), so nobody is trapped on unavailable numbers.
+ */
+import { getSharedCache, repoReportKey, type WrappedCache } from '../data/cache.ts'
+import { assessFreshness, isRetained } from '../data/freshness.ts'
 import type { RepoStats } from './types.ts'
 
 const MAX_ENTRIES = 6
-const REPORT_TTL = 5 * 60_000
 const PARTIAL_TTL = 60_000
-const reports = new Map<string, { stats: RepoStats; expires: number }>()
 
-export const repoKey = (owner: string, repo: string, year: number): string => `${owner.toLowerCase()}/${repo.toLowerCase()}:${year}`
+interface MemoryEntry {
+  stats: RepoStats
+  storedAt: number
+  /** Incomplete snapshots only: whether a token collected it. */
+  partial: { authenticated: boolean; expires: number } | null
+}
 
-export function getCachedReport(owner: string, repo: string, year: number): RepoStats | undefined {
+const reports = new Map<string, MemoryEntry>()
+let persistent: () => WrappedCache | null = getSharedCache
+
+export const repoKey = repoReportKey
+
+export function isCompleteReport(stats: RepoStats): boolean {
+  return stats.warnings.length === 0 && stats.totals.contributors.provenance !== 'unavailable' && stats.people.contributors.provenance !== 'sampled'
+}
+
+const usable = (stats: RepoStats, storedAt: number, now: number): boolean =>
+  assessFreshness({ year: stats.year, through: stats.through, storedAt }, new Date(now)).usable
+
+/** A remembered report that is still worth showing without asking GitHub, from this tab's memory. */
+export function getCachedReport(owner: string, repo: string, year: number, authenticated = false): RepoStats | undefined {
   const key = repoKey(owner, repo, year)
-  const report = reports.get(key)
-  if (!report) return undefined
-  if (Date.now() >= report.expires) {
+  const entry = reports.get(key)
+  if (!entry) return undefined
+  const now = Date.now()
+  const fresh = entry.partial ? now < entry.partial.expires : usable(entry.stats, entry.storedAt, now)
+  if (!fresh) {
     reports.delete(key)
     return undefined
   }
-  return report.stats
+  if (entry.partial && entry.partial.authenticated !== authenticated) return undefined
+  return entry.stats
 }
 
-export const forgetCachedReport = (owner: string, repo: string, year: number): void => {
-  reports.delete(repoKey(owner, repo, year))
-}
-
-/** Token-authenticated runs are never stored. */
-export function cacheReport(stats: RepoStats, authenticated: boolean): void {
-  if (authenticated) return
+function remember(stats: RepoStats, storedAt: number, partial: MemoryEntry['partial']): void {
   const key = repoKey(stats.repo.owner, stats.repo.name, stats.year)
   reports.delete(key)
-  const partial = stats.warnings.length > 0 || stats.totals.contributors.provenance === 'unavailable'
-    || stats.people.contributors.provenance === 'sampled'
-  reports.set(key, { stats, expires: Date.now() + (partial ? PARTIAL_TTL : REPORT_TTL) })
+  reports.set(key, { stats, storedAt, partial })
   while (reports.size > MAX_ENTRIES) {
     const oldest = reports.keys().next().value
     if (oldest === undefined) break
@@ -38,4 +59,54 @@ export function cacheReport(stats: RepoStats, authenticated: boolean): void {
   }
 }
 
+/**
+ * A report saved in this browser. By default only one that is still usable (and it is then remembered in memory);
+ * `{ fallback: true }` also returns an older one within retention, for when GitHub's rate limit is in the way.
+ * Never rejects.
+ */
+export async function loadSavedReport(
+  owner: string,
+  repo: string,
+  year: number,
+  options: { fallback?: boolean } = {},
+): Promise<{ stats: RepoStats; storedAt: number } | undefined> {
+  const saved = await Promise.resolve()
+    .then(() => persistent()?.repos.get(owner, repo, year))
+    .catch(() => undefined)
+  if (!saved) return undefined
+  const now = Date.now()
+  if (usable(saved.stats, saved.storedAt, now)) {
+    remember(saved.stats, saved.storedAt, null)
+    return saved
+  }
+  return options.fallback && isRetained(saved.storedAt, new Date(now)) ? saved : undefined
+}
+
+/** Remembers a finished report; complete ones are also saved in the browser. */
+export function cacheReport(stats: RepoStats, authenticated: boolean): void {
+  const now = Date.now()
+  if (!isCompleteReport(stats)) {
+    remember(stats, now, { authenticated, expires: now + PARTIAL_TTL })
+    return
+  }
+  remember(stats, now, null)
+  void Promise.resolve()
+    .then(() => persistent()?.repos.set(stats, now))
+    .catch(() => undefined)
+}
+
+/** Drops the in-memory copy (the next load asks GitHub again). */
+export const forgetCachedReport = (owner: string, repo: string, year: number): void => {
+  reports.delete(repoKey(owner, repo, year))
+}
+
 export const clearCachedReports = (): void => reports.clear()
+
+/** Test seam: the browser cache to use, or `null` for memory only. */
+export function setReportCache(cache: WrappedCache | null): void {
+  persistent = cache ? () => cache : () => null
+}
+
+export function resetReportCache(): void {
+  persistent = getSharedCache
+}

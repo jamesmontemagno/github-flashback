@@ -385,8 +385,8 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
             </span>
             <p>
               {strict
-                ? 'Counted with your PAT, using public data only. It lives in this tab only, and a reload forgets it.'
-                : 'Counted with your PAT. It lives in this tab only, and a reload forgets it.'}
+                ? 'Counted with your PAT, using public data only. The PAT lives in this tab only, and a reload forgets it.'
+                : 'Counted with your PAT. The PAT lives in this tab only, and a reload forgets it.'}
             </p>
             <label className="wr-boost__private">
               <input type="checkbox" checked={privateOn} onChange={(e) => setIncludePrivate(e.target.checked)} />

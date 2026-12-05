@@ -9,6 +9,8 @@ const computeStats = vi.fn()
 
 vi.mock('../data/collect.ts', () => ({ collectAll: (...args: unknown[]) => collectAll(...args) }))
 vi.mock('../stats/compute/index.ts', () => ({ computeStats: (...args: unknown[]) => computeStats(...args) }))
+const resolveTokenViewer = vi.fn()
+vi.mock('../boost/viewer.ts', () => ({ resolveTokenViewer: () => resolveTokenViewer() }))
 
 const TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
 const base = () => ({ username: 'octocat', year: 2025, signal: new AbortController().signal, onProgress: () => {} })
@@ -16,6 +18,7 @@ const base = () => ({ username: 'octocat', year: 2025, signal: new AbortControll
 beforeEach(() => {
   collectAll.mockReset().mockResolvedValue({ raw: true })
   computeStats.mockReset().mockReturnValue(sampleStats('light'))
+  resolveTokenViewer.mockReset().mockResolvedValue('octocat')
 })
 
 afterEach(() => {
@@ -35,6 +38,24 @@ describe('runPipeline', () => {
     await runPipeline(base())
     expect(collectAll.mock.calls[0]?.[0]).not.toHaveProperty('token')
     expect(collectAll.mock.calls[0]?.[0]).not.toHaveProperty('includePrivate')
+    expect(collectAll.mock.calls[0]?.[0]).not.toHaveProperty('viewer')
+    expect(resolveTokenViewer).not.toHaveBeenCalled()
+  })
+
+  it('names the token owner so Boost results are saved for that account only', async () => {
+    setBoostToken(TOKEN)
+    await runPipeline({ ...base(), boost: true })
+    expect(collectAll.mock.calls[0]?.[0]).toMatchObject({ token: TOKEN, viewer: 'octocat' })
+    resolveTokenViewer.mockResolvedValue(null)
+    await runPipeline({ ...base(), boost: true })
+    expect(collectAll.mock.calls[1]?.[0]).toMatchObject({ token: TOKEN, viewer: null })
+  })
+
+  it('passes a refresh through to the collector', async () => {
+    await runPipeline({ ...base(), refresh: true })
+    expect(collectAll.mock.calls[0]?.[0]).toMatchObject({ refresh: true })
+    await runPipeline(base())
+    expect(collectAll.mock.calls[1]?.[0]).not.toHaveProperty('refresh')
   })
 
   it('keeps a Boost run strictly public unless private contributions were allowed', async () => {

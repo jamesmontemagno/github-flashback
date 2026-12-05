@@ -71,6 +71,7 @@ export function computeStats(raw: CollectedData, opts: ComputeOptions = {}): Wra
     username: data.username,
     year: data.year,
     generatedAt: now.toISOString(),
+    fetchedAt: data.fetchedAt,
     isPartialYear,
     through: data.through,
     mode: boostData ? 'boost' : 'public',

@@ -164,6 +164,7 @@ const statsShape = shape({
   username,
   year,
   generatedAt: str,
+  fetchedAt: optional(str),
   isPartialYear: bool,
   through: iso,
   mode: oneOf('public', 'boost'),

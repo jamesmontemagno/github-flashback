@@ -331,6 +331,42 @@
   color: var(--gh-green-2);
 }
 
+/* "Updated 5 minutes ago · Refresh": how old the data on screen is, shared by Wrapped, Compare and Repository Wrapped. */
+.wr-fresh {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.wr-fresh__age {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
+}
+
+.wr-fresh__age time {
+  color: var(--text-default);
+  font-weight: 550;
+}
+
+.wr-fresh__refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.wr-fresh__refresh:disabled {
+  cursor: progress;
+  color: var(--text-muted);
+}
+
 /* Segmented button: shared by the dashboard variants and the Copilot CLI command tabs on the landing page. */
 .wr-seg {
   appearance: none;

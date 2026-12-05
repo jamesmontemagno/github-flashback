@@ -29,7 +29,17 @@ function harness(behave: (options: CollectOptions) => Promise<void> | void = () 
 
 async function run(
   h: Harness,
-  extra: { a?: string; b?: string; token?: string | null; includePrivate?: boolean; sides?: ('a' | 'b')[]; signal?: AbortSignal; year?: number } = {},
+  extra: {
+    a?: string
+    b?: string
+    token?: string | null
+    viewer?: string | null
+    includePrivate?: boolean
+    sides?: ('a' | 'b')[]
+    signal?: AbortSignal
+    year?: number
+    refresh?: boolean
+  } = {},
 ) {
   const events: LoaderEvent[] = []
   await runCompare({
@@ -39,7 +49,8 @@ async function run(
     signal: extra.signal ?? new AbortController().signal,
     onEvent: (event) => events.push(event),
     ...(extra.sides ? { sides: extra.sides } : {}),
-    deps: { loadModules: async () => h.modules, getToken: () => extra.token ?? null },
+    ...(extra.refresh ? { refresh: true } : {}),
+    deps: { loadModules: async () => h.modules, getToken: () => extra.token ?? null, getViewer: async () => extra.viewer ?? null },
   })
   return events
 }
@@ -150,6 +161,48 @@ describe('runCompare', () => {
   })
 })
 
+describe('refresh', () => {
+  it('fetches both sides again, skipping what this tab remembers and what the browser saved', async () => {
+    const first = harness()
+    await run(first)
+    const again = harness()
+    await run(again)
+    expect(again.calls).toHaveLength(0)
+
+    const refreshed = harness()
+    const events = await run(refreshed, { refresh: true })
+    expect(refreshed.calls.map((c) => [c.username, c.refresh])).toEqual([
+      ['mona', true],
+      ['hubot', true],
+    ])
+    expect(types(events)).toEqual(['start:a', 'ready:a', 'start:b', 'ready:b'])
+  })
+
+  it('forgets profiles this tab fetched too long ago and fetches them again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-03-01T12:00:00Z'))
+      const fetchedAt: Record<string, string> = { mona: '2026-01-10T00:00:00.000Z', hubot: '2026-02-28T12:00:00.000Z' }
+      const first = harness()
+      first.modules.computeStats = (d) => {
+        const login = (d as unknown as { username: string }).username
+        return { ...person({ login }), fetchedAt: fetchedAt[login] }
+      }
+      await run(first)
+
+      expect(listCompareMemory(2025).map((s) => s.username)).toEqual(['hubot'])
+      expect(peekCompareMemory('mona', 2025)).toBeUndefined()
+      expect(await countUncached(['mona', 'hubot'], 2025, { isCached: async () => false, getToken: () => null })).toBe(1)
+
+      const again = harness()
+      await run(again)
+      expect(again.calls.map((c) => c.username)).toEqual(['mona'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('token handling', () => {
   it('passes the token to the collector only when there is one', async () => {
     const without = harness()
@@ -158,11 +211,11 @@ describe('token handling', () => {
 
     clearCompareMemory()
     const withToken = harness()
-    await run(withToken, { token: 'ghp_secret' })
-    expect(withToken.calls.every((c) => c.token === 'ghp_secret')).toBe(true)
+    await run(withToken, { token: 'ghp_secret', viewer: 'monalisa' })
+    expect(withToken.calls.every((c) => c.token === 'ghp_secret' && c.viewer === 'monalisa')).toBe(true)
   })
 
-  it('keeps token-backed results apart from public ones, in memory only', async () => {
+  it('keeps token-backed results apart from public ones in memory', async () => {
     const h = harness()
     await run(h, { token: 'ghp_secret' })
     expect(peekCompareMemory('mona', 2025)).toBeUndefined()
@@ -219,9 +272,19 @@ describe('countUncached', () => {
     expect(await countUncached(['mona', 'octocat'], 2025, { isCached: async () => false, getToken: () => null })).toBe(0)
   })
 
-  it('never trusts the shared cache for token-backed runs', async () => {
+  it('checks public saved results for visitors without a token', async () => {
     const isCached = vi.fn(async () => true)
-    expect(await countUncached(['mona', 'hubot'], 2025, { isCached, getToken: () => 'ghp_secret' })).toBe(2)
+    expect(await countUncached(['mona'], 2025, { isCached, getToken: () => null })).toBe(0)
+    expect(isCached).toHaveBeenCalledWith('mona', 2025, { mode: 'public' })
+  })
+
+  it('checks only the token owner\'s saved Boost results, and none when the owner is unknown', async () => {
+    const isCached = vi.fn(async () => true)
+    expect(await countUncached(['mona', 'hubot'], 2025, { isCached, getToken: () => 'ghp_secret', getViewer: async () => 'monalisa' })).toBe(0)
+    expect(isCached).toHaveBeenCalledWith('mona', 2025, { mode: 'boost', viewer: 'monalisa' })
+
+    isCached.mockClear()
+    expect(await countUncached(['mona', 'hubot'], 2025, { isCached, getToken: () => 'ghp_secret', getViewer: async () => null })).toBe(2)
     expect(isCached).not.toHaveBeenCalled()
   })
 })

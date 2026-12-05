@@ -1,11 +1,14 @@
 /**
  * Job store behind `useWrapped`: de-duplicates in-flight requests (React StrictMode mounts effects twice, and
  * unauthenticated GitHub only allows 60 requests/hour), fans progress out to subscribers, aborts when the last
- * subscriber leaves, and memoises finished results in memory + localStorage for about an hour.
+ * subscriber leaves, and memoises finished results in memory for about an hour (less once the data itself is too old by
+ * `data/freshness.ts`, e.g. a copy saved yesterday for the current year). `refresh(key)` makes the next load of
+ * a key skip every saved copy, including the browser cache in the data layer.
  */
 import type { CollectProgress } from '../data/types.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { AbortedError } from '../data/errors.ts'
+import { isFetchUsable } from '../data/freshness.ts'
 import { classifyError, isAbort, isBoostKey } from './wrappedState.ts'
 import type { RunOptions, WrappedAction } from './wrappedState.ts'
 
@@ -21,6 +24,8 @@ export interface RunParams {
   boost?: boolean
   /** Token runs only. Absent or false means strictly public numbers. */
   includePrivate?: boolean
+  /** Skip saved results and fetch again (the visitor pressed Refresh). */
+  refresh?: boolean
 }
 
 export type Runner = (params: RunParams) => Promise<WrappedStats>
@@ -48,7 +53,8 @@ export function createResultCache(
 ): ResultCache {
   const memory = new Map<string, StoredEntry>()
 
-  const fresh = (entry: StoredEntry) => now() - entry.savedAt < ttlMs && entry.stats.schemaVersion === 1
+  const fresh = (entry: StoredEntry) =>
+    now() - entry.savedAt < ttlMs && entry.stats.schemaVersion === 1 && isFetchUsable(entry.stats, new Date(now()))
 
   const prune = () => {
     if (!storage) return
@@ -138,6 +144,8 @@ export interface WrappedStore {
   subscribe(key: string, username: string, year: number, listener: Listener, boost?: boolean, options?: RunOptions): () => void
   /** Forgets cached Boost results and keeps in-flight ones from being cached. Call whenever the token changes. */
   invalidateBoost(): void
+  /** Drops the remembered result for `key` so the next `subscribe` fetches it again, bypassing saved copies. */
+  refresh(key: string): void
 }
 
 export function createWrappedStore(
@@ -147,6 +155,7 @@ export function createWrappedStore(
 ): WrappedStore {
   const grace = options.abortGraceMs ?? 150
   const jobs = new Map<string, Job>()
+  const refreshing = new Set<string>()
   let boostEpoch = 0
 
   const emit = (job: Job, action: WrappedAction) => {
@@ -161,6 +170,7 @@ export function createWrappedStore(
       abortTimer: null,
     }
     const epoch = boostEpoch
+    const refresh = refreshing.delete(key)
     jobs.set(key, job)
     const settle = () => {
       if (jobs.get(key) === job) jobs.delete(key)
@@ -178,6 +188,7 @@ export function createWrappedStore(
           onProgress,
           ...(boost ? { boost } : {}),
           ...(boost && options.includePrivate ? { includePrivate: true } : {}),
+          ...(refresh ? { refresh } : {}),
         })
         if (job.controller.signal.aborted) throw new AbortedError()
         if (!boost || epoch === boostEpoch) cache.set(key, stats)
@@ -198,6 +209,11 @@ export function createWrappedStore(
       cache.deleteWhere(isBoostKey)
       // A new request must not latch onto a run that started under the previous token.
       for (const key of [...jobs.keys()]) if (isBoostKey(key)) jobs.delete(key)
+    },
+    refresh(key) {
+      cache.deleteWhere((candidate) => candidate === key)
+      // A job already loading this key keeps going; only a new one needs to know.
+      if (!jobs.has(key)) refreshing.add(key)
     },
     subscribe(key, username, year, listener, boost = false, options = {}) {
       const cached = cache.get(key)

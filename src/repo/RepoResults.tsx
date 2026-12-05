@@ -8,6 +8,7 @@ import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { CopilotHeadIcon } from '../app/components/CopilotHeadIcon.tsx'
+import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { jumpTo } from '../app/dashboard/Header.tsx'
@@ -179,6 +180,9 @@ function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate
           </span>
         )}
         {stats.demo && <span className="wr-chip wr-chip--muted">Made-up numbers</span>}
+        {!stats.demo && (
+          <Freshness fetchedAt={stats.generatedAt} onRefresh={onRefresh} refreshName="Refresh this report from GitHub" />
+        )}
       </div>
 
       <div className="wr-dash-head__who">
@@ -257,12 +261,6 @@ function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate
           <Icon name="search" size={16} />
           {stats.demo ? 'Use a real repo' : 'Try another repo'}
         </button>
-        {onRefresh && (
-          <button type="button" className="wr-button" onClick={onRefresh}>
-            <Icon name="refresh" size={16} />
-            Refresh stats
-          </button>
-        )}
       </div>
     </header>
   )
@@ -716,7 +714,7 @@ function Footnotes({ stats }: { stats: RepoStats }) {
       ) : (
         <p className="wr-muted">
           This report used {formatInt(requests)} of GitHub's API {plural(requests, 'request')} ({limit}). Collected {formatDate(stats.generatedAt.slice(0, 10), 'long')}.{' '}
-          {budget.authenticated ? 'It was not saved anywhere.' : 'It stays in this browser tab for a few minutes and goes nowhere else.'}
+          Complete reports are saved in this browser so a revisit costs no requests; nothing goes anywhere else.
         </p>
       )}
       {warnings.length > 0 && (

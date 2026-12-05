@@ -55,9 +55,11 @@ interface DashboardProps {
   variant?: SampleVariant
   /** Where a saved copy came from; used with `mode="saved"`. */
   saved?: SavedInfo
+  /** Live mode: fetch the stats again from GitHub, skipping the copy saved in this browser. */
+  onRefresh?: () => void
 }
 
-export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: DashboardProps) {
+export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, onRefresh }: DashboardProps) {
   const stats = useBlendedStats(baseStats, mode)
   const showYears = hasYearsSection(stats)
   const isSaved = mode === 'saved'
@@ -80,7 +82,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
         </Suspense>
       )}
       {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
-      <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
+      <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} onRefresh={onRefresh} />
       <SectionNav hidden={hidden} />
       <Summary stats={stats} />
       <VideoSection stats={stats} />
