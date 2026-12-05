@@ -193,7 +193,7 @@ export function hoursSummary(hours: readonly (readonly number[])[]): string {
   if (!peak) return 'No prompts to chart.'
   const busiestHour = hourTotals(hours).reduce((best, n, h, all) => (n > (all[best] ?? 0) ? h : best), 0)
   const busiestDay = weekdayTotals(hours).reduce((best, n, d, all) => (n > (all[best] ?? 0) ? d : best), 0)
-  return `Busiest slot: ${WEEKDAY_NAMES[peak.weekday]} at ${hourLabel(peak.hour)} with ${formatInt(peak.count)} prompts. Busiest weekday overall: ${WEEKDAY_NAMES[busiestDay]}. Busiest hour overall: ${hourLabel(busiestHour)}.`
+  return `Busiest slot: ${WEEKDAY_NAMES[peak.weekday]} at ${hourLabel(peak.hour)} with ${formatInt(peak.count)} prompts. Busiest day overall: ${WEEKDAY_NAMES[busiestDay]}. Busiest hour overall: ${hourLabel(busiestHour)}.`
 }
 
 export function describeDay(day: { date: string; turns: number; sessions: number }): string {

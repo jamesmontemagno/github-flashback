@@ -213,13 +213,13 @@ function Highlights({ stats }: { stats: WrappedStats }) {
         )}
         {calendar.busiestWeekday && (
           <li className="wr-card wr-hl">
-            <span className="wr-hl__label">Busiest weekday</span>
+            <span className="wr-hl__label">Busiest day of the week</span>
             <strong className="wr-hl__value">{WEEKDAY_NAMES[calendar.busiestWeekday.weekday]}s</strong>
             <MiniBars
               values={calendar.byWeekday}
               labels={['S', 'M', 'T', 'W', 'T', 'F', 'S']}
               highlight={calendar.busiestWeekday.weekday}
-              caption={`Contributions by weekday. ${WEEKDAY_NAMES[calendar.busiestWeekday.weekday]} was the busiest.`}
+              caption={`Contributions by day of the week. ${WEEKDAY_NAMES[calendar.busiestWeekday.weekday]} was the busiest.`}
             />
           </li>
         )}

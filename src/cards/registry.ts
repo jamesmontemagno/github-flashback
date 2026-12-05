@@ -25,7 +25,7 @@ const hasCopilotSurface = (id: 'app' | 'cli' | 'vscode') => (stats: WrappedStats
 /** Display order of the gallery. */
 export const cards: CardDefinition[] = [
   { kind: 'summary', title: 'Summary', description: 'Your year in numbers', draw: drawSummary, alt: summaryAlt, available: always },
-  { kind: 'busiest', title: 'Busiest day', description: 'Your peak day, month and weekday', draw: drawBusiest, alt: busiestAlt, available: always },
+  { kind: 'busiest', title: 'Busiest day', description: 'Your peak day, month and day of the week', draw: drawBusiest, alt: busiestAlt, available: always },
   { kind: 'heatmap', title: 'Contribution art', description: 'Your year as a poster', draw: drawHeatmapCard, alt: heatmapAlt, available: always },
   { kind: 'languages', title: 'Top languages', description: 'What you wrote in', draw: drawLanguages, alt: languagesAlt, available: always },
   { kind: 'repos', title: 'Top repos', description: 'Where the work happened', draw: drawRepos, alt: reposAlt, available: always },

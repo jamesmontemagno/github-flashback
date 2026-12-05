@@ -223,7 +223,7 @@ function evidenceFor(id: ArchetypeId, input: ArchetypeInput, f: Facts): string[]
     case 'weekend-warrior':
       out.push(`${pct(calendar.weekendShare)} of your contributions landed on a weekend`)
       out.push(`${count(f.weekendContributions, 'contribution')} on Saturdays and Sundays`)
-      if (calendar.busiestWeekday) out.push(`Your busiest weekday was ${weekdayName(calendar.busiestWeekday.weekday)}`)
+      if (calendar.busiestWeekday) out.push(`Your busiest day of the week was ${weekdayName(calendar.busiestWeekday.weekday)}`)
       break
     case 'the-closer':
       out.push(`${pct(f.mergeRate)} of your pull requests were merged`)

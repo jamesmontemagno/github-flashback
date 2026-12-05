@@ -52,7 +52,7 @@ export function drawBusiest(env: RenderEnv, stats: WrappedStats, L: Layout): voi
     hero(left.x, left.y + f(20), left.w, f(190), f(64))
     const [a, b] = splitRect(right, [0.5, 0.5], f(18), 'x') as [Rect, Rect]
     chartPanel(fr, a, 'Busiest month', mSub, monthVals, monthLabels, bm?.month)
-    chartPanel(fr, b, 'Busiest weekday', wSub, wdVals, wdLabels, wHi)
+    chartPanel(fr, b, 'Busiest day of the week', wSub, wdVals, wdLabels, wHi)
     return
   }
   const bottom = hero(body.x, body.y, body.w, f(L.orientation === 'square' ? 210 : 260), f(L.orientation === 'square' ? 80 : 92))
@@ -60,11 +60,11 @@ export function drawBusiest(env: RenderEnv, stats: WrappedStats, L: Layout): voi
   if (L.orientation === 'square') {
     const [a, b] = splitRect(rest, [0.56, 0.44], f(18), 'x') as [Rect, Rect]
     chartPanel(fr, a, 'Busiest month', mSub, monthVals, monthLabels, bm?.month)
-    chartPanel(fr, b, 'Busiest weekday', wSub, wdVals, wdLabels, wHi)
+    chartPanel(fr, b, 'Busiest day of the week', wSub, wdVals, wdLabels, wHi)
   } else {
     const [a, b] = splitRect(rest, [0.5, 0.5], f(20), 'y') as [Rect, Rect]
     chartPanel(fr, a, 'Busiest month', mSub, monthVals, monthLabels, bm?.month)
-    chartPanel(fr, b, 'Busiest weekday', wSub, wdVals, wdLabels, wHi)
+    chartPanel(fr, b, 'Busiest day of the week', wSub, wdVals, wdLabels, wHi)
   }
 }
 

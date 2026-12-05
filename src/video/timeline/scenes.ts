@@ -279,7 +279,7 @@ function busiest(c: SceneCtx): void {
   }
   if (cal.busiestWeekday) {
     const wp = rv(lt, 3.6, 0.4)
-    drawPill(env, `Busiest weekday · ${weekdayName(cal.busiestWeekday.weekday, false)}`, chart.x + chart.w, chart.y + s(8), { size: s(22), align: 'right', alpha: wp, dot: env.theme.accent, maxWidth: chart.w * 0.7 })
+    drawPill(env, `Busiest day · ${weekdayName(cal.busiestWeekday.weekday, false)}`, chart.x + chart.w, chart.y + s(8), { size: s(22), align: 'right', alpha: wp, dot: env.theme.accent, maxWidth: chart.w * 0.7 })
   }
 }
 

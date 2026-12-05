@@ -83,11 +83,11 @@ function HourHeatmap({ hours }: { hours: number[][] }) {
       <div className="wr-cli-panel__head">
         <div>
           <h3 className="wr-h3">When you prompt</h3>
-          <p className="wr-muted wr-card__sub">Prompts by weekday and hour, in the time zone of the computer that made the file.</p>
+          <p className="wr-muted wr-card__sub">Prompts by day and hour, in the time zone of the computer that made the file.</p>
         </div>
         <Legend label="Fewer prompts to more prompts" />
       </div>
-      <div className="wr-cli-hours" role="img" aria-label={`Heatmap of prompts by weekday and hour. ${summary}`} onMouseLeave={() => setHover(null)}>
+      <div className="wr-cli-hours" role="img" aria-label={`Heatmap of prompts by day and hour. ${summary}`} onMouseLeave={() => setHover(null)}>
         <div className="wr-cli-hours__grid" aria-hidden="true">
           {WEEK_ORDER.map((d) => (
             <Fragment key={d}>
@@ -111,9 +111,9 @@ function HourHeatmap({ hours }: { hours: number[][] }) {
       </p>
       <details className="wr-cli-details">
         <summary>View as a table</summary>
-        <div className="wr-cli-table" tabIndex={0} role="region" aria-label="Prompts by weekday and hour, as a table">
+        <div className="wr-cli-table" tabIndex={0} role="region" aria-label="Prompts by day and hour, as a table">
           <table>
-            <caption className="wr-sr-only">Prompts by weekday (rows) and hour of the day (columns, 24-hour clock)</caption>
+            <caption className="wr-sr-only">Prompts by day of the week (rows) and hour of the day (columns, 24-hour clock)</caption>
             <thead>
               <tr>
                 <th scope="col">Day</th>

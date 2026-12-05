@@ -208,7 +208,7 @@ function calendarSection(stats: WrappedStats): string {
   const facts: string[] = []
   if (calendar.busiestDay) facts.push(plainTile('Busiest day', formatLongDate(calendar.busiestDay.date), `${num(calendar.busiestDay.count)} ${plural(calendar.busiestDay.count, 'contribution')}`))
   if (calendar.busiestMonth) facts.push(plainTile('Busiest month', monthName(calendar.busiestMonth.month), `${num(calendar.busiestMonth.count)} ${plural(calendar.busiestMonth.count, 'contribution')}`))
-  if (calendar.busiestWeekday) facts.push(plainTile('Busiest weekday', weekdayName(calendar.busiestWeekday.weekday), `${num(calendar.busiestWeekday.count)} ${plural(calendar.busiestWeekday.count, 'contribution')}`))
+  if (calendar.busiestWeekday) facts.push(plainTile('Busiest day of the week', weekdayName(calendar.busiestWeekday.weekday), `${num(calendar.busiestWeekday.count)} ${plural(calendar.busiestWeekday.count, 'contribution')}`))
   if (calendar.busiestWeek) facts.push(plainTile('Busiest week', `Week of ${formatLongDate(calendar.busiestWeek.start)}`, `${num(calendar.busiestWeek.count)} ${plural(calendar.busiestWeek.count, 'contribution')}`))
   facts.push(plainTile('Weekend share', formatPercent(calendar.weekendShare), 'of your contributions'))
 
@@ -225,12 +225,12 @@ function calendarSection(stats: WrappedStats): string {
   )
   const weekdays = bars(
     calendar.byWeekday.map((value, i) => ({ label: weekdayName(i, true), value, strong: calendar.busiestWeekday?.weekday === i })),
-    'Contributions by weekday',
+    'Contributions by day of the week',
   )
   const body = `${heatmap(stats)}
 <ul class="tiles" aria-label="Busiest times">${facts.join('')}</ul>
 <h3>Streaks</h3><ul class="tiles" aria-label="Streaks">${streaks}</ul>
-<div class="two"><div><h3>By month</h3>${months}</div><div><h3>By weekday</h3>${weekdays}</div></div>`
+<div class="two"><div><h3>By month</h3>${months}</div><div><h3>By day</h3>${weekdays}</div></div>`
   return section('calendar', 'Your year in squares', 'Every square is a day. Darker green means a busier day.', body, 'Calendar')
 }
 

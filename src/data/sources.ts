@@ -69,7 +69,7 @@ export const dataSources: DataSourceNote[] = [
   },
   {
     id: 'timing',
-    stat: 'When you code: hour of day, weekday, night owl or early bird',
+    stat: 'When you code: hour of day, day of the week, night owl or early bird',
     source: 'The sampled commits above, read in the time zone each commit was written in.',
     caveat:
       'GitHub keeps each commit\'s own UTC offset, so a 23:15 commit from California counts as 23:15, not as the next morning in UTC. ' +
