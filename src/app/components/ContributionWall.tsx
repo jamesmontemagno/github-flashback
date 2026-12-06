@@ -4,6 +4,7 @@
  */
 import { useMemo } from 'react'
 import { sampleStats } from '../../stats/sample.ts'
+import { currentYear } from '../years.ts'
 import { formatInt, weekdayOf } from '../fmt.ts'
 import { useMatchMedia } from '../hooks.ts'
 import { Icon } from './icons.tsx'
@@ -17,8 +18,8 @@ interface Cell {
 }
 
 function buildCells(weeks: number): Cell[] {
-  const days = sampleStats('heavy').calendar.days
-  const offset = weekdayOf(days[0]?.date ?? '2025-01-01')
+  const days = sampleStats('heavy', currentYear()).calendar.days
+  const offset = weekdayOf(days[0]?.date ?? `-01-01`)
   const cells: Cell[] = days.map((d, i) => {
     const col = Math.floor((i + offset) / 7)
     const row = (i + offset) % 7
@@ -35,7 +36,7 @@ export function ContributionWall() {
   const compact = useMatchMedia('(max-width: 640px)')
   const weeks = compact ? 22 : 40
   const cells = useMemo(() => buildCells(weeks), [weeks])
-  const stats = useMemo(() => sampleStats('heavy'), [])
+  const stats = useMemo(() => sampleStats('heavy', currentYear()), [])
   const hourMax = Math.max(1, ...stats.timing.hourly)
 
   return (
