@@ -98,7 +98,7 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 src/
   app/        shell, router (hash routes), screens (landing, loading, results, about, errors), dashboard, styles
   brand/      brand.config.ts: names, disclaimer flag, siteUrl, assets, mascot slots
-  data/       GitHub + calendar clients, GraphQL, rate-limit handling, IndexedDB cache, fixtures
+  data/       GitHub + calendar clients, GraphQL (Boost + token-run batching), rate-limit handling, IndexedDB cache, fixtures
   offline/    Save for offline ZIP (page, data, cards), saved-Wrapped import and viewer
   stats/      pure stat computation, Copilot detection, Boost + years computation
   boost/      token store (memory only), token panel, Boost section

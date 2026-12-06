@@ -7,7 +7,7 @@
  */
 import { dig, expectArray, expectRecord, bool, num, str, strOr } from '../json.ts'
 import type { Counted, RawCommit, RawIssue, RawPr, RawThread } from '../types.ts'
-import type { CollectContext } from './context.ts'
+import { isFatal, type CollectContext } from './context.ts'
 
 export type SearchKind = 'issues' | 'commits' | 'repositories'
 
@@ -37,14 +37,36 @@ export function scopedTerms(ctx: Pick<CollectContext, 'publicOnly'>, terms: stri
   return ctx.publicOnly && !terms.includes('is:public') ? [...terms, 'is:public'] : terms
 }
 
-/** One Search API call. Items that do not parse are skipped rather than failing the whole page. */
-export function searchPage<T>(
+/** One search. Token runs try batched GraphQL first (see `graphqlSearch.ts`); REST Search is the fallback. */
+export async function searchPage<T>(
+  ctx: CollectContext,
+  request: SearchRequest,
+  parseItem: (item: unknown) => T | null,
+): Promise<SearchPage<T>> {
+  const terms = scopedTerms(ctx, request.terms)
+  if (ctx.searchBatch && request.kind !== 'commits') {
+    try {
+      const result = await ctx.searchBatch.search({
+        type: request.kind === 'repositories' ? 'REPOSITORY' : 'ISSUE',
+        query: [...terms, ...(request.sort ? [`sort:${request.sort}-desc`] : [])].join(' '),
+        first: request.perPage,
+        step: request.step,
+      })
+      return { total: result.total, incomplete: false, items: result.items.flatMap((item) => parseItem(item) ?? []) }
+    } catch (error) {
+      if (isFatal(error)) throw error
+    }
+  }
+  return restSearchPage(ctx, { ...request, terms }, parseItem)
+}
+
+function restSearchPage<T>(
   ctx: CollectContext,
   request: SearchRequest,
   parseItem: (item: unknown) => T | null,
 ): Promise<SearchPage<T>> {
   return ctx.client.get(
-    searchPath({ ...request, terms: scopedTerms(ctx, request.terms) }),
+    searchPath(request),
     (json) => {
       const root = expectRecord(json, 'search result')
       return {
