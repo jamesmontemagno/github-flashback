@@ -546,6 +546,64 @@ describe('collectAll: Boost', () => {
   })
 })
 
+describe('collectAll: GraphQL fast paths on token runs', () => {
+  const TOKEN = 'ghp_fast_path_value'
+  const stable = (data: CollectedData) => ({
+    profile: data.profile,
+    orgs: data.orgs,
+    repos: data.repos,
+    counts: data.counts,
+    copilot: data.copilot,
+    samples: data.samples,
+    starsGiven: data.starsGiven,
+    repoLanguages: data.repoLanguages,
+    warnings: data.warnings,
+  })
+
+  it('returns the same data as REST while only commit searches still use the Search API', async () => {
+    const rest = setupBoost({ viewer: USERNAME })
+    const viaRest = await rest.collect({ token: TOKEN })
+    const fast = setupBoost({ viewer: USERNAME }, { mock: { graphql: true } })
+    const viaGraphql = await fast.collect({ token: TOKEN })
+
+    expect(stable(viaGraphql)).toEqual(stable(viaRest))
+    expect(rest.github.searches().length).toBeGreaterThan(15)
+    expect(fast.github.searches().map((call) => call.url.pathname)).toEqual(Array(5).fill('/search/commits'))
+    const restPaths = fast.github.apiCalls().map((call) => call.url.pathname.toLowerCase())
+    expect(restPaths).toContain(`/users/${USERNAME}/orgs`)
+    expect(restPaths.filter((path) => path === `/users/${USERNAME}` || /\/(repos|starred|languages)$/.test(path))).toEqual([])
+    const graphql = fast.github.calls.filter((call) => call.url.pathname === '/graphql')
+    expect(graphql.every((call) => call.headers.get('authorization') === `Bearer ${TOKEN}`)).toBe(true)
+    expect(graphql.length).toBeLessThan(rest.github.apiCalls().length - fast.github.apiCalls().length)
+  })
+
+  it('falls back to REST Search, per batch, when GraphQL search fails', async () => {
+    const searchFails: MockOptions['respond'] = (call) =>
+      call.body?.includes('search(query:') ? jsonResponse({ message: 'Not Found' }, { status: 404 }) : undefined
+    const rest = setupBoost({ viewer: USERNAME })
+    const fast = setupBoost({ viewer: USERNAME }, { mock: { graphql: true, respond: searchFails } })
+
+    expect(stable(await fast.collect({ token: TOKEN }))).toEqual(stable(await rest.collect({ token: TOKEN })))
+    expect(fast.github.searches('type:issue').length).toBeGreaterThan(0)
+  })
+
+  it('leaves private stars out of a strictly public run and counts them when private is on', async () => {
+    const mock = { graphql: true, privateStars: ['vitejs/vite'] }
+    const strict = await setupBoost({ viewer: USERNAME }, { mock }).collect({ token: TOKEN })
+    const withPrivate = await setupBoost({ viewer: USERNAME }, { mock }).collect({ token: TOKEN, includePrivate: true })
+
+    expect(strict.starsGiven).toEqual({ total: 2, ok: true, incomplete: false })
+    expect(withPrivate.starsGiven).toEqual({ total: 3, ok: true, incomplete: false })
+  })
+
+  it('still reports unknown accounts and organizations through the REST profile', async () => {
+    const missing = setup({ mock: { graphql: true } })
+    await expect(missing.collect({ token: TOKEN, username: 'nobody-here' })).rejects.toBeInstanceOf(UserNotFoundError)
+    const org = setup({ mock: { graphql: true } })
+    await expect(org.collect({ token: TOKEN, username: 'github' })).rejects.toBeInstanceOf(UnsupportedAccountError)
+  })
+})
+
 describe('collectAll: progress', () => {
   it('is monotonic, bounded by total, playful, and ends complete', async () => {
     const { collect, progress } = setup()

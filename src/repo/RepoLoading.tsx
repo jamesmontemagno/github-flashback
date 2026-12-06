@@ -149,7 +149,7 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
         <p className="wr-muted">Search requests are paced to stay within GitHub’s limits, so this takes about ten seconds.</p>
       )}
       <p className="wr-muted rp-budget">
-        This uses about {REPO_REQUEST_BUDGET.typical} of the {hasToken ? '5,000' : '60'} requests GitHub gives you each hour.
+        This uses about {hasToken ? REPO_REQUEST_BUDGET.authenticatedTypical : REPO_REQUEST_BUDGET.typical} of the {hasToken ? '5,000' : '60'} requests GitHub gives you each hour.
       </p>
 
       <div className="wr-loading__actions">

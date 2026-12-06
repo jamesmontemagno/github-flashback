@@ -90,7 +90,7 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo }: R
       </p>
       <p id={hintId} className="rp-form__hint">
         {boost
-          ? `Public repositories only, even when signed in. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 5,000 an hour GitHub gives your account.`
+          ? `Public repositories only, even when signed in. A run makes about ${REPO_REQUEST_BUDGET.authenticatedTypical} requests, of the 5,000 an hour GitHub gives your account.`
           : `Public repositories only. Private ones look exactly like missing ones to GitHub. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 60 an hour GitHub gives you without signing in.`}
       </p>
     </form>

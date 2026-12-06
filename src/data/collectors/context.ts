@@ -2,6 +2,7 @@ import type { GitHubClient } from '../client.ts'
 import { rangeQuery, type DateSpan } from '../dates.ts'
 import { AbortedError, HttpError, InvalidTokenError, NetworkError, RateLimitError } from '../errors.ts'
 import type { Counted } from '../types.ts'
+import { SearchBatcher } from './graphqlSearch.ts'
 
 /** Everything a collector needs; built once per run by `collectAll`. */
 export interface CollectContext {
@@ -21,6 +22,8 @@ export interface CollectContext {
    * (`is:public`) and nothing derived from private repositories is collected.
    */
   publicOnly: boolean
+  /** Token runs: batches issue/repository searches through GraphQL (REST Search is the fallback). */
+  searchBatch: SearchBatcher | null
 }
 
 export function makeContext(
@@ -28,10 +31,11 @@ export function makeContext(
   login: string,
   year: number,
   span: DateSpan,
-  hooks: Pick<CollectContext, 'warn' | 'noteRateLimited'> & { publicOnly?: boolean },
+  hooks: Pick<CollectContext, 'warn' | 'noteRateLimited'> & { publicOnly?: boolean; graphqlSearch?: boolean },
 ): CollectContext {
-  const { publicOnly = false, ...rest } = hooks
-  return { client, login, year, span, range: rangeQuery(span), publicOnly, ...rest }
+  const { publicOnly = false, graphqlSearch = false, ...rest } = hooks
+  const searchBatch = graphqlSearch && client.authenticated ? new SearchBatcher(client) : null
+  return { client, login, year, span, range: rangeQuery(span), publicOnly, searchBatch, ...rest }
 }
 
 export const failedCount = (): Counted => ({ total: 0, ok: false, incomplete: false })
@@ -46,7 +50,7 @@ function describeFailure(error: unknown): string {
 }
 
 /** Errors the user (or their browser) must resolve; they are never swallowed into a warning. */
-function isFatal(error: unknown): error is AbortedError | InvalidTokenError {
+export function isFatal(error: unknown): error is AbortedError | InvalidTokenError {
   return error instanceof AbortedError || error instanceof InvalidTokenError
 }
 

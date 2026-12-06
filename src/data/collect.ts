@@ -21,7 +21,8 @@ import {
   collectReviews,
   countNewRepos,
 } from './collectors/activity.ts'
-import { attempt, makeContext } from './collectors/context.ts'
+import { attempt, isFatal, makeContext } from './collectors/context.ts'
+import { fetchAccountBundle } from './collectors/account.ts'
 import { collectCopilot } from './collectors/copilot.ts'
 import { fetchYearHistory } from './collectors/history.ts'
 import { collectRepoLanguages } from './collectors/languages.ts'
@@ -66,6 +67,12 @@ function staleResult(stored: StoredResult): CollectedData {
   return { ...stored.data, warnings: [...stored.data.warnings, warning] }
 }
 
+/** Swallows a failed optional fast path (so the REST fallback runs), but never a cancel or a rejected token. */
+function unlessFatal(error: unknown): null {
+  if (isFatal(error)) throw error
+  return null
+}
+
 export async function collectAll(options: CollectOptions, deps: CollectDeps = {}): Promise<CollectedData> {
   const { year, signal } = options
   const now = options.now ?? new Date()
@@ -108,7 +115,9 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
   let rateLimited = false
 
   try {
-    const profile = await fetchProfile(client, login)
+    // Token runs try the one-query GraphQL bundle; REST stays the fallback and the source of user-facing errors.
+    const bundle = authenticated ? await fetchAccountBundle(client, login).catch(unlessFatal) : null
+    const profile = bundle?.profile ?? (await fetchProfile(client, login))
     progress.finish('profile')
 
     const ctx = makeContext(client, profile.login, year, span, {
@@ -119,6 +128,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
         rateLimited = true
       },
       publicOnly: authenticated && !includePrivate,
+      graphqlSearch: authenticated,
     })
     const tracked = <T>(step: string, work: Promise<T>): Promise<T> =>
       work.then((value) => {
@@ -144,7 +154,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     const boostWork: Promise<RawBoost | null> = authenticated
       ? tracked('boost', attempt(ctx, 'your exact numbers', () => collectBoost(ctx)))
       : Promise.resolve(null)
-    const reposListWork = attempt(ctx, 'your repositories', () => fetchRepos(client, profile.login))
+    const reposListWork = attempt(ctx, 'your repositories', () => (bundle ? bundle.repos() : fetchRepos(client, profile.login)))
     const orgsWork = attempt(ctx, 'your organizations', () => fetchOrgs(client, profile.login))
     const reposWork = tracked(
       'repos',
@@ -154,7 +164,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
         newRepos: await countNewRepos(ctx, listed),
       })),
     )
-    const starsWork = tracked('stars', fetchStarsGiven(ctx))
+    const starsWork = tracked('stars', bundle ? bundle.starsGiven(ctx) : fetchStarsGiven(ctx))
     const repoLanguagesWork = Promise.all([commitsWork, prsWork, issuesWork]).then(async ([commits, prs, issues]) => {
       const samples: CollectedData['samples'] = {
         commits: commits.sample,

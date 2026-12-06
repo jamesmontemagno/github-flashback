@@ -16,17 +16,19 @@
  *   search  6 × GET /search/issues|commits             6   PRs opened / merged / closed unmerged, issues opened / closed, commits
  *           4 × GET /search/issues|commits             4   GitHub Copilot: coding agent commits and PRs, co-authored commits, code reviews
  *           ≤2 × GET /search/commits                   ≤2  only when Copilot committed this year in an older repo: did it commit here before?
+ *   token   issue/PR searches use the shared GraphQL search batcher; commit searches stay on REST
  *
- * Typical report: about 19 requests (9 core + 10 search). Bounded fallback: 37 (25 core + 12 search), before client retries. Search requests are
- * strictly serial with a pause between them, so a report takes ~15 seconds. Every optional piece degrades to
- * "n/a" with a warning instead of failing the report; only a missing repository, an invalid token, a rate limit on
- * the very first request or cancellation stop it.
+ * Typical anonymous report: about 19 requests (core + search). A token run batches its seven issue/PR searches into
+ * two GraphQL requests and leaves three commit searches on REST, for about 13 requests total. Anonymous search
+ * requests remain strictly serial and paced. Bounded fallback: 37 requests (25 core + 12 search), before retries.
+ * Every optional piece degrades to "n/a" with a warning instead of failing the report; only a missing repository,
+ * an invalid token, a rate limit on the very first request or cancellation stop it.
  */
 import { getBoostToken } from '../boost/tokenStore.ts'
 import { sleep as defaultSleep } from '../data/async.ts'
 import { getSharedCache, type WrappedCache } from '../data/cache.ts'
 import { GitHubClient } from '../data/client.ts'
-import { attempt, makeContext, type CollectContext } from '../data/collectors/context.ts'
+import { attempt, isFatal, makeContext, type CollectContext } from '../data/collectors/context.ts'
 import { parseRepoLanguageBytes } from '../data/languages.ts'
 import { addDays, rangeQuery, throughFor, yearStart } from '../data/dates.ts'
 import { AbortedError, HttpError } from '../data/errors.ts'
@@ -55,8 +57,10 @@ import type {
 import { commitActivityWindowStart, sundayOf } from './weeks.ts'
 
 export const REPO_REQUEST_BUDGET = {
-  /** Requests a typical report sends (core and search together). */
+  /** Requests an anonymous typical report sends (core and search together). */
   typical: 19,
+  /** Requests a typical token run sends after batching issue/PR searches. */
+  authenticatedTypical: 13,
   /** The most a report can send. */
   worst: 37,
   search: 10,
@@ -368,7 +372,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
 
   const path = `/repos/${meta.owner}/${meta.name}`
   const slug = `${meta.owner}/${meta.name}`
-  const q = (query: string): string => encodeURIComponent(`repo:${slug} ${query}`)
+  const q = (query: string): string => `repo:${slug} ${query}`
   const ctx: CollectContext = makeContext(client, slug, year, { from: start, to: through }, {
     warn: (message) => {
       if (!warnings.includes(message)) warnings.push(message)
@@ -376,6 +380,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     noteRateLimited: () => {
       state.rateLimitedUntil = state.rateLimitedUntil ?? client.rateLimit().resetAt ?? Math.ceil(Date.now() / 1000) + 60
     },
+    graphqlSearch: client.authenticated,
   })
 
   const raw: RepoRaw = {
@@ -500,12 +505,25 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   const dailyCovered = today && commitActivityWindowStart(nowDay) <= sundayOf(start)
   const skipStats = meta.isEmpty
 
-  // Search first, in priority order: the lane is serial and paced, everything else runs beside it.
+  // Token-backed issue/PR searches batch through GraphQL; the remaining REST Search calls stay serial and paced.
   const sampleOf = (page: SearchPage): { count: RawCount; items: RawTimedItem[] } => ({ count: toCount(page), items: timed(page.items) })
   const search = <T>(what: string, query: string, parse: (page: SearchPage) => T, kind: 'issues' | 'commits' = 'issues', perPage = 1, step = 'prs'): Promise<T | null> =>
-    attempt(ctx, what, async () =>
-      parse(await client.get(`/search/${kind}?q=${query}&per_page=${perPage}`, parseSearch, { resource: 'search', step })),
-    )
+    attempt(ctx, what, async () => {
+      if (ctx.searchBatch && kind === 'issues') {
+        try {
+          const result = await ctx.searchBatch.search({ type: 'ISSUE', query, first: perPage, step })
+          return parse(parseSearch({
+            total_count: result.total,
+            incomplete_results: false,
+            items: result.items,
+          }))
+        } catch (error) {
+          if (isFatal(error)) throw error
+        }
+      }
+      const params = new URLSearchParams({ q: query, per_page: String(perPage) })
+      return parse(await client.get(`/search/${kind}?${params}`, parseSearch, { resource: 'search', step }))
+    })
 
   const prsWork = tracked(
     'prs',

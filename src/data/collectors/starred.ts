@@ -3,8 +3,10 @@ import { expectArray, isRecord, str } from '../json.ts'
 import type { CollectedData } from '../types.ts'
 import { attempt, type CollectContext } from './context.ts'
 
-const PAGE_SIZE = 100
-const MAX_PAGES = 5
+export const STAR_PAGE_SIZE = 100
+export const STAR_MAX_PAGES = 5
+const PAGE_SIZE = STAR_PAGE_SIZE
+const MAX_PAGES = STAR_MAX_PAGES
 /** Media type that adds `starred_at` to each entry. */
 const STAR_ACCEPT = 'application/vnd.github.star+json'
 
