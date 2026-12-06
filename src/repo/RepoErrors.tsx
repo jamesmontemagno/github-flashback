@@ -6,7 +6,9 @@ import { useCountdown, useDocumentTitle } from '../app/hooks.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { StatusPanel } from '../app/components/StatusPanel.tsx'
 import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
-import { clearBoostToken } from '../boost/tokenStore.ts'
+import { clearBoostToken, getTokenSource } from '../boost/tokenStore.ts'
+import { isSignInEnabled } from '../auth/config.ts'
+import { beginSignIn } from '../auth/session.ts'
 import { REPO_REQUEST_BUDGET } from './collect.ts'
 import { DEMO_OWNER, DEMO_REPO } from './demo.ts'
 import type { RepoErrorInfo } from './errors.ts'
@@ -92,6 +94,7 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
   const remaining = useCountdown(error.resetAt ?? null)
   const ready = remaining !== null && remaining <= 0
   const authenticated = error.authenticated === true
+  const signInMode = isSignInEnabled()
   return (
     <StatusPanel
       glyph="hourglass"
@@ -99,13 +102,13 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
       eyebrow="Rate limit reached"
       title="GitHub needs a breather."
       // Saving a PAT here changes the report key, so the report starts again straight away with the higher limit.
-      footer={authenticated ? undefined : <BoostDisclosure variant="repo" />}
+      footer={authenticated || signInMode ? undefined : <BoostDisclosure variant="repo" />}
       actions={
         <>
           <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
             {ready ? 'Try again now' : 'Try again'}
           </Button>
-          {authenticated && (
+          {authenticated && !signInMode && (
             <Button variant="secondary" onClick={clearBoostToken}>
               Try without a token
             </Button>
@@ -114,13 +117,17 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
         </>
       }
     >
-      {authenticated ? (
+      {authenticated && signInMode ? (
+        <p>
+          GitHub allows <strong>5,000 requests an hour</strong> per signed-in account, and yours is used up.
+        </p>
+      ) : authenticated ? (
         <p>
           GitHub allows <strong>5,000 requests an hour</strong> per token, and this token’s allowance is used up.
         </p>
       ) : (
         <p>
-          Without a token, GitHub allows <strong>60 requests an hour</strong> from one network, and a repository report needs about{' '}
+          {signInMode ? 'Without signing in' : 'Without a token'}, GitHub allows <strong>60 requests an hour</strong> from one network, and a repository report needs about{' '}
           {REPO_REQUEST_BUDGET.typical} of them.
         </p>
       )}
@@ -137,7 +144,17 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
       ) : (
         <p>GitHub did not say exactly when, but it usually resets within the hour.</p>
       )}
-      {!authenticated && <small>Or add a PAT below to carry on now: the report starts again as soon as it is saved.</small>}
+      {!authenticated &&
+        (signInMode ? (
+          <small>
+            Signing in with GitHub raises the limit to 5,000 requests an hour.{' '}
+            <button type="button" className="wr-link-button" onClick={() => void beginSignIn(window.location.hash)}>
+              Sign in with GitHub
+            </button>
+          </small>
+        ) : (
+          <small>Or add a PAT below to carry on now: the report starts again as soon as it is saved.</small>
+        ))}
     </StatusPanel>
   )
 }
@@ -175,8 +192,26 @@ function RepoNetwork({ onRetry, navigate, year }: RepoErrorProps) {
 }
 
 function RepoInvalidToken() {
-  useDocumentTitle('Token problem · GitHub Wrapped')
+  const signInMode = isSignInEnabled() || getTokenSource() === 'github'
+  useDocumentTitle(signInMode ? 'Sign-in expired · GitHub Wrapped' : 'Token problem · GitHub Wrapped')
   const [openRequest, setOpenRequest] = useState(0)
+  if (signInMode) {
+    return (
+      <StatusPanel
+        glyph="bang"
+        role="alert"
+        eyebrow="Signed out"
+        title="Your GitHub sign-in has expired."
+        actions={
+          <Button variant="primary" onClick={() => void beginSignIn(window.location.hash)}>
+            Sign in again
+          </Button>
+        }
+      >
+        <p>GitHub sign-ins last about eight hours, or the access was revoked. Sign in again to pick up where you left off.</p>
+      </StatusPanel>
+    )
+  }
   return (
     <StatusPanel
       glyph="bang"

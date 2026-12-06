@@ -3,47 +3,60 @@ import { sampleStats } from '../stats/sample.ts'
 import { isPublicWrappedSnapshot, publicSnapshotFor } from './publicSnapshot.ts'
 
 describe('public Wrapped snapshots', () => {
-  it('creates a compact allow-listed snapshot without private or Copilot details', () => {
-    const snapshot = publicSnapshotFor(sampleStats('heavy'))
-    expect(snapshot).toMatchObject({
-      schemaVersion: 1,
-      username: 'octocat',
-      year: 2025,
+  it('publishes the public stats so the full video can play, without Boost, billing or local Copilot data', () => {
+    const stats = sampleStats('heavy')
+    const snapshot = publicSnapshotFor({
+      ...stats,
+      localCopilot: {} as never,
+      copilot: { ...stats.copilot, premium: { totalRequests: 9, favoriteModel: 'x', byModel: [] }, credits: {} as never },
     })
-    expect(snapshot.languages.length).toBeLessThanOrEqual(5)
-    expect(snapshot).not.toHaveProperty('boost')
-    expect(snapshot).not.toHaveProperty('copilot')
-    expect(snapshot).not.toHaveProperty('profile.bio')
+    expect(snapshot).toMatchObject({ schemaVersion: 2, username: 'octocat', year: 2025 })
+    expect(snapshot.stats.calendar.days.length).toBe(stats.calendar.days.length)
+    expect(snapshot.stats).not.toHaveProperty('localCopilot')
+    expect(snapshot.stats.boost).toBeNull()
+    expect(snapshot.stats.copilot.premium).toBeNull()
+    expect(snapshot.stats.copilot).not.toHaveProperty('credits')
     expect(isPublicWrappedSnapshot(snapshot)).toBe(true)
   })
 
-  it('refuses private-inclusive results and strips local Copilot imports', () => {
+  it('refuses private-inclusive results', () => {
     const stats = sampleStats('heavy')
-    expect(() =>
-      publicSnapshotFor({
-        ...stats,
-        mode: 'boost',
-        boost: { includesPrivate: true },
-      }),
-    ).toThrow(/Private-inclusive/)
-    const local = publicSnapshotFor({ ...stats, localCopilot: {} as never })
-    expect(local).not.toHaveProperty('localCopilot')
+    expect(() => publicSnapshotFor({ ...stats, mode: 'boost', boost: { includesPrivate: true } })).toThrow(/Private-inclusive/)
+    expect(publicSnapshotFor({ ...stats, mode: 'boost', boost: { includesPrivate: false } }).stats.mode).toBe('public')
   })
 
-  it('rejects unknown fields, invalid image URLs, and malformed totals', () => {
+  it('rejects unknown fields, foreign URLs, mismatched owners and private data', () => {
     const snapshot = publicSnapshotFor(sampleStats('heavy'))
-    expect(isPublicWrappedSnapshot({ ...snapshot, privateContributions: 42 })).toBe(false)
+    expect(isPublicWrappedSnapshot({ ...snapshot, extra: 1 })).toBe(false)
+    expect(isPublicWrappedSnapshot({ ...snapshot, stats: { ...snapshot.stats, username: 'mona' } })).toBe(false)
+    expect(isPublicWrappedSnapshot({ ...snapshot, stats: { ...snapshot.stats, boost: { includesPrivate: true } } })).toBe(false)
     expect(
       isPublicWrappedSnapshot({
         ...snapshot,
-        avatarUrl: 'https://evil.example/avatar.png',
+        stats: { ...snapshot.stats, profile: { ...snapshot.stats.profile, htmlUrl: 'javascript:alert(1)' } },
       }),
     ).toBe(false)
     expect(
       isPublicWrappedSnapshot({
         ...snapshot,
-        totals: { ...snapshot.totals, commits: -1 },
+        stats: { ...snapshot.stats, profile: { ...snapshot.stats.profile, avatarUrl: 'https://evil.example/a.png' } },
       }),
     ).toBe(false)
+  })
+
+  it('still reads the first, totals-only links', () => {
+    expect(
+      isPublicWrappedSnapshot({
+        schemaVersion: 1,
+        username: 'octocat',
+        year: 2025,
+        generatedAt: '2025-12-31T00:00:00Z',
+        displayName: null,
+        avatarUrl: 'https://avatars.githubusercontent.com/u/1',
+        totals: { contributions: 1, commits: 1, pullRequests: 0, issuesOpened: 0, activeDays: 1, longestStreakDays: 1 },
+        languages: [],
+        archetype: { title: 'T', tagline: 't' },
+      }),
+    ).toBe(true)
   })
 })

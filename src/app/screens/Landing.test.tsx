@@ -88,20 +88,17 @@ it('offers the agent prompt in the local usage panel without signing in', () => 
   expect(host.querySelector('.wr-copbar__how')?.textContent).toContain('Copy prompt')
 })
 
-it('keeps private-data submits on the page with no popup, offering Copilot data inline first', () => {
+it('still pops up the Copilot power-up for private-data submits, without re-offering private data', () => {
   setBoostToken('test-token', { login: 'mona', source: 'github' })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
   act(() => host.querySelector<HTMLInputElement>('.wr-form__private input')!.click())
-  const submit = () => act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
-  submit()
+  act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
   expect(navigate).not.toHaveBeenCalled()
-  expect(host.querySelector('[role="dialog"]')).toBeNull()
-  expect(host.querySelector('[data-testid="landing-copilot"] [aria-expanded="true"]')).not.toBeNull()
   expect(getIncludePrivate()).toBe(true)
-  submit()
-  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ name: 'results', username: 'mona' }))
-  expect(host.querySelector('[role="dialog"]')).toBeNull()
+  const dialog = host.querySelector('[role="dialog"]')
+  expect(dialog?.textContent).toContain('Add Copilot JSON')
+  expect(dialog?.querySelector('[data-testid="include-private"]')).toBeNull()
 })
 
 it('offers only Copilot data, not a hidden PAT option, for signed-in public reports', () => {

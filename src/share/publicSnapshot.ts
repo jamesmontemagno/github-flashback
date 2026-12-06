@@ -1,6 +1,7 @@
 import type { WrappedStats } from '../stats/types.ts'
 
-export interface PublicWrappedSnapshot {
+/** First public contract: a handful of totals for a short recap. Still readable so early links keep working. */
+export interface PublicWrappedSnapshotV1 {
   schemaVersion: 1
   username: string
   year: number
@@ -19,14 +20,90 @@ export interface PublicWrappedSnapshot {
   archetype: { title: string; tagline: string }
 }
 
+/** Current contract: the public-only stats, so the shared page can play the full video. */
+export interface PublicWrappedSnapshotV2 {
+  schemaVersion: 2
+  username: string
+  year: number
+  generatedAt: string
+  stats: WrappedStats
+}
+
+export type PublicWrappedSnapshot = PublicWrappedSnapshotV1 | PublicWrappedSnapshotV2
+
+/** Upper bound for an uploaded snapshot; the broker enforces the same limit. */
+export const MAX_PUBLIC_SNAPSHOT_BYTES = 131_072
+
 const USERNAME = /^[A-Za-z0-9-]{1,39}$/
 const COLOR = /^#[0-9a-f]{6}$/i
 const nonNegativeInt = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 const hasOnlyKeys = (value: object, keys: string[]) => Object.keys(value).every((key) => keys.includes(key))
 
 export function isPublicWrappedSnapshot(value: unknown): value is PublicWrappedSnapshot {
+  return isPublicWrappedSnapshotV1(value) || isPublicWrappedSnapshotV2(value)
+}
+
+const AVATAR = /^https:\/\/(avatars\.githubusercontent\.com|github\.com)\//
+const SAFE_URL = /^https:\/\/(github\.com|avatars\.githubusercontent\.com)\//
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Walks the stats tree: bounded depth and strings, and every `*url` field points at GitHub. */
+function safeTree(value: unknown, key: string, depth: number): boolean {
+  if (depth > 10) return false
+  if (typeof value === 'string') {
+    if (value.length > 2000) return false
+    return !/url$/i.test(key) || SAFE_URL.test(value)
+  }
+  if (value === null || typeof value === 'boolean') return true
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.length <= 1000 && value.every((item) => safeTree(item, key, depth + 1))
+  if (isRecord(value)) return Object.entries(value).every(([k, v]) => safeTree(v, k, depth + 1))
+  return false
+}
+
+export function isPublicWrappedSnapshotV2(value: unknown): value is PublicWrappedSnapshotV2 {
+  if (!isRecord(value) || !hasOnlyKeys(value, ['schemaVersion', 'username', 'year', 'generatedAt', 'stats'])) return false
+  const { schemaVersion, username, year, generatedAt, stats } = value
+  if (
+    schemaVersion !== 2 ||
+    typeof username !== 'string' ||
+    !USERNAME.test(username) ||
+    !Number.isInteger(year) ||
+    (year as number) < 2008 ||
+    (year as number) > new Date().getUTCFullYear() + 1 ||
+    typeof generatedAt !== 'string' ||
+    !Number.isFinite(Date.parse(generatedAt)) ||
+    !isRecord(stats)
+  ) {
+    return false
+  }
+  const profile = stats.profile
+  const copilot = stats.copilot
+  return (
+    stats.schemaVersion === 1 &&
+    typeof stats.username === 'string' &&
+    stats.username.toLowerCase() === username.toLowerCase() &&
+    stats.year === year &&
+    stats.mode === 'public' &&
+    stats.boost === null &&
+    !('localCopilot' in stats) &&
+    isRecord(profile) &&
+    typeof profile.avatarUrl === 'string' &&
+    AVATAR.test(profile.avatarUrl) &&
+    isRecord(stats.totals) &&
+    isRecord(stats.calendar) &&
+    Array.isArray(stats.languages) &&
+    isRecord(stats.archetype) &&
+    isRecord(copilot) &&
+    copilot.premium === null &&
+    !('credits' in copilot) &&
+    safeTree(stats, 'stats', 0)
+  )
+}
+
+function isPublicWrappedSnapshotV1(value: unknown): value is PublicWrappedSnapshotV1 {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const snapshot = value as Partial<PublicWrappedSnapshot>
+  const snapshot = value as Partial<PublicWrappedSnapshotV1>
   if (
     !hasOnlyKeys(snapshot, [
       'schemaVersion',
@@ -94,32 +171,36 @@ export function isPublicWrappedSnapshot(value: unknown): value is PublicWrappedS
   )
 }
 
-/** Builds the small public share contract; private-inclusive or locally blended results are never uploadable. */
-export function publicSnapshotFor(stats: WrappedStats): PublicWrappedSnapshot {
-  if (stats.boost?.includesPrivate === true || (stats.mode === 'boost' && stats.boost?.includesPrivate !== false)) {
-    throw new Error('Private-inclusive Wrapped data cannot be published.')
-  }
-  const snapshot: PublicWrappedSnapshot = {
-    schemaVersion: 1,
+/** True when these results include private contributions, so they must never be uploaded as they are. */
+export function isPrivateInclusive(stats: WrappedStats): boolean {
+  return stats.boost?.includesPrivate === true || (stats.mode === 'boost' && stats.boost?.includesPrivate !== false)
+}
+
+/**
+ * The public copy of a Wrapped: Boost-only numbers, personal Copilot billing and the visitor's local Copilot import
+ * are dropped, so what's left is what anyone could see on GitHub.
+ */
+export function publicStatsFor(stats: WrappedStats): WrappedStats {
+  if (isPrivateInclusive(stats)) throw new Error('Private-inclusive Wrapped data cannot be published.')
+  const { localCopilot: _local, fetchedAt: _fetched, ...rest } = stats
+  const { credits: _credits, ...copilot } = stats.copilot
+  return JSON.parse(
+    JSON.stringify({ ...rest, mode: 'public', boost: null, notes: [], copilot: { ...copilot, premium: null } }),
+  ) as WrappedStats
+}
+
+/** Builds the public share contract; private-inclusive results are never uploadable. */
+export function publicSnapshotFor(stats: WrappedStats): PublicWrappedSnapshotV2 {
+  const snapshot: PublicWrappedSnapshotV2 = {
+    schemaVersion: 2,
     username: stats.username,
     year: stats.year,
     generatedAt: stats.generatedAt,
-    displayName: stats.profile.name,
-    avatarUrl: stats.profile.avatarUrl,
-    totals: {
-      contributions: stats.totals.contributions.value,
-      commits: stats.totals.commits.value,
-      pullRequests: stats.totals.pullRequests.value,
-      issuesOpened: stats.totals.issuesOpened.value,
-      activeDays: stats.calendar.activeDays,
-      longestStreakDays: stats.calendar.longestStreak.days,
-    },
-    languages: stats.languages.slice(0, 5).map(({ name, share, color }) => ({ name, share, color })),
-    archetype: {
-      title: stats.archetype.title,
-      tagline: stats.archetype.tagline,
-    },
+    stats: publicStatsFor(stats),
   }
-  if (!isPublicWrappedSnapshot(snapshot)) throw new Error('This Wrapped contains data that cannot be published.')
+  if (!isPublicWrappedSnapshotV2(snapshot)) throw new Error('This Wrapped contains data that cannot be published.')
+  if (new TextEncoder().encode(JSON.stringify(snapshot)).length > MAX_PUBLIC_SNAPSHOT_BYTES) {
+    throw new Error('This Wrapped is too large to publish.')
+  }
   return snapshot
 }

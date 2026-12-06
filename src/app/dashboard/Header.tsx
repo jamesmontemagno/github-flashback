@@ -43,6 +43,8 @@ interface HeaderProps {
   variant?: SampleVariant
   /** Live mode: fetch the stats again from GitHub, skipping the copy saved in this browser. */
   onRefresh?: () => void
+  /** Opens the full-screen video again. */
+  onWatch?: () => void
 }
 
 const variantLabels: Record<SampleVariant, string> = {
@@ -52,7 +54,7 @@ const variantLabels: Record<SampleVariant, string> = {
   boost: 'With Boost',
 }
 
-export function DashboardHeader({ stats, mode, navigate, variant, onRefresh }: HeaderProps) {
+export function DashboardHeader({ stats, mode, navigate, variant, onRefresh, onWatch }: HeaderProps) {
   const { profile } = stats
   const display = profile.name?.trim() || profile.login
 
@@ -72,6 +74,12 @@ export function DashboardHeader({ stats, mode, navigate, variant, onRefresh }: H
           <Freshness fetchedAt={stats.fetchedAt} onRefresh={onRefresh} refreshName="Refresh these stats from GitHub" />
         )}
         {/* The year is fixed once a Wrapped is made; starting over is how people change it. */}
+        {onWatch && (
+          <button type="button" className="wr-button wr-button--primary wr-dash-head__watch" onClick={onWatch}>
+            <Icon name="play" size={16} />
+            Watch my video
+          </button>
+        )}
         <button type="button" className="wr-button wr-dash-head__restart" onClick={() => navigate({ name: 'landing' })}>
           <Icon name={mode === 'demo' ? 'search' : 'refresh'} size={16} />
           {mode === 'demo' ? 'Use my username' : 'Start over'}

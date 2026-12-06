@@ -3,6 +3,7 @@ import type { Navigate } from '../router.ts'
 import { Icon } from '../components/icons.tsx'
 import { StatusPanel } from '../components/StatusPanel.tsx'
 import { isChunkLoadError } from '../staleBuild.ts'
+import { isSignInEnabled } from '../../auth/config.ts'
 
 export function PageFallback() {
   return (
@@ -40,7 +41,7 @@ export function CrashScreen({ onReset, error, navigate }: { onReset: () => void;
         {staleBuild
           ? 'Wrapped was updated while this tab was open. Reload to get the latest version.'
           : 'Part of the page hit an unexpected error.'}{' '}
-        Your GitHub token stays in this tab. Stats stay in your browser unless you choose to publish a public share snapshot.
+        {isSignInEnabled() ? 'Your GitHub sign-in stays in this tab.' : 'Any GitHub token stays in this tab.'} Stats stay in your browser unless you choose to publish a public share snapshot.
       </p>
     </StatusPanel>
   )

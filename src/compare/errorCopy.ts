@@ -1,6 +1,7 @@
 /** Friendly, third-person copy for a side that failed to load. Pure, so it can be tested without rendering. */
 import type { ErrorInfo } from '../app/wrappedState.ts'
 import { formatClock } from '../app/fmt.ts'
+import { isSignInEnabled } from '../auth/config.ts'
 
 export interface SideErrorCopy {
   title: string
@@ -9,13 +10,16 @@ export interface SideErrorCopy {
   canRetry: boolean
   /** Wrong input: the visitor should edit the usernames instead. */
   canEdit: boolean
-  /** A PAT is the real fix: `add` one to lift the anonymous limit, or `check` the one GitHub turned down. */
-  tokenAction: 'add' | 'check' | null
+  /**
+   * GitHub access is the real fix. Without sign-in configured: `add` a PAT to lift the anonymous limit, or `check` the
+   * one GitHub turned down. With sign-in: `signin` (again).
+   */
+  tokenAction: 'add' | 'check' | 'signin' | null
 }
 
 const article = (word: string): string => (/^[aeiou]/i.test(word) ? 'an' : 'a')
 
-export function sideErrorCopy(error: ErrorInfo, login: string): SideErrorCopy {
+export function sideErrorCopy(error: ErrorInfo, login: string, signIn: boolean = isSignInEnabled()): SideErrorCopy {
   switch (error.kind) {
     case 'not-found':
       return {
@@ -37,16 +41,30 @@ export function sideErrorCopy(error: ErrorInfo, login: string): SideErrorCopy {
     }
     case 'rate-limit': {
       const reset = error.resetAt ? ` It resets around ${formatClock(error.resetAt)}.` : ''
-      const lift = error.authenticated ? '' : ' A PAT lifts it to 5,000 requests an hour.'
+      const lift = error.authenticated
+        ? ''
+        : signIn
+          ? ' Signing in with GitHub lifts it to 5,000 requests an hour.'
+          : ' A PAT lifts it to 5,000 requests an hour.'
+      const whose = error.authenticated ? (signIn ? 'your account' : 'this token') : 'anonymous visitors'
       return {
         title: 'GitHub asked us to pause',
-        body: `The hourly request limit for ${error.authenticated ? 'this token' : 'anonymous visitors'} was reached.${reset}${lift}`,
+        body: `The hourly request limit for ${whose} was reached.${reset}${lift}`,
         canRetry: true,
         canEdit: false,
-        tokenAction: error.authenticated ? null : 'add',
+        tokenAction: error.authenticated ? null : signIn ? 'signin' : 'add',
       }
     }
     case 'invalid-token':
+      if (signIn) {
+        return {
+          title: 'Your GitHub sign-in has expired',
+          body: 'Sign-ins last about eight hours, or the access was revoked. Sign in again to carry on.',
+          canRetry: false,
+          canEdit: false,
+          tokenAction: 'signin',
+        }
+      }
       return {
         title: 'That access token was not accepted',
         body: 'It may have expired or been revoked. Paste a new PAT, or try without one.',

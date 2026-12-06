@@ -25,12 +25,12 @@ export function isSignInEnabled(): boolean {
   return config !== null
 }
 
-/** Flip to true to offer the personal-access-token fallback again next to "Sign in with GitHub". */
-const PAT_FALLBACK_ENABLED = false
-
-/** Whether to show any personal-access-token entry. Always shown when sign-in is not configured, since it is then the only way. */
+/**
+ * Whether to show any personal-access-token entry. Only builds without sign-in configured (forks, local dev) offer it;
+ * with sign-in, visitors never see token entry.
+ */
 export function isPatEntryVisible(): boolean {
-  return !isSignInEnabled() || PAT_FALLBACK_ENABLED
+  return !isSignInEnabled()
 }
 
 /** Test hook. */

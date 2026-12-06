@@ -15,7 +15,7 @@ export interface DataSourceNote {
   caveat: string
 }
 
-const PRIVATE_NOTE = 'Only public activity is visible without a token, so private work is not counted.'
+const PRIVATE_NOTE = 'Only public activity is visible without signing in, so private work is not counted.'
 
 export const dataSources: DataSourceNote[] = [
   {
@@ -38,7 +38,7 @@ export const dataSources: DataSourceNote[] = [
     stat: 'Contribution calendar: total, active days, streaks, busiest day/week/month, quiet stretch',
     source:
       'By default, GitHub\'s own APIs: the dates of the commits, pull requests and issues GitHub Search returns for you. ' +
-      'With a Boost token, GitHub\'s GraphQL contribution calendar, which is the same graph your profile shows.',
+      'When you sign in, GitHub\'s GraphQL contribution calendar, which is the same graph your profile shows.',
     query: 'GET /search/commits, /search/issues (default); GraphQL contributionsCollection.contributionCalendar (Boost)',
     caveat:
       'The default calendar is an estimate and a lower bound: GitHub Search skips some activity (reviews, other branches, repositories it does not index), ' +
@@ -50,10 +50,10 @@ export const dataSources: DataSourceNote[] = [
     id: 'year-over-year',
     stat: 'Your years on GitHub and the change compared with last year',
     source:
-      'Only with a Boost token: GitHub\'s GraphQL contribution calendar total for each year since you joined. GitHub has no per-year totals API that works without a token.',
+      'Only when you sign in: GitHub\'s GraphQL contribution calendar total for each year since you joined. GitHub has no per-year totals API that works without signing in.',
     query: 'GraphQL contributionsCollection(from, to).contributionCalendar.totalContributions, one per year (Boost)',
     caveat:
-      'Without a token these are not shown, rather than guessing. The current year is only partly over, ' +
+      'Without signing in these are not shown, rather than guessing. The current year is only partly over, ' +
       'so it is compared against a full previous year. Hidden when last year could not be fetched.',
   },
   {
@@ -214,18 +214,18 @@ export const dataSources: DataSourceNote[] = [
   {
     id: 'private-activity',
     stat: 'Private repositories and organizations',
-    source: 'Not available without a token, and left out of token runs unless you switch on "Include private contributions".',
+    source: 'Not available without signing in, and left out of signed-in runs unless you switch on "Include private contributions".',
     caveat:
       'Wrapped only looks at public data. If you do most of your work in private repositories, the numbers will understate it; ' +
       'the contribution calendar may still include private activity if your profile shows it. ' +
-      'With a Boost token and that switch off, searches are limited to public repositories and nothing derived from private work is used. ' +
+      'Signed in with that switch off, searches are limited to public repositories and nothing derived from private work is used. ' +
       'With it on, private contribution counts, lines changed and review outcomes are added, and private repository names and pull request titles are still never shown.',
   },
   {
     id: 'copilot-usage',
-    stat: 'Copilot premium requests, AI credits, tokens and cost (Boost only)',
+    stat: 'Copilot premium requests, AI credits, tokens and cost (signed in only)',
     source:
-      "GitHub's billing usage REST endpoints for the token owner, read with the fine-grained permission Plan: read.",
+      "GitHub's billing usage REST endpoints for the signed-in account.",
     query: 'GET /users/{user}/settings/billing/premium_request/usage; GET /users/{user}/settings/billing/ai_credit/usage',
     caveat:
       'These only exist for personally billed Copilot plans. Seats managed by an organization or enterprise are not included, ' +

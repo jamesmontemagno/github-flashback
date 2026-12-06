@@ -42,6 +42,7 @@ import {
   unpublishPublicShare,
   warmPublicShare,
 } from './publicShareApi.ts'
+import { isPrivateInclusive } from './publicSnapshot.ts'
 import './SharePanel.css'
 
 const THEME = 'dark' as const
@@ -574,19 +575,14 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
             {!published && canPublishSnapshot(stats) && (
               <div className="sp-public" data-testid="share-publish">
                 <p className="sp-help">
-                  Make a public link so anyone can watch your recap without signing in. It shows your profile name, a few public totals,
-                  top languages and your archetype. Private data and local Copilot imports are never included. You can unpublish anytime.
+                  Make a public link so anyone can watch your full video and see your highlights without signing in. It uses public
+                  activity only: private contributions, Copilot billing and local Copilot imports are never included. You can unpublish anytime.
                 </p>
                 <Btn onClick={() => void onPublish()} disabled={publishing} busy={publishing}>
                   <Icon name="globe" size={18} />
-                  {publishing ? 'Publishing…' : 'Create public link'}
+                  {publishing ? (isPrivateInclusive(stats) ? 'Making a public-only copy…' : 'Publishing…') : 'Create public link'}
                 </Btn>
               </div>
-            )}
-            {!published && canPublishPublicShare(stats.username) && !canPublishSnapshot(stats) && (
-              <p className="sp-help">
-                Public links use public activity only. Run your Wrapped without private contributions to create one.
-              </p>
             )}
             <div className="sp-row">
               <Btn onClick={() => void onCopyText()}>Copy text</Btn>

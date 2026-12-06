@@ -6,6 +6,8 @@ import { useCountdown } from '../app/hooks.ts'
 import { progressFraction } from '../app/wrappedState.ts'
 import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
 import { clearBoostToken, useHasBoostToken } from '../boost/tokenStore.ts'
+import { isSignInEnabled } from '../auth/config.ts'
+import { beginSignIn } from '../auth/session.ts'
 import { estimateSeconds } from './budget.ts'
 import { sideErrorCopy } from './errorCopy.ts'
 import { compareProgressLabel } from './loader.ts'
@@ -66,6 +68,7 @@ function SideRow({ side, login, state, canRetry, holding, onRetry, onEdit, onAsk
   // Once the rejected token is gone (or a fresh one is in), a plain retry is the right move again.
   const check = copy?.tokenAction === 'check' && holding
   const add = copy?.tokenAction === 'add' && !holding
+  const signIn = copy?.tokenAction === 'signin'
   return (
     <li className={`wr-cmp-load__row wr-cmp-load__row--${state.status}`} data-side={side}>
       <Avatar login={login} url={profile?.avatarUrl || undefined} />
@@ -103,6 +106,11 @@ function SideRow({ side, login, state, canRetry, holding, onRetry, onEdit, onAsk
                   Add a PAT
                 </Button>
               )}
+              {signIn && (
+                <Button type="button" variant="secondary" size="small" onClick={() => void beginSignIn(window.location.hash)}>
+                  {state.error?.kind === 'invalid-token' ? 'Sign in again' : 'Sign in with GitHub'}
+                </Button>
+              )}
               {copy.canEdit && (
                 <Button type="button" variant="secondary" size="small" onClick={onEdit}>
                   Edit usernames
@@ -138,6 +146,7 @@ function BudgetNotice({ data, onEdit, onAskToken }: { data: CompareData; onEdit:
   const countdown = useCountdown(budget?.resetAt ?? null)
   if (!budget) return null
   const profiles = budget.uncached === 1 ? 'profile' : 'profiles'
+  const signIn = isSignInEnabled()
   return (
     <div className="wr-cmp-budget" role="status">
       <p className="wr-cmp-budget__title">
@@ -152,15 +161,21 @@ function BudgetNotice({ data, onEdit, onAskToken }: { data: CompareData; onEdit:
             {countdown !== null && countdown > 0 ? ` (in ${formatCountdown(countdown)})` : ''}
           </>
         ) : null}
-        . A PAT lifts the limit to 5,000 an hour.
+        . {signIn ? 'Signing in with GitHub lifts the limit to 5,000 an hour.' : 'A PAT lifts the limit to 5,000 an hour.'}
       </p>
       <div className="wr-cmp-budget__actions">
         <Button type="button" variant="primary" onClick={data.recheck} leadingVisual={<Icon name="refresh" size={16} />}>
           Check again
         </Button>
-        <Button type="button" variant="secondary" onClick={onAskToken} leadingVisual={<Icon name="bolt" size={16} />}>
-          Add a PAT
-        </Button>
+        {signIn ? (
+          <Button type="button" variant="secondary" onClick={() => void beginSignIn(window.location.hash)}>
+            Sign in with GitHub
+          </Button>
+        ) : (
+          <Button type="button" variant="secondary" onClick={onAskToken} leadingVisual={<Icon name="bolt" size={16} />}>
+            Add a PAT
+          </Button>
+        )}
         <Button type="button" variant="secondary" onClick={data.proceedAnyway}>
           Try anyway
         </Button>

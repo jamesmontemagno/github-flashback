@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exchangeCode, readConfig, revokeToken, type BrokerRequest, type Fetch } from './broker.js'
-import { deleteShare, readShare, writeShare, type PublicSnapshot, type ShareStore } from './shares.js'
+import { deleteShare, readShare, writeShare, type PublicSnapshot, type PublicSnapshotV1, type PublicSnapshotV2, type ShareStore } from './shares.js'
+import { decodeSnapshot, encodeSnapshot } from './shareStore.js'
 
 const ORIGIN = 'https://jamesmontemagno.github.io'
 const REDIRECT = 'https://jamesmontemagno.github.io/wrapped/'
@@ -34,7 +35,7 @@ const neverFetch: Fetch = async () => {
   throw new Error('should not reach GitHub')
 }
 
-const publicSnapshot: PublicSnapshot = {
+const publicSnapshot: PublicSnapshotV1 = {
   schemaVersion: 1,
   username: 'monalisa',
   year: 2025,
@@ -244,7 +245,7 @@ test('publish verifies the GitHub identity and replaces the owner/year snapshot'
   const { store, rows } = memoryStore()
   const response = await writeShare(shareRequest(), config, authenticatedFetch, store)
   assert.equal(response.status, 200)
-  assert.equal(rows.get('monalisa:2025')?.totals.commits, 60)
+  assert.equal((rows.get('monalisa:2025') as PublicSnapshotV1 | undefined)?.totals.commits, 60)
   assert.equal(JSON.parse(response.body!).ok, true)
 })
 
@@ -277,4 +278,59 @@ test('unpublish is restricted to the authenticated owner', async () => {
   assert.equal((await deleteShare({ ...request, authorization: null }, config, authenticatedFetch, store)).status, 401)
   assert.equal((await deleteShare(request, config, authenticatedFetch, store)).status, 204)
   assert.equal(rows.size, 0)
+})
+
+const v2Snapshot = (): PublicSnapshotV2 => ({
+  schemaVersion: 2,
+  username: 'monalisa',
+  year: 2025,
+  generatedAt: '2025-12-01T00:00:00.000Z',
+  stats: {
+    schemaVersion: 1,
+    username: 'monalisa',
+    year: 2025,
+    mode: 'public',
+    boost: null,
+    notes: [],
+    profile: { login: 'monalisa', avatarUrl: 'https://avatars.githubusercontent.com/u/1', htmlUrl: 'https://github.com/monalisa' },
+    totals: { commits: 60 },
+    calendar: { days: [{ date: '2025-01-01', count: 3 }] },
+    languages: [{ name: 'TypeScript' }],
+    archetype: { title: 'The Builder' },
+    copilot: { premium: null },
+    topRepos: [{ name: 'feat: ship it', url: 'https://github.com/monalisa/app' }],
+  },
+})
+
+test('accepts full public-only stats so the shared page can play the whole video', async () => {
+  const { store, rows } = memoryStore()
+  const response = await writeShare(shareRequest({ body: JSON.stringify(v2Snapshot()) }), config, authenticatedFetch, store)
+  assert.equal(response.status, 200)
+  assert.equal((rows.get('monalisa:2025') as PublicSnapshotV2).stats.username, 'monalisa')
+})
+
+test('rejects full snapshots with private data, foreign links or another owner', async () => {
+  const { store } = memoryStore()
+  const base = v2Snapshot()
+  const bad: unknown[] = [
+    { ...base, stats: { ...base.stats, mode: 'boost' } },
+    { ...base, stats: { ...base.stats, boost: { includesPrivate: true } } },
+    { ...base, stats: { ...base.stats, localCopilot: {} } },
+    { ...base, stats: { ...base.stats, copilot: { premium: { totalRequests: 1 } } } },
+    { ...base, stats: { ...base.stats, profile: { ...(base.stats.profile as object), htmlUrl: 'javascript:alert(1)' } } },
+    { ...base, stats: { ...base.stats, username: 'octocat' } },
+    { ...base, extra: true },
+  ]
+  for (const payload of bad) {
+    const response = await writeShare(shareRequest({ body: JSON.stringify(payload) }), config, neverFetch, store)
+    assert.equal(response.status, 400, JSON.stringify(payload).slice(0, 120))
+  }
+})
+
+test('stores snapshots gzipped and still reads earlier plain rows', () => {
+  const snapshot: PublicSnapshot = v2Snapshot()
+  const encoded = encodeSnapshot(snapshot)
+  assert.ok(encoded.startsWith('gz:'))
+  assert.deepEqual(decodeSnapshot(encoded), snapshot)
+  assert.deepEqual(decodeSnapshot(JSON.stringify(publicSnapshot)), publicSnapshot)
 })

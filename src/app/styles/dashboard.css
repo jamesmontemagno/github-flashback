@@ -59,6 +59,14 @@
 }
 
 /* Start over (or Use my username) sits at the end of the eyebrow row instead of on a row of its own. */
+.wr-dash-head__watch {
+  margin-inline-start: auto;
+}
+
+.wr-dash-head__watch + .wr-dash-head__restart {
+  margin-inline-start: 0;
+}
+
 .wr-dash-head__restart {
   margin-inline-start: auto;
 }
@@ -198,11 +206,13 @@
 }
 
 @media (max-width: 420px) {
-  .wr-dash-head__restart svg {
+  .wr-dash-head__restart svg,
+  .wr-dash-head__watch svg {
     display: none;
   }
 
-  .wr-dash-head__restart {
+  .wr-dash-head__restart,
+  .wr-dash-head__watch {
     padding: 0.45rem 0.85rem;
     font-size: var(--fs-small);
   }

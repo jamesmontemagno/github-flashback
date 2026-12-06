@@ -117,7 +117,6 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   const [pending, setPending] = useState<PendingWrapped | null>(null)
   const [patOpenRequest, setPatOpenRequest] = useState(0)
   const [copilotOpenRequest, setCopilotOpenRequest] = useState(0)
-  const [privateNudged, setPrivateNudged] = useState<string | null>(null)
   const signIn = isSignInEnabled()
   const holding = useHasBoostToken()
   const login = useTokenLogin()
@@ -132,20 +131,8 @@ export function Landing({ navigate }: { navigate: Navigate }) {
     const missingPat = isPatEntryVisible() && !getBoostToken()
     const missingCopilot = imported?.year !== selected
     const ownAccount = !!getBoostToken() && login?.toLowerCase() === username.toLowerCase()
-    const key = `${username.toLowerCase()}:${selected}`
-    if (getIncludePrivate() && ownAccount) {
-      // Private reports skip the popup: offer Copilot data inline once, so nobody leaves the page by accident.
-      // Phones skip that too, since the export runs on a computer.
-      if (missingCopilot && !phone && privateNudged !== key) {
-        setPrivateNudged(key)
-        setCopilotOpenRequest((n) => n + 1)
-        return
-      }
-      navigate({ name: 'results', username, year: selected })
-      return
-    }
     // Signed in and wrapping their own account without private data: ask once in the power-ups.
-    const offerPrivate = ownAccount
+    const offerPrivate = ownAccount && !getIncludePrivate()
     // On phones AI usage is only a "do it on your desktop" note, so it never opens the popup by itself.
     if (missingPat || offerPrivate || (missingCopilot && !phone)) {
       setPending({

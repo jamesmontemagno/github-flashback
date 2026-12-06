@@ -8,7 +8,7 @@ const renderFrame = vi.fn()
 vi.mock('./timeline/index.ts', () => ({
   buildVideoProject: vi.fn(() => ({
     aspect: 'landscape', size: { width: 1920, height: 1080 }, duration: 2, fps: 30, seed: 1,
-    scenes: [{ id: 'intro', title: 'Intro', start: 0, end: 2 }], cues: [], preload: async () => {}, renderFrame,
+    scenes: [{ id: 'intro', title: 'Intro', start: 0, end: 1 }, { id: 'outro', title: 'Outro', start: 1, end: 2 }], cues: [], preload: async () => {}, renderFrame,
   })),
 }))
 vi.mock('./audio/index.ts', () => ({ renderSoundtrack: vi.fn(async () => null), playSoundtrack: vi.fn() }))
@@ -74,5 +74,28 @@ describe('video theater', () => {
     await act(async () => share.click())
     expect(host.querySelectorAll('.vt-share-networks a')).toHaveLength(4)
     expect(detectExportSupport).not.toHaveBeenCalled()
+  })
+
+  it('jumps between scenes like a story and replays from the end', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(0)
+    await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />))
+    const button = (label: string) =>
+      [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(label) || b.getAttribute('aria-label') === label)!
+    await vi.waitFor(() => expect(button('Play my 2025')).toBeTruthy())
+    await act(async () => button('Play my 2025').click())
+    expect(host.querySelectorAll('.vt-seg')).toHaveLength(2)
+    const progress = () => host.querySelector('.vt-progress')!.getAttribute('aria-valuenow')
+
+    await act(async () => button('Next scene').click())
+    expect(progress()).toBe('50')
+    await act(async () => button('Previous scene').click())
+    expect(progress()).toBe('0')
+    await act(async () => button('Jump to Outro').click())
+    await act(async () => button('Next scene').click())
+    expect(host.textContent).toContain('That was your 2025.')
+
+    await act(async () => button('Previous scene').click())
+    expect(progress()).toBe('50')
+    expect(host.textContent).not.toContain('That was your 2025.')
   })
 })

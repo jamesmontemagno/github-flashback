@@ -21,32 +21,9 @@ import { SavedBoostSection } from '../../offline/SavedBoostSection.tsx'
 import '../styles/dashboard.css'
 import '../styles/story.css'
 
+import { shouldOpenTheater } from '../../video/theaterPrefs.ts'
+
 const VideoTheater = lazy(() => import('../../video/VideoTheater.tsx'))
-const theaterKeyPrefix = 'wrapped:theater:'
-
-/** Opens the full-screen video once per report per tab; skipped for reduced motion and automated browsers. */
-function shouldOpenTheater(key: string): boolean {
-  if (typeof window === 'undefined') return false
-  try {
-    if (window.localStorage.getItem('wrapped:theater') === 'off') return false
-    if (window.localStorage.getItem('wrapped:theater') !== 'on') {
-      if (navigator.webdriver) return false
-      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
-    }
-    return window.sessionStorage.getItem(key) === null
-  } catch {
-    return false
-  }
-}
-
-function markTheaterSeen(key: string): void {
-  try {
-    window.sessionStorage.setItem(key, '1')
-  } catch {
-    // storage unavailable: it simply reopens next time
-  }
-}
-
 interface DashboardProps {
   stats: WrappedStats
   /** `saved` is a copy opened from a file: it never fetches, has no Boost token UI and shows a banner. */
@@ -68,12 +45,9 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, on
     ...(isSaved && !stats.boost ? ['boost'] : []),
     ...(isSaved ? ['copilot-cli'] : []),
   ]
-  const theaterKey = `${theaterKeyPrefix}${mode}:${stats.username}:${stats.year}`
-  const [theater, setTheater] = useState(() => shouldOpenTheater(theaterKey))
-  const closeTheater = useCallback(() => {
-    markTheaterSeen(theaterKey)
-    setTheater(false)
-  }, [theaterKey])
+  const [theater, setTheater] = useState(shouldOpenTheater)
+  const closeTheater = useCallback(() => setTheater(false), [])
+  const watchVideo = useCallback(() => setTheater(true), [])
   return (
     <div className="wr-dashboard">
       {theater && (
@@ -82,7 +56,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, on
         </Suspense>
       )}
       {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
-      <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} onRefresh={onRefresh} />
+      <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} onRefresh={onRefresh} onWatch={watchVideo} />
       <SectionNav hidden={hidden} />
       <Summary stats={stats} />
       <VideoSection stats={stats} />

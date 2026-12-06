@@ -1,9 +1,11 @@
 import type { WrappedStats } from '../../stats/types.ts'
 import { Icon } from '../components/icons.tsx'
 import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { isSignInEnabled } from '../../auth/config.ts'
 
 /** Native <details> keeps the section keyboard- and screen-reader-friendly with zero JS. */
 export function Accuracy({ stats }: { stats: WrappedStats }) {
+  const signIn = isSignInEnabled()
   return (
     <section id="section-accuracy" tabIndex={-1} className="wr-section wr-dash-section is-seen" aria-labelledby="heading-accuracy">
       <div className="wr-container">
@@ -26,7 +28,8 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
             <p>
               {stats.mode === 'boost' ? (
                 <>
-                  Wrapped reads <strong>public</strong> GitHub data, plus the extra numbers your own PAT can access.
+                  Wrapped reads <strong>public</strong> GitHub data, plus the extra numbers{' '}
+                  {signIn ? 'your GitHub sign-in' : 'your own PAT'} can access.
                 </>
               ) : (
                 <>
@@ -36,8 +39,10 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
               {isEstimatedCalendar(stats) ? (
                 <>
                   Your daily calendar is built from public search results, so it is an <strong>estimate</strong> and a lower
-                  bound: quiet days can look quieter than they were. Boost with a token for the exact calendar and your
-                  yearly totals.{' '}
+                  bound: quiet days can look quieter than they were.{' '}
+                  {signIn
+                    ? 'Signed in with GitHub, your own Wrapped gets the exact calendar and yearly totals.'
+                    : 'Boost with a token for the exact calendar and your yearly totals.'}{' '}
                 </>
               ) : (
                 <>

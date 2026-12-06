@@ -3,7 +3,7 @@ import { getBoostToken, getTokenLogin, getTokenSource } from '../boost/tokenStor
 import type { WrappedStats } from '../stats/types.ts'
 import { routeHref } from '../app/router.ts'
 import { brandConfig } from '../brand/brand.config.ts'
-import { isPublicWrappedSnapshot, publicSnapshotFor, type PublicWrappedSnapshot } from './publicSnapshot.ts'
+import { isPrivateInclusive, isPublicWrappedSnapshot, publicSnapshotFor, type PublicWrappedSnapshot } from './publicSnapshot.ts'
 
 interface ShareState {
   /** Public link when a snapshot is live, otherwise null. */
@@ -17,7 +17,33 @@ interface ShareState {
 const states = new Map<string, ShareState>()
 const inflight = new Map<string, Promise<ShareState>>()
 const keyOf = (username: string, year: number) => `${username.toLowerCase()}:${year}`
-const fingerprintOf = ({ generatedAt: _generatedAt, ...rest }: PublicWrappedSnapshot) => JSON.stringify(rest)
+const fingerprintOf = (snapshot: PublicWrappedSnapshot) => {
+  if (snapshot.schemaVersion === 1) {
+    const { generatedAt: _generatedAt, ...rest } = snapshot
+    return JSON.stringify(rest)
+  }
+  const { generatedAt: _statsGeneratedAt, ...stats } = snapshot.stats
+  return JSON.stringify({ username: snapshot.username, year: snapshot.year, stats })
+}
+
+/**
+ * Results that include private contributions are never uploaded. Instead a public-only copy is collected with the
+ * same sign-in (public search filters only), and that is what gets published.
+ */
+async function publicSnapshotOf(stats: WrappedStats): Promise<PublicWrappedSnapshot> {
+  if (!isPrivateInclusive(stats)) return publicSnapshotFor(stats)
+  const { runPipeline } = await import('../app/pipeline.ts')
+  const publicStats = await runPipeline({
+    username: stats.username,
+    year: stats.year,
+    signal: new AbortController().signal,
+    onProgress: () => undefined,
+    boost: true,
+    includePrivate: false,
+  })
+  if (isPrivateInclusive(publicStats)) throw new Error('Could not make a public-only copy of your Wrapped.')
+  return publicSnapshotFor(publicStats)
+}
 
 /** Test hook: forget cached publish state between cases. */
 export function resetPublicShareCacheForTests(): void {
@@ -112,7 +138,7 @@ async function upload(stats: WrappedStats, snapshot: PublicWrappedSnapshot): Pro
 }
 
 export const PUBLISH_CONSENT = (year: number) =>
-  `Publish your ${year} Wrapped? Anyone with the link can see your public profile name, a few public activity totals, top languages, and a short animated recap. Private Boost data and local Copilot imports are excluded. You can unpublish this link later.`
+  `Publish your ${year} Wrapped? Anyone with the link can watch your full video and see your public stats highlights. It uses public activity only: private contributions, Copilot billing and local Copilot imports are left out. You can unpublish this link later.`
 
 /** Publishes only for the signed-in GitHub owner; asks for consent only when no snapshot exists yet. */
 export async function publishPublicShare(stats: WrappedStats, confirmFirst = true): Promise<string | null> {
@@ -122,7 +148,7 @@ export async function publishPublicShare(stats: WrappedStats, confirmFirst = tru
     remember(stats.username, stats.year, { declined: true })
     return null
   }
-  return upload(stats, publicSnapshotFor(stats))
+  return upload(stats, await publicSnapshotOf(stats))
 }
 
 export async function unpublishPublicShare(username: string, year: number): Promise<void> {
@@ -145,7 +171,8 @@ export async function fetchPublicShare(username: string, year: number): Promise<
  * it falls back to the regular results link (null) so images and posts can still be shared.
  * - Already published: returns the public link at once and refreshes the snapshot in the background if it changed.
  * - Owner, not yet published: asks once per visit, then publishes.
- * - Private-inclusive results are never uploaded; an earlier public link is still reused.
+ * - Private-inclusive results are never uploaded as they are: a public-only copy is collected and published instead.
+ *   An existing link is reused without that slower refresh.
  */
 export async function prepareWrappedShare(stats: WrappedStats): Promise<string | null> {
   if (!getAuthConfig()) return null
@@ -156,14 +183,15 @@ export async function prepareWrappedShare(stats: WrappedStats): Promise<string |
     return null
   }
   if (!canPublishPublicShare(stats.username)) return state.url
-  let snapshot: PublicWrappedSnapshot
-  try {
-    snapshot = publicSnapshotFor(stats)
-  } catch {
-    return state.url
-  }
   if (state.url) {
-    if (state.fingerprint !== fingerprintOf(snapshot)) void upload(stats, snapshot).catch(() => undefined)
+    if (!isPrivateInclusive(stats)) {
+      try {
+        const snapshot = publicSnapshotFor(stats)
+        if (state.fingerprint !== fingerprintOf(snapshot)) void upload(stats, snapshot).catch(() => undefined)
+      } catch {
+        /* keep the existing link */
+      }
+    }
     return state.url
   }
   if (state.declined) return null
@@ -171,16 +199,14 @@ export async function prepareWrappedShare(stats: WrappedStats): Promise<string |
     remember(stats.username, stats.year, { declined: true })
     return null
   }
-  return upload(stats, snapshot)
+  try {
+    return await upload(stats, await publicSnapshotOf(stats))
+  } catch {
+    return null
+  }
 }
 
-/** True when this result may be published (owner signed in, public-only data). */
+/** True when the signed-in owner may publish this result (private runs publish a public-only copy). */
 export function canPublishSnapshot(stats: WrappedStats): boolean {
-  if (!getAuthConfig() || !canPublishPublicShare(stats.username)) return false
-  try {
-    publicSnapshotFor(stats)
-    return true
-  } catch {
-    return false
-  }
+  return getAuthConfig() !== null && canPublishPublicShare(stats.username)
 }

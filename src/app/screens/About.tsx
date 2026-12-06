@@ -177,8 +177,21 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   },
 ]
 
-// With "Sign in with GitHub" configured, two answers change: a tiny token broker exists, and sign-in is how you start.
+// With "Sign in with GitHub" configured, the answers below describe sign-in: a tiny token broker exists, sign-in is how
+// you start, and personal access tokens are only mentioned as the option for self-hosted builds without sign-in.
 const signInOverrides: Record<string, { title: string; text: string }> = {
+  'Cached in your browser': {
+    title: 'Cached in your browser',
+    text: 'To spare GitHub’s rate limit, finished Wrapped, Compare and Repository Wrapped results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
+  },
+  'Public data by default': {
+    title: 'Public data unless it is your own account',
+    text: 'For anyone else’s profile we only read what anyone can see publicly, using GitHub’s own APIs. That is what most of Wrapped is built from. The daily calendar is then an estimate built from public search results and is labelled that way. For your own account, signing in turns it into GitHub’s exact contribution calendar.',
+  },
+  'Boost: an optional personal access token (PAT)': {
+    title: 'Boost: exact numbers for your own account',
+    text: 'Signed in, your own Wrapped adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Wrapped only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your sign-in is held only in this tab’s memory and sent only to api.github.com, and the rate limit is your own account’s allowance. Self-hosted builds without sign-in can use a personal access token instead.',
+  },
   'Stats stay in your browser': {
     title: 'A small server for sign-in and public shares',
     text: 'Your stats are fetched and computed inside your browser tab. The sign-in broker exchanges GitHub’s one-time code for an access token and keeps no tokens. If you publish a link, a separate API verifies your GitHub identity and stores only the allow-listed public snapshot so visitors can view it without signing in.',
@@ -214,8 +227,11 @@ export default function About({ section }: { section?: AboutSection }) {
         <span className="wr-eyebrow">About</span>
         <h1 className="wr-h1">How Wrapped works, and what it knows.</h1>
         <p className="wr-lead">
-          Every number on your Wrapped comes from GitHub, from public data by default or from exact counts if you add your own PAT, and is
-          labelled with how trustworthy it is. Here is the whole story, in plain language.
+          Every number on your Wrapped comes from GitHub,{' '}
+          {isSignInEnabled()
+            ? 'from public data or, for your own account, exact counts read with your sign-in,'
+            : 'from public data by default or from exact counts if you add your own PAT,'}{' '}
+          and is labelled with how trustworthy it is. Here is the whole story, in plain language.
         </p>
         <nav aria-label="On this page" className="wr-about__toc">
           <a href="#/about/tags">Exact vs. detected</a>
@@ -252,7 +268,11 @@ export default function About({ section }: { section?: AboutSection }) {
           id="about-methodology"
           eyebrow="Methodology"
           title="Where every number comes from."
-          lead="Official GitHub APIs by default, and GitHub's GraphQL when you add a token. Here is each stat, its source and the fine print."
+          lead={
+            isSignInEnabled()
+              ? "Official GitHub APIs, plus GitHub's GraphQL for your own account when you are signed in. Here is each stat, its source and the fine print."
+              : "Official GitHub APIs by default, and GitHub's GraphQL when you add a token. Here is each stat, its source and the fine print."
+          }
         >
           <ol className="wr-sources">
             {dataSources.map((s) => (
@@ -326,7 +346,11 @@ export default function About({ section }: { section?: AboutSection }) {
           id="about-privacy"
           eyebrow="Privacy"
           title="Your data stays yours."
-          lead="Short version: it all happens on your device, and it uses public data unless you add a token."
+          lead={
+            isSignInEnabled()
+              ? 'Short version: it all happens on your device, with read-only GitHub access that stays in this tab.'
+              : 'Short version: it all happens on your device, and it uses public data unless you add a token.'
+          }
         >
           <ul className="wr-privacy">
             {(isSignInEnabled() ? privacyWithSignIn : privacy).map((item) => (

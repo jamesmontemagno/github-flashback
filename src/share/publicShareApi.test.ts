@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../auth/config.ts'
 import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { sampleStats } from '../stats/sample.ts'
+import type { WrappedStats } from '../stats/types.ts'
+
+const runPipeline = vi.fn<(params: { includePrivate?: boolean; boost?: boolean }) => Promise<WrappedStats>>()
+vi.mock('../app/pipeline.ts', () => ({ runPipeline: (params: { includePrivate?: boolean }) => runPipeline(params) }))
 import { prepareWrappedShare, publishPublicShare, resetPublicShareCacheForTests, unpublishPublicShare } from './publicShareApi.ts'
 
 describe('public share API', () => {
@@ -10,6 +14,7 @@ describe('public share API', () => {
     resetPublicShareCacheForTests()
     setAuthConfigForTests(null)
     vi.unstubAllGlobals()
+    runPipeline.mockReset()
   })
 
   it('confirms the first public publish and uploads only the public snapshot', async () => {
@@ -36,10 +41,11 @@ describe('public share API', () => {
     const [url, init] = fetcher.mock.calls[1] as [string, RequestInit]
     expect(url).toBe('https://broker.example/api/shares/octocat/2025')
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer ghu_abcdefghijklmnopqrstuvwxyz')
-    const payload = JSON.parse(String(init.body)) as Record<string, unknown>
-    expect(payload).not.toHaveProperty('boost')
-    expect(payload).not.toHaveProperty('copilot')
-    expect(payload).not.toHaveProperty('localCopilot')
+    const payload = JSON.parse(String(init.body)) as { schemaVersion: number; stats: Record<string, unknown> }
+    expect(payload.schemaVersion).toBe(2)
+    expect(payload.stats.boost).toBeNull()
+    expect(payload.stats).not.toHaveProperty('localCopilot')
+    expect(runPipeline).not.toHaveBeenCalled()
   })
 
   it('does not upload when first-publish consent is declined', async () => {
@@ -59,7 +65,7 @@ describe('public share API', () => {
     expect(fetcher).toHaveBeenCalledOnce()
   })
 
-  it('does not allow a different GitHub account or a private-inclusive result to publish', async () => {
+  it('does not allow a different GitHub account to publish, and publishes a public-only copy of private results', async () => {
     setAuthConfigForTests({
       clientId: 'client',
       brokerUrl: 'https://broker.example',
@@ -78,9 +84,14 @@ describe('public share API', () => {
       source: 'github',
     })
     vi.stubGlobal('confirm', () => true)
-    fetcher.mockResolvedValueOnce(new Response(null, { status: 404 }))
-    await expect(publishPublicShare({ ...sampleStats('heavy'), mode: 'boost' })).rejects.toThrow(/Private-inclusive/)
-    expect(fetcher).toHaveBeenCalledOnce()
+    runPipeline.mockResolvedValueOnce({ ...sampleStats('heavy'), mode: 'boost', boost: { includesPrivate: false } })
+    fetcher
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+    await expect(publishPublicShare({ ...sampleStats('heavy'), mode: 'boost' })).resolves.toContain('#/share/octocat')
+    expect(runPipeline).toHaveBeenCalledWith(expect.objectContaining({ boost: true, includePrivate: false }))
+    const payload = JSON.parse(String((fetcher.mock.calls[1] as [string, RequestInit])[1].body)) as { stats: WrappedStats }
+    expect(payload.stats.mode).toBe('public')
   })
 
   it('unpublishes only for the signed-in owner', async () => {
@@ -104,13 +115,12 @@ describe('public share API', () => {
       setBoostToken('ghu_abcdefghijklmnopqrstuvwxyz', { login: 'octocat', source: 'github' })
     }
 
-    it('falls back to the regular link instead of failing for private-inclusive results', async () => {
+    it('falls back to the regular link when the public-only copy cannot be made', async () => {
       signIn()
-      const confirm = vi.fn(() => true)
-      vi.stubGlobal('confirm', confirm)
+      vi.stubGlobal('confirm', () => true)
+      runPipeline.mockRejectedValueOnce(new Error('rate limited'))
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })))
       await expect(prepareWrappedShare({ ...sampleStats('heavy'), mode: 'boost' })).resolves.toBeNull()
-      expect(confirm).not.toHaveBeenCalled()
     })
 
     it('asks once per visit and shares the regular link after a decline', async () => {

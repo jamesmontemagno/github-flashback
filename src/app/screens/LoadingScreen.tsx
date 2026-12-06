@@ -5,7 +5,7 @@ import { formatCountdown } from '../fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../hooks.ts'
 import { progressFraction, parseWaitSeconds } from '../wrappedState.ts'
 import { Icon } from '../components/icons.tsx'
-import { useHasBoostToken } from '../../boost/tokenStore.ts'
+import { useHasBoostToken, useIncludePrivate, useTokenSource } from '../../boost/tokenStore.ts'
 import '../../boost/boost.css'
 import '../styles/status.css'
 import '../styles/landing.css'
@@ -102,6 +102,8 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
   const wait = useWaitCountdown(notableWait ? progress?.message : undefined)
   const pacing = isPacing(progress?.message)
   const hasToken = useHasBoostToken()
+  const tokenSource = useTokenSource()
+  const includePrivate = useIncludePrivate()
 
   useEffect(() => {
     const id = window.setInterval(() => setCaptionIndex((i) => (i + 1) % captions.length), 3600)
@@ -165,7 +167,17 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
       <p key={`${boosting}-${captionIndex}`} className="wr-loading__caption" aria-hidden="true">
         {caption}
       </p>
-      {hasToken && (
+      {hasToken && tokenSource === 'github' && (
+        <p className="wr-loading__boost">
+          <span className="wr-boost__badge">
+            <Icon name="check" size={12} /> Signed in
+          </span>
+          {includePrivate
+            ? 'Reading your year with read-only GitHub access, private contributions included.'
+            : 'Reading your year with read-only GitHub access.'}
+        </p>
+      )}
+      {hasToken && tokenSource === 'pat' && (
         <p className="wr-loading__boost">
           <span className="wr-boost__badge">
             <Icon name="bolt" size={12} /> Boost on

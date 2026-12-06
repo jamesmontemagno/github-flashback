@@ -1,8 +1,23 @@
 import { DefaultAzureCredential, ManagedIdentityCredential } from '@azure/identity'
 import { TableClient } from '@azure/data-tables'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import type { PublicSnapshot, ShareStore } from './shares.js'
 
 const TABLE = 'wrappedshares'
+const GZIP = 'gz:'
+/** Table string properties hold at most 32K UTF-16 characters, so snapshots are stored gzipped. */
+const MAX_STORED_CHARS = 32_000
+
+export function encodeSnapshot(snapshot: PublicSnapshot): string {
+  const encoded = GZIP + gzipSync(JSON.stringify(snapshot)).toString('base64')
+  if (encoded.length > MAX_STORED_CHARS) throw new Error('snapshot_too_large')
+  return encoded
+}
+
+export function decodeSnapshot(stored: string): PublicSnapshot {
+  const text = stored.startsWith(GZIP) ? gunzipSync(Buffer.from(stored.slice(GZIP.length), 'base64')).toString('utf8') : stored
+  return JSON.parse(text) as PublicSnapshot
+}
 
 interface ShareEntity {
   partitionKey: string
@@ -42,7 +57,7 @@ export class AzureTableShareStore implements ShareStore {
     await this.ensureTable()
     try {
       const entity = await this.table.getEntity<ShareEntity>(username.toLowerCase(), String(year))
-      return JSON.parse(entity.snapshot) as PublicSnapshot
+      return decodeSnapshot(entity.snapshot)
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'statusCode' in error && error.statusCode === 404) return null
       throw error
@@ -55,7 +70,7 @@ export class AzureTableShareStore implements ShareStore {
       {
         partitionKey: username.toLowerCase(),
         rowKey: String(year),
-        snapshot: JSON.stringify(snapshot),
+        snapshot: encodeSnapshot(snapshot),
       },
       'Replace',
     )

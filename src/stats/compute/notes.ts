@@ -88,8 +88,8 @@ export function computeNotes(input: NotesInput): string[] {
   if (data.boost) {
     notes.push(
       data.boost.includesPrivate === false
-        ? 'Boost is on with private contributions left out: everything here comes from public repositories, and your PAT stays in memory only.'
-        : 'Boost is on: exact counts and private activity come from your PAT, which stays in memory only.',
+        ? 'Signed in with private contributions left out: everything here comes from public repositories, and your sign-in stays in this tab only.'
+        : 'Signed in: exact counts and private activity come from your GitHub sign-in, which stays in this tab only.',
     )
     if (data.boost.copilotPremium === null) {
       notes.push("Copilot premium request usage isn't available for this account (for example, organization-billed seats).")

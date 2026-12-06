@@ -109,7 +109,7 @@ function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
             </ul>
             <p className="wr-muted rp-gets__budget">
               {boost
-                ? `A report uses about ${REPO_REQUEST_BUDGET.typical} of the 5,000 requests an hour your PAT allows.`
+                ? `A report uses about ${REPO_REQUEST_BUDGET.typical} of the 5,000 requests an hour ${isSignInEnabled() ? 'GitHub gives your account' : 'your PAT allows'}.`
                 : `A report uses about ${REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests an hour.`}
             </p>
           </div>

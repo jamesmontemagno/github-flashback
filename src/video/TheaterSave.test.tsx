@@ -11,6 +11,14 @@ const detectExportSupport = vi.fn()
 vi.mock('./export/index.ts', () => ({ exportVideo: (...a: unknown[]) => exportVideo(...a), detectExportSupport: () => detectExportSupport() }))
 const downloadBlob = vi.fn()
 vi.mock('../cards/export.ts', () => ({ downloadBlob: (...a: unknown[]) => downloadBlob(...a) }))
+const publishPublicShare = vi.fn()
+const canPublishSnapshot = vi.fn(() => false)
+vi.mock('../share/publicShareApi.ts', () => ({
+  canPublishSnapshot: () => canPublishSnapshot(),
+  publishPublicShare: (...a: unknown[]) => publishPublicShare(...a),
+  prepareWrappedShare: async () => null,
+  warmPublicShare: async () => ({ url: null, fingerprint: null, declined: false }),
+}))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 const stats = sampleStats()
@@ -148,5 +156,26 @@ describe('theater save', () => {
     await act(async () => finish(video))
     expect(getPrepared(key)).toBeUndefined()
     expect(downloadBlob).not.toHaveBeenCalled()
+  })
+
+  it('upsells a public link from the share options and uses it once created', async () => {
+    canPublishSnapshot.mockReturnValue(true)
+    publishPublicShare.mockResolvedValue('https://example.test/#/share/octocat?year=2025')
+    await mount()
+    await act(async () => button('Share video').click())
+    expect(host.querySelector('[data-testid="theater-publish"]')).not.toBeNull()
+    await act(async () => button('Create public link').click())
+    await vi.waitFor(() => expect(publishPublicShare).toHaveBeenCalledWith(stats, false))
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="theater-publish"]')).toBeNull())
+    expect(host.textContent).toContain('Your public link is live')
+    const x = host.querySelector<HTMLAnchorElement>('a[aria-label^="Share on X"]')
+    expect(x?.href).toContain(encodeURIComponent('https://example.test/#/share/octocat?year=2025'))
+  })
+
+  it('does not upsell when the visitor cannot publish', async () => {
+    canPublishSnapshot.mockReturnValue(false)
+    await mount()
+    await act(async () => button('Share video').click())
+    expect(host.querySelector('[data-testid="theater-publish"]')).toBeNull()
   })
 })

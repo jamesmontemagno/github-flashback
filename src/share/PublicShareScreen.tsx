@@ -1,15 +1,22 @@
-import { useEffect, useState } from 'react'
-import type { PublicWrappedSnapshot } from './publicSnapshot.ts'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import type { PublicWrappedSnapshot, PublicWrappedSnapshotV1 } from './publicSnapshot.ts'
 import { fetchPublicShare } from './publicShareApi.ts'
-import { formatNumber } from '../stats/format.ts'
+import { formatDateWithYear, formatNumber, monthName } from '../stats/format.ts'
+import type { WrappedStats } from '../stats/types.ts'
+import { shouldOpenTheater } from '../video/theaterPrefs.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref } from '../app/router.ts'
 import { copyPlainText } from './flow.ts'
 import './publicShare.css'
 
+const VideoTheater = lazy(() => import('../video/VideoTheater.tsx'))
+
 type LoadState = 'loading' | 'ready' | 'missing' | 'error'
 
-function PublicWrappedPlayer({ snapshot }: { snapshot: PublicWrappedSnapshot }) {
+const ownerName = (snapshot: PublicWrappedSnapshot) =>
+  (snapshot.schemaVersion === 2 ? snapshot.stats.profile.name : snapshot.displayName) || `@${snapshot.username}`
+
+function PublicWrappedPlayer({ snapshot }: { snapshot: PublicWrappedSnapshotV1 }) {
   const [playing, setPlaying] = useState(false)
   const [scene, setScene] = useState(0)
   const scenes = [
@@ -81,7 +88,7 @@ export default function PublicShareScreen({ username, year }: { username: string
   const [state, setState] = useState<LoadState>('loading')
   const [snapshot, setSnapshot] = useState<PublicWrappedSnapshot | null>(null)
   useDocumentTitle(
-    snapshot ? `${snapshot.displayName || `@${snapshot.username}`}’s ${snapshot.year} Wrapped · GitHub Wrapped` : 'Public GitHub Wrapped',
+    snapshot ? `${ownerName(snapshot)}’s ${snapshot.year} Wrapped · GitHub Wrapped` : 'Public GitHub Wrapped',
   )
 
   useEffect(() => {
@@ -131,6 +138,8 @@ export default function PublicShareScreen({ username, year }: { username: string
     )
   }
 
+  if (snapshot.schemaVersion === 2) return <FullPublicWrapped stats={snapshot.stats} name={ownerName(snapshot)} />
+
   return (
     <section className="wr-section public-wrap" aria-labelledby="public-wrap-title">
       <div className="wr-container public-wrap-inner">
@@ -164,18 +173,122 @@ export default function PublicShareScreen({ username, year }: { username: string
         <p className="public-wrap-privacy">
           Shared by the account owner. This page contains only the public snapshot they chose to publish.
         </p>
-        <div className="public-wrap-cta" data-testid="public-wrap-cta">
-          <h2 className="wr-h3">Your turn</h2>
-          <p className="wr-muted">See your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
-          <div className="public-wrap-cta-row">
-            <a className="wr-button wr-button--primary" href={routeHref({ name: 'landing' })}>
-              Wrap up my year
-            </a>
-            <CopyLinkButton />
-          </div>
-        </div>
+        <YourTurn />
       </div>
     </section>
+  )
+}
+
+function YourTurn() {
+  return (
+    <div className="public-wrap-cta" data-testid="public-wrap-cta">
+      <h2 className="wr-h3">Your turn</h2>
+      <p className="wr-muted">See your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
+      <div className="public-wrap-cta-row">
+        <a className="wr-button wr-button--primary" href={routeHref({ name: 'landing' })}>
+          Wrap up my year
+        </a>
+        <CopyLinkButton />
+      </div>
+    </div>
+  )
+}
+
+/** Current public links: the full video first, then the owner's public highlights. */
+function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string }) {
+  const [theater, setTheater] = useState(shouldOpenTheater)
+  const closeTheater = useCallback(() => setTheater(false), [])
+  const { totals, calendar } = stats
+  const busiestDay = calendar.busiestDay
+  const busiestMonth = calendar.busiestMonth
+  const streak = calendar.longestStreak.days
+  const languages = stats.languages.slice(0, 5)
+  const repos = stats.topRepos.slice(0, 3)
+  return (
+    <section className="wr-section public-wrap" aria-labelledby="public-wrap-title">
+      {theater && (
+        <Suspense fallback={null}>
+          <VideoTheater stats={stats} onClose={closeTheater} viewer={{ name, ctaHref: routeHref({ name: 'landing' }) }} />
+        </Suspense>
+      )}
+      <div className="wr-container public-wrap-inner">
+        <img className="public-wrap-avatar" src={stats.profile.avatarUrl} alt="" width={96} height={96} />
+        <p className="wr-eyebrow">A year on GitHub</p>
+        <h1 id="public-wrap-title" className="wr-h2">
+          {name}’s {stats.year} Wrapped
+        </h1>
+        <p className="public-wrap-archetype">
+          <strong>{stats.archetype.title}</strong>
+          <span>{stats.archetype.tagline}</span>
+        </p>
+        <button type="button" className="wr-button wr-button--primary public-wrap-play" onClick={() => setTheater(true)} data-testid="public-wrap-watch">
+          <span aria-hidden="true">▶</span> Play the video
+        </button>
+        <div className="public-wrap-stats" aria-label="Public highlights">
+          <Stat label="Contributions" value={totals.contributions.value} />
+          <Stat label="Commits" value={totals.commits.value} />
+          <Stat label="Pull requests" value={totals.pullRequests.value} />
+          <Stat label="Issues opened" value={totals.issuesOpened.value} />
+          <Stat label="Reviews" value={totals.reviews.value} />
+          <Stat label="Active days" value={calendar.activeDays} />
+        </div>
+        <div className="public-wrap-moments" aria-label="Big moments">
+          {busiestDay && (
+            <Moment label="Busiest day" value={formatDateWithYear(busiestDay.date)} detail={`${formatNumber(busiestDay.count)} contributions`} />
+          )}
+          {busiestMonth && (
+            <Moment label="Busiest month" value={monthName(busiestMonth.month)} detail={`${formatNumber(busiestMonth.count)} contributions`} />
+          )}
+          {streak > 0 && <Moment label="Longest streak" value={`${formatNumber(streak)} ${streak === 1 ? 'day' : 'days'}`} detail="in a row" />}
+        </div>
+        {languages.length > 0 && (
+          <section className="public-wrap-languages" aria-labelledby="public-wrap-languages-title">
+            <h2 id="public-wrap-languages-title" className="wr-h3">
+              Top languages
+            </h2>
+            <ul>
+              {languages.map((language) => (
+                <li key={language.name}>
+                  <span className="public-wrap-language-dot" style={{ backgroundColor: language.color }} aria-hidden="true" />
+                  <span>{language.name}</span>
+                  <span>{Math.round(language.share * 100)}%</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {repos.length > 0 && (
+          <section className="public-wrap-languages" aria-labelledby="public-wrap-repos-title">
+            <h2 id="public-wrap-repos-title" className="wr-h3">
+              Top repositories
+            </h2>
+            <ul>
+              {repos.map((repo) => (
+                <li key={repo.fullName}>
+                  <a href={repo.url} target="_blank" rel="noopener noreferrer">
+                    {repo.fullName}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <p className="public-wrap-privacy">
+          Shared by the account owner. Public activity only: private contributions are never included in public links.
+        </p>
+        <YourTurn />
+      </div>
+    </section>
+  )
+}
+
+function Moment({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return (
+    <div className="public-wrap-moment">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <span>{detail}</span>
+    </div>
   )
 }
 

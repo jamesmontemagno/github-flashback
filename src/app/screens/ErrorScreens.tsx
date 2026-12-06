@@ -8,6 +8,7 @@ import { StatusPanel } from '../components/StatusPanel.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
 import { clearBoostToken, getTokenSource, requestTokenPanel } from '../../boost/tokenStore.ts'
 import { beginSignIn } from '../../auth/session.ts'
+import { isSignInEnabled } from '../../auth/config.ts'
 import type { ErrorInfo } from '../wrappedState.ts'
 
 interface ScreenProps {
@@ -98,6 +99,8 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
   const remaining = useCountdown(error.resetAt ?? null)
   const ready = remaining !== null && remaining <= 0
   const authenticated = error.authenticated === true
+  const signInMode = isSignInEnabled()
+  const signedIn = authenticated && (getTokenSource() === 'github' || isSignInEnabled())
   return (
     <StatusPanel
       glyph="hourglass"
@@ -109,7 +112,7 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
           <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
             {ready ? 'Try again now' : 'Try again'}
           </Button>
-          {authenticated && (
+          {authenticated && !signInMode && (
             <Button variant="secondary" onClick={clearBoostToken}>
               Try without a token
             </Button>
@@ -118,15 +121,20 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
         </>
       }
     >
-      {authenticated ? (
+      {signedIn ? (
+        <p>
+          GitHub allows <strong>5,000 requests an hour</strong> per signed-in account, and yours has been used up
+          {username ? ` getting @${username}’s year` : ''}.
+        </p>
+      ) : authenticated ? (
         <p>
           GitHub allows <strong>5,000 requests an hour</strong> per token, and your token’s allowance has been used up
           {username ? ` getting @${username}’s year` : ''}.
         </p>
       ) : (
         <p>
-          Without a token, GitHub allows <strong>60 requests an hour</strong> from one network, and we have used them
-          up{username ? ` getting @${username}’s year` : ''}.
+          {signInMode ? 'Without signing in' : 'Without a token'}, GitHub allows <strong>60 requests an hour</strong>{' '}
+          from one network, and we have used them up{username ? ` getting @${username}’s year` : ''}.
         </p>
       )}
       {error.resetAt ? (
@@ -143,22 +151,30 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
       ) : (
         <p>GitHub did not say exactly when, but it usually resets within the hour.</p>
       )}
-      {!authenticated && (
-        <small>
-          A PAT raises your limit to 5,000 requests an hour. That allowance belongs to the token’s owner, not to anyone
-          else.{' '}
-          <button
-            type="button"
-            className="wr-link-button"
-            onClick={() => {
-              requestTokenPanel()
-              navigate({ name: 'landing' })
-            }}
-          >
-            Add a PAT
-          </button>
-        </small>
-      )}
+      {!authenticated &&
+        (signInMode ? (
+          <small>
+            Signing in with GitHub raises your limit to 5,000 requests an hour, on your own account’s allowance.{' '}
+            <button type="button" className="wr-link-button" onClick={() => void beginSignIn(window.location.hash)}>
+              Sign in with GitHub
+            </button>
+          </small>
+        ) : (
+          <small>
+            A PAT raises your limit to 5,000 requests an hour. That allowance belongs to the token’s owner, not to anyone
+            else.{' '}
+            <button
+              type="button"
+              className="wr-link-button"
+              onClick={() => {
+                requestTokenPanel()
+                navigate({ name: 'landing' })
+              }}
+            >
+              Add a PAT
+            </button>
+          </small>
+        ))}
     </StatusPanel>
   )
 }
@@ -198,8 +214,8 @@ export function NetworkProblem({ onRetry, navigate }: ScreenProps) {
 }
 
 export function InvalidToken({ navigate }: ScreenProps) {
-  useDocumentTitle('Token problem · GitHub Wrapped')
-  if (getTokenSource() === 'github') {
+  useDocumentTitle(isSignInEnabled() ? 'Sign-in expired · GitHub Wrapped' : 'Token problem · GitHub Wrapped')
+  if (getTokenSource() === 'github' || isSignInEnabled()) {
     return (
       <StatusPanel
         glyph="bang"

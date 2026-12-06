@@ -8,6 +8,9 @@ import { useCountUp, useInView } from '../app/hooks.ts'
 import { routeHref } from '../app/router.ts'
 import type { Navigate } from '../app/router.ts'
 import type { BoostStats, CopilotStats, Stat, WrappedStats } from '../stats/types.ts'
+import { isSignInEnabled } from '../auth/config.ts'
+import { beginSignIn } from '../auth/session.ts'
+import { requestUnwrap } from '../app/unwrapRequest.ts'
 import { TokenPanel } from './TokenPanel.tsx'
 import {
   clearBoostToken,
@@ -17,6 +20,7 @@ import {
   setIncludePrivate,
   takeBoostUnlock,
   useIncludePrivate,
+  useTokenLogin,
 } from './tokenStore.ts'
 import './boost.css'
 
@@ -50,6 +54,33 @@ const isEmpty = (boost: BoostStats) =>
 
 /** True when the run was limited to public data (Boost with "Include private contributions" off). */
 const isStrict = (boost: BoostStats) => boost.includesPrivate === false
+
+/**
+ * The "see your own numbers" action. With sign-in configured it is about the GitHub account (sign in, or wrap the
+ * signed-in account); token wording and the token panel are only for builds without sign-in.
+ */
+function useOwnAction(navigate: Navigate): { label: string; run: () => void } {
+  const login = useTokenLogin()
+  if (!isSignInEnabled()) {
+    return {
+      label: 'Try it with my token',
+      run: () => {
+        requestTokenPanel()
+        navigate({ name: 'landing' })
+      },
+    }
+  }
+  if (login) {
+    return {
+      label: `Wrap @${login}`,
+      run: () => {
+        requestUnwrap(login)
+        navigate({ name: 'landing' })
+      },
+    }
+  }
+  return { label: 'Sign in to see yours', run: () => void beginSignIn('#/') }
+}
 
 function revealChapter() {
   const el = document.getElementById('section-boost')
@@ -134,14 +165,20 @@ function LinesPanel({
   if (added === undefined || deleted === undefined) {
     return (
       <article className="wr-card wr-boost__panel">
-        <PanelHead label={label} icon="code" stat={missing('GitHub did not return line counts for this token.')} />
+        <PanelHead label={label} icon="code" stat={missing('GitHub did not return line counts.')} />
         <p className="wr-tile__sub">
           {strict ? (
             <>No line counts came back for your public pull requests this year.</>
           ) : (
             <>
-              Line counts need access to your pull requests. A classic token with <code>repo</code>, or a fine-grained token
-              with Pull requests read access, brings them in.
+              {isSignInEnabled() ? (
+                'Line counts need access to your pull requests, and GitHub did not share them this time.'
+              ) : (
+                <>
+                  Line counts need access to your pull requests. A classic token with <code>repo</code>, or a fine-grained
+                  token with Pull requests read access, brings them in.
+                </>
+              )}
             </>
           )}
         </p>
@@ -190,11 +227,13 @@ function PrPanel({ pr, strict }: { pr: BoostStats['biggestPr']; strict: boolean 
   if (!pr) {
     return (
       <article className="wr-card wr-boost__panel">
-        <PanelHead label={label} icon="pr" stat={missing('GitHub did not return a pull request for this token.')} />
+        <PanelHead label={label} icon="pr" stat={missing('GitHub did not return a pull request.')} />
         <p className="wr-tile__sub">
           {strict
             ? 'No public pull request came back for this year.'
-            : 'No pull request came back. Private repositories only show up with repo access on the token.'}
+            : isSignInEnabled()
+              ? 'No pull request came back for this year.'
+              : 'No pull request came back. Private repositories only show up with repo access on the token.'}
         </p>
       </article>
     )
@@ -244,8 +283,8 @@ function ReviewsPanel({ reviews }: { reviews: BoostStats['reviewOutcomes'] }) {
   if (!reviews) {
     return (
       <article className="wr-card wr-boost__panel">
-        <PanelHead label={label} icon="eye" stat={missing('GitHub did not return review outcomes for this token.')} />
-        <p className="wr-tile__sub">No review outcomes came back for this token.</p>
+        <PanelHead label={label} icon="eye" stat={missing('GitHub did not return review outcomes.')} />
+        <p className="wr-tile__sub">No review outcomes came back for this year.</p>
       </article>
     )
   }
@@ -293,9 +332,18 @@ function PremiumPanel({ premium, credits }: { premium: CopilotStats['premium']; 
       <article className="wr-card wr-boost__panel">
         <PanelHead label={label} icon="bolt" stat={missing('Reported only for Copilot plans billed to your own account.')} />
         <p className="wr-tile__sub">
-          Nothing came back. GitHub shares Copilot usage only for plans billed to your own account, and only with a
-          fine-grained token that has <strong>Plan: read</strong>. Seats managed by an organization or enterprise are not
-          included.
+          {isSignInEnabled() ? (
+            <>
+              Nothing came back. GitHub shares Copilot usage only for plans billed to your own account. Seats managed by an
+              organization or enterprise are not included.
+            </>
+          ) : (
+            <>
+              Nothing came back. GitHub shares Copilot usage only for plans billed to your own account, and only with a
+              fine-grained token that has <strong>Plan: read</strong>. Seats managed by an organization or enterprise are
+              not included.
+            </>
+          )}
         </p>
       </article>
     )
@@ -370,6 +418,8 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
   const live = mode === 'live'
   const strict = isStrict(boost)
   const privateOn = useIncludePrivate()
+  const signIn = isSignInEnabled()
+  const own = useOwnAction(navigate)
   const checkToken = () => {
     requestTokenPanel()
     navigate({ name: 'landing' })
@@ -380,30 +430,51 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
       <div className="wr-boost__bar">
         {live ? (
           <>
-            <span className="wr-boost__badge">
-              <Icon name="bolt" size={12} /> Boost on
-            </span>
-            <p>
-              {strict
-                ? 'Counted with your PAT, using public data only. The PAT lives in this tab only, and a reload forgets it.'
-                : 'Counted with your PAT. The PAT lives in this tab only, and a reload forgets it.'}
-            </p>
+            {signIn ? (
+              <>
+                <span className="wr-boost__badge">
+                  <Icon name="check" size={12} /> Signed in
+                </span>
+                <p>
+                  {strict
+                    ? 'Counted with your GitHub sign-in, using public data only. Read-only access that stays in this tab.'
+                    : 'Counted with your GitHub sign-in. Read-only access that stays in this tab.'}
+                </p>
+              </>
+            ) : (
+              <>
+                <span className="wr-boost__badge">
+                  <Icon name="bolt" size={12} /> Boost on
+                </span>
+                <p>
+                  {strict
+                    ? 'Counted with your PAT, using public data only. The PAT lives in this tab only, and a reload forgets it.'
+                    : 'Counted with your PAT. The PAT lives in this tab only, and a reload forgets it.'}
+                </p>
+              </>
+            )}
             <label className="wr-boost__private">
               <input type="checkbox" checked={privateOn} onChange={(e) => setIncludePrivate(e.target.checked)} />
               Include private contributions
             </label>
-            <button type="button" className="wr-link-button" onClick={clearBoostToken}>
-              Forget token &amp; switch back to public
-            </button>
+            {!signIn && (
+              <button type="button" className="wr-link-button" onClick={clearBoostToken}>
+                Forget token &amp; switch back to public
+              </button>
+            )}
           </>
         ) : (
           <>
             <span className="wr-boost__badge wr-boost__badge--sample">
               <Icon name="bolt" size={12} /> Sample Boost
             </span>
-            <p>Made-up numbers for a made-up profile. With your own token, this chapter shows yours.</p>
-            <button type="button" className="wr-link-button" onClick={checkToken}>
-              Try it with my token
+            <p>
+              {signIn
+                ? 'Made-up numbers for a made-up profile. Signed in with GitHub, this chapter shows yours.'
+                : 'Made-up numbers for a made-up profile. With your own token, this chapter shows yours.'}
+            </p>
+            <button type="button" className="wr-link-button" onClick={own.run}>
+              {own.label}
             </button>
           </>
         )}
@@ -412,7 +483,9 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
       {isEmpty(boost) ? (
         <>
           <Quiet>
-            {strict ? (
+            {signIn ? (
+              <>GitHub did not return any extra numbers for your account this time. Signing in again can help. </>
+            ) : strict ? (
               <>
                 GitHub did not return any extra numbers for public activity with this token. Check that it has{' '}
                 <code>read:user</code>, or try a different one.{' '}
@@ -423,9 +496,15 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
                 <code>repo</code> for private repositories), or try a different one.{' '}
               </>
             )}
-            <button type="button" className="wr-link-button" onClick={checkToken}>
-              Check the token
-            </button>
+            {signIn ? (
+              <button type="button" className="wr-link-button" onClick={() => void beginSignIn(window.location.hash)}>
+                Sign in again
+              </button>
+            ) : (
+              <button type="button" className="wr-link-button" onClick={checkToken}>
+                Check the token
+              </button>
+            )}
           </Quiet>
           <PremiumPanel premium={stats.copilot.premium} credits={stats.copilot.credits} />
         </>
@@ -476,7 +555,9 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
       <p className="wr-boost__foot">
         {strict
           ? 'Boost only counts public activity right now. Turn on “Include private contributions” to add the rest. Anything GitHub holds back shows as n/a instead of a guess.'
-          : 'Boost only reads what the token can see, so these numbers describe the token owner’s account. Anything GitHub holds back shows as n/a instead of a guess.'}
+          : signIn
+            ? 'Boost only reads what your GitHub sign-in can see, so these numbers describe the signed-in account. Anything GitHub holds back shows as n/a instead of a guess.'
+            : 'Boost only reads what the token can see, so these numbers describe the token owner’s account. Anything GitHub holds back shows as n/a instead of a guess.'}
       </p>
     </div>
   )
@@ -494,21 +575,22 @@ const ghosts: { icon: IconName; label: string }[] = [
 
 function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate }) {
   const live = mode === 'live'
-  const own = () => {
-    requestTokenPanel()
-    navigate({ name: 'landing' })
-  }
+  const signIn = isSignInEnabled()
+  const login = useTokenLogin()
+  const own = useOwnAction(navigate)
   return (
-    <div className={`wr-card wr-unlock ${live ? '' : 'wr-unlock--solo'}`}>
+    <div className={`wr-card wr-unlock ${live && !signIn ? '' : 'wr-unlock--solo'}`}>
       <div className="wr-unlock__pitch">
         <span className="wr-boost__badge">
           <Icon name="bolt" size={12} /> Boost
         </span>
         <h3 className="wr-h3">See the numbers public data cannot.</h3>
         <p>
-          Add a personal access token (PAT) to unlock an exact contribution calendar, lines changed, PR and review
-          details, discussions, reactions, and eligible Copilot usage. It stays in this tab, goes only to GitHub, and a
-          reload forgets it.
+          {!signIn
+            ? 'Add a personal access token (PAT) to unlock an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. It stays in this tab, goes only to GitHub, and a reload forgets it.'
+            : login
+              ? 'Signed-in visitors get an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage, for their own account only.'
+              : 'Sign in with GitHub to unlock an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Read-only access that stays in this tab.'}
         </p>
         <ul className="wr-ghost" aria-label="What Boost adds">
           {ghosts.map((g) => (
@@ -523,7 +605,16 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
             </li>
           ))}
         </ul>
-        {live ? (
+        {live && signIn ? (
+          <div className="wr-unlock__actions">
+            <button type="button" className="wr-button wr-button--primary" onClick={own.run}>
+              {own.label}
+            </button>
+            <a className="wr-button" href={routeHref({ name: 'demo', variant: 'boost' })}>
+              <Icon name="bolt" size={16} /> See Boost in the demo
+            </a>
+          </div>
+        ) : live ? (
           <a className="wr-unlock__demo" href={routeHref({ name: 'demo', variant: 'boost' })}>
             See Boost in the demo <Icon name="arrow-right" size={16} />
           </a>
@@ -532,18 +623,18 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
             <a className="wr-button wr-button--primary" href={routeHref({ name: 'demo', variant: 'boost' })}>
               <Icon name="bolt" size={16} /> See Boost in the demo
             </a>
-            <button type="button" className="wr-button" onClick={own}>
-              Try it with my token
+            <button type="button" className="wr-button" onClick={own.run}>
+              {own.label}
             </button>
           </div>
         )}
       </div>
-      {live ? <TokenPanel compact onSaved={markBoostUnlock} /> : null}
+      {live && !signIn ? <TokenPanel compact onSaved={markBoostUnlock} /> : null}
     </div>
   )
 }
 
-/** Exact numbers when the run used a token; otherwise an invitation to add one. */
+/** Exact numbers when the run used a token; otherwise an invitation to sign in (or, without sign-in, add a token). */
 export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
   const numbers = stats.boost !== null
   const [arrivedFromUnlock] = useState(peekBoostUnlock)
@@ -561,7 +652,15 @@ export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
         id="boost"
         eyebrow="Boost"
         title="The exact numbers."
-        lead={mode === 'live' ? 'Counted with your PAT, in this tab only.' : 'A sample of what a PAT adds.'}
+        lead={
+          isSignInEnabled()
+            ? mode === 'live'
+              ? 'Counted with your GitHub sign-in, in this tab only.'
+              : 'A sample of what signing in adds.'
+            : mode === 'live'
+              ? 'Counted with your PAT, in this tab only.'
+              : 'A sample of what a PAT adds.'
+        }
       >
         <Numbers stats={stats} mode={mode} navigate={navigate} />
       </Section>
@@ -573,7 +672,11 @@ export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
       id="boost"
       eyebrow="Boost"
       title="Want the exact numbers?"
-      lead="Public data cannot see everything. Add a personal access token (PAT) to unlock more stats."
+      lead={
+        isSignInEnabled()
+          ? 'Public data cannot see everything. Exact numbers come from your own signed-in account.'
+          : 'Public data cannot see everything. Add a personal access token (PAT) to unlock more stats.'
+      }
     >
       <Unlock mode={mode} navigate={navigate} />
     </Section>

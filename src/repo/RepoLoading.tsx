@@ -4,7 +4,7 @@ import { formatCountdown } from '../app/fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../app/hooks.ts'
 import { parseWaitSeconds, progressFraction } from '../app/wrappedState.ts'
 import { Icon } from '../app/components/icons.tsx'
-import { useHasBoostToken } from '../boost/tokenStore.ts'
+import { useHasBoostToken, useTokenSource } from '../boost/tokenStore.ts'
 import { REPO_REQUEST_BUDGET, REPO_STEPS, type RepoProgress } from './collect.ts'
 
 const captions = [
@@ -50,6 +50,7 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
   const [avatarOk, setAvatarOk] = useState(true)
   const waitSeconds = waitSecondsOf(progress?.message)
   const hasToken = useHasBoostToken()
+  const tokenSource = useTokenSource()
   const finished = new Set(progress?.finished ?? [])
   const active = progress?.step ?? 'repo'
   const crunching = !!progress?.message && !isRateLimitWait(progress.message)
@@ -118,7 +119,15 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
       <p key={captionIndex} className="wr-loading__caption" aria-hidden="true">
         {captions[captionIndex % captions.length]}
       </p>
-      {hasToken && (
+      {hasToken && tokenSource === 'github' && (
+        <p className="wr-loading__boost">
+          <span className="wr-boost__badge">
+            <Icon name="check" size={12} /> Signed in
+          </span>
+          Reading public repository data with read-only GitHub access.
+        </p>
+      )}
+      {hasToken && tokenSource === 'pat' && (
         <p className="wr-loading__boost">
           <span className="wr-boost__badge">
             <Icon name="bolt" size={12} /> Boost on

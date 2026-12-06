@@ -10,7 +10,8 @@ import { NetworkGlyph } from '../share/icons.tsx'
 import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normalizeInstance } from '../share/intents.ts'
 import type { NetworkId } from '../share/intents.ts'
 import { copyPlainText, detectCaps, nativeShare } from '../share/flow.ts'
-import { prepareWrappedShare, warmPublicShare } from '../share/publicShareApi.ts'
+import { canPublishSnapshot, prepareWrappedShare, publishPublicShare, warmPublicShare } from '../share/publicShareApi.ts'
+import { isPrivateInclusive } from '../share/publicSnapshot.ts'
 import { getPrepared, getVersion, mainFlavor, setPrepared, subscribe, videoKey } from '../share/exportStore.ts'
 import type { PreparedVideo } from '../share/exportStore.ts'
 
@@ -48,11 +49,16 @@ export default function TheaterSave({
   const [instance] = useState(savedInstance)
   const shareId = useId()
   const [link, setLink] = useState(() => deepLinkFor(stats))
+  const [isPublic, setIsPublic] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   useEffect(() => {
     let active = true
     void warmPublicShare(stats.username, stats.year).then(
       (state) => {
-        if (active && state.url) setLink(state.url)
+        if (active && state.url) {
+          setLink(state.url)
+          setIsPublic(true)
+        }
       },
       () => undefined,
     )
@@ -63,6 +69,23 @@ export default function TheaterSave({
   const text = buildShareText(stats, link)
   const title = `My ${stats.year} GitHub Wrapped`
   const shownNetworks = networkIds.filter((n) => n !== 'mastodon' || instance)
+
+  const createPublicLink = async () => {
+    setPublishing(true)
+    setStatus('')
+    try {
+      const url = await publishPublicShare(stats, false)
+      if (url) {
+        setLink(url)
+        setIsPublic(true)
+        setStatus('Your public link is live. Pick a platform to share it.')
+      }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not create your public link.')
+    } finally {
+      setPublishing(false)
+    }
+  }
 
   const download = useCallback((v: PreparedVideo) => {
     downloadBlob(v.blob, v.fileName)
@@ -75,6 +98,7 @@ export default function TheaterSave({
     try {
       const shareUrl = (await prepareWrappedShare(stats)) ?? link
       setLink(shareUrl)
+      if (shareUrl !== deepLinkFor(stats)) setIsPublic(true)
       const res = await nativeShare({
         files,
         text: buildShareText(stats, shareUrl),
@@ -190,7 +214,23 @@ export default function TheaterSave({
       </div>
       {showShare && (
         <div className="vt-share-options" id={shareId} role="group" aria-label="Share platforms">
-          <p className="vt-save-status">Share your Wrapped link below. To post the video, download it and attach the file.</p>
+          {!isPublic && canPublishSnapshot(stats) && (
+            <div className="vt-upsell" data-testid="theater-publish">
+              <p className="vt-upsell-title">
+                <Icon name="globe" size={18} /> Create your public link first
+              </p>
+              <p className="vt-upsell-copy">
+                Every share below uses your link. Make it public so anyone can watch this video and see your highlights, no
+                sign-in needed. Public activity only: private contributions and local Copilot imports stay out. Unpublish anytime.
+              </p>
+              <button type="button" className="vt-play vt-upsell-btn" onClick={() => void createPublicLink()} disabled={publishing} aria-busy={publishing}>
+                {publishing ? (isPrivateInclusive(stats) ? 'Making a public-only copy…' : 'Publishing…') : 'Create public link'}
+              </button>
+            </div>
+          )}
+          <p className="vt-save-status">
+            {isPublic ? 'Your public link is ready. ' : 'Share your Wrapped link below. '}To post the video, download it and attach the file.
+          </p>
           <div className="vt-share-networks">
             {shownNetworks.map((n) => {
               const href = buildNetworkIntent(n, {

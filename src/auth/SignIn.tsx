@@ -1,13 +1,12 @@
 import { Icon } from '../app/components/icons.tsx'
 import { Invertocat } from '../app/components/Logo.tsx'
-import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
 import { getIncludePrivate, useHasBoostToken, useTokenLogin, useTokenSource } from '../boost/tokenStore.ts'
 import { requestUnwrap } from '../app/unwrapRequest.ts'
-import { isPatEntryVisible, isSignInEnabled } from './config.ts'
+import { isSignInEnabled } from './config.ts'
 import { beginSignIn, signOut, useSignInStatus } from './session.ts'
 import './auth.css'
 
-/** The "Sign in with GitHub" call to action, its progress and errors, and the hidden personal-access-token fallback. */
+/** The "Sign in with GitHub" call to action, its progress and errors. */
 export function SignInPanel({ onDemo, returnHash, compact = false }: { onDemo?: () => void; returnHash?: string; compact?: boolean }) {
   const status = useSignInStatus()
   const busy = status.kind === 'working' || status.kind === 'redirecting'
@@ -33,14 +32,8 @@ export function SignInPanel({ onDemo, returnHash, compact = false }: { onDemo?: 
       <p id="wr-signin-status" className={`wr-signin__status ${compact && status.kind !== 'error' ? 'wr-sr-only' : ''} ${status.kind === 'error' ? 'is-error' : ''}`} role="status" aria-live="polite">
         {status.kind === 'error'
           ? status.message
-          : 'Read-only access. Your token stays in this tab and is forgotten when you close it.'}
+          : 'Read-only access. Your sign-in stays in this tab and is forgotten when you close it.'}
       </p>
-      {isPatEntryVisible() && (
-        <details className="wr-signin__pat">
-          <summary>Use a personal access token instead</summary>
-          <BoostDisclosure defaultOpen />
-        </details>
-      )}
     </div>
   )
 }

@@ -41,6 +41,14 @@ describe('sideErrorCopy', () => {
     expect(sideErrorCopy({ kind: 'network', message: 'x' }, 'mona').tokenAction).toBeNull()
   })
 
+  it('points at signing in, never a PAT, when sign-in is configured', () => {
+    const limited = sideErrorCopy({ kind: 'rate-limit', message: 'x', authenticated: false }, 'mona', true)
+    const expired = sideErrorCopy({ kind: 'invalid-token', message: 'x' }, 'mona', true)
+    expect(limited.tokenAction).toBe('signin')
+    expect(expired.tokenAction).toBe('signin')
+    for (const copy of [limited, expired]) expect(`${copy.title} ${copy.body}`).not.toMatch(/\bPAT\b|token/)
+  })
+
   it('surfaces an unknown error message', () => {
     expect(sideErrorCopy({ kind: 'unknown', message: 'It broke' }, 'mona').body).toBe('It broke')
   })

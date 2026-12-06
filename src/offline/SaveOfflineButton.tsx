@@ -70,7 +70,7 @@ export function SaveOfflineButton({ stats }: { stats: WrappedStats }) {
         <Icon name="lock" size={16} />
         <span>
           {privateWork
-            ? 'This file holds every number on this page, including private contributions counted with your token, so share it carefully. The token itself is never saved.'
+            ? 'This file holds every number on this page, including private contributions from your sign-in, so share it carefully. Your sign-in itself is never saved.'
             : 'This file holds every number shown on this page, so share it carefully.'}
         </span>
       </p>

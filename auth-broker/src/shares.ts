@@ -1,6 +1,6 @@
 import type { BrokerConfig, BrokerRequest, BrokerResponse, Fetch } from './broker.js'
 
-export interface PublicSnapshot {
+export interface PublicSnapshotV1 {
   schemaVersion: 1
   username: string
   year: number
@@ -19,6 +19,17 @@ export interface PublicSnapshot {
   archetype: { title: string; tagline: string }
 }
 
+/** Full public-only stats, so the shared page can play the whole video. */
+export interface PublicSnapshotV2 {
+  schemaVersion: 2
+  username: string
+  year: number
+  generatedAt: string
+  stats: Record<string, unknown> & { username: string; year: number }
+}
+
+export type PublicSnapshot = PublicSnapshotV1 | PublicSnapshotV2
+
 export interface ShareStore {
   get(username: string, year: number): Promise<PublicSnapshot | null>
   put(username: string, year: number, snapshot: PublicSnapshot): Promise<void>
@@ -34,7 +45,9 @@ interface ShareRequest extends BrokerRequest {
 const USERNAME = /^[A-Za-z0-9-]{1,39}$/
 const TOKEN = /^[A-Za-z0-9_]{20,255}$/
 const COLOR = /^#[0-9a-f]{6}$/i
-const MAX_SNAPSHOT_BYTES = 8192
+const MAX_SNAPSHOT_BYTES = 131_072
+const AVATAR = /^https:\/\/(avatars\.githubusercontent\.com|github\.com)\//
+const SAFE_URL = /^https:\/\/(github\.com|avatars\.githubusercontent\.com)\//
 const API = 'https://api.github.com'
 const UA = 'github-wrapped-share-api'
 const jsonHeaders = {
@@ -66,9 +79,68 @@ function nonNegativeInt(value: unknown): value is number {
   return Number.isSafeInteger(value) && typeof value === 'number' && value >= 0
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Bounded depth, array and string sizes; every `*url` field must point at GitHub. Free text is left alone. */
+function safeTree(value: unknown, key: string, depth: number): boolean {
+  if (depth > 10) return false
+  if (typeof value === 'string') return value.length <= 2000 && (!/url$/i.test(key) || SAFE_URL.test(value))
+  if (value === null || typeof value === 'boolean') return true
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.length <= 1000 && value.every((item) => safeTree(item, key, depth + 1))
+  if (isRecord(value)) return Object.entries(value).every(([k, v]) => safeTree(v, k, depth + 1))
+  return false
+}
+
+function validYear(year: unknown): year is number {
+  return Number.isInteger(year) && (year as number) >= 2008 && (year as number) <= new Date().getUTCFullYear() + 1
+}
+
+export function isPublicSnapshotV2(value: unknown): value is PublicSnapshotV2 {
+  if (!isRecord(value) || !onlyKeys(value, ['schemaVersion', 'username', 'year', 'generatedAt', 'stats'])) return false
+  const { schemaVersion, username, year, generatedAt, stats } = value
+  if (
+    schemaVersion !== 2 ||
+    typeof username !== 'string' ||
+    !USERNAME.test(username) ||
+    !validYear(year) ||
+    typeof generatedAt !== 'string' ||
+    !Number.isFinite(Date.parse(generatedAt)) ||
+    !isRecord(stats)
+  ) {
+    return false
+  }
+  const { profile, copilot } = stats
+  return (
+    stats.schemaVersion === 1 &&
+    typeof stats.username === 'string' &&
+    stats.username.toLowerCase() === username.toLowerCase() &&
+    stats.year === year &&
+    stats.mode === 'public' &&
+    stats.boost === null &&
+    !('localCopilot' in stats) &&
+    isRecord(profile) &&
+    typeof profile.avatarUrl === 'string' &&
+    AVATAR.test(profile.avatarUrl) &&
+    isRecord(stats.totals) &&
+    isRecord(stats.calendar) &&
+    Array.isArray(stats.languages) &&
+    isRecord(stats.archetype) &&
+    isRecord(copilot) &&
+    copilot.premium === null &&
+    !('credits' in copilot) &&
+    safeTree(stats, 'stats', 0)
+  )
+}
+
 export function isPublicSnapshot(value: unknown): value is PublicSnapshot {
+  return isPublicSnapshotV1(value) || isPublicSnapshotV2(value)
+}
+
+function isPublicSnapshotV1(value: unknown): value is PublicSnapshotV1 {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const snapshot = value as Partial<PublicSnapshot>
+  const snapshot = value as Partial<PublicSnapshotV1>
   if (
     !onlyKeys(snapshot, [
       'schemaVersion',
@@ -214,7 +286,11 @@ export async function writeShare(
   const owner = await authorizeOwner(request, fetcher)
   if (typeof owner !== 'string') return owner
   try {
-    await store.put(owner, year, { ...payload, username: owner })
+    const stored: PublicSnapshot =
+      payload.schemaVersion === 2
+        ? { ...payload, username: owner, stats: { ...payload.stats, username: owner } }
+        : { ...payload, username: owner }
+    await store.put(owner, year, stored)
     return json(200, { ok: true })
   } catch {
     return failure(503, 'storage_unavailable')
