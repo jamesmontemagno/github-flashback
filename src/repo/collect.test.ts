@@ -73,6 +73,8 @@ interface World {
   repo?: Response | Record<string, unknown>
   /** Runs first; return a Response to take over a request. */
   respond?: (call: RecordedCall) => Response | undefined
+  /** Answer the aliased GraphQL issue-search batches used by authenticated runs. */
+  graphql?: boolean
   searchTotals?: Partial<Record<'prs' | 'merged' | 'unmerged' | 'issues' | 'closedIssues' | 'commits' | 'copilotCoAuthored' | 'copilotAgentCommits' | 'copilotAgentPrs' | 'copilotReviewed' | 'copilotPriorCoAuthored' | 'copilotPriorAgentCommits', number>>
   /** How many of the Copilot coding agent's pull requests in the answer are merged (default: none). */
   copilotAgentMerged?: number
@@ -97,14 +99,67 @@ function createWorld(world: World = {}) {
     ...world.searchTotals,
   }
   const history = starHistory(world.starDates ?? starTimes())
+  const searchAnswer = (q: string) => {
+    if (q.includes('author:app/copilot-swe-agent')) {
+      const items = Array.from({ length: Math.min(totals.copilotAgentPrs, 100) }, (_, i) => ({
+        created_at: '2025-04-01T00:00:00Z',
+        closed_at: '2025-04-02T00:00:00Z',
+        pull_request: { merged_at: i < (world.copilotAgentMerged ?? 0) ? '2025-04-02T00:00:00Z' : null },
+      }))
+      return searchBody(totals.copilotAgentPrs, items)
+    }
+    if (q.includes('reviewed-by:app/copilot-pull-request-reviewer')) return searchBody(totals.copilotReviewed)
+    if (q.includes('is:pr is:merged')) {
+      const items = Array.from({ length: 30 }, (_, i) => dated(iso(Date.parse('2025-04-01T00:00:00Z') + i * DAY), iso(Date.parse('2025-04-01T00:00:00Z') + i * DAY + 6 * 3_600_000)))
+      return searchBody(totals.merged, items)
+    }
+    if (q.includes('is:pr is:unmerged')) return searchBody(totals.unmerged)
+    if (q.includes('is:pr')) return searchBody(totals.prs)
+    if (q.includes('is:issue closed:')) {
+      const items = Array.from({ length: 10 }, (_, i) => dated(iso(Date.parse('2025-05-01T00:00:00Z') + i * DAY), iso(Date.parse('2025-05-03T00:00:00Z') + i * DAY)))
+      return searchBody(totals.closedIssues, items)
+    }
+    return searchBody(totals.issues)
+  }
 
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : String(input))
     const call: RecordedCall = { url, headers: new Headers(init?.headers) }
+    if (typeof init?.body === 'string') call.body = init.body
     calls.push(call)
     const taken = world.respond?.(call)
     if (taken) return taken
     const path = url.pathname.toLowerCase()
+
+    if (path === '/graphql') {
+      if (!world.graphql) return jsonResponse({ message: 'Not Found' }, { status: 404 })
+      const { query = '', variables = {} } = JSON.parse(call.body ?? '{}') as { query?: string; variables?: Record<string, unknown> }
+      const data: Record<string, unknown> = {}
+      for (const match of query.matchAll(/s(\d+): search\(query:\$q\d+,type:ISSUE/g)) {
+        const index = match[1]
+        const result = searchAnswer(String(variables[`q${index}`] ?? '')) as { total_count: number; items: Record<string, unknown>[] }
+        data[`s${index}`] = {
+          issueCount: result.total_count,
+          nodes: result.items.map((item) => {
+            const pullRequest = item.pull_request as { merged_at?: string | null } | undefined
+            return {
+              __typename: pullRequest ? 'PullRequest' : 'Issue',
+              number: item.number,
+              title: item.title,
+              url: item.html_url,
+              createdAt: item.created_at,
+              closedAt: item.closed_at,
+              state: item.state === 'open' ? 'OPEN' : 'CLOSED',
+              comments: { totalCount: item.comments ?? 0 },
+              author: { login: (item.user as { login?: string } | undefined)?.login ?? '', avatarUrl: (item.user as { avatar_url?: string } | undefined)?.avatar_url ?? '' },
+              repository: { nameWithOwner: 'acme/widgets' },
+              ...(pullRequest ? { mergedAt: pullRequest.merged_at ?? null } : {}),
+            }
+          }),
+        }
+      }
+      return jsonResponse({ data })
+    }
 
     if (path.startsWith('/search/')) {
       searching++
@@ -118,26 +173,7 @@ function createWorld(world: World = {}) {
         if (q.includes('author:copilot-swe-agent[bot]')) return jsonResponse(searchBody(earlier ? totals.copilotPriorAgentCommits : totals.copilotAgentCommits))
         return jsonResponse(searchBody(totals.commits))
       }
-      if (q.includes('author:app/copilot-swe-agent')) {
-        const items = Array.from({ length: Math.min(totals.copilotAgentPrs, 100) }, (_, i) => ({
-          created_at: '2025-04-01T00:00:00Z',
-          closed_at: '2025-04-02T00:00:00Z',
-          pull_request: { merged_at: i < (world.copilotAgentMerged ?? 0) ? '2025-04-02T00:00:00Z' : null },
-        }))
-        return jsonResponse(searchBody(totals.copilotAgentPrs, items))
-      }
-      if (q.includes('reviewed-by:app/copilot-pull-request-reviewer')) return jsonResponse(searchBody(totals.copilotReviewed))
-      if (q.includes('is:pr is:merged')) {
-        const items = Array.from({ length: 30 }, (_, i) => dated(iso(Date.parse('2025-04-01T00:00:00Z') + i * DAY), iso(Date.parse('2025-04-01T00:00:00Z') + i * DAY + 6 * 3_600_000)))
-        return jsonResponse(searchBody(totals.merged, items))
-      }
-      if (q.includes('is:pr is:unmerged')) return jsonResponse(searchBody(totals.unmerged))
-      if (q.includes('is:pr')) return jsonResponse(searchBody(totals.prs))
-      if (q.includes('is:issue closed:')) {
-        const items = Array.from({ length: 10 }, (_, i) => dated(iso(Date.parse('2025-05-01T00:00:00Z') + i * DAY), iso(Date.parse('2025-05-03T00:00:00Z') + i * DAY)))
-        return jsonResponse(searchBody(totals.closedIssues, items))
-      }
-      return jsonResponse(searchBody(totals.issues))
+      return jsonResponse(searchAnswer(q))
     }
 
     if (path === SLUG) {
@@ -628,6 +664,39 @@ describe('collectRepo: tokens', () => {
     expect(spy.touched()).toBe(0)
     expect(stats.budget.authenticated).toBe(true)
     expect(JSON.stringify(stats)).not.toContain('ghp_secret_value')
+  })
+
+  it('batches token-run issue and PR searches through GraphQL while commit searches stay on REST', async () => {
+    const token = 'ghp_repo_fast_path'
+    const anonymous = await collectRepo(base, deps(createWorld()))
+    const env = createWorld({ graphql: true })
+    const authenticated = await collectRepo({ ...base, token }, deps(env))
+    const graphqlCalls = env.calls.filter((call) => call.url.pathname === '/graphql')
+    const restSearches = env.apiCalls('/search/')
+
+    expect(authenticated.totals).toEqual(anonymous.totals)
+    expect(authenticated.speed).toEqual(anonymous.speed)
+    expect(authenticated.copilot).toEqual(anonymous.copilot)
+    expect(authenticated.warnings).toEqual(anonymous.warnings)
+    expect(graphqlCalls).toHaveLength(2)
+    expect(graphqlCalls.every((call) => call.headers.get('authorization') === `Bearer ${token}`)).toBe(true)
+    expect(restSearches.every((call) => call.url.pathname === '/search/commits')).toBe(true)
+    expect(restSearches).toHaveLength(3)
+    expect(authenticated.budget.requests).toBe(REPO_REQUEST_BUDGET.authenticatedTypical)
+    expect(env.calls.length).toBe(authenticated.budget.requests)
+    expect(JSON.stringify(authenticated)).not.toContain(token)
+  })
+
+  it('falls back to REST issue/PR searches when GraphQL is unavailable', async () => {
+    const token = 'ghp_repo_fallback'
+    const anonymous = await collectRepo(base, deps(createWorld()))
+    const env = createWorld()
+    const authenticated = await collectRepo({ ...base, token }, deps(env))
+
+    expect(authenticated.totals).toEqual(anonymous.totals)
+    expect(env.apiCalls('/graphql')).toHaveLength(2)
+    expect(env.apiCalls('/search/issues')).toHaveLength(7)
+    expect(env.apiCalls('/search/commits')).toHaveLength(3)
   })
 
   it('treats a private repository the token can see as not found, after one request', async () => {
