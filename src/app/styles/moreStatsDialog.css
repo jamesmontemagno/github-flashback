@@ -180,6 +180,30 @@
   font-size: var(--fs-small);
 }
 
+.wr-extras__desktop {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: -8px 32px 24px;
+  padding: 12px 14px;
+  border-left: 2px solid var(--gh-purple-1);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--gh-purple-1) 7%, transparent);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  line-height: 1.6;
+}
+
+.wr-extras__desktop svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--gh-purple-1);
+}
+
+.wr-extras__desktop strong {
+  color: var(--text-strong);
+}
+
 .wr-extras__footer {
   display: flex;
   flex-shrink: 0;
@@ -210,6 +234,7 @@
 @media (max-width: 600px) {
   .wr-extras__heading { padding: 24px 20px 0; }
   .wr-extras__options { grid-template-columns: 1fr; padding: 20px; }
+  .wr-extras__desktop { margin: -4px 20px 20px; }
   .wr-extras__option { gap: 12px; padding: 16px; }
   .wr-extras__footer { flex-direction: column; padding: 16px 20px; gap: 12px; }
   .wr-extras__footer .wr-button { width: 100%; }

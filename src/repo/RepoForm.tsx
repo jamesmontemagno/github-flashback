@@ -79,7 +79,7 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo }: R
       </div>
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />}>
-          Unwrap this repo
+          Wrap this repo
         </Button>
         <Button type="button" variant="secondary" size="large" onClick={() => onDemo(Number(year))} leadingVisual={<Icon name="play" />}>
           Try the demo

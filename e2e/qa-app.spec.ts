@@ -4,6 +4,67 @@ import { mockNetwork, waitForMockedReport } from './qa-mock.mjs'
 // All network traffic is mocked (api.github.com, avatars). Set LIVE=1 to also run the live smoke test.
 const sections = ['numbers', 'calendar', 'rhythm', 'work', 'voice', 'copilot', 'you', 'video', 'cards', 'share']
 
+test('mobile navigation fits, dismisses, and switches back to inline links on desktop', async ({ page }) => {
+  await mockNetwork(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('./#/about')
+  const toggle = page.getByRole('button', { name: 'Navigation menu' })
+  const primary = page.getByRole('navigation', { name: 'Primary' })
+  await expect(toggle).toBeInViewport({ ratio: 1 })
+  await expect(primary).toBeHidden()
+
+  await toggle.focus()
+  await page.keyboard.press('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(primary.getByRole('link')).toHaveText(['Compare', 'Repo', 'AI Usage', 'Demo', 'About'])
+  await expect(primary.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Tab')
+  await expect(primary.getByRole('link', { name: 'Compare' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(primary).toBeHidden()
+  await expect(toggle).toBeFocused()
+
+  await toggle.click()
+  await page.getByRole('banner').click({ position: { x: 4, y: 4 } })
+  await expect(primary).toBeHidden()
+  await toggle.click()
+  await primary.getByRole('link', { name: 'Repo' }).click()
+  await expect(page).toHaveURL(/#\/repo$/)
+  await expect(primary).toBeHidden()
+  await toggle.click()
+  await page.setViewportSize({ width: 801, height: 640 })
+  await expect(toggle).toBeHidden()
+  await expect(primary.getByRole('link', { name: 'Repo' })).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(primary).toBeHidden()
+})
+
+for (const path of ['u/monalisa', 'repo/acme/widgets']) {
+  test(`mobile loading grid matches the progress bar for ${path}`, async ({ page }) => {
+    // Hold the first API request so the loader stays on screen across viewports.
+    await page.route('https://api.github.com/**', () => {})
+    await page.route('https://github.com/*.png*', (route) => route.abort())
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto(`./#/${path}?year=2025`)
+    const grid = page.locator('.wr-fill')
+    const bar = page.getByRole('progressbar', { name: 'Loading progress' })
+    await expect(bar).toBeVisible()
+    for (const width of [320, 390, 640]) {
+      await page.setViewportSize({ width, height: 844 })
+      const frame = await grid.boundingBox()
+      const track = await bar.boundingBox()
+      const cell = await grid.locator('i').first().boundingBox()
+      expect(Math.abs(frame!.x - track!.x)).toBeLessThanOrEqual(1)
+      expect(Math.abs(frame!.width - track!.width)).toBeLessThanOrEqual(1)
+      expect(Math.abs(cell!.width - cell!.height)).toBeLessThanOrEqual(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+    await page.setViewportSize({ width: 1280, height: 800 })
+    expect((await grid.locator('i').first().boundingBox())!.width).toBe(18)
+  })
+}
+
 test.describe('lookup flows (mocked)', () => {
   test('happy path: form -> loading -> dashboard with every section', async ({ page }) => {
     await mockNetwork(page, 'ok', { delay: 150 })
@@ -12,7 +73,7 @@ test.describe('lookup flows (mocked)', () => {
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
     await page.getByRole('button', { name: /wrap up my year/i }).first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Okay, continue' }).click()
-    await expect(page.getByRole('heading', { name: /unwrapping your year/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^wrapping your year/i })).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Loading progress' })).toBeVisible()
     await expect(page).toHaveURL(/#\/u\/monalisa/)
 

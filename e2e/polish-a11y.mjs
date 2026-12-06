@@ -41,7 +41,7 @@ const screens = [
   ['about', '#/about', 'ok', null],
   ['about/methodology', '#/about/methodology', 'ok', null],
   ['about/privacy', '#/about/privacy', 'ok', null],
-  ['loading', `#/u/${USER}?year=2025`, 'slow', async (p) => p.waitForSelector('text=Unwrapping')],
+  ['loading', `#/u/${USER}?year=2025`, 'slow', async (p) => p.waitForSelector('text=Wrapping your year')],
   ['error: 404', '#/u/ghost-xyz?year=2025', 'notfound', (p) => p.waitForSelector('text=Profile not found')],
   ['error: rate limit', `#/u/${USER}?year=2025`, 'ratelimit', (p) => p.waitForSelector('text=GitHub needs a breather')],
   ['error: offline', `#/u/${USER}?year=2025`, 'offline', (p) => p.waitForSelector('text=We can’t reach GitHub', { timeout: 40000 })],

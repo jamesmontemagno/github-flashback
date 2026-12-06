@@ -753,7 +753,7 @@ function Nothing({ stats }: { stats: RepoStats }) {
         <p>
           {stats.notYetCreated
             ? `Try a later year to see ${stats.repo.fullName}'s story.`
-            : `There is nothing to unwrap yet. Once ${stats.repo.fullName} has a few commits, come back and this page will fill up.`}
+            : `There is nothing to wrap yet. Once ${stats.repo.fullName} has a few commits, come back and this page will fill up.`}
         </p>
       </div>
     </section>

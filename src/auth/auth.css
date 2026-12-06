@@ -77,15 +77,6 @@
   font-size: 0.9rem;
 }
 
-/* Header account control: the brand never shrinks; the control gets compact first. */
-.wr-header__inner > .wr-brand {
-  flex: none;
-}
-
-.wr-header__inner > .wr-nav {
-  margin-inline-start: auto;
-}
-
 .wr-account {
   display: inline-flex;
   flex: none;
@@ -132,7 +123,7 @@
   height: 16px;
 }
 
-@media (max-width: 960px) {
+@media (800px < width <= 960px) {
   .wr-account__login,
   .wr-account__label {
     display: none;
@@ -148,8 +139,17 @@
   }
 }
 
-@media (max-width: 480px) {
-  .wr-account__out {
-    font-size: 0.9rem;
+@media (max-width: 800px) {
+  .wr-account {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-inline: var(--space-2);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .wr-account__who,
+  .wr-account__out,
+  .wr-header .wr-account__in {
+    min-height: 44px;
   }
 }
