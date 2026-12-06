@@ -66,10 +66,10 @@ afterEach(async () => {
 describe('RepoScreen without a repository', () => {
   it('shows the form and sends a pasted GitHub link to the right route', async () => {
     await mount({})
-    expect(host.querySelector('h1')?.textContent).toMatch(/year,\s*unwrapped/i)
+    expect(host.querySelector('h1')?.textContent).toMatch(/year,\s*wrapped/i)
     const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
     await type(input, 'https://github.com/octocat/Hello-World/pull/3')
-    await click(buttonByText('Unwrap this repo'))
+    await click(buttonByText('Wrap this repo'))
     expect(navigate).toHaveBeenCalledWith({ name: 'repo', owner: 'octocat', repo: 'Hello-World', year: 2024 })
   })
 
@@ -77,7 +77,7 @@ describe('RepoScreen without a repository', () => {
     await mount({})
     const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
     await type(input, 'just-an-owner')
-    await click(buttonByText('Unwrap this repo'))
+    await click(buttonByText('Wrap this repo'))
     expect(navigate).not.toHaveBeenCalled()
     expect(host.querySelector('.wr-form__error')?.textContent).toMatch(/owner\/name|repository/i)
     expect(input.getAttribute('aria-invalid')).toBe('true')

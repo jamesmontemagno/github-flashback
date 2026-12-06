@@ -89,7 +89,7 @@ interface LoadingScreenProps {
 }
 
 export function LoadingScreen({ username, year, progress, onCancel }: LoadingScreenProps) {
-  useDocumentTitle(`Unwrapping @${username}… · GitHub Wrapped`)
+  useDocumentTitle(`Wrapping @${username}… · GitHub Wrapped`)
   const compact = useMatchMedia('(max-width: 640px)')
   const cols = compact ? COLS_NARROW : COLS_WIDE
   const total = cols * 7
@@ -129,7 +129,7 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
         @{username} · {year}
       </span>
       <h1 id="loading-title" className="wr-h1 wr-loading__title">
-        Unwrapping your year…
+        Wrapping your year…
       </h1>
 
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">

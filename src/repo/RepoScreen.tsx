@@ -71,7 +71,7 @@ function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
           </p>
           <h1 id="repo-hero-title" className="wr-hero__title wr-rise" style={{ ['--i' as string]: 1 }}>
             Your repo's year,
-            <span className="wr-hero__accent"> unwrapped.</span>
+            <span className="wr-hero__accent"> wrapped.</span>
           </h1>
           <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
             Paste any public GitHub repository and celebrate what its community built: commits, pull requests, new faces and releases, ready to share.

@@ -5,21 +5,27 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../../auth/config.ts'
 import { clearBoostToken, getIncludePrivate, setBoostToken } from '../../boost/tokenStore.ts'
 import { Landing } from './Landing.tsx'
+import { PHONE_MEDIA_QUERY } from '../hooks.ts'
 import { requestUnwrap } from '../unwrapRequest.ts'
 
 vi.mock('../components/ContributionWall.tsx', () => ({ ContributionWall: () => null }))
 vi.mock('../components/MoreStatsDialog.tsx', () => ({
   MoreStatsDialog: ({
     missingPat,
+    missingCopilot,
     offerPrivate,
+    copilotOnDesktop,
     onIncludePrivate,
   }: {
     missingPat: boolean
+    missingCopilot: boolean
     offerPrivate?: boolean
+    copilotOnDesktop?: boolean
     onIncludePrivate?: (next: boolean) => void
   }) => (
     <div role="dialog">
-      {missingPat ? 'Add PAT' : 'Add Copilot JSON'}
+      {missingPat ? 'Add PAT' : copilotOnDesktop ? '' : 'Add Copilot JSON'}
+      {missingCopilot && copilotOnDesktop && <p data-testid="desktop-note">AI usage on desktop</p>}
       {offerPrivate && (
         <button type="button" data-testid="include-private" onClick={() => onIncludePrivate?.(true)}>
           Include private
@@ -45,7 +51,22 @@ afterEach(() => {
   host.remove()
   clearBoostToken()
   setAuthConfigForTests(null)
+  Reflect.deleteProperty(window, 'matchMedia')
 })
+
+const actAsPhone = () => {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (media: string) => ({
+      matches: media === PHONE_MEDIA_QUERY,
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  })
+}
+
+const submitForm = () => act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
 
 it('keeps the signed-out hero focused on sign-in and local Copilot data', () => {
   act(() => root.render(<Landing navigate={vi.fn()} />))
@@ -92,7 +113,7 @@ it('offers only Copilot data, not a hidden PAT option, for signed-in public repo
   expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Add Copilot JSON')
 })
 
-it('offers private contributions in the power-ups when a signed-in user unwraps their own account without them', () => {
+it('offers private contributions in the power-ups when a signed-in user wraps their own account without them', () => {
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   act(() => root.render(<Landing navigate={vi.fn()} />))
   act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
@@ -115,11 +136,51 @@ it('does not offer private contributions for someone else', () => {
   expect(host.querySelector('[data-testid="include-private"]')).toBeNull()
 })
 
-it('opens the power-ups when the header account link asks to unwrap without private data', () => {
+it('opens the power-ups when the header account link asks to wrap without private data', () => {
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
   act(() => requestUnwrap('mona'))
   expect(navigate).not.toHaveBeenCalled()
   expect(host.querySelector('[data-testid="include-private"]')).not.toBeNull()
+})
+
+it('on phones, wraps private-data reports right away instead of opening the AI usage drop-down', () => {
+  actAsPhone()
+  setBoostToken('test-token', { login: 'mona', source: 'github' })
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} />))
+  act(() => host.querySelector<HTMLInputElement>('.wr-form__private input')!.click())
+  submitForm()
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ name: 'results', username: 'mona' }))
+  expect(host.querySelector('[role="dialog"]')).toBeNull()
+  expect(host.querySelector('[data-testid="landing-copilot"] [aria-expanded="true"]')).toBeNull()
+})
+
+it('on phones, offers private data with AI usage only as a desktop note', () => {
+  actAsPhone()
+  setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} />))
+  submitForm()
+  expect(navigate).not.toHaveBeenCalled()
+  const dialog = host.querySelector('[role="dialog"]')
+  expect(dialog?.querySelector('[data-testid="include-private"]')).not.toBeNull()
+  expect(dialog?.querySelector('[data-testid="desktop-note"]')).not.toBeNull()
+  expect(dialog?.textContent).not.toContain('Add Copilot JSON')
+})
+
+it('on phones, wraps someone else right away when only AI usage is missing', () => {
+  actAsPhone()
+  setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} />))
+  const input = host.querySelector<HTMLInputElement>('.wr-form input[name="username"]')!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'hubot')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  submitForm()
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ name: 'results', username: 'hubot' }))
+  expect(host.querySelector('[role="dialog"]')).toBeNull()
 })

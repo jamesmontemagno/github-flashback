@@ -50,7 +50,7 @@ export default function CopilotScreen({ year, navigate }: { year: number; naviga
             </p>
             <h1 id="copilot-hero-title" className="wr-hero__title wr-rise" style={{ ['--i' as string]: 1 }}>
               Your year with {brand},
-              <span className="wr-hero__accent"> unwrapped.</span>
+              <span className="wr-hero__accent"> wrapped.</span>
             </h1>
             <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
               Explore sessions, prompts and models from the local history kept by Copilot, Claude Code, Codex and other

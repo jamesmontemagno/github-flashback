@@ -175,7 +175,7 @@ for (const valid of [true, false]) {
       await expect(page.getByRole('combobox', { name: 'Year', exact: true })).toHaveValue('2024')
       await submit(page)
       await expect(dialog(page).getByRole('button', { name: 'Add AI usage' })).toHaveCount(0)
-      await expect(dialog(page)).toContainText('Before we unwrap 2024')
+      await expect(dialog(page)).toContainText('Before we wrap 2024')
     } else {
       await expect(landing.getByRole('alert')).toContainText('That file didn\u2019t work')
       await expect(page.getByRole('combobox', { name: 'Year', exact: true })).toHaveValue('2025')
@@ -204,6 +204,7 @@ test('the demo bypasses the popup and its sample export does not count as a pers
 })
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
+  const phone = viewport.width < 768
   test(`popup is accessible, keeps the background inert and fits at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize(viewport)
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -213,6 +214,9 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await submit(page)
     const modal = dialog(page)
     await expect(modal).toBeVisible()
+    // Phones cannot run the export script, so AI usage is a desktop note rather than an action.
+    await expect(modal.getByRole('button', { name: 'Add AI usage' })).toHaveCount(phone ? 0 : 1)
+    await expect(modal.getByText('Open GitHub Wrapped on your desktop to add it.', { exact: false })).toHaveCount(phone ? 1 : 0)
     const bounds = await modal.evaluate((el) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       return { left, right, top, bottom, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, animation: getComputedStyle(el).animationName }
@@ -234,8 +238,10 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(close).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(modal.getByRole('button', { name: 'Add PAT', exact: true })).toBeFocused()
-    await page.keyboard.press('Tab')
-    await expect(modal.getByRole('button', { name: 'Add AI usage' })).toBeFocused()
+    if (!phone) {
+      await page.keyboard.press('Tab')
+      await expect(modal.getByRole('button', { name: 'Add AI usage' })).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await expect(modal.getByRole('button', { name: 'Okay, continue' })).toBeFocused()
     await page.keyboard.press('Escape')

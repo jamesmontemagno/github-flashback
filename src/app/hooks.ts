@@ -85,6 +85,9 @@ export function useElapsed(): number {
   return seconds
 }
 
+/** Phones and tablets: narrow screens or touch-only devices, where running a local export script is not practical. */
+export const PHONE_MEDIA_QUERY = '(max-width: 767px), (pointer: coarse) and (hover: none)'
+
 /** Tracks a CSS media query. */
 export function useMatchMedia(query: string): boolean {
   const get = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
