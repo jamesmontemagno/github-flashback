@@ -45,7 +45,7 @@ interface ShareRequest extends BrokerRequest {
 const USERNAME = /^[A-Za-z0-9-]{1,39}$/
 const TOKEN = /^[A-Za-z0-9_]{20,255}$/
 const COLOR = /^#[0-9a-f]{6}$/i
-const MAX_SNAPSHOT_BYTES = 131_072
+export const MAX_SNAPSHOT_BYTES = 131_072
 const AVATAR = /^https:\/\/(avatars\.githubusercontent\.com|github\.com)\//
 const SAFE_URL = /^https:\/\/(github\.com|avatars\.githubusercontent\.com)\//
 const API = 'https://api.github.com'

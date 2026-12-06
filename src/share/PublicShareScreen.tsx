@@ -122,6 +122,12 @@ export default function PublicShareScreen({ username, year }: { username: string
           <p className="wr-eyebrow">Link unavailable</p>
           <h1 className="wr-h2">This Wrapped is not public right now.</h1>
           <p className="wr-lead">The owner may not have published it, or may have unpublished it.</p>
+          <p className="wr-muted">Meanwhile, see your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
+          <div className="public-wrap-cta-row" data-testid="public-wrap-missing-cta">
+            <a className="wr-button wr-button--primary" href={routeHref({ name: 'landing' })}>
+              Create your own Wrapped
+            </a>
+          </div>
         </div>
       </section>
     )
@@ -133,6 +139,11 @@ export default function PublicShareScreen({ username, year }: { username: string
           <p className="wr-eyebrow">Could not load this Wrapped</p>
           <h1 className="wr-h2">The share service is temporarily unavailable.</h1>
           <p className="wr-lead">Please try again in a moment.</p>
+          <div className="public-wrap-cta-row" data-testid="public-wrap-error-cta">
+            <a className="wr-button wr-button--primary" href={routeHref({ name: 'landing' })}>
+              Create your own Wrapped
+            </a>
+          </div>
         </div>
       </section>
     )

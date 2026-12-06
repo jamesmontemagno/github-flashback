@@ -1,7 +1,7 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions'
 import { exchangeCode, readConfig, revokeToken, type BrokerRequest, type BrokerResponse } from '../broker.js'
 import { AzureTableShareStore } from '../shareStore.js'
-import { deleteShare, readShare, writeShare } from '../shares.js'
+import { deleteShare, MAX_SNAPSHOT_BYTES, readShare, writeShare } from '../shares.js'
 
 async function boundedBody(request: HttpRequest, limit: number): Promise<string> {
   const declared = Number(request.headers.get('content-length'))
@@ -51,7 +51,8 @@ function shareStore(): AzureTableShareStore {
 }
 
 async function toShareRequest(request: HttpRequest) {
-  const broker = await toBrokerRequest(request, 8192)
+  // Full-video snapshots are tens of KB; reading less would truncate them into invalid JSON.
+  const broker = await toBrokerRequest(request, MAX_SNAPSHOT_BYTES)
   return {
     ...broker,
     authorization: request.headers.get('authorization'),

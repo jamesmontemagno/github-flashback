@@ -12,8 +12,10 @@ vi.mock('./publicShareApi.ts', () => ({
   canPublishPublicShare: () => true,
   warmPublicShare: (login: string, year: number) => warm(login, year),
   unpublishPublicShare: (login: string, year: number) => unpublish(login, year),
+  fetchPublicShare: async () => null,
 }))
 import { PublicLinksManager } from './PublicLinksManager.tsx'
+import PublicShareScreen from './PublicShareScreen.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement
@@ -81,5 +83,13 @@ describe('PublicLinksManager', () => {
     expect(unpublish).toHaveBeenCalledWith('octocat', 2025)
     expect(host.textContent).toContain('You have no published links.')
     expect(host.querySelector('[role="status"]')?.textContent).toContain('Your 2025 link has been unpublished.')
+  })
+})
+
+describe('PublicShareScreen', () => {
+  it('invites visitors to create their own when a link is unpublished', async () => {
+    await act(async () => root.render(<PublicShareScreen username="octocat" year={2026} />))
+    expect(host.textContent).toContain('not public right now')
+    expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.textContent).toContain('Create your own Wrapped')
   })
 })
