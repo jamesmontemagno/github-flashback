@@ -10,7 +10,7 @@ import { NetworkGlyph } from '../share/icons.tsx'
 import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normalizeInstance } from '../share/intents.ts'
 import type { NetworkId } from '../share/intents.ts'
 import { copyPlainText, detectCaps, nativeShare } from '../share/flow.ts'
-import { prepareWrappedShare } from '../share/publicShareApi.ts'
+import { prepareWrappedShare, warmPublicShare } from '../share/publicShareApi.ts'
 import { getPrepared, getVersion, mainFlavor, setPrepared, subscribe, videoKey } from '../share/exportStore.ts'
 import type { PreparedVideo } from '../share/exportStore.ts'
 
@@ -48,6 +48,18 @@ export default function TheaterSave({
   const [instance] = useState(savedInstance)
   const shareId = useId()
   const [link, setLink] = useState(() => deepLinkFor(stats))
+  useEffect(() => {
+    let active = true
+    void warmPublicShare(stats.username, stats.year).then(
+      (state) => {
+        if (active && state.url) setLink(state.url)
+      },
+      () => undefined,
+    )
+    return () => {
+      active = false
+    }
+  }, [stats.username, stats.year])
   const text = buildShareText(stats, link)
   const title = `My ${stats.year} GitHub Wrapped`
   const shownNetworks = networkIds.filter((n) => n !== 'mastodon' || instance)

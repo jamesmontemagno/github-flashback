@@ -78,15 +78,21 @@ app.http('wrappedShare', {
   route: 'shares/{username}/{year}',
   methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   authLevel: 'anonymous',
-  handler: async (request) => {
-    const shareRequest = await toShareRequest(request)
-    const config = readConfig(process.env)
-    const response =
-      request.method.toUpperCase() === 'GET'
-        ? await readShare(shareRequest, config, shareStore())
-        : request.method.toUpperCase() === 'DELETE'
-          ? await deleteShare(shareRequest, config, fetch, shareStore())
-          : await writeShare(shareRequest, config, fetch, shareStore())
-    return toResponse(response)
+  handler: async (request, context) => {
+    try {
+      const shareRequest = await toShareRequest(request)
+      const config = readConfig(process.env)
+      const response =
+        request.method.toUpperCase() === 'GET'
+          ? await readShare(shareRequest, config, shareStore())
+          : request.method.toUpperCase() === 'DELETE'
+            ? await deleteShare(shareRequest, config, fetch, shareStore())
+            : await writeShare(shareRequest, config, fetch, shareStore())
+      return toResponse(response)
+    } catch (error) {
+      // e.g. TABLE_ENDPOINT missing: answer with a stable JSON error instead of an unhandled 500.
+      context.error('wrappedShare failed', error instanceof Error ? error.message : 'unknown error')
+      return { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify({ error: 'storage_unavailable' }) }
+    }
   },
 })

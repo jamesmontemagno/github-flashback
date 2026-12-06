@@ -3,6 +3,8 @@ import type { PublicWrappedSnapshot } from './publicSnapshot.ts'
 import { fetchPublicShare } from './publicShareApi.ts'
 import { formatNumber } from '../stats/format.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
+import { routeHref } from '../app/router.ts'
+import { copyPlainText } from './flow.ts'
 import './publicShare.css'
 
 type LoadState = 'loading' | 'ready' | 'missing' | 'error'
@@ -162,6 +164,16 @@ export default function PublicShareScreen({ username, year }: { username: string
         <p className="public-wrap-privacy">
           Shared by the account owner. This page contains only the public snapshot they chose to publish.
         </p>
+        <div className="public-wrap-cta" data-testid="public-wrap-cta">
+          <h2 className="wr-h3">Your turn</h2>
+          <p className="wr-muted">See your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
+          <div className="public-wrap-cta-row">
+            <a className="wr-button wr-button--primary" href={routeHref({ name: 'landing' })}>
+              Wrap up my year
+            </a>
+            <CopyLinkButton />
+          </div>
+        </div>
       </div>
     </section>
   )
@@ -173,5 +185,20 @@ function Stat({ label, value }: { label: string; value: number }) {
       <strong>{formatNumber(value)}</strong>
       <span>{label}</span>
     </div>
+  )
+}
+
+function CopyLinkButton() {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      type="button"
+      className="wr-button"
+      onClick={() => {
+        void copyPlainText(window.location.href).then((ok) => setCopied(ok))
+      }}
+    >
+      {copied ? 'Link copied' : 'Copy this link'}
+    </button>
   )
 }

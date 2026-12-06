@@ -233,3 +233,23 @@
     transition: none;
   }
 }
+
+.public-wrap-cta {
+  display: grid;
+  gap: var(--space-3, 12px);
+  padding: var(--space-5, 24px);
+  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.12));
+  border-radius: 16px;
+  background: var(--surface-1, rgba(255, 255, 255, 0.03));
+}
+
+.public-wrap-cta .wr-h3,
+.public-wrap-cta p {
+  margin: 0;
+}
+
+.public-wrap-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3, 12px);
+}

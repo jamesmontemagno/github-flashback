@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { buildShareText } from '../stats/copy.ts'
 import { deepLinkFor } from './link.ts'
@@ -6,7 +6,7 @@ import { NetworkGlyph } from './icons.tsx'
 import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normalizeInstance } from './intents.ts'
 import type { NetworkId } from './intents.ts'
 import { copyImage, copyPlainText, runPrimaryShare } from './flow.ts'
-import { prepareWrappedShare } from './publicShareApi.ts'
+import { prepareWrappedShare, warmPublicShare } from './publicShareApi.ts'
 
 function savedInstance(): string | null {
   try {
@@ -33,6 +33,10 @@ export function CardShareBar({
   onStatus: (message: string) => void
 }) {
   const [busy, setBusy] = useState(false)
+  // Look up an existing public link up front so share clicks don't wait on the network and keep their user gesture.
+  useEffect(() => {
+    void warmPublicShare(stats.username, stats.year).catch(() => undefined)
+  }, [stats.username, stats.year])
   const link = useMemo(() => deepLinkFor(stats), [stats])
   const text = useMemo(() => buildShareText(stats, link), [stats, link])
   const [instance] = useState(savedInstance)

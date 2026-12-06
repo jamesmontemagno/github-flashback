@@ -33,7 +33,15 @@ import {
 } from './exportStore.ts'
 import { SaveOfflineButton } from '../offline/SaveOfflineButton.tsx'
 import { usageBrand } from '../copilotCli/blend.ts'
-import { canPublishPublicShare, fetchPublicShare, prepareWrappedShare, publicShareHref, unpublishPublicShare } from './publicShareApi.ts'
+import {
+  canPublishPublicShare,
+  canPublishSnapshot,
+  knownPublicShareLink,
+  prepareWrappedShare,
+  publishPublicShare,
+  unpublishPublicShare,
+  warmPublicShare,
+} from './publicShareApi.ts'
 import './SharePanel.css'
 
 const THEME = 'dark' as const
@@ -117,8 +125,9 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   const [caps] = useState<ShareCaps>(() => detectCaps(probeFile()))
   const [readyKey, setReadyKey] = useState('')
   const [copiedLink, setCopiedLink] = useState(false)
-  const [publicLink, setPublicLink] = useState('')
-  const [published, setPublished] = useState(false)
+  const [publicLink, setPublicLink] = useState(() => knownPublicShareLink(stats.username, stats.year) ?? '')
+  const [published, setPublished] = useState(() => knownPublicShareLink(stats.username, stats.year) !== null)
+  const [publishing, setPublishing] = useState(false)
   const preview = useRef<HTMLDivElement>(null)
   const instanceInput = useRef<HTMLInputElement>(null)
   const blobs = useRef(new Map<string, Promise<Blob>>())
@@ -219,14 +228,12 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
     customText === null ? buildShareText(stats, url) : customText.split(visibleLink).join(url)
 
   useEffect(() => {
-    if (!canPublishPublicShare(stats.username)) return
     let active = true
-    void fetchPublicShare(stats.username, stats.year).then(
-      (snapshot) => {
-        if (active && snapshot) {
-          setPublished(true)
-          setPublicLink(publicShareHref(stats.username, stats.year))
-        }
+    void warmPublicShare(stats.username, stats.year).then(
+      (state) => {
+        if (!active) return
+        setPublished(state.url !== null)
+        setPublicLink(state.url ?? '')
       },
       () => undefined,
     )
@@ -332,6 +339,22 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
       setStatus((await copyPlainText(textForShareUrl(shareUrl))) ? 'Post text copied.' : 'Could not copy the text.')
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not publish this share link.')
+    }
+  }
+  const onPublish = async () => {
+    setPublishing(true)
+    setStatus('')
+    try {
+      const url = await publishPublicShare(stats, false)
+      if (url) {
+        setPublicLink(url)
+        setPublished(true)
+        setStatus('Your public link is live. Anyone with it can watch your recap, no sign-in needed.')
+      }
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not publish your Wrapped.')
+    } finally {
+      setPublishing(false)
     }
   }
   const onUnpublish = async () => {
@@ -547,6 +570,23 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
                   Unpublish link
                 </button>
               </div>
+            )}
+            {!published && canPublishSnapshot(stats) && (
+              <div className="sp-public" data-testid="share-publish">
+                <p className="sp-help">
+                  Make a public link so anyone can watch your recap without signing in. It shows your profile name, a few public totals,
+                  top languages and your archetype. Private data and local Copilot imports are never included. You can unpublish anytime.
+                </p>
+                <Btn onClick={() => void onPublish()} disabled={publishing} busy={publishing}>
+                  <Icon name="globe" size={18} />
+                  {publishing ? 'Publishing…' : 'Create public link'}
+                </Btn>
+              </div>
+            )}
+            {!published && canPublishPublicShare(stats.username) && !canPublishSnapshot(stats) && (
+              <p className="sp-help">
+                Public links use public activity only. Run your Wrapped without private contributions to create one.
+              </p>
             )}
             <div className="sp-row">
               <Btn onClick={() => void onCopyText()}>Copy text</Btn>
