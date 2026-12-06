@@ -42,8 +42,10 @@ export async function readActivityStats(
   config: BrokerConfig | null,
   store: ActivityStatsStore,
 ): Promise<BrokerResponse> {
-  const rejected = admitted(request, config, ['GET'])
-  if (rejected) return rejected
+  // Aggregate counts are public: any client, with or without an Origin, may read them.
+  if (!config) return failure(503, 'not_configured')
+  if (request.method === 'OPTIONS') return admitted(request, config, ['GET']) ?? failure(405, 'method_not_allowed')
+  if (request.method !== 'GET') return failure(405, 'method_not_allowed')
   try {
     return json(200, await store.get())
   } catch {
