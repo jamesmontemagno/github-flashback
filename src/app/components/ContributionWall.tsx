@@ -19,7 +19,7 @@ interface Cell {
 
 function buildCells(weeks: number): Cell[] {
   const days = sampleStats('heavy', currentYear()).calendar.days
-  const offset = weekdayOf(days[0]?.date ?? `-01-01`)
+  const offset = weekdayOf(days[0]?.date ?? `${currentYear()}-01-01`)
   const cells: Cell[] = days.map((d, i) => {
     const col = Math.floor((i + offset) / 7)
     const row = (i + offset) % 7
