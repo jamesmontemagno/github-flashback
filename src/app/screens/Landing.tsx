@@ -7,7 +7,15 @@ import type { IconName } from '../components/icons.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
 import { MoreStatsDialog } from '../components/MoreStatsDialog.tsx'
 import { BoostDisclosure } from '../../boost/BoostDisclosure.tsx'
-import { getBoostToken, getIncludePrivate, setIncludePrivate, useHasBoostToken, useIncludePrivate, useTokenLogin, useTokenSource } from '../../boost/tokenStore.ts'
+import {
+  getBoostToken,
+  getIncludePrivate,
+  setIncludePrivate,
+  useHasBoostToken,
+  useIncludePrivate,
+  useTokenLogin,
+  useTokenSource,
+} from '../../boost/tokenStore.ts'
 import { takeUnwrapRequest, useUnwrapRequestVersion } from '../unwrapRequest.ts'
 import { isPatEntryVisible, isSignInEnabled } from '../../auth/config.ts'
 import { SignInPanel } from '../../auth/SignIn.tsx'
@@ -18,10 +26,30 @@ import { currentYear } from '../years.ts'
 import '../styles/landing.css'
 
 const ways: { icon: IconName; title: string; body: string; href: string }[] = [
-  { icon: 'users', title: 'Compare two people', body: 'Put two public profiles side by side.', href: '#/compare' },
-  { icon: 'repo', title: 'Repository Wrapped', body: 'The year of any public repository.', href: '#/repo' },
-  { icon: 'sparkle', title: 'AI Wrapped', body: 'Just your Copilot or agent year, from a file. No sign-in.', href: '#/copilot' },
-  { icon: 'bolt', title: 'See Boost in the demo', body: 'Exact numbers, on a sample profile.', href: '#/demo?variant=boost' },
+  {
+    icon: 'users',
+    title: 'Compare two people',
+    body: 'Put two public profiles side by side.',
+    href: '#/compare',
+  },
+  {
+    icon: 'repo',
+    title: 'Repository Wrapped',
+    body: 'The year of any public repository.',
+    href: '#/repo',
+  },
+  {
+    icon: 'sparkle',
+    title: 'AI Wrapped',
+    body: 'Just your Copilot or agent year, from a file. No sign-in.',
+    href: '#/copilot',
+  },
+  {
+    icon: 'bolt',
+    title: 'See Boost in the demo',
+    body: 'Exact numbers, on a sample profile.',
+    href: '#/demo?variant=boost',
+  },
 ]
 
 const features: { icon: IconName; title: string; body: string }[] = [
@@ -49,12 +77,27 @@ const features: { icon: IconName; title: string; body: string }[] = [
 
 const stepsFor = (signIn: boolean): { title: string; body: string }[] => [
   signIn
-    ? { title: 'Sign in with GitHub', body: 'Read-only access. Your username is filled in for you, and you can still unwrap anyone.' }
-    : { title: 'Type a username', body: 'Any public GitHub account. You can paste a profile link, too.' },
+    ? {
+        title: 'Sign in with GitHub',
+        body: 'Read-only access. Your username is filled in for you, and you can still unwrap anyone.',
+      }
+    : {
+        title: 'Type a username',
+        body: 'Any public GitHub account. You can paste a profile link, too.',
+      },
   signIn
-    ? { title: 'We read your year', body: 'Straight from GitHub’s API to your browser. Your stats never pass through our servers.' }
-    : { title: 'We read public data', body: 'Straight from GitHub’s public API to your browser. Nothing passes through our servers.' },
-  { title: 'Watch, download, share', body: 'Explore your stats, then grab the video and cards with one click.' },
+    ? {
+        title: 'We read your year',
+        body: 'Straight from GitHub’s API to your browser. Only a small public snapshot is sent to the share API if you choose to publish a link.',
+      }
+    : {
+        title: 'We read public data',
+        body: 'Straight from GitHub’s public API to your browser. Nothing passes through our servers.',
+      },
+  {
+    title: 'Watch, download, share',
+    body: 'Explore your stats, then grab the video and cards with one click.',
+  },
 ]
 
 interface PendingWrapped {
@@ -107,7 +150,14 @@ export function Landing({ navigate }: { navigate: Navigate }) {
     // Signed in and unwrapping their own account without private data: ask once in the power-ups.
     const offerPrivate = ownAccount
     if (missingPat || missingCopilot || offerPrivate) {
-      setPending({ username, year: selected, missingPat, missingCopilot, offerPrivate, importedYear: imported?.year ?? null })
+      setPending({
+        username,
+        year: selected,
+        missingPat,
+        missingCopilot,
+        offerPrivate,
+        importedYear: imported?.year ?? null,
+      })
     } else {
       navigate({ name: 'results', username, year: selected })
     }
@@ -139,26 +189,25 @@ export function Landing({ navigate }: { navigate: Navigate }) {
               {year} edition
             </p>
             <h1 id="hero-title" className="wr-hero__title wr-hero__title--split wr-rise" style={{ ['--i' as string]: 1 }}>
-              <span className="wr-hero__line">Your year in code.</span>{' '}
-              <span className="wr-hero__accent wr-hero__line">Wrapped.</span>
+              <span className="wr-hero__line">Your year in code.</span> <span className="wr-hero__accent wr-hero__line">Wrapped.</span>
             </h1>
             <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
-              Every commit, pull request and late-night push, turned into a story you can watch, download and share.
-              Made from public GitHub data, entirely in your browser.
+              Every commit, pull request and late-night push, turned into a story you can watch, download and share. Made from public GitHub
+              data in your browser; publish a small public snapshot only when you choose.
             </p>
             <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
               {gated ? (
                 <SignInPanel compact />
               ) : (
-              <UsernameForm
-                key={login ?? 'anon'}
-                initialUsername={login ?? undefined}
-                privateFor={login}
-                initialYear={rememberedYear}
-                suggestedYear={suggestedYear}
-                onYearChange={setSelectedYear}
-                onSubmit={unwrap}
-              />
+                <UsernameForm
+                  key={login ?? 'anon'}
+                  initialUsername={login ?? undefined}
+                  privateFor={login}
+                  initialYear={rememberedYear}
+                  suggestedYear={suggestedYear}
+                  onYearChange={setSelectedYear}
+                  onSubmit={unwrap}
+                />
               )}
             </div>
             {!gated && source !== 'github' && (
@@ -177,7 +226,9 @@ export function Landing({ navigate }: { navigate: Navigate }) {
               />
             </div>
             <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
-              <li><Icon name="lock" size={18} /> Runs entirely in your browser</li>
+              <li>
+                <Icon name="lock" size={18} /> Runs entirely in your browser
+              </li>
             </ul>
           </div>
           <div className="wr-hero__visual">
@@ -294,7 +345,11 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           onDismiss={() => setPending(null)}
           onContinue={() => {
             setPending(null)
-            navigate({ name: 'results', username: pending.username, year: pending.year })
+            navigate({
+              name: 'results',
+              username: pending.username,
+              year: pending.year,
+            })
           }}
           onAdd={(source) => {
             setPending(null)

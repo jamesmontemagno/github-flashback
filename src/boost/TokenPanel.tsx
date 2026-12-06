@@ -3,14 +3,7 @@ import type { FormEvent, ReactNode, Ref } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { classicTokenUrl, fineGrainedTokenUrl, TOKEN_SETTINGS_URL } from './links.ts'
-import {
-  clearBoostToken,
-  isPlausibleToken,
-  setBoostToken,
-  setIncludePrivate,
-  useHasBoostToken,
-  useIncludePrivate,
-} from './tokenStore.ts'
+import { clearBoostToken, isPlausibleToken, setBoostToken, setIncludePrivate, useHasBoostToken, useIncludePrivate } from './tokenStore.ts'
 import './boost.css'
 
 function Ext({ href, children }: { href: string; children: ReactNode }) {
@@ -42,7 +35,7 @@ const safety: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'globe',
     title: 'Goes to GitHub, nowhere else',
-    text: 'Your stats requests go from your browser straight to api.github.com. A token is never sent to our servers.',
+    text: 'Your stats requests go from your browser straight to api.github.com. A token is never stored by Wrapped; if you publish a public share, the API briefly checks it with GitHub and never saves it.',
   },
   {
     icon: 'refresh',
@@ -122,14 +115,13 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false, sh
       {!compact && (
         <div className="wr-token__intro">
           <p>
-            A personal access token (PAT) lets Wrapped request extra stats that public data cannot provide: an exact
-            contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot
-            usage. Which numbers appear depends on your token permissions and GitHub account. Private contributions
-            stay off unless you opt in below.
+            A personal access token (PAT) lets Wrapped request extra stats that public data cannot provide: an exact contribution calendar,
+            lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Which numbers appear depends on your
+            token permissions and GitHub account. Private contributions stay off unless you opt in below.
           </p>
           <p>
-            Choose a fine-grained PAT for read-only access. The classic <code>repo</code> scope can grant write access,
-            even though Wrapped only sends read requests; see the permission guide below.
+            Choose a fine-grained PAT for read-only access. The classic <code>repo</code> scope can grant write access, even though Wrapped
+            only sends read requests; see the permission guide below.
           </p>
           <ul className="wr-token__adds" aria-label="What Boost adds">
             {adds.map((a) => (
@@ -208,14 +200,14 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false, sh
               {includePrivate
                 ? 'On: private contributions and private-repository work count towards your numbers. Private repository names and pull request titles are never shown on cards, video or share text.'
                 : 'Off: Wrapped only uses numbers anyone could see on your profile. Nothing from private repositories is counted.'}{' '}
-              The contribution calendar follows your own GitHub profile setting, <em>Include private contributions on my
-              profile</em>, which GitHub applies to your public profile too.
+              The contribution calendar follows your own GitHub profile setting, <em>Include private contributions on my profile</em>, which
+              GitHub applies to your public profile too.
             </p>
           </div>
         ) : (
           <p className="wr-token__toggle-note">
-            Any PAT works here, even one with no scopes ticked: it only raises the request limit. Private repositories are
-            never read, even ones your token can see.
+            Any PAT works here, even one with no scopes ticked: it only raises the request limit. Private repositories are never read, even
+            ones your token can see.
           </p>
         )}
       </form>
@@ -252,14 +244,13 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false, sh
             </h4>
             <ul>
               <li>
-                <code>read:user</code> for your private contribution count, used only when{' '}
-                <em>Include private contributions</em> is on. It only counts if{' '}
-                <em>Include private contributions on my profile</em> is switched on in your profile settings.
+                <code>read:user</code> for your private contribution count, used only when <em>Include private contributions</em> is on. It
+                only counts if <em>Include private contributions on my profile</em> is switched on in your profile settings.
               </li>
               <li>
-                <code>repo</code> (optional) for lines changed, biggest pull request and review outcomes in private
-                repositories, used only when <em>Include private contributions</em> is on. GitHub has no read-only classic
-                scope for this, so it is broad even though Wrapped only reads. Skip it to stay on public repositories.
+                <code>repo</code> (optional) for lines changed, biggest pull request and review outcomes in private repositories, used only
+                when <em>Include private contributions</em> is on. GitHub has no read-only classic scope for this, so it is broad even
+                though Wrapped only reads. Skip it to stay on public repositories.
               </li>
             </ul>
             <p className="wr-token__links">
@@ -273,13 +264,13 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false, sh
             </h4>
             <ul>
               <li>
-                Account permission <strong>Plan: read</strong> for Copilot usage (premium requests, plus tokens and cost where
-                GitHub reports them). These numbers only exist for Copilot plans billed to your personal account; a seat
-                managed by an organization or enterprise is not included.
+                Account permission <strong>Plan: read</strong> for Copilot usage (premium requests, plus tokens and cost where GitHub
+                reports them). These numbers only exist for Copilot plans billed to your personal account; a seat managed by an organization
+                or enterprise is not included.
               </li>
               <li>
-                Repository permissions <strong>Pull requests</strong> and <strong>Discussions</strong>, read-only, for the
-                private repositories you pick. Only needed when <em>Include private contributions</em> is on.
+                Repository permissions <strong>Pull requests</strong> and <strong>Discussions</strong>, read-only, for the private
+                repositories you pick. Only needed when <em>Include private contributions</em> is on.
               </li>
               <li>It covers one owner (you or one organization), so totals can come out lower than with a classic token.</li>
             </ul>
@@ -289,9 +280,9 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false, sh
           </section>
         </div>
         <p className="wr-token__note">
-          Create the PAT with the setup link, then paste it above. The fine-grained option is read-only; the optional
-          classic <code>repo</code> scope can grant write access even though Wrapped only sends read requests. Pick a short
-          expiry, then revoke it any time at <Ext href={TOKEN_SETTINGS_URL}>github.com/settings/tokens</Ext>.
+          Create the PAT with the setup link, then paste it above. The fine-grained option is read-only; the optional classic{' '}
+          <code>repo</code> scope can grant write access even though Wrapped only sends read requests. Pick a short expiry, then revoke it
+          any time at <Ext href={TOKEN_SETTINGS_URL}>github.com/settings/tokens</Ext>.
         </p>
       </details>
 
@@ -306,12 +297,11 @@ export function TokenPanel({ onSaved, onForgotten, inputRef, compact = false, sh
           </li>
           <li>It cannot change anything: Wrapped only sends read queries, and only to api.github.com.</li>
           <li>
-            When GitHub withholds a number (a plan type, a profile setting, an organization policy), that card says so
-            instead of guessing.
+            When GitHub withholds a number (a plan type, a profile setting, an organization policy), that card says so instead of guessing.
           </li>
           <li>
-            There is no “Sign in with GitHub” button on purpose: signing in with OAuth needs a server to keep a secret, and
-            this site has none.
+            There is no “Sign in with GitHub” button on purpose: signing in with OAuth needs a server to keep a secret, and this site has
+            none.
           </li>
         </ul>
       </details>

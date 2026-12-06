@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exchangeCode, readConfig, revokeToken, type BrokerRequest, type Fetch } from './broker.js'
+import { deleteShare, readShare, writeShare, type PublicSnapshot, type ShareStore } from './shares.js'
 
 const ORIGIN = 'https://jamesmontemagno.github.io'
 const REDIRECT = 'https://jamesmontemagno.github.io/wrapped/'
@@ -32,6 +33,58 @@ function fakeFetch(status: number, payload: unknown) {
 const neverFetch: Fetch = async () => {
   throw new Error('should not reach GitHub')
 }
+
+const publicSnapshot: PublicSnapshot = {
+  schemaVersion: 1,
+  username: 'monalisa',
+  year: 2025,
+  generatedAt: '2025-12-01T00:00:00.000Z',
+  displayName: 'Mona Lisa',
+  avatarUrl: 'https://avatars.githubusercontent.com/u/1',
+  totals: {
+    contributions: 100,
+    commits: 60,
+    pullRequests: 20,
+    issuesOpened: 5,
+    activeDays: 40,
+    longestStreakDays: 8,
+  },
+  languages: [{ name: 'TypeScript', share: 0.8, color: '#3178c6' }],
+  archetype: { title: 'The Builder', tagline: 'Steady and curious.' },
+}
+
+function memoryStore() {
+  const rows = new Map<string, PublicSnapshot>()
+  const store: ShareStore = {
+    get: async (username, year) => rows.get(`${username.toLowerCase()}:${year}`) ?? null,
+    put: async (username, year, snapshot) => {
+      rows.set(`${username.toLowerCase()}:${year}`, snapshot)
+    },
+    delete: async (username, year) => {
+      rows.delete(`${username.toLowerCase()}:${year}`)
+    },
+  }
+  return { store, rows }
+}
+
+const authenticatedFetch: Fetch = async () => new Response(JSON.stringify({ login: 'monalisa' }), { status: 200 })
+
+const shareRequest = (
+  overrides: Partial<BrokerRequest> & {
+    authorization?: string | null
+    username?: string
+    year?: string
+  } = {},
+) => ({
+  method: 'POST',
+  origin: ORIGIN,
+  contentType: 'application/json',
+  body: JSON.stringify(publicSnapshot),
+  authorization: 'Bearer ghu_abcdefghijklmnopqrstuvwxyz',
+  username: 'monalisa',
+  year: '2025',
+  ...overrides,
+})
 
 test('readConfig rejects missing settings and unresolved Key Vault references', () => {
   assert.equal(readConfig({}), null)
@@ -73,7 +126,11 @@ test('rejects bad content type, oversized and malformed bodies', async () => {
 })
 
 test('requires a valid code, PKCE verifier and allow-listed redirect', async () => {
-  const base = { code: 'abc123def456', code_verifier: VERIFIER, redirect_uri: REDIRECT }
+  const base = {
+    code: 'abc123def456',
+    code_verifier: VERIFIER,
+    redirect_uri: REDIRECT,
+  }
   const check = async (payload: object, error: string) => {
     const response = await exchangeCode(post(payload), config, neverFetch)
     assert.equal(response.status, 400)
@@ -95,13 +152,21 @@ test('exchanges the code and returns only the access token fields', async () => 
     scope: '',
   })
   const response = await exchangeCode(
-    post({ code: 'abc123def456', code_verifier: VERIFIER, redirect_uri: REDIRECT }),
+    post({
+      code: 'abc123def456',
+      code_verifier: VERIFIER,
+      redirect_uri: REDIRECT,
+    }),
     config,
     fetcher,
   )
   assert.equal(response.status, 200)
   assert.equal(response.headers['Cache-Control'], 'no-store')
-  assert.deepEqual(JSON.parse(response.body!), { access_token: 'ghu_token', token_type: 'bearer', expires_in: 28800 })
+  assert.deepEqual(JSON.parse(response.body!), {
+    access_token: 'ghu_token',
+    token_type: 'bearer',
+    expires_in: 28800,
+  })
   const sent = new URLSearchParams(String(calls[0].init.body))
   assert.equal(calls[0].url, 'https://github.com/login/oauth/access_token')
   assert.equal(sent.get('client_secret'), 'shh-secret')
@@ -110,19 +175,32 @@ test('exchanges the code and returns only the access token fields', async () => 
 })
 
 test('passes GitHub exchange error codes through without descriptions', async () => {
-  const { fetcher } = fakeFetch(200, { error: 'bad_verification_code', error_description: 'The code is wrong <b>' })
+  const { fetcher } = fakeFetch(200, {
+    error: 'bad_verification_code',
+    error_description: 'The code is wrong <b>',
+  })
   const response = await exchangeCode(
-    post({ code: 'abc123def456', code_verifier: VERIFIER, redirect_uri: REDIRECT }),
+    post({
+      code: 'abc123def456',
+      code_verifier: VERIFIER,
+      redirect_uri: REDIRECT,
+    }),
     config,
     fetcher,
   )
   assert.equal(response.status, 400)
-  assert.deepEqual(JSON.parse(response.body!), { error: 'bad_verification_code' })
+  assert.deepEqual(JSON.parse(response.body!), {
+    error: 'bad_verification_code',
+  })
 })
 
 test('reports GitHub outages as 502', async () => {
   const response = await exchangeCode(
-    post({ code: 'abc123def456', code_verifier: VERIFIER, redirect_uri: REDIRECT }),
+    post({
+      code: 'abc123def456',
+      code_verifier: VERIFIER,
+      redirect_uri: REDIRECT,
+    }),
     config,
     async () => {
       throw new Error('network down')
@@ -144,4 +222,59 @@ test('revoke calls GitHub with app basic auth and treats 404 as done', async () 
 test('revoke rejects malformed tokens before calling GitHub', async () => {
   const response = await revokeToken(post({ access_token: 'not a token' }), config, neverFetch)
   assert.equal(response.status, 400)
+})
+
+test('public shares are readable without GitHub authentication and disappear when unpublished', async () => {
+  const { store } = memoryStore()
+  await store.put('monalisa', 2025, publicSnapshot)
+  const request = {
+    ...shareRequest(),
+    method: 'GET',
+    authorization: null,
+    body: '',
+  }
+  const read = await readShare(request, config, store)
+  assert.equal(read.status, 200)
+  assert.deepEqual(JSON.parse(read.body!), publicSnapshot)
+  await store.delete('monalisa', 2025)
+  assert.equal((await readShare(request, config, store)).status, 404)
+})
+
+test('publish verifies the GitHub identity and replaces the owner/year snapshot', async () => {
+  const { store, rows } = memoryStore()
+  const response = await writeShare(shareRequest(), config, authenticatedFetch, store)
+  assert.equal(response.status, 200)
+  assert.equal(rows.get('monalisa:2025')?.totals.commits, 60)
+  assert.equal(JSON.parse(response.body!).ok, true)
+})
+
+test('rejects unauthenticated writes, non-owner writes, and non-public payload fields', async () => {
+  const { store } = memoryStore()
+  assert.equal((await writeShare(shareRequest({ authorization: null }), config, authenticatedFetch, store)).status, 401)
+  const wrongOwner = await writeShare(shareRequest({ username: 'octocat' }), config, authenticatedFetch, store)
+  assert.equal(wrongOwner.status, 400)
+  const privatePayload = {
+    ...publicSnapshot,
+    totals: { ...publicSnapshot.totals, privateContributions: 12 },
+  }
+  assert.equal((await writeShare(shareRequest({ body: JSON.stringify(privatePayload) }), config, authenticatedFetch, store)).status, 400)
+  const mismatchedIdentity = await writeShare(
+    shareRequest({
+      username: 'octocat',
+      body: JSON.stringify({ ...publicSnapshot, username: 'octocat' }),
+    }),
+    config,
+    authenticatedFetch,
+    store,
+  )
+  assert.equal(mismatchedIdentity.status, 403)
+})
+
+test('unpublish is restricted to the authenticated owner', async () => {
+  const { store, rows } = memoryStore()
+  await store.put('monalisa', 2025, publicSnapshot)
+  const request = { ...shareRequest(), method: 'DELETE', body: '' }
+  assert.equal((await deleteShare({ ...request, authorization: null }, config, authenticatedFetch, store)).status, 401)
+  assert.equal((await deleteShare(request, config, authenticatedFetch, store)).status, 204)
+  assert.equal(rows.size, 0)
 })

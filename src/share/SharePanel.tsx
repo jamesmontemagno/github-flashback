@@ -20,18 +20,39 @@ import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normali
 import type { NetworkId } from './intents.ts'
 import { copyImage, copyPlainText, detectCaps, nativeShare, pickStrategy, runPrimaryShare } from './flow.ts'
 import type { ShareCaps } from './flow.ts'
-import { clear as clearStore, getPrepared, getVersion, mainFlavor, releaseUrls, setPrepared, subscribe, urlFor, videoKey } from './exportStore.ts'
+import {
+  clear as clearStore,
+  getPrepared,
+  getVersion,
+  mainFlavor,
+  releaseUrls,
+  setPrepared,
+  subscribe,
+  urlFor,
+  videoKey,
+} from './exportStore.ts'
 import { SaveOfflineButton } from '../offline/SaveOfflineButton.tsx'
 import { usageBrand } from '../copilotCli/blend.ts'
+import { canPublishPublicShare, fetchPublicShare, prepareWrappedShare, publicShareHref, unpublishPublicShare } from './publicShareApi.ts'
 import './SharePanel.css'
 
 const THEME = 'dark' as const
 const sizeIds = Object.keys(imageSizes) as ImageSizeId[]
 const aspectIds: VideoAspectId[] = ['vertical', 'square', 'landscape']
-const aspectShort: Record<VideoAspectId, string> = { vertical: '9:16', square: '1:1', landscape: '16:9' }
+const aspectShort: Record<VideoAspectId, string> = {
+  vertical: '9:16',
+  square: '1:1',
+  landscape: '16:9',
+}
 
 /** Wide feeds like landscape; Threads and stories like tall images. */
-const defaultSizeFor: Record<NetworkId, ImageSizeId> = { x: 'landscape', linkedin: 'landscape', bluesky: 'landscape', mastodon: 'landscape', threads: 'portrait' }
+const defaultSizeFor: Record<NetworkId, ImageSizeId> = {
+  x: 'landscape',
+  linkedin: 'landscape',
+  bluesky: 'landscape',
+  mastodon: 'landscape',
+  threads: 'portrait',
+}
 
 function loadInstance(): string {
   try {
@@ -45,9 +66,21 @@ function openComposer(href: string): void {
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
-const probeFile = (): File => new File([new Blob(['x'], { type: 'image/png' })], 'probe.png', { type: 'image/png' })
+const probeFile = (): File =>
+  new File([new Blob(['x'], { type: 'image/png' })], 'probe.png', {
+    type: 'image/png',
+  })
 
-function Btn({ children, onClick, primary, disabled, busy, title, label, className = '' }: {
+function Btn({
+  children,
+  onClick,
+  primary,
+  disabled,
+  busy,
+  title,
+  label,
+  className = '',
+}: {
   children: ReactNode
   onClick: () => void
   primary?: boolean
@@ -58,7 +91,15 @@ function Btn({ children, onClick, primary, disabled, busy, title, label, classNa
   className?: string
 }) {
   return (
-    <button type="button" className={`sp-btn${primary ? ' sp-btn--primary' : ''} ${className}`} onClick={onClick} disabled={disabled} aria-busy={busy || undefined} title={title} aria-label={label}>
+    <button
+      type="button"
+      className={`sp-btn${primary ? ' sp-btn--primary' : ''} ${className}`}
+      onClick={onClick}
+      disabled={disabled}
+      aria-busy={busy || undefined}
+      title={title}
+      aria-label={label}
+    >
       {children}
     </button>
   )
@@ -76,13 +117,16 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   const [caps] = useState<ShareCaps>(() => detectCaps(probeFile()))
   const [readyKey, setReadyKey] = useState('')
   const [copiedLink, setCopiedLink] = useState(false)
+  const [publicLink, setPublicLink] = useState('')
+  const [published, setPublished] = useState(false)
   const preview = useRef<HTMLDivElement>(null)
   const instanceInput = useRef<HTMLInputElement>(null)
   const blobs = useRef(new Map<string, Promise<Blob>>())
   const statsRef = useRef(stats)
 
   const link = useMemo(() => deepLinkFor(stats), [stats])
-  const defaultText = useMemo(() => buildShareText(stats, link), [stats, link])
+  const visibleLink = publicLink || link
+  const defaultText = useMemo(() => buildShareText(stats, visibleLink), [stats, visibleLink])
   const availableCards = useMemo(() => cards.filter((c) => c.available(stats)), [stats])
   const kind = availableCards.some((c) => c.kind === wantedKind) ? wantedKind : 'summary'
   const text = customText ?? defaultText
@@ -97,14 +141,26 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
     const key = `${k}:${s}`
     let p = blobs.current.get(key)
     if (!p) {
-      p = renderCard({ kind: k, size: s, theme: THEME, stats: statsRef.current }).then((r) => r.blob())
+      p = renderCard({
+        kind: k,
+        size: s,
+        theme: THEME,
+        stats: statsRef.current,
+      }).then((r) => r.blob())
       p.catch(() => blobs.current.delete(key))
       blobs.current.set(key, p)
     }
     return p
   }, [])
   const fileNameOf = useCallback(
-    (k: CardKind, s: ImageSizeId) => fileNameFor({ year: stats.year, username: stats.username, kind: k, size: s, theme: resolveThemeId(getCard(k), THEME) }),
+    (k: CardKind, s: ImageSizeId) =>
+      fileNameFor({
+        year: stats.year,
+        username: stats.username,
+        kind: k,
+        size: s,
+        theme: resolveThemeId(getCard(k), THEME),
+      }),
     [stats.year, stats.username],
   )
 
@@ -117,7 +173,14 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void renderCard({ kind, size, theme: THEME, stats, scale: Math.min(1, 720 / imageSizes[size].width), dom: true })
+      void renderCard({
+        kind,
+        size,
+        theme: THEME,
+        stats,
+        scale: Math.min(1, 720 / imageSizes[size].width),
+        dom: true,
+      })
         .then((r) => {
           if (cancelled || !preview.current) return
           const c = r.canvas as HTMLCanvasElement
@@ -146,7 +209,39 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   }, [copiedLink])
 
   const sizeForNetwork = (n: NetworkId): ImageSizeId => (sizeTouched.current ? size : defaultSizeFor[n])
-  const intentFor = (n: NetworkId) => buildNetworkIntent(n, { text, url: link, instance: validInstance ?? undefined })
+  const intentFor = (n: NetworkId) =>
+    buildNetworkIntent(n, {
+      text,
+      url: visibleLink,
+      instance: validInstance ?? undefined,
+    })
+  const textForShareUrl = (url: string) =>
+    customText === null ? buildShareText(stats, url) : customText.split(visibleLink).join(url)
+
+  useEffect(() => {
+    if (!canPublishPublicShare(stats.username)) return
+    let active = true
+    void fetchPublicShare(stats.username, stats.year).then(
+      (snapshot) => {
+        if (active && snapshot) {
+          setPublished(true)
+          setPublicLink(publicShareHref(stats.username, stats.year))
+        }
+      },
+      () => undefined,
+    )
+    return () => {
+      active = false
+    }
+  }, [stats.username, stats.year])
+
+  const linkForAction = async (): Promise<string> => {
+    const shared = await prepareWrappedShare(stats)
+    if (!shared) return visibleLink
+    setPublicLink(shared)
+    setPublished(true)
+    return shared
+  }
 
   const persistInstance = (value: string) => {
     setInstance(value)
@@ -162,44 +257,94 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   const onPrimary = async () => {
     setBusy('primary')
     setStatus('')
+    const popup = strategy === 'copy-and-compose' ? window.open('about:blank', '_blank') : null
+    if (popup) popup.opener = null
     try {
-      const x = intentFor('x')
+      const shareUrl = await linkForAction()
+      const shareText = textForShareUrl(shareUrl)
+      const x = buildNetworkIntent('x', {
+        text: shareText,
+        url: shareUrl,
+        instance: validInstance ?? undefined,
+      })
       const res = await runPrimaryShare({
         blob: getBlob(kind, size),
         fileName: fileNameOf(kind, size),
-        text,
-        url: link,
+        text: shareText,
+        url: shareUrl,
         title,
         composeLabel: 'X',
         compose: () => {
-          if (x.href) openComposer(x.href)
+          if (!x.href) return
+          if (popup) popup.location.href = x.href
+          else openComposer(x.href)
         },
       })
       setStatus(res.message)
     } catch {
-      setStatus('Could not prepare the image. Try Download PNG instead.')
+      popup?.close()
+      setStatus('Could not prepare the share. Try again, or use Download PNG instead.')
     } finally {
       setBusy(null)
     }
   }
 
-  const onNetwork = (n: NetworkId) => {
+  const onNetwork = async (n: NetworkId, popup: Window | null) => {
     const info = networks[n]
-    if (info.imagePaste) {
-      void copyImage(getBlob(kind, sizeForNetwork(n))).then((ok) =>
-        setStatus(ok ? `Image copied. Paste it into your ${info.label} post (⌘/Ctrl+V).` : `Opened ${info.label}. Use Download PNG to attach your card.`),
-      )
-    } else {
-      void copyPlainText(text).then((ok) => setStatus(ok ? `Opened ${info.label}. Your post text is copied if you want to add it.` : `Opened ${info.label}.`))
+    try {
+      const shareUrl = await linkForAction()
+      const shareText = textForShareUrl(shareUrl)
+      const intent = buildNetworkIntent(n, {
+        text: shareText,
+        url: shareUrl,
+        instance: validInstance ?? undefined,
+      })
+      if (intent.href && popup) popup.location.href = intent.href
+      if (info.imagePaste) {
+        const ok = await copyImage(getBlob(kind, sizeForNetwork(n)))
+        setStatus(
+          ok ? `Image copied. Paste it into your ${info.label} post (⌘/Ctrl+V).` : `Use Download PNG to attach your card to ${info.label}.`,
+        )
+      } else {
+        const ok = await copyPlainText(shareText)
+        setStatus(
+          ok ? `Your post text is copied. Paste it into your ${info.label} post.` : `Could not copy the post text for ${info.label}.`,
+        )
+      }
+    } catch (error) {
+      popup?.close()
+      setStatus(error instanceof Error ? error.message : 'Could not prepare this share.')
     }
   }
 
   const onCopyLink = async () => {
-    const ok = await copyPlainText(link)
-    setCopiedLink(ok)
-    setStatus(ok ? 'Link copied.' : 'Could not copy. Select the link and copy it manually.')
+    try {
+      const ok = await copyPlainText(await linkForAction())
+      setCopiedLink(ok)
+      setStatus(ok ? 'Link copied.' : 'Could not copy. Select the link and copy it manually.')
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not publish this share link.')
+    }
   }
-  const onCopyText = async () => setStatus((await copyPlainText(text)) ? 'Post text copied.' : 'Could not copy the text.')
+  const onCopyText = async () => {
+    try {
+      const shareUrl = await linkForAction()
+      setStatus((await copyPlainText(textForShareUrl(shareUrl))) ? 'Post text copied.' : 'Could not copy the text.')
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not publish this share link.')
+    }
+  }
+  const onUnpublish = async () => {
+    if (!window.confirm(`Unpublish your ${stats.year} Wrapped? The public link will stop working.`)) return
+    try {
+      await unpublishPublicShare(stats.username, stats.year)
+      setPublished(false)
+      setPublicLink('')
+      setStatus('Your public link has been unpublished.')
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Wrapped.')
+    }
+  }
   const onCopyImage = async () => {
     const ok = await copyImage(getBlob(kind, size))
     setStatus(ok ? 'Image copied to your clipboard.' : 'Image copy is not supported here. Use Download PNG.')
@@ -215,7 +360,15 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   const onZip = async () => {
     setZip({ done: 0, total: 1 })
     try {
-      const blob = await buildZip(stats, { sizes: [size], themes: [THEME], kinds: availableCards.filter((c) => !c.group).map((c) => c.kind) }, { onProgress: (done, total) => setZip({ done, total }) })
+      const blob = await buildZip(
+        stats,
+        {
+          sizes: [size],
+          themes: [THEME],
+          kinds: availableCards.filter((c) => !c.group).map((c) => c.kind),
+        },
+        { onProgress: (done, total) => setZip({ done, total }) },
+      )
       downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-${size}.zip`)
       setStatus('ZIP download started.')
     } catch {
@@ -267,7 +420,8 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
             <div ref={preview} className="sp-canvas-host" />
           </div>
           <p className="sp-meta">
-            {def.title} · {dims.width}×{dims.height} PNG{kind === 'copilot' ? ' · always Pearl theme' : ''}
+            {def.title} · {dims.width}×{dims.height} PNG
+            {kind === 'copilot' ? ' · always Pearl theme' : ''}
           </p>
           <p className="wr-sr-only">{altFor(kind, stats)}</p>
         </div>
@@ -306,7 +460,19 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
                 return (
                   <li key={n}>
                     {intent.href ? (
-                      <a className="sp-net" href={intent.href} target="_blank" rel="noopener noreferrer" data-testid={`share-${n}`} onClick={() => onNetwork(n)}>
+                      <a
+                        className="sp-net"
+                        href={intent.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid={`share-${n}`}
+                        onClick={(event) => {
+                          event.preventDefault()
+                          const popup = window.open('about:blank', '_blank')
+                          if (popup) popup.opener = null
+                          void onNetwork(n, popup)
+                        }}
+                      >
                         {inner}
                         <span className="wr-sr-only"> (opens in a new tab)</span>
                       </a>
@@ -346,24 +512,47 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
                 data-testid="share-instance"
               />
               <span id="sp-instance-help" className="sp-help">
-                {instance.trim() !== '' && !validInstance ? 'Enter just the server name, like mastodon.social (no https:// or path).' : 'Remembered on this device only.'}
+                {instance.trim() !== '' && !validInstance
+                  ? 'Enter just the server name, like mastodon.social (no https:// or path).'
+                  : 'Remembered on this device only.'}
               </span>
             </div>
-            <p className="sp-help">Networks can’t attach images from a link, so we copy your card first. Paste it into the post. LinkedIn shares the link only.</p>
+            <p className="sp-help">
+              Networks can’t attach images from a link, so we copy your card first. Paste it into the post. LinkedIn shares the link only.
+            </p>
           </div>
 
           <div>
             <h3 className="sp-h">Link and files</h3>
             <div className="sp-linkrow">
-              <input className="sp-link" readOnly value={link} aria-label="Link to your Wrapped" onFocus={(e) => e.currentTarget.select()} data-testid="share-link" />
+              <input
+                className="sp-link"
+                readOnly
+                value={visibleLink}
+                aria-label="Link to your Wrapped"
+                onFocus={(e) => e.currentTarget.select()}
+                data-testid="share-link"
+              />
               <Btn onClick={() => void onCopyLink()} className="sp-btn--fixed">
                 <Icon name={copiedLink ? 'check' : 'globe'} size={18} />
                 {copiedLink ? 'Copied' : 'Copy link'}
               </Btn>
             </div>
+            {published && canPublishPublicShare(stats.username) && (
+              <div className="sp-row">
+                <a className="sp-linkbtn" href={visibleLink} target="_blank" rel="noopener noreferrer">
+                  Preview public link
+                </a>
+                <button type="button" className="sp-linkbtn" onClick={() => void onUnpublish()}>
+                  Unpublish link
+                </button>
+              </div>
+            )}
             <div className="sp-row">
               <Btn onClick={() => void onCopyText()}>Copy text</Btn>
-              <Btn label="Copy image of the selected card" onClick={() => void onCopyImage()}>Copy image</Btn>
+              <Btn label="Copy image of the selected card" onClick={() => void onCopyImage()}>
+                Copy image
+              </Btn>
               <Btn label="Download PNG of the selected card" onClick={() => void onDownload()}>
                 <Icon name="arrow-down" size={18} />
                 Download PNG
@@ -375,21 +564,24 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
             <SaveOfflineButton stats={stats} />
           </div>
 
-          <TextEditor text={text} defaultText={defaultText} onChange={setCustomText} link={link} />
+          <TextEditor text={text} defaultText={defaultText} onChange={setCustomText} link={visibleLink} />
         </div>
       </div>
 
-      <VideoShare stats={stats} text={text} link={link} title={title} setStatus={setStatus} />
+      <VideoShare stats={stats} title={title} setStatus={setStatus} prepareLink={linkForAction} />
 
       <div className="sp-privacy">
         <Icon name="lock" size={18} />
         <div>
           <p>
-            Nothing is uploaded. Sharing opens the network’s own composer, and images stay on your device. The link holds only your username and the year; whoever opens it fetches your public data in their own browser.
+            When you share a personal link, a small public-only snapshot is uploaded so anyone can view it without signing in. Private Boost
+            and local Copilot data are excluded. You can unpublish the link here; image exports stay on your device.
           </p>
           <details className="sp-more">
             <summary>Why is my link preview generic?</summary>
-            <p>This site is static, so there is no server to draw a personal preview image. Attach your card to the post for the full effect.</p>
+            <p>
+              This site is static, so there is no server to draw a personal preview image. Attach your card to the post for the full effect.
+            </p>
           </details>
         </div>
       </div>
@@ -397,11 +589,29 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   )
 }
 
-function TextEditor({ text, defaultText, onChange, link }: { text: string; defaultText: string; onChange: (v: string | null) => void; link: string }) {
+function TextEditor({
+  text,
+  defaultText,
+  onChange,
+  link,
+}: {
+  text: string
+  defaultText: string
+  onChange: (v: string | null) => void
+  link: string
+}) {
   return (
     <details className="sp-edit">
       <summary>Edit text</summary>
-      <textarea className="sp-textarea" rows={4} value={text} onChange={(e) => onChange(e.target.value)} aria-label="Post text" aria-describedby="sp-limits" data-testid="share-text" />
+      <textarea
+        className="sp-textarea"
+        rows={4}
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label="Post text"
+        aria-describedby="sp-limits"
+        data-testid="share-text"
+      />
       <ul className="sp-limits" id="sp-limits">
         {networkIds
           .filter((n) => networks[n].limit !== null)
@@ -424,7 +634,17 @@ function TextEditor({ text, defaultText, onChange, link }: { text: string; defau
   )
 }
 
-function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedStats; text: string; link: string; title: string; setStatus: (s: string) => void }) {
+function VideoShare({
+  stats,
+  title,
+  setStatus,
+  prepareLink,
+}: {
+  stats: WrappedStats
+  title: string
+  setStatus: (s: string) => void
+  prepareLink: () => Promise<string>
+}) {
   const [support, setSupport] = useState<ExportSupport | null | undefined>(undefined)
   const [aspect, setAspect] = useState<VideoAspectId>(defaultVideoAspect)
   const [wantedKind, setWantedKind] = useState<'main' | 'copilot'>('main')
@@ -455,13 +675,21 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
     return (
       <div className="sp-card sp-video" data-testid="share-video-unsupported">
         <h3 className="sp-h">Share the video</h3>
-        <p className="sp-help">Video export isn’t available in this browser. Open this page in a recent Chrome, Edge or Safari to make your MP4.</p>
+        <p className="sp-help">
+          Video export isn’t available in this browser. Open this page in a recent Chrome, Edge or Safari to make your MP4.
+        </p>
       </div>
     )
   }
 
   const format = support.preferred === 'webm' ? 'WebM' : 'MP4'
-  const phaseLabel: Record<ExportProgress['phase'], string> = { preparing: 'Preparing', rendering: 'Rendering frames', encoding: 'Encoding', muxing: 'Packaging', done: 'Done' }
+  const phaseLabel: Record<ExportProgress['phase'], string> = {
+    preparing: 'Preparing',
+    rendering: 'Rendering frames',
+    encoding: 'Encoding',
+    muxing: 'Packaging',
+    done: 'Done',
+  }
 
   const prepare = async () => {
     setError('')
@@ -469,7 +697,11 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
     abort.current = ac
     setProgress({ phase: 'preparing', fraction: 0 })
     try {
-      const [exp, tl, au] = await Promise.all([import('../video/export/index.ts'), import('../video/timeline/index.ts'), import('../video/audio/index.ts').catch(() => null)])
+      const [exp, tl, au] = await Promise.all([
+        import('../video/export/index.ts'),
+        import('../video/timeline/index.ts'),
+        import('../video/audio/index.ts').catch(() => null),
+      ])
       const project = tl.buildVideoProject(stats, { aspect, kind })
       const audio = au ? await au.renderSoundtrack(soundtrackInputFor(project)).catch(() => null) : null
       await project.preload()
@@ -477,12 +709,21 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
       const res = await exp.exportVideo({
         project,
         audio,
-        meta: { username: stats.username, year: stats.year, ...(kind === 'copilot' ? { variant: 'copilot' } : {}) },
+        meta: {
+          username: stats.username,
+          year: stats.year,
+          ...(kind === 'copilot' ? { variant: 'copilot' } : {}),
+        },
         videoBitrate: project.size.width >= 1920 ? 6_000_000 : 4_500_000,
         onProgress: setProgress,
         signal: ac.signal,
       })
-      setPrepared(key, { blob: res.blob, fileName: res.fileName, aspect, source: 'share' })
+      setPrepared(key, {
+        blob: res.blob,
+        fileName: res.fileName,
+        aspect,
+        source: 'share',
+      })
       setStatus(`Your ${res.extension.toUpperCase()} is ready. Share it or download it below.`)
     } catch (err) {
       if (ac.signal.aborted || err instanceof AbortedError) setStatus('Video preparation cancelled.')
@@ -496,15 +737,28 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
   const canShareFile = typeof navigator !== 'undefined' && typeof navigator.share === 'function' && typeof navigator.canShare === 'function'
   const shareVideo = async () => {
     if (!prepared) return
-    const file = new File([prepared.blob], prepared.fileName, { type: prepared.blob.type || 'video/mp4' })
+    const file = new File([prepared.blob], prepared.fileName, {
+      type: prepared.blob.type || 'video/mp4',
+    })
     if (!canShareFile || !navigator.canShare({ files: [file] })) {
       downloadBlob(prepared.blob, prepared.fileName)
       setStatus('Your browser can’t share files directly, so we downloaded the video. Attach it to your post.')
       return
     }
-    const res = await nativeShare({ files: [file], text, url: link, title })
-    if (res.status === 'shared') setStatus('Shared. Thanks for spreading the word!')
-    else if (res.status === 'failed') setStatus(res.message)
+    try {
+      const shareUrl = await prepareLink()
+      const shareText = buildShareText(stats, shareUrl)
+      const res = await nativeShare({
+        files: [file],
+        text: shareText,
+        url: shareUrl,
+        title,
+      })
+      if (res.status === 'shared') setStatus('Shared. Thanks for spreading the word!')
+      else if (res.status === 'failed') setStatus(res.message)
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not prepare the public share link.')
+    }
   }
 
   const url = prepared ? urlFor(key) : undefined
@@ -516,23 +770,52 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
         <div>
           <h3 className="sp-h">Share the video</h3>
           <p className="sp-help">
-            {kind === 'copilot' ? 'About 25 seconds' : hasExport ? 'About 75 seconds' : 'About a minute'}, made right here in your browser. Preparing takes a moment, then sharing is one tap.
+            {kind === 'copilot' ? 'About 25 seconds' : hasExport ? 'About 75 seconds' : 'About a minute'}, made right here in your browser.
+            Preparing takes a moment, then sharing is one tap.
           </p>
         </div>
         <div className="sp-video-pickers">
           {hasExport && (
             <div className="sp-seg" role="radiogroup" aria-label="Video cut" data-testid="share-video-kind" onKeyDown={onRadioGroupKeyDown}>
-              <button type="button" role="radio" aria-checked={kind === 'main'} tabIndex={radioTabIndex(kind === 'main')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('main')} title={`Your whole year, with your ${brand} usage folded in`}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={kind === 'main'}
+                tabIndex={radioTabIndex(kind === 'main')}
+                className="sp-chip"
+                disabled={progress !== null}
+                onClick={() => setWantedKind('main')}
+                title={`Your whole year, with your ${brand} usage folded in`}
+              >
                 Full year
               </button>
-              <button type="button" role="radio" aria-checked={kind === 'copilot'} tabIndex={radioTabIndex(kind === 'copilot')} className="sp-chip" disabled={progress !== null} onClick={() => setWantedKind('copilot')} title={`A short cut with just your ${brand} usage`}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={kind === 'copilot'}
+                tabIndex={radioTabIndex(kind === 'copilot')}
+                className="sp-chip"
+                disabled={progress !== null}
+                onClick={() => setWantedKind('copilot')}
+                title={`A short cut with just your ${brand} usage`}
+              >
                 AI usage only
               </button>
             </div>
           )}
           <div className="sp-seg" role="radiogroup" aria-label="Video format" onKeyDown={onRadioGroupKeyDown}>
             {aspectIds.map((a) => (
-              <button key={a} type="button" role="radio" aria-checked={aspect === a} tabIndex={radioTabIndex(aspect === a)} className="sp-chip" disabled={progress !== null} onClick={() => setAspect(a)} title={videoSizes[a].label}>
+              <button
+                key={a}
+                type="button"
+                role="radio"
+                aria-checked={aspect === a}
+                tabIndex={radioTabIndex(aspect === a)}
+                className="sp-chip"
+                disabled={progress !== null}
+                onClick={() => setAspect(a)}
+                title={videoSizes[a].label}
+              >
                 {aspectShort[a]}
               </button>
             ))}
@@ -542,7 +825,14 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
 
       {progress ? (
         <div className="sp-row sp-row--center">
-          <div className="sp-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Video export progress">
+          <div
+            className="sp-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct}
+            aria-label="Video export progress"
+          >
             <div className="sp-progress-bar" style={{ width: `${pct}%` }} />
             <span className="sp-progress-label">
               {phaseLabel[progress.phase]} · {pct}%
@@ -552,7 +842,16 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
         </div>
       ) : prepared ? (
         <div className="sp-ready">
-          {url && <video className="sp-videoel" src={url} controls playsInline preload="metadata" aria-label={`Your Wrapped video, ${aspectShort[prepared.aspect]}`} />}
+          {url && (
+            <video
+              className="sp-videoel"
+              src={url}
+              controls
+              playsInline
+              preload="metadata"
+              aria-label={`Your Wrapped video, ${aspectShort[prepared.aspect]}`}
+            />
+          )}
           <div className="sp-ready-actions">
             <p className="sp-ok">
               <Icon name="check" size={18} /> {prepared.source === 'studio' ? 'Video ready from the studio' : 'Video ready'}
@@ -586,6 +885,3 @@ function VideoShare({ stats, text, link, title, setStatus }: { stats: WrappedSta
     </div>
   )
 }
-
-
-

@@ -8,7 +8,9 @@ import { buildShareText } from '../stats/copy.ts'
 import { deepLinkFor } from '../share/link.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
 import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normalizeInstance } from '../share/intents.ts'
+import type { NetworkId } from '../share/intents.ts'
 import { copyPlainText, detectCaps, nativeShare } from '../share/flow.ts'
+import { prepareWrappedShare } from '../share/publicShareApi.ts'
 import { getPrepared, getVersion, mainFlavor, setPrepared, subscribe, videoKey } from '../share/exportStore.ts'
 import type { PreparedVideo } from '../share/exportStore.ts'
 
@@ -23,7 +25,12 @@ function savedInstance(): string | null {
 }
 
 /** Export only on Download; sharing a link never needs a video render. */
-export default function TheaterSave({ stats, project, aspect, audio }: {
+export default function TheaterSave({
+  stats,
+  project,
+  aspect,
+  audio,
+}: {
   stats: WrappedStats
   project: VideoProject
   aspect: VideoAspectId
@@ -40,7 +47,7 @@ export default function TheaterSave({ stats, project, aspect, audio }: {
   const [showShare, setShowShare] = useState(false)
   const [instance] = useState(savedInstance)
   const shareId = useId()
-  const link = deepLinkFor(stats)
+  const [link, setLink] = useState(() => deepLinkFor(stats))
   const text = buildShareText(stats, link)
   const title = `My ${stats.year} GitHub Wrapped`
   const shownNetworks = networkIds.filter((n) => n !== 'mastodon' || instance)
@@ -53,9 +60,37 @@ export default function TheaterSave({ stats, project, aspect, audio }: {
   const shareNative = async () => {
     const file = prepared ? fileOf(prepared) : null
     const files = file && detectCaps(file).fileShare ? [file] : undefined
-    const res = await nativeShare({ files, text, url: link, title })
-    if (res.status === 'shared') setStatus(files ? 'Shared. Thanks for spreading the word!' : 'Shared your Wrapped link. Download the video to attach it to a post.')
-    else if (res.status === 'failed') setStatus(res.message)
+    try {
+      const shareUrl = (await prepareWrappedShare(stats)) ?? link
+      setLink(shareUrl)
+      const res = await nativeShare({
+        files,
+        text: buildShareText(stats, shareUrl),
+        url: shareUrl,
+        title,
+      })
+      if (res.status === 'shared')
+        setStatus(files ? 'Shared. Thanks for spreading the word!' : 'Shared your Wrapped link. Download the video to attach it to a post.')
+      else if (res.status === 'failed') setStatus(res.message)
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not prepare this share.')
+    }
+  }
+
+  const shareNetwork = async (n: NetworkId, popup: Window | null) => {
+    try {
+      const shareUrl = (await prepareWrappedShare(stats)) ?? link
+      setLink(shareUrl)
+      const intent = buildNetworkIntent(n, {
+        text: buildShareText(stats, shareUrl),
+        url: shareUrl,
+        instance: instance ?? undefined,
+      })
+      if (intent.href && popup) popup.location.href = intent.href
+    } catch (error) {
+      popup?.close()
+      setStatus(error instanceof Error ? error.message : 'Could not prepare this share.')
+    }
   }
 
   useEffect(() => {
@@ -84,7 +119,12 @@ export default function TheaterSave({ stats, project, aspect, audio }: {
           signal: ac.signal,
         })
         if (ac.signal.aborted) return
-        const video: PreparedVideo = { blob: res.blob, fileName: res.fileName, aspect, source: 'studio' }
+        const video: PreparedVideo = {
+          blob: res.blob,
+          fileName: res.fileName,
+          aspect,
+          source: 'studio',
+        }
         setPrepared(key, video)
         download(video)
       } catch {
@@ -115,11 +155,23 @@ export default function TheaterSave({ stats, project, aspect, audio }: {
   return (
     <div className="vt-save" data-testid="theater-save">
       <div className="vt-save-actions">
-        <button type="button" className="vt-btn vt-btn--save" onClick={onDownload} disabled={generating || unsupported} aria-busy={generating}>
+        <button
+          type="button"
+          className="vt-btn vt-btn--save"
+          onClick={onDownload}
+          disabled={generating || unsupported}
+          aria-busy={generating}
+        >
           <Icon name="download" size={18} />
           {generating ? 'Preparing download…' : failed ? 'Retry download' : 'Download video'}
         </button>
-        <button type="button" className="vt-btn vt-btn--save" onClick={() => setShowShare(!showShare)} aria-expanded={showShare} aria-controls={shareId}>
+        <button
+          type="button"
+          className="vt-btn vt-btn--save"
+          onClick={() => setShowShare(!showShare)}
+          aria-expanded={showShare}
+          aria-controls={shareId}
+        >
           <Icon name="share" size={18} />
           Share video
         </button>
@@ -129,28 +181,68 @@ export default function TheaterSave({ stats, project, aspect, audio }: {
           <p className="vt-save-status">Share your Wrapped link below. To post the video, download it and attach the file.</p>
           <div className="vt-share-networks">
             {shownNetworks.map((n) => {
-              const href = buildNetworkIntent(n, { text, url: link, instance: instance ?? undefined }).href
+              const href = buildNetworkIntent(n, {
+                text,
+                url: link,
+                instance: instance ?? undefined,
+              }).href
               if (!href) return null
               return (
-                <a key={n} className="vt-btn vt-btn--save" href={href} target="_blank" rel="noopener noreferrer"
-                  aria-label={`Share on ${networks[n].label} (opens in a new tab)`}>
+                <a
+                  key={n}
+                  className="vt-btn vt-btn--save"
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    const popup = window.open('about:blank', '_blank')
+                    if (popup) popup.opener = null
+                    void shareNetwork(n, popup)
+                  }}
+                  aria-label={`Share on ${networks[n].label} (opens in a new tab)`}
+                >
                   <NetworkGlyph id={n} size={18} /> {networks[n].label}
                 </a>
               )
             })}
           </div>
           <div className="vt-save-actions">
-            <button type="button" className="vt-btn" onClick={() => {
-              void copyPlainText(link).then((ok) => setStatus(ok ? 'Link copied.' : 'Could not copy the link. Pick a platform above instead.'))
-            }}>Copy link</button>
+            <button
+              type="button"
+              className="vt-btn"
+              onClick={() => {
+                void (async () => {
+                  try {
+                    const shareUrl = (await prepareWrappedShare(stats)) ?? link
+                    setLink(shareUrl)
+                    const ok = await copyPlainText(shareUrl)
+                    setStatus(ok ? 'Link copied.' : 'Could not copy the link. Pick a platform above instead.')
+                  } catch (error) {
+                    setStatus(error instanceof Error ? error.message : 'Could not prepare this share.')
+                  }
+                })()
+              }}
+            >
+              Copy link
+            </button>
             {typeof navigator.share === 'function' && (
-              <button type="button" className="vt-btn" onClick={() => void shareNative()}>More sharing options</button>
+              <button type="button" className="vt-btn" onClick={() => void shareNative()}>
+                More sharing options
+              </button>
             )}
           </div>
         </div>
       )}
       {generating && progress && (
-        <div className="vt-save-progress" role="progressbar" aria-label="Preparing your video file" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+        <div
+          className="vt-save-progress"
+          role="progressbar"
+          aria-label="Preparing your video file"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+        >
           <span style={{ width: `${pct}%` }} />
         </div>
       )}

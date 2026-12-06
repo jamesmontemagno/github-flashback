@@ -27,11 +27,7 @@ export function CrashScreen({ onReset, error, navigate }: { onReset: () => void;
       role="alert"
       actions={
         <>
-          <Button
-            variant="primary"
-            onClick={staleBuild ? () => window.location.reload() : onReset}
-            leadingVisual={<Icon name="refresh" />}
-          >
+          <Button variant="primary" onClick={staleBuild ? () => window.location.reload() : onReset} leadingVisual={<Icon name="refresh" />}>
             {staleBuild ? 'Reload' : 'Try again'}
           </Button>
           <Button variant="secondary" onClick={() => navigate({ name: 'landing' })}>
@@ -44,7 +40,7 @@ export function CrashScreen({ onReset, error, navigate }: { onReset: () => void;
         {staleBuild
           ? 'Wrapped was updated while this tab was open. Reload to get the latest version.'
           : 'Part of the page hit an unexpected error.'}{' '}
-        Your data never leaves your browser, so nothing is lost.
+        Your GitHub token stays in this tab. Stats stay in your browser unless you choose to publish a public share snapshot.
       </p>
     </StatusPanel>
   )
