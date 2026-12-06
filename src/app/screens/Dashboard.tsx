@@ -61,7 +61,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, on
       <Summary stats={stats} />
       <VideoSection stats={stats} />
       <CardsSection stats={stats} />
-      <ShareSection stats={stats} />
+      <ShareSection stats={stats} demo={mode === 'demo'} />
       <BadgeSection stats={stats} />
       {showYears && <YearsSection stats={stats} />}
       <CalendarSection stats={stats} />

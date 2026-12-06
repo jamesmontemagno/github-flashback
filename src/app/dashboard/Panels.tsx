@@ -78,7 +78,7 @@ export function CardsSection({ stats }: { stats: WrappedStats }) {
   )
 }
 
-export function ShareSection({ stats }: { stats: WrappedStats }) {
+export function ShareSection({ stats, demo = false }: { stats: WrappedStats; demo?: boolean }) {
   return (
     <Section
       id="share"
@@ -87,7 +87,7 @@ export function ShareSection({ stats }: { stats: WrappedStats }) {
       lead="Copy a link or post it. Only stats you choose leave your browser."
     >
       <Deferred kind="share" label="Loading sharing options">
-        <SharePanel stats={stats} />
+        <SharePanel stats={stats} demo={demo} />
       </Deferred>
     </Section>
   )

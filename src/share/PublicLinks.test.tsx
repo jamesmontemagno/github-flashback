@@ -1,0 +1,85 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setAuthConfigForTests } from '../auth/config.ts'
+import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
+import { sampleStats } from '../stats/sample.ts'
+import { PublicLinkCard } from './PublicLinkCard.tsx'
+
+const warm = vi.fn<(login: string, year: number) => Promise<{ url: string | null }>>()
+const unpublish = vi.fn<(login: string, year: number) => Promise<void>>()
+vi.mock('./publicShareApi.ts', () => ({
+  canPublishPublicShare: () => true,
+  warmPublicShare: (login: string, year: number) => warm(login, year),
+  unpublishPublicShare: (login: string, year: number) => unpublish(login, year),
+}))
+import { PublicLinksManager } from './PublicLinksManager.tsx'
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+let host: HTMLDivElement
+let root: Root
+const noop = () => undefined
+const link = 'https://example.com/#/share/octocat?year=2025'
+const cardProps = { stats: sampleStats('heavy'), link, previewLink: link, busy: null, copied: false, privateRun: false, onPublish: noop, onCopy: noop, onUpdate: noop }
+const buttons = () => [...host.querySelectorAll('button')]
+const button = (label: string) => buttons().find((b) => b.textContent?.includes(label))
+
+beforeEach(() => {
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  host.remove()
+  clearBoostToken()
+  setAuthConfigForTests(null)
+  vi.unstubAllGlobals()
+  warm.mockReset()
+  unpublish.mockReset()
+})
+
+describe('PublicLinkCard', () => {
+  it('leads with Create public link before publishing', async () => {
+    await act(async () => root.render(<PublicLinkCard {...cardProps} mode="ready" canManage={false} onUnpublish={noop} />))
+    expect(host.querySelector('[data-testid="share-publish"]')?.textContent).toContain('Create public link')
+    expect(button('Unpublish')).toBeUndefined()
+  })
+
+  it('offers unpublish on a live link only to its owner', async () => {
+    const onUnpublish = vi.fn()
+    await act(async () => root.render(<PublicLinkCard {...cardProps} mode="live" canManage onUnpublish={onUnpublish} />))
+    expect(host.querySelector<HTMLInputElement>('[data-testid="share-link"]')?.value).toBe(link)
+    await act(async () => button('Unpublish')!.click())
+    expect(onUnpublish).toHaveBeenCalledOnce()
+    await act(async () => root.render(<PublicLinkCard {...cardProps} mode="live" canManage={false} onUnpublish={onUnpublish} />))
+    expect(button('Unpublish')).toBeUndefined()
+  })
+})
+
+describe('PublicLinksManager', () => {
+  it('asks signed-out visitors to sign in', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    await act(async () => root.render(<PublicLinksManager />))
+    expect(button('Sign in with GitHub')).toBeDefined()
+    expect(warm).not.toHaveBeenCalled()
+  })
+
+  it('lists published years and unpublishes one after confirming', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    setBoostToken('ghu_abcdefghijklmnopqrstuvwxyz', { login: 'octocat', source: 'github' })
+    vi.stubGlobal('confirm', vi.fn(() => true))
+    warm.mockImplementation(async (_login, year) => ({ url: year === 2025 ? link : null }))
+    unpublish.mockResolvedValue()
+    await act(async () => root.render(<PublicLinksManager />))
+
+    await vi.waitFor(() => expect(button('Unpublish 2025')).toBeDefined())
+    expect(host.querySelectorAll('li')).toHaveLength(1)
+    await act(async () => button('Unpublish 2025')!.click())
+
+    expect(unpublish).toHaveBeenCalledWith('octocat', 2025)
+    expect(host.textContent).toContain('You have no published links.')
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('Your 2025 link has been unpublished.')
+  })
+})

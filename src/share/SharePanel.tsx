@@ -38,11 +38,15 @@ import {
   canPublishSnapshot,
   knownPublicShareLink,
   prepareWrappedShare,
+  publicShareHref,
   publishPublicShare,
   unpublishPublicShare,
   warmPublicShare,
 } from './publicShareApi.ts'
 import { isPrivateInclusive } from './publicSnapshot.ts'
+import { PublicLinkCard, type PublicLinkMode } from './PublicLinkCard.tsx'
+import { isSignInEnabled } from '../auth/config.ts'
+import { getTokenLogin } from '../boost/tokenStore.ts'
 import './SharePanel.css'
 
 const THEME = 'dark' as const
@@ -114,7 +118,7 @@ function Btn({
   )
 }
 
-export default function SharePanel({ stats }: { stats: WrappedStats }) {
+export default function SharePanel({ stats, demo = false }: { stats: WrappedStats; demo?: boolean }) {
   const [wantedKind, setKind] = useState<CardKind>('summary')
   const [size, setSize] = useState<ImageSizeId>(() => (window.matchMedia?.('(pointer: coarse)').matches ? 'portrait' : 'landscape'))
   const sizeTouched = useRef(false)
@@ -128,7 +132,7 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
   const [copiedLink, setCopiedLink] = useState(false)
   const [publicLink, setPublicLink] = useState(() => knownPublicShareLink(stats.username, stats.year) ?? '')
   const [published, setPublished] = useState(() => knownPublicShareLink(stats.username, stats.year) !== null)
-  const [publishing, setPublishing] = useState(false)
+  const [publicBusy, setPublicBusy] = useState<'publish' | 'update' | 'unpublish' | null>(null)
   const preview = useRef<HTMLDivElement>(null)
   const instanceInput = useRef<HTMLInputElement>(null)
   const blobs = useRef(new Map<string, Promise<Blob>>())
@@ -342,24 +346,29 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
       setStatus(error instanceof Error ? error.message : 'Could not publish this share link.')
     }
   }
-  const onPublish = async () => {
-    setPublishing(true)
+  const runPublish = async (kind: 'publish' | 'update') => {
+    setPublicBusy(kind)
     setStatus('')
     try {
       const url = await publishPublicShare(stats, false)
       if (url) {
         setPublicLink(url)
         setPublished(true)
-        setStatus('Your public link is live. Anyone with it can watch your recap, no sign-in needed.')
+        setStatus(
+          kind === 'publish'
+            ? 'Your public link is live. Anyone with it can watch your recap, no sign-in needed.'
+            : 'Your public link now shows your latest stats.',
+        )
       }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not publish your Wrapped.')
     } finally {
-      setPublishing(false)
+      setPublicBusy(null)
     }
   }
   const onUnpublish = async () => {
     if (!window.confirm(`Unpublish your ${stats.year} Wrapped? The public link will stop working.`)) return
+    setPublicBusy('unpublish')
     try {
       await unpublishPublicShare(stats.username, stats.year)
       setPublished(false)
@@ -367,8 +376,20 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
       setStatus('Your public link has been unpublished.')
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not unpublish this Wrapped.')
+    } finally {
+      setPublicBusy(null)
     }
   }
+  const canManage = published && canPublishPublicShare(stats.username)
+  const publicMode: PublicLinkMode | null = demo
+    ? null
+    : published
+    ? 'live'
+    : canPublishSnapshot(stats)
+      ? 'ready'
+      : isSignInEnabled() && getTokenLogin() === null
+        ? 'signin'
+        : null
   const onCopyImage = async () => {
     const ok = await copyImage(getBlob(kind, size))
     setStatus(ok ? 'Image copied to your clipboard.' : 'Image copy is not supported here. Use Download PNG.')
@@ -404,6 +425,22 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
 
   return (
     <section className="sp" data-testid="share-panel" aria-label="Share your Wrapped">
+      {publicMode && (
+        <PublicLinkCard
+          mode={publicMode}
+          stats={stats}
+          link={visibleLink}
+          previewLink={publicShareHref(stats.username, stats.year)}
+          canManage={canManage}
+          busy={publicBusy}
+          copied={copiedLink}
+          privateRun={isPrivateInclusive(stats)}
+          onPublish={() => void runPublish('publish')}
+          onCopy={() => void onCopyLink()}
+          onUpdate={() => void runPublish('update')}
+          onUnpublish={() => void onUnpublish()}
+        />
+      )}
       <div className="sp-grid">
         <div className="sp-card sp-preview">
           <div className="sp-pickers">
@@ -547,40 +584,20 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
           </div>
 
           <div>
-            <h3 className="sp-h">Link and files</h3>
-            <div className="sp-linkrow">
-              <input
-                className="sp-link"
-                readOnly
-                value={visibleLink}
-                aria-label="Link to your Wrapped"
-                onFocus={(e) => e.currentTarget.select()}
-                data-testid="share-link"
-              />
-              <Btn onClick={() => void onCopyLink()} className="sp-btn--fixed">
-                <Icon name={copiedLink ? 'check' : 'globe'} size={18} />
-                {copiedLink ? 'Copied' : 'Copy link'}
-              </Btn>
-            </div>
-            {published && canPublishPublicShare(stats.username) && (
-              <div className="sp-row">
-                <a className="sp-linkbtn" href={visibleLink} target="_blank" rel="noopener noreferrer">
-                  Preview public link
-                </a>
-                <button type="button" className="sp-linkbtn" onClick={() => void onUnpublish()}>
-                  Unpublish link
-                </button>
-              </div>
-            )}
-            {!published && canPublishSnapshot(stats) && (
-              <div className="sp-public" data-testid="share-publish">
-                <p className="sp-help">
-                  Make a public link so anyone can watch your full video and see your highlights without signing in. It uses public
-                  activity only: private contributions, Copilot billing and local Copilot imports are never included. You can unpublish anytime.
-                </p>
-                <Btn onClick={() => void onPublish()} disabled={publishing} busy={publishing}>
-                  <Icon name="globe" size={18} />
-                  {publishing ? (isPrivateInclusive(stats) ? 'Making a public-only copy…' : 'Publishing…') : 'Create public link'}
+            <h3 className="sp-h">{publicMode === 'live' ? 'Files' : 'Link and files'}</h3>
+            {publicMode !== 'live' && (
+              <div className="sp-linkrow">
+                <input
+                  className="sp-link"
+                  readOnly
+                  value={visibleLink}
+                  aria-label="Link to your Wrapped"
+                  onFocus={(e) => e.currentTarget.select()}
+                  data-testid={publicMode ? undefined : 'share-link'}
+                />
+                <Btn onClick={() => void onCopyLink()} className="sp-btn--fixed">
+                  <Icon name={copiedLink ? 'check' : 'globe'} size={18} />
+                  {copiedLink ? 'Copied' : 'Copy link'}
                 </Btn>
               </div>
             )}
@@ -611,7 +628,7 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
         <div>
           <p>
             When you share a personal link, a small public-only snapshot is uploaded so anyone can view it without signing in. Private Boost
-            and local Copilot data are excluded. You can unpublish the link here; image exports stay on your device.
+            and local Copilot data are excluded. You can unpublish it above or under Privacy on the About page; image exports stay on your device.
           </p>
           <details className="sp-more">
             <summary>Why is my link preview generic?</summary>

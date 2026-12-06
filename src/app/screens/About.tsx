@@ -5,6 +5,7 @@ import { brandConfig } from '../../brand/brand.config.ts'
 import { dataSources } from '../../data/sources.ts'
 import { isSignInEnabled } from '../../auth/config.ts'
 import { clearCachedData } from '../clearCache.ts'
+import { PublicLinksManager } from '../../share/PublicLinksManager.tsx'
 import { useDocumentTitle } from '../hooks.ts'
 import type { AboutSection } from '../router.ts'
 import '../styles/about.css'
@@ -35,8 +36,8 @@ function ClearCacheButton() {
       <div>
         <h3 className="wr-privacy__title">Clear my cached data</h3>
         <p className="wr-muted">
-          Removes the results Wrapped saved in this browser. If you published a public share link, unpublish it from the Share section on
-          that Wrapped; clearing this cache does not remove a published snapshot.
+          Removes the results Wrapped saved in this browser. Clearing this cache does not remove a published public link; unpublish those under
+          Your public links.
         </p>
         <p className="wr-muted" role="status">
           {state === 'done' && (found ? 'Done. Your cached data is gone.' : 'Nothing was cached in this browser.')}
@@ -173,7 +174,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'share',
     title: 'Sharing is your call',
-    text: 'Videos, images and the profile badge are generated locally in your browser. When public sharing is configured, a public link is only uploaded after you confirm; it contains a small allow-listed snapshot, not the full report. The API checks the snapshot shape and account owner, but cannot independently verify every submitted number. You can unpublish it from Share.',
+    text: 'Videos, images and the profile badge are generated locally in your browser. When public sharing is configured, a public link is only uploaded after you confirm; it contains a small allow-listed snapshot, not the full report. The API checks the snapshot shape and account owner, but cannot independently verify every submitted number. You can unpublish it from Share or under Your public links below.',
   },
 ]
 
@@ -364,6 +365,11 @@ export default function About({ section }: { section?: AboutSection }) {
                 </div>
               </li>
             ))}
+            {isSignInEnabled() && (
+              <li className="wr-privacy__wide">
+                <PublicLinksManager />
+              </li>
+            )}
             <li className="wr-privacy__wide">
               <ClearCacheButton />
             </li>
