@@ -35,8 +35,8 @@ function ClearCacheButton() {
       <div>
         <h3 className="wr-privacy__title">Clear my cached data</h3>
         <p className="wr-muted">
-          Removes the results Wrapped saved in this browser. Nothing is stored anywhere else, so there is nothing to delete
-          on a server.
+          Removes the results Wrapped saved in this browser. If you published a public share link, unpublish it from the Share section on
+          that Wrapped; clearing this cache does not remove a published snapshot.
         </p>
         <p className="wr-muted" role="status">
           {state === 'done' && (found ? 'Done. Your cached data is gone.' : 'Nothing was cached in this browser.')}
@@ -60,7 +60,19 @@ function ClearCacheButton() {
   )
 }
 
-function Block({ id, eyebrow, title, lead, children }: { id: string; eyebrow: string; title: string; lead?: string; children: React.ReactNode }) {
+function Block({
+  id,
+  eyebrow,
+  title,
+  lead,
+  children,
+}: {
+  id: string
+  eyebrow: string
+  title: string
+  lead?: string
+  children: React.ReactNode
+}) {
   return (
     <section id={id} className="wr-about__block" aria-labelledby={`${id}-h`}>
       <header className="wr-section__head">
@@ -75,7 +87,13 @@ function Block({ id, eyebrow, title, lead, children }: { id: string; eyebrow: st
   )
 }
 
-const legend: { tone: 'exact' | 'soft' | 'muted'; icon: IconName; chip: string; title: string; text: string }[] = [
+const legend: {
+  tone: 'exact' | 'soft' | 'muted'
+  icon: IconName
+  chip: string
+  title: string
+  text: string
+}[] = [
   {
     tone: 'exact',
     icon: 'check',
@@ -109,8 +127,8 @@ const legend: { tone: 'exact' | 'soft' | 'muted'; icon: IconName; chip: string; 
 const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'lock',
-    title: 'No server of our own',
-    text: 'Wrapped is a static website. Everything is fetched and computed inside your browser tab. There is no backend to receive your data.',
+    title: 'Stats stay in your browser',
+    text: 'Stats are fetched and computed inside your browser tab. This build has no sign-in or public share API configured, so public snapshots cannot be uploaded.',
   },
   {
     icon: 'eye',
@@ -120,12 +138,12 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'globe',
     title: 'Who sees your username',
-    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. Nobody else: there are no third-party services and no analytics.',
+    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. If you publish a share link, the username and the small snapshot you approve are also sent to the Wrapped share API. There are no analytics.',
   },
   {
     icon: 'users',
     title: 'Compare and Repository Wrapped',
-    text: 'Compare loads two public profiles exactly the way a single Wrapped does, so both usernames go to api.github.com and nowhere else. Repository Wrapped reads the public data of the repository you enter from api.github.com. Both run in your browser.',
+    text: 'Compare loads two public profiles exactly the way a single Wrapped does, so both usernames go to api.github.com. Repository Wrapped reads the public data of the repository you enter from api.github.com. Both run in your browser and are not included in public Wrapped snapshots.',
   },
   {
     icon: 'clock',
@@ -145,7 +163,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'lock',
     title: 'Why there is no “Sign in with GitHub”',
-    text: 'Signing in with GitHub (OAuth) needs a server to keep a secret, and Wrapped is a static site with no server. A PAT you create and control yourself lets Wrapped make requests with the permissions you choose, without us ever holding your credentials.',
+    text: 'Signing in with GitHub (OAuth) needs a server to keep a secret. A PAT you create and control yourself lets Wrapped make requests with the permissions you choose.',
   },
   {
     icon: 'code',
@@ -155,15 +173,15 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'share',
     title: 'Sharing is your call',
-    text: 'Videos, images and the profile badge are generated locally in your browser. Nothing is uploaded unless you choose to post it yourself.',
+    text: 'Videos, images and the profile badge are generated locally in your browser. When public sharing is configured, a public link is only uploaded after you confirm; it contains a small allow-listed snapshot, not the full report. The API checks the snapshot shape and account owner, but cannot independently verify every submitted number. You can unpublish it from Share.',
   },
 ]
 
 // With "Sign in with GitHub" configured, two answers change: a tiny token broker exists, and sign-in is how you start.
 const signInOverrides: Record<string, { title: string; text: string }> = {
-  'No server of our own': {
-    title: 'One tiny server, for sign-in only',
-    text: 'Your stats are fetched and computed inside your browser tab. The only server is a small sign-in broker: GitHub needs a secret to finish a sign-in, so the broker swaps GitHub’s one-time code for your access token and hands it straight back. It keeps nothing, logs no tokens, and never sees your stats.',
+  'Stats stay in your browser': {
+    title: 'A small server for sign-in and public shares',
+    text: 'Your stats are fetched and computed inside your browser tab. The sign-in broker exchanges GitHub’s one-time code for an access token and keeps no tokens. If you publish a link, a separate API verifies your GitHub identity and stores only the allow-listed public snapshot so visitors can view it without signing in.',
   },
   'Why there is no “Sign in with GitHub”': {
     title: 'How “Sign in with GitHub” works',
@@ -171,7 +189,10 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
 }
 
-const privacyWithSignIn = privacy.map((item) => ({ ...item, ...signInOverrides[item.title] }))
+const privacyWithSignIn = privacy.map((item) => ({
+  ...item,
+  ...signInOverrides[item.title],
+}))
 
 export default function About({ section }: { section?: AboutSection }) {
   useDocumentTitle(section ? `${sectionTitles[section]} · GitHub Wrapped` : 'Methodology & privacy · GitHub Wrapped')
@@ -193,8 +214,8 @@ export default function About({ section }: { section?: AboutSection }) {
         <span className="wr-eyebrow">About</span>
         <h1 className="wr-h1">How Wrapped works, and what it knows.</h1>
         <p className="wr-lead">
-          Every number on your Wrapped comes from GitHub, from public data by default or from exact counts if you add your own
-          PAT, and is labelled with how trustworthy it is. Here is the whole story, in plain language.
+          Every number on your Wrapped comes from GitHub, from public data by default or from exact counts if you add your own PAT, and is
+          labelled with how trustworthy it is. Here is the whole story, in plain language.
         </p>
         <nav aria-label="On this page" className="wr-about__toc">
           <a href="#/about/tags">Exact vs. detected</a>
@@ -267,9 +288,9 @@ export default function About({ section }: { section?: AboutSection }) {
               <div>
                 <h3 className="wr-privacy__title">Exact: agent and review activity</h3>
                 <p className="wr-muted">
-                  Pull requests opened by the Copilot coding agent that involve you, and your pull requests that Copilot code
-                  review looked at, are totals GitHub&rsquo;s search reports. &ldquo;Involves&rdquo; means assigned, mentioned or
-                  commented, so it is a good proxy for &ldquo;Copilot worked with me&rdquo;.
+                  Pull requests opened by the Copilot coding agent that involve you, and your pull requests that Copilot code review looked
+                  at, are totals GitHub&rsquo;s search reports. &ldquo;Involves&rdquo; means assigned, mentioned or commented, so it is a
+                  good proxy for &ldquo;Copilot worked with me&rdquo;.
                 </p>
               </div>
             </li>
@@ -280,8 +301,8 @@ export default function About({ section }: { section?: AboutSection }) {
               <div>
                 <h3 className="wr-privacy__title">Detected: co-authored commits</h3>
                 <p className="wr-muted">
-                  We search commit messages for a &ldquo;Co-authored-by: Copilot&rdquo; line. If Copilot helped but left no trailer,
-                  we cannot see it, so this number is a floor, not a ceiling.
+                  We search commit messages for a &ldquo;Co-authored-by: Copilot&rdquo; line. If Copilot helped but left no trailer, we
+                  cannot see it, so this number is a floor, not a ceiling.
                 </p>
               </div>
             </li>
@@ -292,9 +313,9 @@ export default function About({ section }: { section?: AboutSection }) {
               <div>
                 <h3 className="wr-privacy__title">Sampled and estimated</h3>
                 <p className="wr-muted">
-                  Anything computed from up to 300 sampled items is marked ≈. Inline suggestions, chat and Copilot in your editor
-                  are not visible from public data at all, so they are never counted. Your Copilot personality is a playful label
-                  based on the signals above, not a measure of skill.
+                  Anything computed from up to 300 sampled items is marked ≈. Inline suggestions, chat and Copilot in your editor are not
+                  visible from public data at all, so they are never counted. Your Copilot personality is a playful label based on the
+                  signals above, not a measure of skill.
                 </p>
               </div>
             </li>
@@ -325,22 +346,17 @@ export default function About({ section }: { section?: AboutSection }) {
           </ul>
         </Block>
 
-        <Block
-          id="about-accessibility"
-          eyebrow="Accessibility"
-          title="Made for everyone to enjoy."
-          lead="We aim for WCAG 2.2 AA."
-        >
+        <Block id="about-accessibility" eyebrow="Accessibility" title="Made for everyone to enjoy." lead="We aim for WCAG 2.2 AA.">
           <div className="wr-card wr-legal">
             <p>
-              Everything works with a keyboard and has visible focus. Nothing plays by itself, and if your system asks for
-              reduced motion, page animations and count-ups switch off and the video preview opens as still slides. We
-              check pages with automated tools (axe) and keyboard walkthroughs. The contribution calendar and the hours
-              chart carry text descriptions, and every shareable image comes with alt text you can copy.
+              Everything works with a keyboard and has visible focus. Nothing plays by itself, and if your system asks for reduced motion,
+              page animations and count-ups switch off and the video preview opens as still slides. We check pages with automated tools
+              (axe) and keyboard walkthroughs. The contribution calendar and the hours chart carry text descriptions, and every shareable
+              image comes with alt text you can copy.
             </p>
             <p className="wr-muted">
-              This is a young project and we have not had an independent audit. Found something that gets in your way?
-              Please open an issue in the project&rsquo;s repository on GitHub and we will take a look.
+              This is a young project and we have not had an independent audit. Found something that gets in your way? Please open an issue
+              in the project&rsquo;s repository on GitHub and we will take a look.
             </p>
           </div>
         </Block>

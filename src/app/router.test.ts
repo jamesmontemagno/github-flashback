@@ -13,10 +13,36 @@ describe('parseHash', () => {
   })
 
   it('parses results with an optional year', () => {
-    expect(parseHash('#/u/octocat?year=2024', NOW)).toEqual({ name: 'results', username: 'octocat', year: 2024 })
-    expect(parseHash('#/u/octocat', NOW)).toEqual({ name: 'results', username: 'octocat', year: 2026 })
-    expect(parseHash('#/u/octocat?year=1999', NOW)).toEqual({ name: 'results', username: 'octocat', year: 2026 })
-    expect(parseHash('#/u/octocat?year=abc', NOW)).toEqual({ name: 'results', username: 'octocat', year: 2026 })
+    expect(parseHash('#/u/octocat?year=2024', NOW)).toEqual({
+      name: 'results',
+      username: 'octocat',
+      year: 2024,
+    })
+    expect(parseHash('#/u/octocat', NOW)).toEqual({
+      name: 'results',
+      username: 'octocat',
+      year: 2026,
+    })
+    expect(parseHash('#/u/octocat?year=1999', NOW)).toEqual({
+      name: 'results',
+      username: 'octocat',
+      year: 2026,
+    })
+    expect(parseHash('#/u/octocat?year=abc', NOW)).toEqual({
+      name: 'results',
+      username: 'octocat',
+      year: 2026,
+    })
+  })
+
+  it('parses public share links and round-trips them', () => {
+    const route = { name: 'shared', username: 'octocat', year: 2025 } as const
+    expect(parseHash('#/share/octocat?year=2025', NOW)).toEqual(route)
+    expect(parseHash(routeHref(route), NOW)).toEqual(route)
+    expect(routeKey({ ...route, username: 'OctoCat' })).toBe('share:octocat:2025')
+    expect(parseHash('#/share/-bad?year=2025', NOW)).toEqual({
+      name: 'landing',
+    })
   })
 
   it('falls back to landing for invalid usernames', () => {
@@ -26,14 +52,26 @@ describe('parseHash', () => {
   })
 
   it('parses demo variants and about', () => {
-    expect(parseHash('#/demo', NOW)).toEqual({ name: 'demo', variant: 'heavy' })
-    expect(parseHash('#/demo?variant=no-copilot', NOW)).toEqual({ name: 'demo', variant: 'no-copilot' })
-    expect(parseHash('#/demo?variant=weird', NOW)).toEqual({ name: 'demo', variant: 'heavy' })
+    expect(parseHash('#/demo', NOW)).toEqual({
+      name: 'demo',
+      variant: 'heavy',
+    })
+    expect(parseHash('#/demo?variant=no-copilot', NOW)).toEqual({
+      name: 'demo',
+      variant: 'no-copilot',
+    })
+    expect(parseHash('#/demo?variant=weird', NOW)).toEqual({
+      name: 'demo',
+      variant: 'heavy',
+    })
     expect(parseHash('#/about', NOW)).toEqual({ name: 'about' })
   })
 
   it('parses the boost demo variant', () => {
-    expect(parseHash('#/demo?variant=boost', NOW)).toEqual({ name: 'demo', variant: 'boost' })
+    expect(parseHash('#/demo?variant=boost', NOW)).toEqual({
+      name: 'demo',
+      variant: 'boost',
+    })
   })
 
   it('parses the saved route and ignores extra segments', () => {
@@ -42,13 +80,22 @@ describe('parseHash', () => {
   })
 
   it('parses the Copilot page with an optional year', () => {
-    expect(parseHash('#/copilot', NOW)).toEqual({ name: 'copilot', year: 2026 })
-    expect(parseHash('#/copilot?year=2025', NOW)).toEqual({ name: 'copilot', year: 2025 })
+    expect(parseHash('#/copilot', NOW)).toEqual({
+      name: 'copilot',
+      year: 2026,
+    })
+    expect(parseHash('#/copilot?year=2025', NOW)).toEqual({
+      name: 'copilot',
+      year: 2025,
+    })
     expect(parseHash('#/copilot/extra', NOW)).toEqual({ name: 'landing' })
   })
 
   it('parses compare and repo routes, with and without names', () => {
-    expect(parseHash('#/compare', NOW)).toEqual({ name: 'compare', year: 2026 })
+    expect(parseHash('#/compare', NOW)).toEqual({
+      name: 'compare',
+      year: 2026,
+    })
     expect(parseHash('#/compare/octocat/torvalds?year=2024', NOW)).toEqual({
       name: 'compare',
       a: 'octocat',
@@ -69,20 +116,31 @@ describe('parseHash', () => {
       repo: 'docs',
       year: 2023,
     })
-    expect(parseHash('#/repo/octocat/Hello.World_1', NOW)).toMatchObject({ owner: 'octocat', repo: 'Hello.World_1' })
+    expect(parseHash('#/repo/octocat/Hello.World_1', NOW)).toMatchObject({
+      owner: 'octocat',
+      repo: 'Hello.World_1',
+    })
   })
 
   it('falls back to landing for malformed compare and repo routes', () => {
     expect(parseHash('#/compare/octocat', NOW)).toEqual({ name: 'landing' })
-    expect(parseHash('#/compare/-bad/octocat', NOW)).toEqual({ name: 'landing' })
+    expect(parseHash('#/compare/-bad/octocat', NOW)).toEqual({
+      name: 'landing',
+    })
     expect(parseHash('#/repo/octocat', NOW)).toEqual({ name: 'landing' })
     expect(parseHash('#/repo/octocat/..', NOW)).toEqual({ name: 'landing' })
     expect(parseHash('#/repo/octocat/a%2Fb', NOW)).toEqual({ name: 'landing' })
   })
 
   it('parses about sub-sections and ignores unknown ones', () => {
-    expect(parseHash('#/about/privacy', NOW)).toEqual({ name: 'about', section: 'privacy' })
-    expect(parseHash('#/about/methodology', NOW)).toEqual({ name: 'about', section: 'methodology' })
+    expect(parseHash('#/about/privacy', NOW)).toEqual({
+      name: 'about',
+      section: 'privacy',
+    })
+    expect(parseHash('#/about/methodology', NOW)).toEqual({
+      name: 'about',
+      section: 'methodology',
+    })
     expect(parseHash('#/about/nope', NOW)).toEqual({ name: 'about' })
     expect(routeKey({ name: 'about', section: 'privacy' })).toBe(routeKey({ name: 'about' }))
   })
@@ -96,6 +154,7 @@ describe('routeHref / routeKey', () => {
       { name: 'about', section: 'privacy' },
       { name: 'demo', variant: 'light' },
       { name: 'results', username: 'octocat', year: 2023 },
+      { name: 'shared', username: 'octocat', year: 2025 },
       { name: 'demo', variant: 'boost' },
       { name: 'saved' },
       { name: 'copilot', year: 2025 },
@@ -114,9 +173,7 @@ describe('routeHref / routeKey', () => {
   })
 
   it('keys compare and repo by lower-cased names, year and demo flag', () => {
-    expect(routeKey({ name: 'compare', a: 'A', b: 'B', year: 2024 })).toBe(
-      routeKey({ name: 'compare', a: 'a', b: 'b', year: 2024 }),
-    )
+    expect(routeKey({ name: 'compare', a: 'A', b: 'B', year: 2024 })).toBe(routeKey({ name: 'compare', a: 'a', b: 'b', year: 2024 }))
     expect(routeKey({ name: 'compare', a: 'a', b: 'b', year: 2024, demo: true })).not.toBe(
       routeKey({ name: 'compare', a: 'a', b: 'b', year: 2024 }),
     )

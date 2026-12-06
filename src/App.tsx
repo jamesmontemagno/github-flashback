@@ -17,6 +17,7 @@ const DemoScreen = lazy(() => import('./app/screens/DemoScreen.tsx'))
 const RepoScreen = lazy(() => import('./repo/RepoScreen.tsx'))
 const ResultsScreen = lazy(() => import('./app/screens/ResultsScreen.tsx'))
 const SavedScreen = lazy(() => import('./offline/SavedScreen.tsx'))
+const PublicShareScreen = lazy(() => import('./share/PublicShareScreen.tsx'))
 
 function App() {
   const { route, navigate } = useHashRoute()
@@ -58,6 +59,7 @@ function App() {
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
             {route.name === 'copilot' && <CopilotScreen year={route.year} navigate={navigate} />}
             {route.name === 'saved' && <SavedScreen navigate={navigate} />}
+            {route.name === 'shared' && <PublicShareScreen username={route.username} year={route.year} />}
             {route.name === 'results' &&
               (needsSignIn ? (
                 <SignInGate title={`Sign in to wrap @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
@@ -72,7 +74,10 @@ function App() {
               ))}
             {route.name === 'repo' &&
               (needsSignIn && !route.demo ? (
-                <SignInGate title="Sign in for Repository Wrapped" onDemo={() => navigate({ name: 'repo', year: route.year, demo: true })} />
+                <SignInGate
+                  title="Sign in for Repository Wrapped"
+                  onDemo={() => navigate({ name: 'repo', year: route.year, demo: true })}
+                />
               ) : (
                 <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={navigate} />
               ))}

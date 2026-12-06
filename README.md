@@ -6,8 +6,10 @@ When you submit a username, a short optional-stats popup explains any missing ex
 stats, or a Copilot JSON export for the selected year. Add opens the matching setup panel without clearing your
 username or year; **Okay, continue** uses your current choices. Neither extra is required.
 
-Everything runs **in your browser**. There is no server, no account and no analytics. This is a static site
-(Vite + React + TypeScript) hosted on GitHub Pages: <https://jamesmontemagno.github.io/wrapped/>.
+Stats are collected and rendered **in your browser**. The static site is hosted on GitHub Pages, with a small Azure
+Functions API for GitHub sign-in and optional public share links. There are no analytics. The share API stores only a
+small public snapshot after the owner confirms publication; the rest of the report stays in the browser:
+<https://jamesmontemagno.github.io/wrapped/>.
 
 > Built with the official GitHub brand (Mona Sans, GitHub Green, Invertocat), signed off by Brand & Marketing Design.
 > It is hosted from a personal account for now; the trademark notice stays in the footer (see [Brand layer](#brand-layer)).
@@ -21,6 +23,7 @@ Everything runs **in your browser**. There is no server, no account and no analy
 - Stats for any username and year: commits, pull requests, issues, reviews, languages, busiest day / month / hour, streaks, top repositories.
 - Copilot signals with provenance labels (`exact`, `sampled`, `detected`, `estimated`) so you can see how each number was obtained.
 - A dashboard with story sections, a **video studio** (13 scenes, synthesized soundtrack styled to your archetype, mastered at -19 LUFS, 9:16 / 16:9 / 1:1, MP4 export), an **11-card gallery** in four sizes and five themes (PNG, copy, ZIP) and a **share panel**.
+- **Public Wrapped links:** the signed-in owner can publish a small snapshot for a year so anyone can watch a short animated recap and see a few public stats without signing in. The first publish asks for confirmation; later shares refresh the same link. The owner can unpublish it from Share.
 - The video end screen renders a downloadable file only when you click **Download video**. **Share video** opens platform choices for your Wrapped link; attach the downloaded video yourself, or share the prepared file through your device's share sheet.
 - Resilient loading: rate-limit countdown, friendly 404, offline screen, a search-based calendar estimate when no exact calendar is available, and a dated browser cache ("Updated 3 hours ago · Refresh") for Wrapped, Compare and Repo Wrapped.
 - **Save for offline:** one click builds a ZIP with a self-contained `index.html`, `wrapped.json`, every card as a PNG and your video if you already rendered it. Open it later with no network, or import it back on the landing page.
@@ -59,9 +62,10 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 
 ## Privacy model
 
-- Data comes from `api.github.com` only; there are no third-party services. Without a token, the calendar and streaks come from a search-derived lower bound (shown with "≈"); with a token, they come from GitHub's official GraphQL contribution calendar, which also powers the "Your years on GitHub" chapter.
-- All stats are computed locally. Nothing is sent anywhere else, and there are no analytics.
-- **Boost token:** held in memory in this tab only. It is never written to storage, URLs or logs, is scrubbed from error messages and is sent only to `api.github.com`. Close the tab and it is gone. Results counted with it are saved in this browser under the token owner's GitHub login (resolved with `GET /user`), never with the token, and are only shown again when a token for that same account is in use; signing out or forgetting the token keeps them until **Clear cached data**. Token runs never read or write the shared HTTP response cache.
+- Data collection comes from `api.github.com`. Stats are computed locally; a public share API is used only when an owner chooses to publish a link. There are no analytics.
+- **Public share snapshot:** only the signed-in GitHub owner can publish or unpublish their own account/year. The browser sends an allow-listed payload with the public profile name/avatar, contribution/commit/PR/issue totals, active days, longest streak, up to five languages and the public archetype. Private Boost data, Copilot billing/export details, and the full report are not part of the schema. Anyone can read a published snapshot; it remains available until the owner unpublishes or refreshes it. A modified client can submit fabricated values: the API validates the schema and owner identity but cannot independently prove the values' provenance.
+- **Share API authentication:** the API verifies the bearer token with GitHub `/user` and requires the owner login to match the snapshot. Tokens are never stored or logged. CORS is not treated as authentication.
+- **Boost token:** held in memory in this tab only. It is never written to storage, URLs or logs and is scrubbed from error messages. It goes to `api.github.com` for stats; when the signed-in owner publishes or unpublishes a public share, the bearer token is briefly sent to the share API, which verifies it with GitHub `/user` and does not store or log it. Close the tab and it is gone. Results counted with it are saved in this browser under the token owner's GitHub login (resolved with `GET /user`), never with the token, and are only shown again when a token for that same account is in use; signing out or forgetting the token keeps them until **Clear cached data**. Token runs never read or write the shared HTTP response cache.
 - **Private contributions:** off by default. With the switch off, a token run uses public searches only and drops private and unknown-visibility items, so nothing private reaches the dashboard, cards, video or an offline ZIP.
 - **Copilot permissions:** the useful fine-grained permission is **Plan: read**, which powers premium-request and AI-credit usage. The *Copilot Requests* permission is for authenticating Copilot calls, adds no stats and is never requested. Enterprise- or org-managed seats usually have no personal usage data, so those cards show an empty state.
 - **Offline ZIP:** built in the browser, never uploaded. It contains the numbers shown on the page (including private counts if that switch was on), never the token.
@@ -107,7 +111,7 @@ src/
   render/     canvas render toolkit (fonts, text, themes)
   cards/      image card definitions and renderCard
   video/      scenes, timeline, audio, preview panel, WebCodecs/mediabunny MP4 export
-  share/      share panel (link, text, preview)
+  share/      share panel (link, text, preview), public snapshot contract and anonymous share view
 scripts/    export-copilot-usage.mjs (local Copilot app, CLI and VS Code history → aggregates JSON)
 prompts/    export-agent-usage.md (paste into each coding agent → agent-usage.<harness>.jsonl; includes a merge prompt) and its JSON Schema
 e2e/        Playwright specs and QA scripts (axe, video, golden cards, README shots)
@@ -150,7 +154,7 @@ Node 20.19+, 22.12+ or 24 is required.
    - `VITE_SITE_URL` (absolute URL used for `og:*`, canonical and manifest links).
    - In Actions these can be set as repository variables of the same names; otherwise they are derived from the repository name and owner, so renames and org transfers keep working.
 
-Link previews use one generic image (`public/og-image.png`) because the site is static and cannot render per-user previews.
+Link previews use one generic image (`public/og-image.png`) because the site is static and cannot render per-user previews. Public share reads/writes require the Azure Functions API and Table Storage configured by `auth-broker/infra`; set `VITE_AUTH_BROKER_URL` and `VITE_GITHUB_APP_CLIENT_ID` in the Pages build variables to enable sign-in and publishing.
 
 ## Brand layer
 

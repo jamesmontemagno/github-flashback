@@ -159,7 +159,7 @@ module rbac 'app/rbac.bicep' = {
     managedIdentityPrincipalId: apiUserAssignedIdentity.outputs.principalId
     enableBlob: true
     enableQueue: false
-    enableTable: false
+    enableTable: true
   }
 }
 

@@ -10,10 +10,12 @@
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "prestart": "npm run clean && npm run build",
     "start": "func start",
-    "test": "npm run build && node --test dist/src/"
+    "test": "npm run build && node --test \"dist/src/**/*.test.js\""
   },
   "dependencies": {
-    "@azure/functions": "^4.7.0"
+    "@azure/data-tables": "^13.3.2",
+    "@azure/functions": "^4.7.0",
+    "@azure/identity": "^4.14.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

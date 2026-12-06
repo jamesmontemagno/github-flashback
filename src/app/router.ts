@@ -10,10 +10,18 @@ import { currentYear, normalizeYear } from './years.ts'
 export type Route =
   | { name: 'landing' }
   | { name: 'results'; username: string; year: number }
+  /** Public, owner-published snapshot; no sign-in is needed to read it. */
+  | { name: 'shared'; username: string; year: number }
   /** Head-to-head. `a`/`b` are absent on the empty form; `demo` compares two sample profiles without any network. */
   | { name: 'compare'; a?: string; b?: string; year: number; demo?: boolean }
   /** A single repository's year. `owner`/`repo` are absent on the empty form; `demo` uses sample data. */
-  | { name: 'repo'; owner?: string; repo?: string; year: number; demo?: boolean }
+  | {
+      name: 'repo'
+      owner?: string
+      repo?: string
+      year: number
+      demo?: boolean
+    }
   /** Just the visitor's own Copilot export, no GitHub data and no sign-in. */
   | { name: 'copilot'; year: number }
   | { name: 'demo'; variant: SampleVariant }
@@ -57,6 +65,11 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
     if (username === null || !isValidUsername(username)) return { name: 'landing' }
     return { name: 'results', username, year }
   }
+  if (head === 'share' && segments.length === 2) {
+    const username = decode(segments[1])
+    if (username === null || !isValidUsername(username)) return { name: 'landing' }
+    return { name: 'shared', username, year }
+  }
   if (head === 'compare') {
     if (segments.length === 1) return { name: 'compare', year, ...(demo ? { demo } : {}) }
     if (segments.length === 3) {
@@ -97,13 +110,14 @@ export function routeHref(route: Route): string {
       return '#/'
     case 'results':
       return `#/u/${encodeURIComponent(route.username)}?year=${route.year}`
+    case 'shared':
+      return `#/share/${encodeURIComponent(route.username)}?year=${route.year}`
     case 'compare': {
       const path = route.a && route.b ? `#/compare/${encodeURIComponent(route.a)}/${encodeURIComponent(route.b)}` : '#/compare'
       return `${path}?year=${route.year}${route.demo ? '&demo=1' : ''}`
     }
     case 'repo': {
-      const path =
-        route.owner && route.repo ? `#/repo/${encodeURIComponent(route.owner)}/${encodeURIComponent(route.repo)}` : '#/repo'
+      const path = route.owner && route.repo ? `#/repo/${encodeURIComponent(route.owner)}/${encodeURIComponent(route.repo)}` : '#/repo'
       return `${path}?year=${route.year}${route.demo ? '&demo=1' : ''}`
     }
     case 'copilot':
@@ -122,6 +136,8 @@ export function routeKey(route: Route): string {
   switch (route.name) {
     case 'results':
       return `u:${route.username.toLowerCase()}:${route.year}`
+    case 'shared':
+      return `share:${route.username.toLowerCase()}:${route.year}`
     case 'compare':
       return `compare:${route.a?.toLowerCase() ?? ''}:${route.b?.toLowerCase() ?? ''}:${route.year}:${route.demo ? 'demo' : ''}`
     case 'repo':
