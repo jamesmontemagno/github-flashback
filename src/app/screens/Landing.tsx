@@ -21,6 +21,7 @@ import { LandingImport } from '../../copilotCli/LandingImport.tsx'
 import { getCopilotCliState } from '../../copilotCli/store.ts'
 import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { currentYear } from '../years.ts'
+import '../../boost/boost.css'
 import '../styles/landing.css'
 
 const ways: { icon: IconName; title: string; body: string; href: string }[] = [
