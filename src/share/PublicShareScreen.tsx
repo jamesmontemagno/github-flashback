@@ -1,12 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { PublicWrappedSnapshot, PublicWrappedSnapshotV1 } from './publicSnapshot.ts'
 import { fetchPublicShare } from './publicShareApi.ts'
 import { formatDateWithYear, formatNumber, monthName } from '../stats/format.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { shouldOpenTheater } from '../video/theaterPrefs.ts'
-import { useDocumentTitle } from '../app/hooks.ts'
+import { useDocumentTitle, useMatchMedia } from '../app/hooks.ts'
 import { routeHref } from '../app/router.ts'
 import { copyPlainText } from './flow.ts'
+import '../app/styles/status.css'
 import './publicShare.css'
 
 const VideoTheater = lazy(() => import('../video/VideoTheater.tsx'))
@@ -84,6 +85,83 @@ function PublicWrappedPlayer({ snapshot }: { snapshot: PublicWrappedSnapshotV1 }
   )
 }
 
+const loadingCaptions = [
+  'Untying the ribbon…',
+  'Lighting up the contribution graph…',
+  'Finding their busiest day…',
+  'Counting commits, pull requests and reviews…',
+  'Cueing up the soundtrack…',
+]
+
+const LOADING_COLS_WIDE = 30
+const LOADING_COLS_NARROW = 16
+
+function loadingLevel(index: number): 1 | 2 | 3 | 4 {
+  const h = ((index * 2654435761) >>> 0) % 10
+  return h < 2 ? 1 : h < 5 ? 2 : h < 8 ? 3 : 4
+}
+
+/** Indeterminate contribution-graph fill shown while a public snapshot downloads. */
+function PublicShareLoading({ username, year }: { username: string; year: number }) {
+  const compact = useMatchMedia('(max-width: 640px)')
+  const reducedMotion = useMatchMedia('(prefers-reduced-motion: reduce)')
+  const cols = compact ? LOADING_COLS_NARROW : LOADING_COLS_WIDE
+  const total = cols * 7
+  const [tick, setTick] = useState(0)
+  const [avatarOk, setAvatarOk] = useState(true)
+
+  useEffect(() => {
+    if (reducedMotion) return
+    const id = window.setInterval(() => setTick((t) => t + 1), 90)
+    return () => window.clearInterval(id)
+  }, [reducedMotion])
+
+  const cycle = total + 30
+  const lit = reducedMotion ? Math.round(total * 0.6) : Math.min(total, (tick * 2) % cycle)
+  const caption = loadingCaptions[Math.floor(tick / 36) % loadingCaptions.length]
+  const cells = useMemo(() => Array.from({ length: total }, (_, i) => i), [total])
+
+  return (
+    <section
+      className="wr-loading wr-container public-wrap-loading"
+      aria-labelledby="public-loading-title"
+      aria-busy="true"
+      data-testid="public-wrap-loading"
+    >
+      <span className="wr-loading__who">
+        {avatarOk && (
+          <img
+            src={`https://github.com/${encodeURIComponent(username)}.png?size=64`}
+            alt=""
+            width={32}
+            height={32}
+            onError={() => setAvatarOk(false)}
+          />
+        )}
+        @{username} · {year}
+      </span>
+      <h1 id="public-loading-title" className="wr-h1 wr-loading__title">
+        Unwrapping their year…
+      </h1>
+      <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">
+        {cells.map((i) => (
+          <i
+            key={i}
+            className={`wr-heat wr-heat--${i < lit ? loadingLevel(i) : 0}${i < lit ? ' wr-heat--lit' : ''}${i >= lit && i < lit + 3 ? ' wr-heat--next' : ''}`}
+            style={i >= lit && i < lit + 3 ? { animationDelay: `${(i - lit) * 160}ms` } : undefined}
+          />
+        ))}
+      </div>
+      <p className="wr-loading__label" role="status" aria-live="polite">
+        Loading this public Wrapped…
+      </p>
+      <p key={caption} className="wr-loading__caption" aria-hidden="true">
+        {caption}
+      </p>
+    </section>
+  )
+}
+
 export default function PublicShareScreen({ username, year }: { username: string; year: number }) {
   const [state, setState] = useState<LoadState>('loading')
   const [snapshot, setSnapshot] = useState<PublicWrappedSnapshot | null>(null)
@@ -108,13 +186,7 @@ export default function PublicShareScreen({ username, year }: { username: string
     }
   }, [username, year])
 
-  if (state === 'loading') {
-    return (
-      <section className="wr-section public-wrap-message" role="status">
-        Loading this public Wrapped…
-      </section>
-    )
-  }
+  if (state === 'loading') return <PublicShareLoading username={username} year={year} />
   if (state === 'missing') {
     return (
       <section className="wr-section public-wrap-message">
