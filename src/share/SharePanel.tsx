@@ -32,6 +32,7 @@ import {
   videoKey,
 } from './exportStore.ts'
 import { SaveOfflineButton } from '../offline/SaveOfflineButton.tsx'
+import PublishPanel from '../publish/PublishPanel.tsx'
 import { usageBrand } from '../copilotCli/blend.ts'
 import {
   canPublishPublicShare,
@@ -602,6 +603,7 @@ export default function SharePanel({ stats }: { stats: WrappedStats }) {
               </Btn>
             </div>
             <SaveOfflineButton stats={stats} />
+            <PublishPanel stats={stats} />
           </div>
 
           <TextEditor text={text} defaultText={defaultText} onChange={setCustomText} link={visibleLink} />
