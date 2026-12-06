@@ -18,6 +18,8 @@ vi.mock('../share/publicShareApi.ts', () => ({
   publishPublicShare: (...a: unknown[]) => publishPublicShare(...a),
   prepareWrappedShare: async () => null,
   warmPublicShare: async () => ({ url: null, fingerprint: null, declined: false }),
+  getPublishProgress: () => null,
+  subscribePublishProgress: () => () => undefined,
 }))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })

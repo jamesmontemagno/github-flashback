@@ -11,6 +11,7 @@ import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normali
 import type { NetworkId } from '../share/intents.ts'
 import { copyPlainText, detectCaps, nativeShare } from '../share/flow.ts'
 import { canPublishSnapshot, prepareWrappedShare, publishPublicShare, warmPublicShare } from '../share/publicShareApi.ts'
+import { PublishProgress } from '../share/PublishProgress.tsx'
 import { isPrivateInclusive } from '../share/publicSnapshot.ts'
 import { getPrepared, getVersion, mainFlavor, setPrepared, subscribe, videoKey } from '../share/exportStore.ts'
 import type { PreparedVideo } from '../share/exportStore.ts'
@@ -226,6 +227,7 @@ export default function TheaterSave({
               <button type="button" className="vt-play vt-upsell-btn" onClick={() => void createPublicLink()} disabled={publishing} aria-busy={publishing}>
                 {publishing ? (isPrivateInclusive(stats) ? 'Making a public-only copy…' : 'Publishing…') : 'Create public link'}
               </button>
+              {publishing && <PublishProgress className="vt-upsell-progress" />}
             </div>
           )}
           <p className="vt-save-status">

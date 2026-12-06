@@ -4,9 +4,17 @@ import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { sampleStats } from '../stats/sample.ts'
 import type { WrappedStats } from '../stats/types.ts'
 
-const runPipeline = vi.fn<(params: { includePrivate?: boolean; boost?: boolean }) => Promise<WrappedStats>>()
-vi.mock('../app/pipeline.ts', () => ({ runPipeline: (params: { includePrivate?: boolean }) => runPipeline(params) }))
-import { prepareWrappedShare, publishPublicShare, resetPublicShareCacheForTests, unpublishPublicShare } from './publicShareApi.ts'
+type PipelineParams = { includePrivate?: boolean; boost?: boolean; onProgress?: (p: { label: string; done: number; total: number }) => void }
+const runPipeline = vi.fn<(params: PipelineParams) => Promise<WrappedStats>>()
+vi.mock('../app/pipeline.ts', () => ({ runPipeline: (params: PipelineParams) => runPipeline(params) }))
+import {
+  getPublishProgress,
+  prepareWrappedShare,
+  publishPublicShare,
+  resetPublicShareCacheForTests,
+  subscribePublishProgress,
+  unpublishPublicShare,
+} from './publicShareApi.ts'
 
 describe('public share API', () => {
   afterEach(() => {
@@ -92,6 +100,27 @@ describe('public share API', () => {
     expect(runPipeline).toHaveBeenCalledWith(expect.objectContaining({ boost: true, includePrivate: false }))
     const payload = JSON.parse(String((fetcher.mock.calls[1] as [string, RequestInit])[1].body)) as { stats: WrappedStats }
     expect(payload.stats.mode).toBe('public')
+  })
+
+  it('reports step progress while collecting a public-only copy, then clears it', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    setBoostToken('ghu_abcdefghijklmnopqrstuvwxyz', { login: 'octocat', source: 'github' })
+    runPipeline.mockImplementationOnce(async ({ onProgress }) => {
+      onProgress?.({ label: 'Counting your commits…', done: 2, total: 5 })
+      return { ...sampleStats('heavy'), mode: 'boost', boost: { includesPrivate: false } } as WrappedStats
+    })
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 })))
+    const seen: string[] = []
+    const stop = subscribePublishProgress(() => {
+      const p = getPublishProgress()
+      if (p) seen.push(`${p.label} ${p.done}/${p.total}`)
+    })
+    await publishPublicShare({ ...sampleStats('heavy'), mode: 'boost' }, false)
+    stop()
+    expect(seen).toEqual(['Collecting your public-only activity… 0/1', 'Counting your commits… 2/6', 'Publishing your public link… 5/6'])
+    expect(getPublishProgress()).toBeNull()
   })
 
   it('unpublishes only for the signed-in owner', async () => {

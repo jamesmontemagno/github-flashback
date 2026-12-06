@@ -14,6 +14,25 @@ interface ShareState {
   declined: boolean
 }
 
+/** What a running publish is doing right now, so the UI can show more than a spinner. */
+export interface PublishProgress {
+  label: string
+  done: number
+  total: number
+}
+
+let publishProgress: PublishProgress | null = null
+const progressListeners = new Set<() => void>()
+function setPublishProgress(next: PublishProgress | null): void {
+  publishProgress = next
+  progressListeners.forEach((listener) => listener())
+}
+export const getPublishProgress = (): PublishProgress | null => publishProgress
+export function subscribePublishProgress(listener: () => void): () => void {
+  progressListeners.add(listener)
+  return () => progressListeners.delete(listener)
+}
+
 const states = new Map<string, ShareState>()
 const inflight = new Map<string, Promise<ShareState>>()
 const keyOf = (username: string, year: number) => `${username.toLowerCase()}:${year}`
@@ -32,21 +51,26 @@ const fingerprintOf = (snapshot: PublicWrappedSnapshot) => {
  */
 async function publicSnapshotOf(stats: WrappedStats): Promise<PublicWrappedSnapshot> {
   if (!isPrivateInclusive(stats)) return publicSnapshotFor(stats)
+  setPublishProgress({ label: 'Collecting your public-only activity…', done: 0, total: 1 })
   const { runPipeline } = await import('../app/pipeline.ts')
   const publicStats = await runPipeline({
     username: stats.username,
     year: stats.year,
     signal: new AbortController().signal,
-    onProgress: () => undefined,
+    // One extra step for the upload that follows.
+    onProgress: (step) => setPublishProgress({ label: step.label, done: step.done, total: step.total + 1 }),
     boost: true,
     includePrivate: false,
   })
   if (isPrivateInclusive(publicStats)) throw new Error('Could not make a public-only copy of your Wrapped.')
+  const collected = publishProgress?.total ?? 1
+  setPublishProgress({ label: 'Publishing your public link…', done: collected - 1, total: collected })
   return publicSnapshotFor(publicStats)
 }
 
 /** Test hook: forget cached publish state between cases. */
 export function resetPublicShareCacheForTests(): void {
+  setPublishProgress(null)
   states.clear()
   inflight.clear()
 }
@@ -148,7 +172,11 @@ export async function publishPublicShare(stats: WrappedStats, confirmFirst = tru
     remember(stats.username, stats.year, { declined: true })
     return null
   }
-  return upload(stats, await publicSnapshotOf(stats))
+  try {
+    return await upload(stats, await publicSnapshotOf(stats))
+  } finally {
+    setPublishProgress(null)
+  }
 }
 
 export async function unpublishPublicShare(username: string, year: number): Promise<void> {
@@ -203,6 +231,8 @@ export async function prepareWrappedShare(stats: WrappedStats): Promise<string |
     return await upload(stats, await publicSnapshotOf(stats))
   } catch {
     return null
+  } finally {
+    setPublishProgress(null)
   }
 }
 

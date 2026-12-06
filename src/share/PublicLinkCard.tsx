@@ -2,6 +2,7 @@ import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import type { WrappedStats } from '../stats/types.ts'
 import { beginSignIn } from '../auth/session.ts'
+import { PublishProgress } from './PublishProgress.tsx'
 
 export type PublicLinkMode = 'live' | 'ready' | 'signin'
 
@@ -120,6 +121,7 @@ export function PublicLinkCard({
                 </>
               )}
             </div>
+            {busy === 'update' && <PublishProgress />}
           </div>
         ) : (
           <div className="pl-actions">
@@ -141,6 +143,7 @@ export function PublicLinkCard({
                 Sign in with GitHub
               </button>
             )}
+            {busy === 'publish' && <PublishProgress />}
             <p className="pl-fine">
               {privateRun
                 ? 'Your private contributions stay out: we publish a public-only copy. '
