@@ -191,14 +191,30 @@
 
 .wr-footer__brand {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-4);
+}
+
+.wr-footer__copy {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
 }
 
 .wr-footer__tag {
   color: var(--text-muted);
   max-width: 46ch;
   text-wrap: balance;
+}
+
+.wr-footer__count {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  color: var(--text-subtle);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 .wr-footer__links {

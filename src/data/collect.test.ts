@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createWrappedCache, type WrappedCache } from './cache.ts'
 import { collectAll, type CollectDeps } from './collect.ts'
 import {
@@ -660,6 +660,17 @@ describe('collectAll: result cache', () => {
     expect(again).toEqual(original)
     expect(second.github.calls).toHaveLength(0)
     expect(second.progress.at(-1)).toMatchObject({ done: first.progress[0].total, total: first.progress[0].total })
+  })
+
+  it('signals only a completed fresh collection, not a browser-cache hit or stale fallback', async () => {
+    const cache = freshCache()
+    const onFresh = vi.fn()
+    await setup({ deps: { cache } }).collect({ onFresh })
+    await setup({ deps: { cache } }).collect({ onFresh })
+    expect(onFresh).toHaveBeenCalledTimes(1)
+
+    await setup({ deps: { cache }, mock: { coreLimit: 0 }, start: '2026-04-15T12:00:00Z' }).collect({ onFresh })
+    expect(onFresh).toHaveBeenCalledTimes(1)
   })
 
   it('keeps a finished past year for 30 days', async () => {

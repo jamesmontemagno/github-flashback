@@ -3,6 +3,7 @@ import { getBoostToken, getTokenLogin, getTokenSource } from '../boost/tokenStor
 import type { WrappedStats } from '../stats/types.ts'
 import { routeHref } from '../app/router.ts'
 import { brandConfig } from '../brand/brand.config.ts'
+import { updateKnownActivityCount } from '../stats/activityApi.ts'
 import { isPrivateInclusive, isPublicWrappedSnapshot, publicSnapshotFor, type PublicWrappedSnapshot } from './publicSnapshot.ts'
 
 interface ShareState {
@@ -156,6 +157,19 @@ async function upload(stats: WrappedStats, snapshot: PublicWrappedSnapshot): Pro
     body: JSON.stringify(snapshot),
   })
   if (!response.ok) throw new Error('Could not publish your Wrapped. Please try again.')
+  const result: unknown = await response.json().catch(() => null)
+  if (
+    typeof result === 'object' &&
+    result !== null &&
+    'created' in result &&
+    result.created === true &&
+    'sharedCount' in result &&
+    typeof result.sharedCount === 'number' &&
+    Number.isSafeInteger(result.sharedCount) &&
+    result.sharedCount >= 0
+  ) {
+    updateKnownActivityCount('shared', result.sharedCount)
+  }
   const url = publicShareHref(stats.username, stats.year)
   remember(stats.username, stats.year, { url, fingerprint: fingerprintOf(snapshot), declined: false })
   return url

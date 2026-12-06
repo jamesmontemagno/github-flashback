@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { AccountControl } from '../../auth/SignIn.tsx'
+import { getActivityCounts, loadActivityCounts, subscribeActivityCounts, type ActivityKind } from '../../stats/activityApi.ts'
+import { formatNumber } from '../../stats/format.ts'
 import type { Route } from '../router.ts'
 import { Icon } from './icons.tsx'
 import { Invertocat, Lockup } from './Logo.tsx'
@@ -86,15 +88,41 @@ export function SiteHeader({ route }: { route: Route }) {
   )
 }
 
-export function SiteFooter() {
+function activityForRoute(route: Route): ActivityKind | null {
+  if (route.name === 'landing' || route.name === 'results') return 'wrapped'
+  if (route.name === 'shared') return 'shared'
+  if (route.name === 'compare' && !route.demo) return 'compare'
+  if (route.name === 'repo' && !route.demo) return 'repo'
+  return null
+}
+
+function ActivityBadge({ kind }: { kind: ActivityKind }) {
+  const counts = useSyncExternalStore(subscribeActivityCounts, getActivityCounts, () => null)
+  useEffect(() => {
+    void loadActivityCounts()
+  }, [kind])
+  if (!counts) return null
+  const count = counts[kind]
+  const label = {
+    wrapped: count === 1 ? 'Wrapped made' : 'Wrappeds made',
+    compare: count === 1 ? 'comparison completed' : 'comparisons completed',
+    repo: count === 1 ? 'repo wrapped' : 'repos wrapped',
+    shared: count === 1 ? 'profile published' : 'profiles published',
+  }[kind]
+  return <span className="wr-footer__count">{formatNumber(count)} {label}</span>
+}
+
+export function SiteFooter({ route }: { route: Route }) {
+  const activity = activityForRoute(route)
   return (
     <footer className="wr-footer">
       <div className="wr-container wr-footer__inner">
         <div className="wr-footer__brand">
           <Invertocat size={32} />
-          <p className="wr-footer__tag">
-            {brandConfig.productName}. Your year in code, made in your browser.
-          </p>
+          <div className="wr-footer__copy">
+            <p className="wr-footer__tag">{brandConfig.productName}. Your year in code, made in your browser.</p>
+            {activity && <ActivityBadge kind={activity} />}
+          </div>
         </div>
         <nav className="wr-footer__links" aria-label="Footer">
           <a href="#/compare">Compare</a>

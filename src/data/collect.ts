@@ -260,6 +260,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     if (results && !rateLimited && degradedStats(data) === 0) {
       await results.set(data, now.getTime(), scope).catch(() => undefined)
     }
+    options.onFresh?.()
     progress.complete()
     return data
   } catch (error) {

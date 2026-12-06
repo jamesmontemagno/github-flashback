@@ -1,6 +1,7 @@
 /** React wrapper around the loader: one state machine for the budget check, two side loads, retries and demo mode. */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { getBoostToken } from '../boost/tokenStore.ts'
+import { recordActivity } from '../stats/activityApi.ts'
 import type { CollectProgress } from '../data/types.ts'
 import type { ErrorInfo } from '../app/wrappedState.ts'
 import type { WrappedStats } from '../stats/types.ts'
@@ -115,6 +116,18 @@ export interface CompareData extends CompareState {
   refresh: () => void
 }
 
+function countCompletedComparison(
+  readySides: readonly Side[],
+  freshSides: readonly Side[],
+  alreadyReady: readonly Side[],
+  expectedToken: string | null,
+): void {
+  const completed = new Set([...readySides, ...alreadyReady])
+  if (expectedToken && getBoostToken() === expectedToken && freshSides.length > 0 && SIDES.every((side) => completed.has(side))) {
+    void recordActivity('compare', expectedToken)
+  }
+}
+
 const demoSide = (stats: WrappedStats): SideState => ({ status: 'ready', progress: null, stats, error: null })
 
 export function useCompareData({ a, b, year, demo = false }: UseCompareOptions): CompareData {
@@ -142,7 +155,8 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       const { signal } = run
       dispatch({ type: 'reset', sides: ['a', 'b'], key: compareKey(target.a, target.b, year) })
       dispatch({ type: 'phase', phase: 'checking' })
-      const authenticated = Boolean(getBoostToken())
+      const expectedToken = getBoostToken()
+      const authenticated = Boolean(expectedToken)
       const refresh = refreshPending.current
       const uncached = refresh ? 2 : await countUncached([target.a, target.b], year)
       if (signal.aborted) return
@@ -158,7 +172,7 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       }
       dispatch({ type: 'phase', phase: 'loading' })
       refreshPending.current = false
-      await runCompare({
+      const result = await runCompare({
         a: target.a,
         b: target.b,
         year,
@@ -168,7 +182,10 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
           if (!signal.aborted) dispatch({ type: 'event', event })
         },
       })
-      if (!signal.aborted) dispatch({ type: 'phase', phase: 'done' })
+      if (!signal.aborted) {
+        countCompletedComparison(result.readySides, result.freshSides, [], expectedToken)
+        dispatch({ type: 'phase', phase: 'done' })
+      }
     },
     [target, year],
   )
@@ -192,6 +209,8 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       const run = new AbortController()
       controller.current = run
       phaseRef.current = 'loading'
+      const alreadyReady = SIDES.filter((side) => !sides.includes(side) && sidesRef.current[side].status === 'ready')
+      const expectedToken = getBoostToken()
       // The token may have been added, replaced or forgotten since the last run; the loader reads it just in time.
       dispatch({ type: 'budget', budget: null, uncached: sides.length, authenticated: Boolean(getBoostToken()) })
       dispatch({ type: 'queue', sides })
@@ -205,8 +224,11 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
         onEvent: (event) => {
           if (!run.signal.aborted) dispatch({ type: 'event', event })
         },
-      }).then(() => {
-        if (!run.signal.aborted) dispatch({ type: 'phase', phase: 'done' })
+      }).then((result) => {
+        if (!run.signal.aborted) {
+          countCompletedComparison(result.readySides, result.freshSides, alreadyReady, expectedToken)
+          dispatch({ type: 'phase', phase: 'done' })
+        }
       })
     },
     [target, year],

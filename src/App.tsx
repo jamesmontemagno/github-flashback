@@ -84,7 +84,7 @@ function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <SiteFooter />
+      <SiteFooter route={route} />
       <EasterEggs route={route} />
     </>
   )

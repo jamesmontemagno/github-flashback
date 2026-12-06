@@ -141,23 +141,29 @@ export interface RunCompareOptions {
   deps?: LoaderDeps
 }
 
+export interface RunCompareResult {
+  readySides: readonly Side[]
+  freshSides: readonly Side[]
+}
+
 async function loadSide(
   opts: RunCompareOptions,
   side: Side,
   modules: LoaderModules,
   token: string | null,
   viewer: string | null,
-): Promise<void> {
+): Promise<{ ready: boolean; fresh: boolean }> {
   const login = side === 'a' ? opts.a : opts.b
   const { signal, onEvent } = opts
   const key = memoryKey(login, opts.year, Boolean(token))
   const remembered = opts.refresh ? undefined : recall(key)
   if (remembered) {
     onEvent({ type: 'ready', side, stats: remembered })
-    return
+    return { ready: true, fresh: false }
   }
   onEvent({ type: 'start', side })
   try {
+    let fresh = false
     const data = await modules.collectAll({
       username: login,
       year: opts.year,
@@ -166,23 +172,34 @@ async function loadSide(
         if (!signal.aborted) onEvent({ type: 'progress', side, progress })
       },
       ...(opts.refresh ? { refresh: true } : {}),
+      ...(token
+        ? {
+            onFresh: () => {
+              if (!signal.aborted && (opts.deps?.getToken ?? getBoostToken)() === token) fresh = true
+            },
+          }
+        : {}),
       ...(token ? { token, includePrivate: false, viewer } : {}),
     })
     const stats = modules.computeStats(data)
-    if (signal.aborted) return
+    if (signal.aborted) return { ready: false, fresh: false }
     memory.set(key, stats)
     onEvent({ type: 'ready', side, stats })
+    return { ready: true, fresh }
   } catch (error) {
     if (token) scrub(error, token)
-    if (signal.aborted || isAbort(error)) return
+    if (signal.aborted || isAbort(error)) return { ready: false, fresh: false }
     onEvent({ type: 'error', side, error: classifyError(error, login) })
+    return { ready: false, fresh: false }
   }
 }
 
-export async function runCompare(opts: RunCompareOptions): Promise<void> {
+export async function runCompare(opts: RunCompareOptions): Promise<RunCompareResult> {
   const deps = opts.deps ?? {}
   const token = (deps.getToken ?? getBoostToken)()
   const sides = opts.sides ?? (['a', 'b'] as const)
+  const readySides: Side[] = []
+  const freshSides: Side[] = []
   let loaded: [LoaderModules, string | null]
   try {
     loaded = await Promise.all([
@@ -190,13 +207,16 @@ export async function runCompare(opts: RunCompareOptions): Promise<void> {
       token ? (deps.getViewer ?? resolveTokenViewer)() : Promise.resolve(null),
     ])
   } catch (error) {
-    if (opts.signal.aborted) return
+    if (opts.signal.aborted) return { readySides, freshSides }
     for (const side of sides) opts.onEvent({ type: 'error', side, error: classifyError(error, side === 'a' ? opts.a : opts.b) })
-    return
+    return { readySides, freshSides }
   }
   const [modules, viewer] = loaded
   for (const side of sides) {
-    if (opts.signal.aborted) return
-    await loadSide(opts, side, modules, token, viewer)
+    if (opts.signal.aborted) return { readySides, freshSides }
+    const result = await loadSide(opts, side, modules, token, viewer)
+    if (result.ready) readySides.push(side)
+    if (result.fresh) freshSides.push(side)
   }
+  return { readySides, freshSides }
 }

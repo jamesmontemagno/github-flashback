@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exchangeCode, readConfig, revokeToken, type BrokerRequest, type Fetch } from './broker.js'
+import { incrementActivity, readActivityStats, type ActivityCounts, type ActivityKind, type ActivityStatsStore } from './activityStats.js'
 import { deleteShare, readShare, writeShare, type PublicSnapshot, type PublicSnapshotV1, type PublicSnapshotV2, type ShareStore } from './shares.js'
 import { decodeSnapshot, encodeSnapshot } from './shareStore.js'
 
@@ -59,12 +60,16 @@ function memoryStore() {
   const store: ShareStore = {
     get: async (username, year) => rows.get(`${username.toLowerCase()}:${year}`) ?? null,
     put: async (username, year, snapshot) => {
-      rows.set(`${username.toLowerCase()}:${year}`, snapshot)
+      const key = `${username.toLowerCase()}:${year}`
+      const created = !rows.has(key)
+      rows.set(key, snapshot)
+      return created
     },
     delete: async (username, year) => {
       rows.delete(`${username.toLowerCase()}:${year}`)
     },
   }
+
   return { store, rows }
 }
 
@@ -85,6 +90,61 @@ const shareRequest = (
   username: 'monalisa',
   year: '2025',
   ...overrides,
+})
+
+test('activity counters are public to read, authenticated to increment, and reject shared writes', async () => {
+  const counts: ActivityCounts = { wrapped: 0, compare: 0, repo: 0, shared: 0 }
+  const store: ActivityStatsStore = {
+    get: async () => ({ ...counts }),
+    increment: async (kind: ActivityKind) => ++counts[kind],
+  }
+  const request = {
+    method: 'POST',
+    origin: ORIGIN,
+    contentType: 'application/json',
+    body: '',
+    authorization: 'Bearer ghu_abcdefghijklmnopqrstuvwxyz',
+    kind: 'wrapped',
+  }
+  const read = await readActivityStats({ method: 'GET', origin: ORIGIN }, config, store)
+  assert.equal(read.status, 200)
+  assert.deepEqual(JSON.parse(read.body!), counts)
+  assert.equal((await incrementActivity({ ...request, authorization: null }, config, neverFetch, store)).status, 401)
+  assert.equal((await incrementActivity({ ...request, kind: 'shared' }, config, neverFetch, store)).status, 404)
+  assert.equal((await incrementActivity({ ...request, body: '{}' }, config, neverFetch, store)).status, 400)
+  assert.equal((await incrementActivity(request, config, authenticatedFetch, store)).status, 200)
+  assert.equal(counts.wrapped, 1)
+  assert.equal((await incrementActivity({ ...request, origin: 'https://evil.example' }, config, neverFetch, store)).status, 403)
+})
+
+test('publishing increments shared only when a new account/year row is created', async () => {
+  const { store } = memoryStore()
+  let shared = 0
+  const stats: ActivityStatsStore = {
+    get: async () => ({ wrapped: 0, compare: 0, repo: 0, shared }),
+    increment: async () => ++shared,
+  }
+  const request = shareRequest()
+  assert.equal((await writeShare(request, config, authenticatedFetch, store, stats)).status, 200)
+  assert.equal(shared, 1)
+  assert.equal((await writeShare(request, config, authenticatedFetch, store, stats)).status, 200)
+  assert.equal(shared, 1)
+  await deleteShare({ ...request, method: 'DELETE' }, config, authenticatedFetch, store)
+  assert.equal((await writeShare(request, config, authenticatedFetch, store, stats)).status, 200)
+  assert.equal(shared, 2)
+})
+
+test('a failed aggregate counter update does not fail a successfully published share', async () => {
+  const { store } = memoryStore()
+  const stats: ActivityStatsStore = {
+    get: async () => ({ wrapped: 0, compare: 0, repo: 0, shared: 0 }),
+    increment: async () => {
+      throw new Error('storage unavailable')
+    },
+  }
+  const response = await writeShare(shareRequest(), config, authenticatedFetch, store, stats)
+  assert.equal(response.status, 200)
+  assert.deepEqual(JSON.parse(response.body!), { ok: true, created: true })
 })
 
 test('readConfig rejects missing settings and unresolved Key Vault references', () => {

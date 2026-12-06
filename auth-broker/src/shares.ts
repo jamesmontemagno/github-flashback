@@ -32,11 +32,12 @@ export type PublicSnapshot = PublicSnapshotV1 | PublicSnapshotV2
 
 export interface ShareStore {
   get(username: string, year: number): Promise<PublicSnapshot | null>
-  put(username: string, year: number, snapshot: PublicSnapshot): Promise<void>
+  /** Returns true only for the request that created this account/year row. */
+  put(username: string, year: number, snapshot: PublicSnapshot): Promise<boolean>
   delete(username: string, year: number): Promise<void>
 }
 
-interface ShareRequest extends BrokerRequest {
+export interface ShareRequest extends BrokerRequest {
   authorization: string | null
   username: string
   year: string
@@ -208,7 +209,7 @@ function isPublicSnapshotV1(value: unknown): value is PublicSnapshotV1 {
   )
 }
 
-function admitted(request: ShareRequest, config: BrokerConfig | null, methods: string[]): BrokerResponse | null {
+export function admitted(request: Pick<ShareRequest, 'method' | 'origin'>, config: BrokerConfig | null, methods: string[]): BrokerResponse | null {
   if (!config) return failure(503, 'not_configured')
   if (!request.origin || !config.allowedOrigins.has(request.origin)) return failure(403, 'origin_not_allowed')
   if (request.method === 'OPTIONS') return { status: 204, headers: jsonHeaders }
@@ -216,7 +217,10 @@ function admitted(request: ShareRequest, config: BrokerConfig | null, methods: s
   return null
 }
 
-async function authenticatedLogin(request: ShareRequest, fetcher: Fetch): Promise<{ login: string } | { error: BrokerResponse }> {
+export async function authenticatedLogin(
+  request: Pick<ShareRequest, 'authorization'>,
+  fetcher: Fetch,
+): Promise<{ login: string } | { error: BrokerResponse }> {
   const match = /^Bearer ([A-Za-z0-9_]{20,255})$/.exec(request.authorization ?? '')
   if (!match || !TOKEN.test(match[1])) return { error: failure(401, 'authentication_required') }
   try {
@@ -266,6 +270,8 @@ export async function writeShare(
   config: BrokerConfig | null,
   fetcher: Fetch,
   store: ShareStore,
+  stats?: { increment(kind: 'shared'): Promise<number> },
+  onStatsError?: () => void,
 ): Promise<BrokerResponse> {
   const rejected = admitted(request, config, ['POST'])
   if (rejected) return rejected
@@ -290,8 +296,16 @@ export async function writeShare(
       payload.schemaVersion === 2
         ? { ...payload, username: owner, stats: { ...payload.stats, username: owner } }
         : { ...payload, username: owner }
-    await store.put(owner, year, stored)
-    return json(200, { ok: true })
+    const created = await store.put(owner, year, stored)
+    let sharedCount: number | undefined
+    if (created && stats) {
+      try {
+        sharedCount = await stats.increment('shared')
+      } catch {
+        onStatsError?.()
+      }
+    }
+    return json(200, { ok: true, ...(created ? { created: true } : {}), ...(sharedCount === undefined ? {} : { sharedCount }) })
   } catch {
     return failure(503, 'storage_unavailable')
   }

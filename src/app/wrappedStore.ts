@@ -26,6 +26,8 @@ export interface RunParams {
   includePrivate?: boolean
   /** Skip saved results and fetch again (the visitor pressed Refresh). */
   refresh?: boolean
+  /** Called after a successful live collection, never for a saved or stale-fallback result. */
+  onFresh?: () => void
 }
 
 export type Runner = (params: RunParams) => Promise<WrappedStats>
@@ -151,9 +153,9 @@ export interface WrappedStore {
 export function createWrappedStore(
   run: Runner,
   cache: ResultCache,
-  options: { abortGraceMs?: number } = {},
+  storeOptions: { abortGraceMs?: number; onFresh?: (boost: boolean) => void } = {},
 ): WrappedStore {
-  const grace = options.abortGraceMs ?? 150
+  const grace = storeOptions.abortGraceMs ?? 150
   const jobs = new Map<string, Job>()
   const refreshing = new Set<string>()
   let boostEpoch = 0
@@ -189,6 +191,13 @@ export function createWrappedStore(
           ...(boost ? { boost } : {}),
           ...(boost && options.includePrivate ? { includePrivate: true } : {}),
           ...(refresh ? { refresh } : {}),
+          ...(storeOptions.onFresh
+            ? {
+                onFresh: () => {
+                  if (!job.controller.signal.aborted && (!boost || epoch === boostEpoch)) storeOptions.onFresh?.(boost)
+                },
+              }
+            : {}),
         })
         if (job.controller.signal.aborted) throw new AbortedError()
         if (!boost || epoch === boostEpoch) cache.set(key, stats)
