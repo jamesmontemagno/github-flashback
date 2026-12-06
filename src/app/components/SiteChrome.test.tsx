@@ -44,8 +44,8 @@ const render = async (route: Route) => {
 
 describe('Page activity badge', () => {
   const pages: { route: Route; text: string }[] = [
-    { route: { name: 'landing' }, text: '1,204 coding stories unwrapped' },
-    { route: { name: 'results', username: 'mona', year: 2026 }, text: '1,204 coding stories unwrapped' },
+    { route: { name: 'landing' }, text: '1,204 coding stories wrapped' },
+    { route: { name: 'results', username: 'mona', year: 2026 }, text: '1,204 coding stories wrapped' },
     { route: { name: 'compare', year: 2026 }, text: '8 friendly matchups made' },
     { route: { name: 'repo', year: 2026 }, text: '1 repo story celebrated' },
     { route: { name: 'shared', username: 'mona', year: 2026 }, text: '3 stories shared with the world' },

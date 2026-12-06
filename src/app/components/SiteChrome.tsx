@@ -112,7 +112,7 @@ function ActivityBadge({ kind }: { kind: ActivityKind }) {
   const badges: Record<ActivityKind, { icon: IconName; label: string; detail: string }> = {
     wrapped: {
       icon: 'sparkle',
-      label: count === 1 ? 'coding story unwrapped' : 'coding stories unwrapped',
+      label: count === 1 ? 'coding story wrapped' : 'coding stories wrapped',
       detail: 'Fresh Wrappeds made by the community',
     },
     compare: {
