@@ -9,8 +9,10 @@ interface MoreStatsDialogProps {
   year: number
   missingPat: boolean
   missingCopilot: boolean
-  /** Offer private contributions: the visitor is signed in, unwrapping their own account, and has not opted in yet. */
+  /** Offer private contributions: the visitor is signed in, wrapping their own account, and has not opted in yet. */
   offerPrivate?: boolean
+  /** On phones, mention AI usage as a desktop-only note instead of offering to add it here. */
+  copilotOnDesktop?: boolean
   includePrivate?: boolean
   onIncludePrivate?: (next: boolean) => void
   importedYear: number | null
@@ -24,6 +26,7 @@ export function MoreStatsDialog({
   missingPat,
   missingCopilot,
   offerPrivate = false,
+  copilotOnDesktop = false,
   includePrivate = false,
   onIncludePrivate,
   importedYear,
@@ -34,7 +37,9 @@ export function MoreStatsDialog({
   const id = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const count = [missingPat, missingCopilot, offerPrivate].filter(Boolean).length
+  const copilotOption = missingCopilot && !copilotOnDesktop
+  const copilotNote = missingCopilot && copilotOnDesktop
+  const count = [missingPat, copilotOption, offerPrivate].filter(Boolean).length
   const both = count > 1
   const copilotHead = brandConfig.assets.monaPearl
 
@@ -83,7 +88,7 @@ export function MoreStatsDialog({
           <p className="wr-eyebrow">Optional power-ups</p>
           <h2 id={`${id}-title`} ref={titleRef} tabIndex={-1}>Want a fuller Wrapped?</h2>
           <p id={`${id}-intro`}>
-            Before we unwrap {year}, {count === 3 ? 'these extras can' : both ? 'these two extras can' : 'this extra can'} bring more of your story into the picture.
+            Before we wrap {year}, {count === 3 ? 'these extras can' : both ? 'these two extras can' : 'this extra can'} bring more of your story into the picture.
             {' '}Totally up to you.
           </p>
         </div>
@@ -140,7 +145,7 @@ export function MoreStatsDialog({
               </button>
             </section>
           )}
-          {missingCopilot && (
+          {copilotOption && (
             <section className="wr-extras__option wr-extras__option--copilot" aria-labelledby={`${id}-copilot`}>
               <div className="wr-extras__option-head">
                 <span className="wr-extras__icon">
@@ -165,6 +170,15 @@ export function MoreStatsDialog({
             </section>
           )}
         </div>
+        {copilotNote && (
+          <p className="wr-extras__desktop">
+            <Icon name="sparkle" size={18} />
+            <span>
+              <strong>Want your AI usage, too?</strong> Copilot and agent usage comes from a quick export on your computer.
+              {' '}Open GitHub Wrapped on your desktop to add it.
+            </span>
+          </p>
+        )}
       </div>
 
       <div className="wr-extras__footer">

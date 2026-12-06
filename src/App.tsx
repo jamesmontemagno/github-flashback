@@ -60,7 +60,7 @@ function App() {
             {route.name === 'saved' && <SavedScreen navigate={navigate} />}
             {route.name === 'results' &&
               (needsSignIn ? (
-                <SignInGate title={`Sign in to unwrap @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
+                <SignInGate title={`Sign in to wrap @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
               ) : (
                 <ResultsScreen username={route.username} year={route.year} navigate={navigate} />
               ))}

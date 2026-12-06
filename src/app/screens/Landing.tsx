@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useDocumentTitle } from '../hooks.ts'
+import { PHONE_MEDIA_QUERY, useDocumentTitle, useMatchMedia } from '../hooks.ts'
 import type { Navigate } from '../router.ts'
 import { ContributionWall } from '../components/ContributionWall.tsx'
 import { Icon } from '../components/icons.tsx'
@@ -49,7 +49,7 @@ const features: { icon: IconName; title: string; body: string }[] = [
 
 const stepsFor = (signIn: boolean): { title: string; body: string }[] => [
   signIn
-    ? { title: 'Sign in with GitHub', body: 'Read-only access. Your username is filled in for you, and you can still unwrap anyone.' }
+    ? { title: 'Sign in with GitHub', body: 'Read-only access. Your username is filled in for you, and you can still wrap anyone.' }
     : { title: 'Type a username', body: 'Any public GitHub account. You can paste a profile link, too.' },
   signIn
     ? { title: 'We read your year', body: 'Straight from GitHub’s API to your browser. Your stats never pass through our servers.' }
@@ -63,6 +63,7 @@ interface PendingWrapped {
   missingPat: boolean
   missingCopilot: boolean
   offerPrivate: boolean
+  copilotOnDesktop: boolean
   importedYear: number | null
 }
 
@@ -85,6 +86,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   const login = useTokenLogin()
   const source = useTokenSource()
   const includePrivate = useIncludePrivate()
+  const phone = useMatchMedia(PHONE_MEDIA_QUERY)
   const gated = signIn && !holding
   const steps = stepsFor(signIn)
   const unwrap = (username: string, selected: number) => {
@@ -96,7 +98,8 @@ export function Landing({ navigate }: { navigate: Navigate }) {
     const key = `${username.toLowerCase()}:${selected}`
     if (getIncludePrivate() && ownAccount) {
       // Private reports skip the popup: offer Copilot data inline once, so nobody leaves the page by accident.
-      if (missingCopilot && privateNudged !== key) {
+      // Phones skip that too, since the export runs on a computer.
+      if (missingCopilot && !phone && privateNudged !== key) {
         setPrivateNudged(key)
         setCopilotOpenRequest((n) => n + 1)
         return
@@ -104,10 +107,19 @@ export function Landing({ navigate }: { navigate: Navigate }) {
       navigate({ name: 'results', username, year: selected })
       return
     }
-    // Signed in and unwrapping their own account without private data: ask once in the power-ups.
+    // Signed in and wrapping their own account without private data: ask once in the power-ups.
     const offerPrivate = ownAccount
-    if (missingPat || missingCopilot || offerPrivate) {
-      setPending({ username, year: selected, missingPat, missingCopilot, offerPrivate, importedYear: imported?.year ?? null })
+    // On phones AI usage is only a "do it on your desktop" note, so it never opens the popup by itself.
+    if (missingPat || offerPrivate || (missingCopilot && !phone)) {
+      setPending({
+        username,
+        year: selected,
+        missingPat,
+        missingCopilot,
+        offerPrivate,
+        copilotOnDesktop: phone,
+        importedYear: imported?.year ?? null,
+      })
     } else {
       navigate({ name: 'results', username, year: selected })
     }
@@ -288,6 +300,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           missingPat={pending.missingPat}
           missingCopilot={pending.missingCopilot}
           offerPrivate={pending.offerPrivate}
+          copilotOnDesktop={pending.copilotOnDesktop}
           includePrivate={includePrivate}
           onIncludePrivate={setIncludePrivate}
           importedYear={pending.importedYear}
