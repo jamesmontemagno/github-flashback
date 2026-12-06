@@ -20,6 +20,7 @@ function harness(behave: (options: CollectOptions) => Promise<void> | void = () 
     collectAll: async (options) => {
       calls.push(options)
       await behave(options)
+      options.onFresh?.()
       return fakeData(options.username)
     },
     computeStats: (data) => person({ login: (data as unknown as { username: string }).username }),
@@ -58,6 +59,30 @@ async function run(
 const types = (events: LoaderEvent[]) => events.map((e) => `${e.type}:${e.side}`)
 
 describe('runCompare', () => {
+  it('marks successful fresh sides only for an authenticated run', async () => {
+    const h = harness()
+    const events: LoaderEvent[] = []
+    const result = await runCompare({
+      a: 'mona',
+      b: 'hubot',
+      year: 2025,
+      signal: new AbortController().signal,
+      onEvent: (event) => events.push(event),
+      deps: { loadModules: async () => h.modules, getToken: () => 'token', getViewer: async () => 'mona' },
+    })
+    expect(result).toEqual({ readySides: ['a', 'b'], freshSides: ['a', 'b'] })
+
+    const publicResult = await runCompare({
+      a: 'other-a',
+      b: 'other-b',
+      year: 2025,
+      signal: new AbortController().signal,
+      onEvent: () => {},
+      deps: { loadModules: async () => h.modules, getToken: () => null },
+    })
+    expect(publicResult).toEqual({ readySides: ['a', 'b'], freshSides: [] })
+  })
+
   it('loads the two sides one after the other', async () => {
     const order: string[] = []
     const h = harness(async (o) => {

@@ -133,8 +133,8 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   },
   {
     icon: 'eye',
-    title: 'No analytics, no tracking',
-    text: 'No cookies, no analytics scripts, no ad pixels. We do not know who visited or whose Wrapped they made.',
+    title: 'Aggregate totals, not analytics',
+    text: 'No cookies, analytics scripts or ad pixels. When sign-in is configured, the site keeps four anonymous totals: authenticated fresh Wrappeds, completed Comparisons, Repository Wrappeds and newly published public profiles. The counter requests contain only the counter type; the broker briefly verifies your GitHub token but stores no login, lookup target or individual event. Totals are stored in Azure Table Storage and may be missed if the counter service is unavailable.',
   },
   {
     icon: 'globe',
@@ -195,7 +195,7 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Stats stay in your browser': {
     title: 'A small server for sign-in and public shares',
-    text: 'Your stats are fetched and computed inside your browser tab. The sign-in broker exchanges GitHub’s one-time code for an access token and keeps no tokens. If you publish a link, a separate API verifies your GitHub identity and stores only the allow-listed public snapshot so visitors can view it without signing in.',
+    text: 'Your report stats are fetched and computed inside your browser tab. The sign-in broker exchanges GitHub’s one-time code for an access token and keeps no tokens. If you publish a link, a separate API verifies your GitHub identity and stores only the allow-listed public snapshot so visitors can view it without signing in. The site also stores anonymous aggregate counters for authenticated fresh reports and newly published profiles; it does not retain who or what was looked up.',
   },
   'Why there is no “Sign in with GitHub”': {
     title: 'How “Sign in with GitHub” works',

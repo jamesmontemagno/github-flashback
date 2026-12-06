@@ -116,7 +116,7 @@ describe('sayHello', () => {
     expect(log).toHaveBeenCalledTimes(1)
     const [message, badge] = log.mock.calls[0] as [string, string, string]
     expect(message).toContain(REPO_URL)
-    expect(message).toContain('never phones home')
+    expect(message).toContain('anonymous aggregate totals')
     expect(message).toContain('↑↑↓↓←→←→BA')
     expect(badge).toContain('#0FBF3E')
   })

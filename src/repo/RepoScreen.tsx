@@ -27,6 +27,7 @@ import { RepoLoading } from './RepoLoading.tsx'
 import { cacheReport, forgetCachedReport, getCachedReport, loadSavedReport, repoKey } from './session.ts'
 import type { RepoStats } from './types.ts'
 import { isSignInEnabled } from '../auth/config.ts'
+import { recordActivity } from '../stats/activityApi.ts'
 
 const RepoResults = lazy(() => import('./RepoResults.tsx'))
 
@@ -163,6 +164,7 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
     if (!live || !key || cached) return
     const controller = new AbortController()
     const { signal } = controller
+    const requestToken = repoToken()
     const fail = async (error: unknown) => {
       const info = classifyRepoError(error, `${owner}/${repo}`)
       const saved = info.kind === 'rate-limit' ? await loadSavedReport(owner, repo, year, { fallback: true }) : undefined
@@ -175,7 +177,7 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
         repo,
         year,
         signal,
-        token: repoToken(),
+        token: requestToken,
         onProgress: (progress) => {
           if (signal.aborted) return
           setLoad((prev) => (prev && prev.key === key && prev.status !== 'loading' ? prev : { key, status: 'loading', progress }))
@@ -185,6 +187,7 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
           if (signal.aborted) return
           cacheReport(stats, stats.budget.authenticated)
           setLoad({ key, status: 'ready', stats })
+          if (requestToken && repoToken() === requestToken) void recordActivity('repo', requestToken)
         })
         .catch((error: unknown) => {
           if (!signal.aborted) void fail(error)

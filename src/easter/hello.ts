@@ -27,7 +27,7 @@ export function sayHello(options: HelloOptions = {}): boolean {
     [
       '%cGitHub Wrapped%c Hello, curious developer! 👋',
       `It's open source: ${REPO_URL}`,
-      'Psst — this site never phones home. No analytics, no tracking. Try ↑↑↓↓←→←→BA.',
+      'Psst — your report stays in your browser. We keep anonymous aggregate totals, with no analytics or tracking. Try ↑↑↓↓←→←→BA.',
     ].join('\n'),
     BADGE_STYLE,
     'color:inherit',

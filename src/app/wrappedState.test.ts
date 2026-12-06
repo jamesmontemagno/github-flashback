@@ -94,6 +94,20 @@ function collect(): { actions: WrappedAction[]; listener: (a: WrappedAction) => 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 describe('createWrappedStore', () => {
+  it('calls the fresh-result hook once for a live completion and never for a cache hit', async () => {
+    const onFresh = vi.fn()
+    const runner: Runner = async ({ onFresh: markFresh }) => {
+      markFresh?.()
+      return sampleStats('light')
+    }
+    const store = createWrappedStore(runner, createResultCache(null), { onFresh })
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})
+    await flush()
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})
+    expect(onFresh).toHaveBeenCalledOnce()
+    expect(onFresh).toHaveBeenCalledWith(false)
+  })
+
   it('runs one job for duplicate subscribers, replays progress and caches the result', async () => {
     let calls = 0
     let report: (p: ReturnType<typeof progress>) => void = () => {}

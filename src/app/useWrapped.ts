@@ -1,7 +1,8 @@
 /** `useWrapped(username, year)`: loads a Wrapped through the shared job store and exposes a simple state machine. */
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
-import { subscribeBoostToken, useHasBoostToken, useIncludePrivate, useTokenLogin } from '../boost/tokenStore.ts'
+import { getBoostToken, subscribeBoostToken, useHasBoostToken, useIncludePrivate, useTokenLogin } from '../boost/tokenStore.ts'
 import { runPipeline } from './pipeline.ts'
+import { recordActivity } from '../stats/activityApi.ts'
 import { createResultCache, createWrappedStore } from './wrappedStore.ts'
 import type { WrappedStore } from './wrappedStore.ts'
 import { initialWrappedState, wrappedKey, wrappedReducer } from './wrappedState.ts'
@@ -12,7 +13,12 @@ function getStore(): WrappedStore {
   if (!defaultStore) {
     // Memory-only: the data layer already saves raw results in the browser (IndexedDB, see data/freshness.ts), so
     // stats are never stored twice.
-    const store = createWrappedStore(runPipeline, createResultCache(null))
+    const store = createWrappedStore(runPipeline, createResultCache(null), {
+      onFresh: (boost) => {
+        const token = boost ? getBoostToken() : null
+        if (token) void recordActivity('wrapped', token)
+      },
+    })
     // Whenever the token is added, changed or forgotten, nothing produced under the old one may be served again.
     subscribeBoostToken(() => store.invalidateBoost())
     defaultStore = store

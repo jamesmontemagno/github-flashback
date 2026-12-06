@@ -38,6 +38,8 @@ export interface CollectOptions {
   refresh?: boolean
   signal?: AbortSignal
   onProgress?: (p: CollectProgress) => void
+  /** Called after a successful live collection, never for a saved or stale-fallback result. */
+  onFresh?: () => void
   /** Injectable clock for tests. */
   now?: Date
 }

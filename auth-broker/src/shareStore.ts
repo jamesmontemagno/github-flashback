@@ -8,6 +8,12 @@ const GZIP = 'gz:'
 /** Table string properties hold at most 32K UTF-16 characters, so snapshots are stored gzipped. */
 const MAX_STORED_CHARS = 32_000
 
+function statusCode(error: unknown): number | undefined {
+  return typeof error === 'object' && error !== null && 'statusCode' in error && typeof error.statusCode === 'number'
+    ? error.statusCode
+    : undefined
+}
+
 export function encodeSnapshot(snapshot: PublicSnapshot): string {
   const encoded = GZIP + gzipSync(JSON.stringify(snapshot)).toString('base64')
   if (encoded.length > MAX_STORED_CHARS) throw new Error('snapshot_too_large')
@@ -64,16 +70,21 @@ export class AzureTableShareStore implements ShareStore {
     }
   }
 
-  async put(username: string, year: number, snapshot: PublicSnapshot): Promise<void> {
+  async put(username: string, year: number, snapshot: PublicSnapshot): Promise<boolean> {
     await this.ensureTable()
-    await this.table.upsertEntity<ShareEntity>(
-      {
-        partitionKey: username.toLowerCase(),
-        rowKey: String(year),
-        snapshot: encodeSnapshot(snapshot),
-      },
-      'Replace',
-    )
+    const entity = {
+      partitionKey: username.toLowerCase(),
+      rowKey: String(year),
+      snapshot: encodeSnapshot(snapshot),
+    }
+    try {
+      await this.table.createEntity<ShareEntity>(entity)
+      return true
+    } catch (error) {
+      if (statusCode(error) !== 409) throw error
+      await this.table.upsertEntity<ShareEntity>(entity, 'Replace')
+      return false
+    }
   }
 
   async delete(username: string, year: number): Promise<void> {

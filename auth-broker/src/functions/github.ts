@@ -1,5 +1,7 @@
 import { app, type HttpRequest, type HttpResponseInit } from '@azure/functions'
 import { exchangeCode, readConfig, revokeToken, type BrokerRequest, type BrokerResponse } from '../broker.js'
+import { incrementActivity, readActivityStats } from '../activityStats.js'
+import { AzureTableActivityStatsStore } from '../activityStatsStore.js'
 import { AzureTableShareStore } from '../shareStore.js'
 import { deleteShare, MAX_SNAPSHOT_BYTES, readShare, writeShare } from '../shares.js'
 
@@ -44,10 +46,22 @@ const toResponse = (response: BrokerResponse): HttpResponseInit => ({
   body: response.body,
 })
 
+const storageUnavailable = (): HttpResponseInit => ({
+  status: 503,
+  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  body: JSON.stringify({ error: 'storage_unavailable' }),
+})
+
 let store: AzureTableShareStore | null = null
 function shareStore(): AzureTableShareStore {
   store ??= new AzureTableShareStore(process.env)
   return store
+}
+
+let statsStore: AzureTableActivityStatsStore | null = null
+function activityStatsStore(): AzureTableActivityStatsStore {
+  statsStore ??= new AzureTableActivityStatsStore(process.env)
+  return statsStore
 }
 
 async function toShareRequest(request: HttpRequest) {
@@ -88,12 +102,60 @@ app.http('wrappedShare', {
           ? await readShare(shareRequest, config, shareStore())
           : request.method.toUpperCase() === 'DELETE'
             ? await deleteShare(shareRequest, config, fetch, shareStore())
-            : await writeShare(shareRequest, config, fetch, shareStore())
+            : await writeShare(shareRequest, config, fetch, shareStore(), activityStatsStore(), () =>
+                context.warn('Activity counter update failed after publishing a share'),
+              )
       return toResponse(response)
     } catch (error) {
       // e.g. TABLE_ENDPOINT missing: answer with a stable JSON error instead of an unhandled 500.
       context.error('wrappedShare failed', error instanceof Error ? error.message : 'unknown error')
-      return { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, body: JSON.stringify({ error: 'storage_unavailable' }) }
+      return storageUnavailable()
+    }
+  },
+})
+
+app.http('activityStats', {
+  route: 'stats',
+  methods: ['GET', 'OPTIONS'],
+  authLevel: 'anonymous',
+  handler: async (request, context) => {
+    try {
+      return toResponse(
+        await readActivityStats(
+          { method: request.method.toUpperCase(), origin: request.headers.get('origin') },
+          readConfig(process.env),
+          activityStatsStore(),
+        ),
+      )
+    } catch (error) {
+      context.error('Activity stats read failed', error instanceof Error ? error.message : 'unknown error')
+      return storageUnavailable()
+    }
+  },
+})
+
+app.http('activityStatsIncrement', {
+  route: 'stats/{kind}',
+  methods: ['POST', 'OPTIONS'],
+  authLevel: 'anonymous',
+  handler: async (request, context) => {
+    try {
+      const broker = await toBrokerRequest(request, 0)
+      return toResponse(
+        await incrementActivity(
+          {
+            ...broker,
+            authorization: request.headers.get('authorization'),
+            kind: request.params.kind ?? '',
+          },
+          readConfig(process.env),
+          fetch,
+          activityStatsStore(),
+        ),
+      )
+    } catch (error) {
+      context.error('Activity stats increment failed', error instanceof Error ? error.message : 'unknown error')
+      return storageUnavailable()
     }
   },
 })
