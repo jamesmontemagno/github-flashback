@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import type { MouseEvent } from 'react'
 import { ErrorBoundary } from './app/components/ErrorBoundary.tsx'
-import { SiteFooter, SiteHeader } from './app/components/SiteChrome.tsx'
+import { PageActivity, SiteFooter, SiteHeader } from './app/components/SiteChrome.tsx'
 import { routeKey, useHashRoute } from './app/router.ts'
 import { Landing } from './app/screens/Landing.tsx'
 import { PageFallback, CrashScreen } from './app/screens/Fallbacks.tsx'
@@ -52,6 +52,7 @@ function App() {
       </a>
       <SiteHeader route={route} />
       <main id="main" className="wr-main" tabIndex={-1} ref={mainRef}>
+        <PageActivity route={route} />
         <ErrorBoundary resetKey={key} fallback={(reset, error) => <CrashScreen onReset={reset} error={error} navigate={navigate} />}>
           <Suspense fallback={<PageFallback />}>
             {route.name === 'landing' && <Landing navigate={navigate} />}
@@ -84,7 +85,7 @@ function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <SiteFooter route={route} />
+      <SiteFooter />
       <EasterEggs route={route} />
     </>
   )

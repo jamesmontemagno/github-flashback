@@ -27,6 +27,7 @@ publication; the rest of the report stays in the browser:
 - **Public Wrapped links:** the signed-in owner can publish a small snapshot for a year so anyone can watch a short animated recap and see a few public stats without signing in. The first publish asks for confirmation; later shares refresh the same link. The owner can unpublish it from Share.
 - The video end screen renders a downloadable file only when you click **Download video**. **Share video** opens platform choices for your Wrapped link; attach the downloaded video yourself, or share the prepared file through your device's share sheet.
 - Resilient loading: rate-limit countdown, friendly 404, offline screen, a search-based calendar estimate when no exact calendar is available, and a dated browser cache ("Updated 3 hours ago · Refresh") for Wrapped, Compare and Repo Wrapped.
+- Small community badges near the top of live pages celebrate Wrappeds, friendly comparisons, repo stories and public shares. They scroll with the page and stay out of demos and offline views.
 - **Save for offline:** one click builds a ZIP with a self-contained `index.html`, `wrapped.json`, every card as a PNG and your video if you already rendered it. Open it later with no network, or import it back on the landing page.
 - Accessibility: skip link, visible focus, reduced-motion support, text equivalents for charts, axe-checked.
 

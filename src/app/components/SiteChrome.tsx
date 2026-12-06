@@ -5,6 +5,7 @@ import { getActivityCounts, loadActivityCounts, subscribeActivityCounts, type Ac
 import { formatNumber } from '../../stats/format.ts'
 import type { Route } from '../router.ts'
 import { Icon } from './icons.tsx'
+import type { IconName } from './icons.tsx'
 import { Invertocat, Lockup } from './Logo.tsx'
 import '../styles/layout.css'
 
@@ -96,6 +97,11 @@ function activityForRoute(route: Route): ActivityKind | null {
   return null
 }
 
+export function PageActivity({ route }: { route: Route }) {
+  const activity = activityForRoute(route)
+  return activity ? <ActivityBadge kind={activity} /> : null
+}
+
 function ActivityBadge({ kind }: { kind: ActivityKind }) {
   const counts = useSyncExternalStore(subscribeActivityCounts, getActivityCounts, () => null)
   useEffect(() => {
@@ -103,26 +109,46 @@ function ActivityBadge({ kind }: { kind: ActivityKind }) {
   }, [kind])
   if (!counts) return null
   const count = counts[kind]
-  const label = {
-    wrapped: count === 1 ? 'Wrapped made' : 'Wrappeds made',
-    compare: count === 1 ? 'comparison completed' : 'comparisons completed',
-    repo: count === 1 ? 'repo wrapped' : 'repos wrapped',
-    shared: count === 1 ? 'profile published' : 'profiles published',
-  }[kind]
-  return <span className="wr-footer__count">{formatNumber(count)} {label}</span>
+  const badges: Record<ActivityKind, { icon: IconName; label: string; detail: string }> = {
+    wrapped: {
+      icon: 'sparkle',
+      label: count === 1 ? 'coding story unwrapped' : 'coding stories unwrapped',
+      detail: 'Fresh Wrappeds made by the community',
+    },
+    compare: {
+      icon: 'users',
+      label: count === 1 ? 'friendly matchup made' : 'friendly matchups made',
+      detail: 'Fresh comparisons completed by the community',
+    },
+    repo: {
+      icon: 'repo',
+      label: count === 1 ? 'repo story celebrated' : 'repo stories celebrated',
+      detail: 'Fresh repository Wrappeds made by the community',
+    },
+    shared: {
+      icon: 'heart',
+      label: count === 1 ? 'story shared with the world' : 'stories shared with the world',
+      detail: 'Public Wrapped profiles published by the community',
+    },
+  }
+  const { icon, label, detail } = badges[kind]
+  return (
+    <div className="wr-container wr-activity">
+      <p className={`wr-activity__badge wr-activity__badge--${kind}`} title={detail}>
+        <span className="wr-activity__icon"><Icon name={icon} size={16} /></span>
+        <span><span className="wr-activity__number">{formatNumber(count)}</span> {label}</span>
+      </p>
+    </div>
+  )
 }
 
-export function SiteFooter({ route }: { route: Route }) {
-  const activity = activityForRoute(route)
+export function SiteFooter() {
   return (
     <footer className="wr-footer">
       <div className="wr-container wr-footer__inner">
         <div className="wr-footer__brand">
           <Invertocat size={32} />
-          <div className="wr-footer__copy">
-            <p className="wr-footer__tag">{brandConfig.productName}. Your year in code, made in your browser.</p>
-            {activity && <ActivityBadge kind={activity} />}
-          </div>
+          <p className="wr-footer__tag">{brandConfig.productName}. Your year in code, made in your browser.</p>
         </div>
         <nav className="wr-footer__links" aria-label="Footer">
           <a href="#/compare">Compare</a>
