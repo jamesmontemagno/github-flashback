@@ -10,11 +10,8 @@ export interface SideErrorCopy {
   canRetry: boolean
   /** Wrong input: the visitor should edit the usernames instead. */
   canEdit: boolean
-  /**
-   * GitHub access is the real fix. Without sign-in configured: `add` a PAT to lift the anonymous limit, or `check` the
-   * one GitHub turned down. With sign-in: `signin` (again).
-   */
-  tokenAction: 'add' | 'check' | 'signin' | null
+  /** Signing in with GitHub (again) is the real fix. Only offered when sign-in is configured. */
+  tokenAction: 'signin' | null
 }
 
 const article = (word: string): string => (/^[aeiou]/i.test(word) ? 'an' : 'a')
@@ -41,18 +38,14 @@ export function sideErrorCopy(error: ErrorInfo, login: string, signIn: boolean =
     }
     case 'rate-limit': {
       const reset = error.resetAt ? ` It resets around ${formatClock(error.resetAt)}.` : ''
-      const lift = error.authenticated
-        ? ''
-        : signIn
-          ? ' Signing in with GitHub lifts it to 5,000 requests an hour.'
-          : ' A PAT lifts it to 5,000 requests an hour.'
-      const whose = error.authenticated ? (signIn ? 'your account' : 'this token') : 'anonymous visitors'
+      const lift = !error.authenticated && signIn ? ' Signing in with GitHub lifts it to 5,000 requests an hour.' : ''
+      const whose = error.authenticated ? 'your account' : 'anonymous visitors'
       return {
         title: 'GitHub asked us to pause',
         body: `The hourly request limit for ${whose} was reached.${reset}${lift}`,
         canRetry: true,
         canEdit: false,
-        tokenAction: error.authenticated ? null : signIn ? 'signin' : 'add',
+        tokenAction: !error.authenticated && signIn ? 'signin' : null,
       }
     }
     case 'invalid-token':
@@ -66,11 +59,11 @@ export function sideErrorCopy(error: ErrorInfo, login: string, signIn: boolean =
         }
       }
       return {
-        title: 'That access token was not accepted',
-        body: 'It may have expired or been revoked. Paste a new PAT, or try without one.',
+        title: 'Your GitHub sign-in has expired',
+        body: 'Try again to carry on with public data.',
         canRetry: true,
         canEdit: false,
-        tokenAction: 'check',
+        tokenAction: null,
       }
     case 'network':
       return {

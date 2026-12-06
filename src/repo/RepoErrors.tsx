@@ -1,12 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Button } from '@primer/react-brand/esm'
 import { type Navigate } from '../app/router.ts'
 import { formatClock, formatCountdown } from '../app/fmt.ts'
 import { useCountdown, useDocumentTitle } from '../app/hooks.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { StatusPanel } from '../app/components/StatusPanel.tsx'
-import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
-import { clearBoostToken, getTokenSource } from '../boost/tokenStore.ts'
+import { clearBoostToken } from '../boost/tokenStore.ts'
 import { isSignInEnabled } from '../auth/config.ts'
 import { beginSignIn } from '../auth/session.ts'
 import { REPO_REQUEST_BUDGET } from './collect.ts'
@@ -101,33 +100,22 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
       role="alert"
       eyebrow="Rate limit reached"
       title="GitHub needs a breather."
-      // Saving a PAT here changes the report key, so the report starts again straight away with the higher limit.
-      footer={authenticated || signInMode ? undefined : <BoostDisclosure variant="repo" />}
       actions={
         <>
           <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
             {ready ? 'Try again now' : 'Try again'}
           </Button>
-          {authenticated && !signInMode && (
-            <Button variant="secondary" onClick={clearBoostToken}>
-              Try without a token
-            </Button>
-          )}
           <DemoButton navigate={navigate} year={year} />
         </>
       }
     >
-      {authenticated && signInMode ? (
+      {authenticated ? (
         <p>
           GitHub allows <strong>5,000 requests an hour</strong> per signed-in account, and yours is used up.
         </p>
-      ) : authenticated ? (
-        <p>
-          GitHub allows <strong>5,000 requests an hour</strong> per token, and this token’s allowance is used up.
-        </p>
       ) : (
         <p>
-          {signInMode ? 'Without signing in' : 'Without a token'}, GitHub allows <strong>60 requests an hour</strong> from one network, and a repository report needs about{' '}
+          Without signing in, GitHub allows <strong>60 requests an hour</strong> from one network, and a repository report needs about{' '}
           {REPO_REQUEST_BUDGET.typical} of them.
         </p>
       )}
@@ -144,17 +132,14 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
       ) : (
         <p>GitHub did not say exactly when, but it usually resets within the hour.</p>
       )}
-      {!authenticated &&
-        (signInMode ? (
-          <small>
-            Signing in with GitHub raises the limit to 5,000 requests an hour.{' '}
-            <button type="button" className="wr-link-button" onClick={() => void beginSignIn(window.location.hash)}>
-              Sign in with GitHub
-            </button>
-          </small>
-        ) : (
-          <small>Or add a PAT below to carry on now: the report starts again as soon as it is saved.</small>
-        ))}
+      {!authenticated && signInMode && (
+        <small>
+          Signing in with GitHub raises the limit to 5,000 requests an hour.{' '}
+          <button type="button" className="wr-link-button" onClick={() => void beginSignIn(window.location.hash)}>
+            Sign in with GitHub
+          </button>
+        </small>
+      )}
     </StatusPanel>
   )
 }
@@ -192,47 +177,26 @@ function RepoNetwork({ onRetry, navigate, year }: RepoErrorProps) {
 }
 
 function RepoInvalidToken() {
-  const signInMode = isSignInEnabled() || getTokenSource() === 'github'
-  useDocumentTitle(signInMode ? 'Sign-in expired · GitHub Wrapped' : 'Token problem · GitHub Wrapped')
-  const [openRequest, setOpenRequest] = useState(0)
-  if (signInMode) {
-    return (
-      <StatusPanel
-        glyph="bang"
-        role="alert"
-        eyebrow="Signed out"
-        title="Your GitHub sign-in has expired."
-        actions={
-          <Button variant="primary" onClick={() => void beginSignIn(window.location.hash)}>
-            Sign in again
-          </Button>
-        }
-      >
-        <p>GitHub sign-ins last about eight hours, or the access was revoked. Sign in again to pick up where you left off.</p>
-      </StatusPanel>
-    )
-  }
+  useDocumentTitle('Sign-in expired · GitHub Wrapped')
   return (
     <StatusPanel
       glyph="bang"
       role="alert"
-      eyebrow="Token not accepted"
-      title="GitHub did not accept that token."
-      // Either choice changes the report key, so the report starts again on its own.
-      footer={<BoostDisclosure variant="repo" rejected openRequest={openRequest} />}
+      eyebrow="Signed out"
+      title="Your GitHub sign-in has expired."
       actions={
-        <>
+        isSignInEnabled() ? (
+          <Button variant="primary" onClick={() => void beginSignIn(window.location.hash)}>
+            Sign in again
+          </Button>
+        ) : (
           <Button variant="primary" onClick={clearBoostToken}>
-            Try without a token
+            Continue with public data
           </Button>
-          <Button variant="secondary" onClick={() => setOpenRequest((n) => n + 1)} leadingVisual={<Icon name="bolt" />}>
-            Paste a new PAT
-          </Button>
-        </>
+        )
       }
     >
-      <p>It may have expired, been revoked, or been copied with a character missing. Repository Wrapped works fine without a token, using public data only.</p>
-      <small>The token was only ever held in this tab, and nothing was saved anywhere.</small>
+      <p>GitHub sign-ins last about eight hours, or the access was revoked. Sign in again to pick up where you left off.</p>
     </StatusPanel>
   )
 }

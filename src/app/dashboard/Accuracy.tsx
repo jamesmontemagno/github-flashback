@@ -29,7 +29,7 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
               {stats.mode === 'boost' ? (
                 <>
                   Wrapped reads <strong>public</strong> GitHub data, plus the extra numbers{' '}
-                  {signIn ? 'your GitHub sign-in' : 'your own PAT'} can access.
+                  your GitHub sign-in can access.
                 </>
               ) : (
                 <>
@@ -42,7 +42,7 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
                   bound: quiet days can look quieter than they were.{' '}
                   {signIn
                     ? 'Signed in with GitHub, your own Wrapped gets the exact calendar and yearly totals.'
-                    : 'Boost with a token for the exact calendar and your yearly totals.'}{' '}
+                    : 'Signing in to your own Wrapped would give the exact calendar and yearly totals.'}{' '}
                 </>
               ) : (
                 <>

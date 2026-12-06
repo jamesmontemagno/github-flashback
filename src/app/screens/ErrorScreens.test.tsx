@@ -19,29 +19,24 @@ afterEach(() => {
 })
 
 describe('error screens', () => {
-  it('offers a way out of a rejected token and never echoes one', () => {
+  it('treats a rejected token as an expired sign-in and never echoes one', () => {
     setBoostToken(TOKEN)
     const error = classifyError(new InvalidTokenError(), 'octocat')
     expect(error.message).not.toContain(TOKEN)
     const html = show(new InvalidTokenError())
-    expect(html).toContain('Try without a token')
-    expect(html).toContain('Check your token')
+    expect(html).toContain('Your GitHub sign-in has expired')
+    expect(html).toContain('Back to start')
     expect(html).not.toContain(TOKEN)
   })
 
-  it('tells an anonymous visitor that a token raises the limit, on their own quota', () => {
-    const html = show(new RateLimitError(null, false))
-    expect(html).toContain('60 requests an hour')
-    expect(html).toContain('5,000')
-    expect(html).toContain('Add a PAT')
-    expect(html).not.toContain('is coming')
-  })
-
-  it('does not suggest adding a token to someone whose token ran out', () => {
-    const html = show(new RateLimitError(null, true))
-    expect(html).toContain('your token’s allowance has been used up')
-    expect(html).not.toContain('Add a PAT')
-    expect(html).toContain('Try without a token')
+  it('never offers token entry when sign-in is not configured', () => {
+    for (const cause of [new RateLimitError(null, false), new RateLimitError(null, true), new InvalidTokenError()]) {
+      const html = show(cause)
+      expect(html).not.toMatch(/\bPAT\b/)
+      expect(html).not.toMatch(/personal access|without a token|type="password"/i)
+    }
+    expect(show(new RateLimitError(null, false))).toContain('60 requests an hour')
+    expect(show(new RateLimitError(null, true))).toContain('5,000 requests an hour')
   })
 
   it('talks about signing in, never tokens, when sign-in is configured', () => {

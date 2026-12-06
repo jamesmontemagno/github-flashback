@@ -6,7 +6,6 @@ import { Icon } from '../components/icons.tsx'
 import type { IconName } from '../components/icons.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
 import { MoreStatsDialog } from '../components/MoreStatsDialog.tsx'
-import { BoostDisclosure } from '../../boost/BoostDisclosure.tsx'
 import {
   getBoostToken,
   getIncludePrivate,
@@ -14,10 +13,9 @@ import {
   useHasBoostToken,
   useIncludePrivate,
   useTokenLogin,
-  useTokenSource,
 } from '../../boost/tokenStore.ts'
 import { takeUnwrapRequest, useUnwrapRequestVersion } from '../unwrapRequest.ts'
-import { isPatEntryVisible, isSignInEnabled } from '../../auth/config.ts'
+import { isSignInEnabled } from '../../auth/config.ts'
 import { SignInPanel } from '../../auth/SignIn.tsx'
 import { LandingImport } from '../../copilotCli/LandingImport.tsx'
 import { getCopilotCliState } from '../../copilotCli/store.ts'
@@ -97,7 +95,6 @@ const stepsFor = (signIn: boolean): { title: string; body: string }[] => [
 interface PendingWrapped {
   username: string
   year: number
-  missingPat: boolean
   missingCopilot: boolean
   offerPrivate: boolean
   copilotOnDesktop: boolean
@@ -115,12 +112,10 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   })
   const [selectedYear, setSelectedYear] = useState(rememberedYear ?? year)
   const [pending, setPending] = useState<PendingWrapped | null>(null)
-  const [patOpenRequest, setPatOpenRequest] = useState(0)
   const [copilotOpenRequest, setCopilotOpenRequest] = useState(0)
   const signIn = isSignInEnabled()
   const holding = useHasBoostToken()
   const login = useTokenLogin()
-  const source = useTokenSource()
   const includePrivate = useIncludePrivate()
   const phone = useMatchMedia(PHONE_MEDIA_QUERY)
   const gated = signIn && !holding
@@ -128,17 +123,15 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   const unwrap = (username: string, selected: number) => {
     const cli = getCopilotCliState()
     const imported = cli.source === 'file' || cli.source === 'saved' ? cli.usage : null
-    const missingPat = isPatEntryVisible() && !getBoostToken()
     const missingCopilot = imported?.year !== selected
     const ownAccount = !!getBoostToken() && login?.toLowerCase() === username.toLowerCase()
     // Signed in and wrapping their own account without private data: ask once in the power-ups.
     const offerPrivate = ownAccount && !getIncludePrivate()
     // On phones AI usage is only a "do it on your desktop" note, so it never opens the popup by itself.
-    if (missingPat || offerPrivate || (missingCopilot && !phone)) {
+    if (offerPrivate || (missingCopilot && !phone)) {
       setPending({
         username,
         year: selected,
-        missingPat,
         missingCopilot,
         offerPrivate,
         copilotOnDesktop: phone,
@@ -196,11 +189,6 @@ export function Landing({ navigate }: { navigate: Navigate }) {
                 />
               )}
             </div>
-            {!gated && source !== 'github' && (
-              <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
-                <BoostDisclosure openRequest={patOpenRequest} />
-              </div>
-            )}
             <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
               <LandingImport
                 year={selectedYear}
@@ -322,7 +310,6 @@ export function Landing({ navigate }: { navigate: Navigate }) {
       {pending && (
         <MoreStatsDialog
           year={pending.year}
-          missingPat={pending.missingPat}
           missingCopilot={pending.missingCopilot}
           offerPrivate={pending.offerPrivate}
           copilotOnDesktop={pending.copilotOnDesktop}
@@ -338,10 +325,9 @@ export function Landing({ navigate }: { navigate: Navigate }) {
               year: pending.year,
             })
           }}
-          onAdd={(source) => {
+          onAdd={() => {
             setPending(null)
-            if (source === 'pat') setPatOpenRequest((n) => n + 1)
-            else setCopilotOpenRequest((n) => n + 1)
+            setCopilotOpenRequest((n) => n + 1)
           }}
         />
       )}

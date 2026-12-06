@@ -127,14 +127,6 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
           Reading public repository data with read-only GitHub access.
         </p>
       )}
-      {hasToken && tokenSource === 'pat' && (
-        <p className="wr-loading__boost">
-          <span className="wr-boost__badge">
-            <Icon name="bolt" size={12} /> Boost on
-          </span>
-          Your token stays in this tab and goes only to GitHub.
-        </p>
-      )}
 
       {isRateLimitWait(progress?.message) && (
         <div className="wr-wait" role="status">

@@ -15,7 +15,6 @@ import { jumpTo } from '../app/dashboard/Header.tsx'
 import { MiniBars } from '../app/dashboard/Summary.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
-import { isSignInEnabled } from '../auth/config.ts'
 import { WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
 
@@ -704,13 +703,7 @@ function Footnotes({ stats }: { stats: RepoStats }) {
   const { budget, notes, warnings } = stats
   const [open, setOpen] = useState(false)
   const requests = budget.requests
-  const limit = budget.authenticated
-    ? isSignInEnabled()
-      ? '5,000 requests an hour while signed in'
-      : '5,000 requests an hour with your token'
-    : isSignInEnabled()
-      ? '60 requests an hour without signing in'
-      : '60 requests an hour without a token'
+  const limit = budget.authenticated ? '5,000 requests an hour while signed in' : '60 requests an hour without signing in'
   return (
     <section className="rp-notes wr-container" aria-labelledby="heading-notes">
       <h2 id="heading-notes" className="rp-notes__title">

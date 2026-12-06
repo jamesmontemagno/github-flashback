@@ -6,7 +6,7 @@ import { useCountdown, useDocumentTitle } from '../hooks.ts'
 import { Icon } from '../components/icons.tsx'
 import { StatusPanel } from '../components/StatusPanel.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
-import { clearBoostToken, getTokenSource, requestTokenPanel } from '../../boost/tokenStore.ts'
+import { clearBoostToken } from '../../boost/tokenStore.ts'
 import { beginSignIn } from '../../auth/session.ts'
 import { isSignInEnabled } from '../../auth/config.ts'
 import type { ErrorInfo } from '../wrappedState.ts'
@@ -100,7 +100,6 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
   const ready = remaining !== null && remaining <= 0
   const authenticated = error.authenticated === true
   const signInMode = isSignInEnabled()
-  const signedIn = authenticated && (getTokenSource() === 'github' || isSignInEnabled())
   return (
     <StatusPanel
       glyph="hourglass"
@@ -112,29 +111,19 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
           <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
             {ready ? 'Try again now' : 'Try again'}
           </Button>
-          {authenticated && !signInMode && (
-            <Button variant="secondary" onClick={clearBoostToken}>
-              Try without a token
-            </Button>
-          )}
           <DemoButton navigate={navigate} />
         </>
       }
     >
-      {signedIn ? (
+      {authenticated ? (
         <p>
           GitHub allows <strong>5,000 requests an hour</strong> per signed-in account, and yours has been used up
           {username ? ` getting @${username}’s year` : ''}.
         </p>
-      ) : authenticated ? (
-        <p>
-          GitHub allows <strong>5,000 requests an hour</strong> per token, and your token’s allowance has been used up
-          {username ? ` getting @${username}’s year` : ''}.
-        </p>
       ) : (
         <p>
-          {signInMode ? 'Without signing in' : 'Without a token'}, GitHub allows <strong>60 requests an hour</strong>{' '}
-          from one network, and we have used them up{username ? ` getting @${username}’s year` : ''}.
+          Without signing in, GitHub allows <strong>60 requests an hour</strong> from one network, and we have used them
+          up{username ? ` getting @${username}’s year` : ''}.
         </p>
       )}
       {error.resetAt ? (
@@ -151,30 +140,14 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
       ) : (
         <p>GitHub did not say exactly when, but it usually resets within the hour.</p>
       )}
-      {!authenticated &&
-        (signInMode ? (
-          <small>
-            Signing in with GitHub raises your limit to 5,000 requests an hour, on your own account’s allowance.{' '}
-            <button type="button" className="wr-link-button" onClick={() => void beginSignIn(window.location.hash)}>
-              Sign in with GitHub
-            </button>
-          </small>
-        ) : (
-          <small>
-            A PAT raises your limit to 5,000 requests an hour. That allowance belongs to the token’s owner, not to anyone
-            else.{' '}
-            <button
-              type="button"
-              className="wr-link-button"
-              onClick={() => {
-                requestTokenPanel()
-                navigate({ name: 'landing' })
-              }}
-            >
-              Add a PAT
-            </button>
-          </small>
-        ))}
+      {!authenticated && signInMode && (
+        <small>
+          Signing in with GitHub raises your limit to 5,000 requests an hour, on your own account’s allowance.{' '}
+          <button type="button" className="wr-link-button" onClick={() => void beginSignIn(window.location.hash)}>
+            Sign in with GitHub
+          </button>
+        </small>
+      )}
     </StatusPanel>
   )
 }
@@ -214,52 +187,32 @@ export function NetworkProblem({ onRetry, navigate }: ScreenProps) {
 }
 
 export function InvalidToken({ navigate }: ScreenProps) {
-  useDocumentTitle(isSignInEnabled() ? 'Sign-in expired · GitHub Wrapped' : 'Token problem · GitHub Wrapped')
-  if (getTokenSource() === 'github' || isSignInEnabled()) {
-    return (
-      <StatusPanel
-        glyph="bang"
-        role="alert"
-        eyebrow="Signed out"
-        title="Your GitHub sign-in has expired."
-        actions={
-          <Button variant="primary" onClick={() => void beginSignIn(window.location.hash)}>
-            Sign in again
-          </Button>
-        }
-      >
-        <p>GitHub sign-ins last about eight hours, or the access was revoked. Sign in again to pick up where you left off.</p>
-      </StatusPanel>
-    )
-  }
+  useDocumentTitle('Sign-in expired · GitHub Wrapped')
   return (
     <StatusPanel
       glyph="bang"
       role="alert"
-      eyebrow="Token not accepted"
-      title="GitHub did not accept that token."
+      eyebrow="Signed out"
+      title="Your GitHub sign-in has expired."
       actions={
-        <>
-          <Button variant="primary" onClick={clearBoostToken}>
-            Try without a token
+        isSignInEnabled() ? (
+          <Button variant="primary" onClick={() => void beginSignIn(window.location.hash)}>
+            Sign in again
           </Button>
+        ) : (
           <Button
-            variant="secondary"
+            variant="primary"
             onClick={() => {
-              requestTokenPanel({ forget: true })
+              clearBoostToken()
               navigate({ name: 'landing' })
             }}
           >
-            Check your token
+            Back to start
           </Button>
-        </>
+        )
       }
     >
-      <p>
-        It may have expired, been revoked, or been copied with a character missing. Wrapped works fine without a token
-        too, using public data only.
-      </p>
-      <small>Either choice forgets that token. It was only ever held in this tab, and nothing was saved anywhere.</small>
+      <p>GitHub sign-ins last about eight hours, or the access was revoked. Sign in again to pick up where you left off.</p>
     </StatusPanel>
   )
 }

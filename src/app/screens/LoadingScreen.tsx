@@ -177,14 +177,6 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
             : 'Reading your year with read-only GitHub access.'}
         </p>
       )}
-      {hasToken && tokenSource === 'pat' && (
-        <p className="wr-loading__boost">
-          <span className="wr-boost__badge">
-            <Icon name="bolt" size={12} /> Boost on
-          </span>
-          Your token stays in this tab and goes only to GitHub.
-        </p>
-      )}
 
       {wait.text && (
         <div className="wr-wait" role="status">

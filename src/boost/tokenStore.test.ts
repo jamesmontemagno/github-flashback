@@ -5,24 +5,15 @@ import {
   getIncludePrivate,
   getTokenLogin,
   getTokenSource,
-  isPlausibleToken,
-  markBoostUnlock,
-  peekBoostUnlock,
-  peekTokenPanelRequest,
-  requestTokenPanel,
   setBoostToken,
   setIncludePrivate,
   subscribeBoostToken,
-  takeBoostUnlock,
-  takeTokenPanelRequest,
 } from './tokenStore.ts'
 
 const TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
 
 afterEach(() => {
   clearBoostToken()
-  takeTokenPanelRequest()
-  takeBoostUnlock()
 })
 
 describe('token holder', () => {
@@ -66,7 +57,7 @@ describe('token holder', () => {
     expect(getTokenSource()).toBe('github')
     setBoostToken('ghp_zyxwvutsrqponmlkjihgfedcba9876543210')
     expect(getTokenLogin()).toBeNull()
-    expect(getTokenSource()).toBe('pat')
+    expect(getTokenSource()).toBe('github')
     clearBoostToken()
     expect(getTokenSource()).toBeNull()
   })
@@ -103,45 +94,5 @@ describe('include private contributions', () => {
     setBoostToken(TOKEN)
     expect(getIncludePrivate()).toBe(false)
     off()
-  })
-})
-
-describe('isPlausibleToken', () => {
-  it('accepts the shapes GitHub issues and rejects typos and sentences', () => {
-    expect(isPlausibleToken(TOKEN)).toBe(true)
-    expect(isPlausibleToken(`github_pat_${'A1b2C3d4E5'.repeat(8)}`)).toBe(true)
-    expect(isPlausibleToken('a'.repeat(40))).toBe(true)
-    expect(isPlausibleToken(` ${TOKEN} `)).toBe(true)
-    expect(isPlausibleToken('')).toBe(false)
-    expect(isPlausibleToken('short')).toBe(false)
-    expect(isPlausibleToken('ghp_ has a space inside it and more')).toBe(false)
-    expect(isPlausibleToken(`${TOKEN}!`)).toBe(false)
-  })
-})
-
-describe('one-shot hand-offs', () => {
-  it('lets another screen ask the landing page to open the token panel, once', () => {
-    expect(peekTokenPanelRequest()).toBeNull()
-    requestTokenPanel({ forget: true })
-    expect(peekTokenPanelRequest()).toEqual({ forget: true })
-    expect(takeTokenPanelRequest()).toEqual({ forget: true })
-    expect(takeTokenPanelRequest()).toBeNull()
-    requestTokenPanel()
-    expect(takeTokenPanelRequest()).toEqual({ forget: false })
-  })
-
-  it('remembers that a token was just added from the dashboard until it is taken', () => {
-    expect(peekBoostUnlock()).toBe(false)
-    markBoostUnlock()
-    expect(peekBoostUnlock()).toBe(true)
-    expect(peekBoostUnlock()).toBe(true)
-    expect(takeBoostUnlock()).toBe(true)
-    expect(peekBoostUnlock()).toBe(false)
-  })
-
-  it('opening the token panel from elsewhere cancels a pending unlock reveal', () => {
-    markBoostUnlock()
-    requestTokenPanel()
-    expect(peekBoostUnlock()).toBe(false)
   })
 })

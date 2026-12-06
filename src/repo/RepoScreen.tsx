@@ -10,7 +10,6 @@ import type { Navigate } from '../app/router.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
-import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
 import { useBoostTokenVersion, useHasBoostToken } from '../boost/tokenStore.ts'
 import '../app/styles/landing.css'
 import '../app/styles/dashboard.css'
@@ -79,9 +78,6 @@ function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
           <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
             <RepoForm initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} onDemo={demo} />
           </div>
-          <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
-            <BoostDisclosure variant="repo" />
-          </div>
           <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
             {trust.map((t) => (
               <li key={t.text}>
@@ -109,7 +105,7 @@ function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
             </ul>
             <p className="wr-muted rp-gets__budget">
               {boost
-                ? `A report uses about ${REPO_REQUEST_BUDGET.typical} of the 5,000 requests an hour ${isSignInEnabled() ? 'GitHub gives your account' : 'your PAT allows'}.`
+                ? `A report uses about ${REPO_REQUEST_BUDGET.typical} of the 5,000 requests an hour GitHub gives your account.`
                 : `A report uses about ${REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests an hour.`}
             </p>
           </div>

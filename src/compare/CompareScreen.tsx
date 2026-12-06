@@ -4,7 +4,6 @@ import { Icon } from '../app/components/icons.tsx'
 import { formatTimestamp } from '../app/fmt.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref, type Navigate } from '../app/router.ts'
-import { BoostDisclosure } from '../boost/BoostDisclosure.tsx'
 import { CompareChallenger } from './CompareChallenger.tsx'
 import { CompareForm } from './CompareForm.tsx'
 import { CompareProgress } from './CompareProgress.tsx'
@@ -105,7 +104,6 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
             pairError={same ? 'Pick two different people to compare.' : null}
             onSubmit={submit}
           />
-          <BoostDisclosure variant="compare" />
           <ul className="wr-trust wr-cmp-trust" aria-label="Privacy at a glance">
             <li>
               <Icon name="lock" size={16} /> Runs in your browser

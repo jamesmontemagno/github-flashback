@@ -1,6 +1,6 @@
 /**
  * "Sign in with GitHub" settings, baked in at build time. Sign-in is only offered (and required) when both the
- * GitHub App client ID and the token broker URL are set; without them the site keeps its token-free behavior.
+ * GitHub App client ID and the token broker URL are set; without them the site works with public data only.
  */
 export interface AuthConfig {
   clientId: string
@@ -23,14 +23,6 @@ export function getAuthConfig(): AuthConfig | null {
 /** True when this build has "Sign in with GitHub" configured. */
 export function isSignInEnabled(): boolean {
   return config !== null
-}
-
-/**
- * Whether to show any personal-access-token entry. Only builds without sign-in configured (forks, local dev) offer it;
- * with sign-in, visitors never see token entry.
- */
-export function isPatEntryVisible(): boolean {
-  return !isSignInEnabled()
 }
 
 /** Test hook. */

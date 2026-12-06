@@ -11,20 +11,18 @@ import { requestUnwrap } from '../unwrapRequest.ts'
 vi.mock('../components/ContributionWall.tsx', () => ({ ContributionWall: () => null }))
 vi.mock('../components/MoreStatsDialog.tsx', () => ({
   MoreStatsDialog: ({
-    missingPat,
     missingCopilot,
     offerPrivate,
     copilotOnDesktop,
     onIncludePrivate,
   }: {
-    missingPat: boolean
     missingCopilot: boolean
     offerPrivate?: boolean
     copilotOnDesktop?: boolean
     onIncludePrivate?: (next: boolean) => void
   }) => (
     <div role="dialog">
-      {missingPat ? 'Add PAT' : copilotOnDesktop ? '' : 'Add Copilot JSON'}
+      {copilotOnDesktop ? '' : 'Add Copilot JSON'}
       {missingCopilot && copilotOnDesktop && <p data-testid="desktop-note">AI usage on desktop</p>}
       {offerPrivate && (
         <button type="button" data-testid="include-private" onClick={() => onIncludePrivate?.(true)}>

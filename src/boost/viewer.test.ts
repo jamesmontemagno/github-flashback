@@ -24,7 +24,7 @@ describe('resolveTokenViewer', () => {
   })
 
   it('asks GitHub once per pasted token, with only that token', async () => {
-    setBoostToken('ghp_pasted', { source: 'pat' })
+    setBoostToken('ghp_pasted', { source: 'github' })
     const fetch = vi.fn(async () => userResponse('octocat'))
     expect(await resolveTokenViewer({ fetch })).toBe('octocat')
     expect(await resolveTokenViewer({ fetch })).toBe('octocat')
@@ -33,14 +33,14 @@ describe('resolveTokenViewer', () => {
     expect(url).toBe('https://api.github.com/user')
     expect(new Headers(init.headers).get('authorization')).toBe('Bearer ghp_pasted')
 
-    setBoostToken('ghp_replaced', { source: 'pat' })
+    setBoostToken('ghp_replaced', { source: 'github' })
     fetch.mockImplementation(async () => userResponse('hubot'))
     expect(await resolveTokenViewer({ fetch })).toBe('hubot')
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
   it('is null when GitHub will not say, and asks again next time', async () => {
-    setBoostToken('ghp_pasted', { source: 'pat' })
+    setBoostToken('ghp_pasted', { source: 'github' })
     const fetch = vi.fn(async () => userResponse(null, 401))
     expect(await resolveTokenViewer({ fetch })).toBeNull()
     fetch.mockImplementation(async () => {

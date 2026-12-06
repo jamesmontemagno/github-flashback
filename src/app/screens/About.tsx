@@ -148,22 +148,22 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'clock',
     title: 'Cached in your browser',
-    text: 'To spare GitHub’s rate limit, finished Wrapped, Compare and Repository Wrapped results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted with a token are saved under that GitHub account and shown again only when a token for the same account is in use. The token itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
+    text: 'To spare GitHub’s rate limit, finished Wrapped, Compare and Repository Wrapped results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
   },
   {
     icon: 'user',
     title: 'Public data by default',
-    text: 'Without a token we can only see what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Wrapped is built from, and it needs no sign-in. The daily calendar is then an estimate built from public search results and is labelled that way. Add a token to Boost and it becomes GitHub’s exact contribution calendar.',
+    text: 'We only read what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Wrapped is built from, and it needs no sign-in. The daily calendar is an estimate built from public search results and is labelled that way.',
   },
   {
     icon: 'bolt',
-    title: 'Boost: an optional personal access token (PAT)',
-    text: 'If you want extra stats public data cannot provide (an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage), you can add a personal access token (PAT) you create yourself. Which stats appear depends on its permissions and your GitHub account. Fine-grained PATs can be configured read-only; the optional classic repo scope can grant write access even though Wrapped only sends read requests. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. The PAT stays only in this tab’s memory and is sent only to api.github.com. It never goes into a URL, local storage, a cache or a log, and a reload forgets it. The stats counted with it are saved in this browser for your account (see “Cached in your browser”). You can forget it with one click and revoke it in your GitHub settings. Boost describes the PAT owner’s own account, and the rate limit is that person’s allowance.',
+    title: 'Boost: exact numbers for your own account',
+    text: 'Boost adds stats public data cannot provide, such as an exact contribution calendar, lines changed and eligible Copilot usage. It needs “Sign in with GitHub”, which this build does not have set up, so here Wrapped shows public data only and never asks for a token.',
   },
   {
     icon: 'lock',
     title: 'Why there is no “Sign in with GitHub”',
-    text: 'Signing in with GitHub (OAuth) needs a server to keep a secret. A PAT you create and control yourself lets Wrapped make requests with the permissions you choose.',
+    text: 'Signing in with GitHub needs a small server to keep a secret, and this build does not have one set up. It reads public data only.',
   },
   {
     icon: 'code',
@@ -178,7 +178,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
 ]
 
 // With "Sign in with GitHub" configured, the answers below describe sign-in: a tiny token broker exists, sign-in is how
-// you start, and personal access tokens are only mentioned as the option for self-hosted builds without sign-in.
+// you start. Builds without it (forks, local dev) are public-data only.
 const signInOverrides: Record<string, { title: string; text: string }> = {
   'Cached in your browser': {
     title: 'Cached in your browser',
@@ -188,9 +188,9 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
     title: 'Public data unless it is your own account',
     text: 'For anyone else’s profile we only read what anyone can see publicly, using GitHub’s own APIs. That is what most of Wrapped is built from. The daily calendar is then an estimate built from public search results and is labelled that way. For your own account, signing in turns it into GitHub’s exact contribution calendar.',
   },
-  'Boost: an optional personal access token (PAT)': {
+  'Boost: exact numbers for your own account': {
     title: 'Boost: exact numbers for your own account',
-    text: 'Signed in, your own Wrapped adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Wrapped only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your sign-in is held only in this tab’s memory and sent only to api.github.com, and the rate limit is your own account’s allowance. Self-hosted builds without sign-in can use a personal access token instead.',
+    text: 'Signed in, your own Wrapped adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Wrapped only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your sign-in is held only in this tab’s memory and sent only to api.github.com, and the rate limit is your own account’s allowance.',
   },
   'Stats stay in your browser': {
     title: 'A small server for sign-in and public shares',
@@ -230,7 +230,7 @@ export default function About({ section }: { section?: AboutSection }) {
           Every number on your Wrapped comes from GitHub,{' '}
           {isSignInEnabled()
             ? 'from public data or, for your own account, exact counts read with your sign-in,'
-            : 'from public data by default or from exact counts if you add your own PAT,'}{' '}
+            : 'from public data,'}{' '}
           and is labelled with how trustworthy it is. Here is the whole story, in plain language.
         </p>
         <nav aria-label="On this page" className="wr-about__toc">
@@ -271,7 +271,7 @@ export default function About({ section }: { section?: AboutSection }) {
           lead={
             isSignInEnabled()
               ? "Official GitHub APIs, plus GitHub's GraphQL for your own account when you are signed in. Here is each stat, its source and the fine print."
-              : "Official GitHub APIs by default, and GitHub's GraphQL when you add a token. Here is each stat, its source and the fine print."
+              : 'Official GitHub APIs, reading public data. Here is each stat, its source and the fine print.'
           }
         >
           <ol className="wr-sources">
@@ -349,7 +349,7 @@ export default function About({ section }: { section?: AboutSection }) {
           lead={
             isSignInEnabled()
               ? 'Short version: it all happens on your device, with read-only GitHub access that stays in this tab.'
-              : 'Short version: it all happens on your device, and it uses public data unless you add a token.'
+              : 'Short version: it all happens on your device, using public data only.'
           }
         >
           <ul className="wr-privacy">

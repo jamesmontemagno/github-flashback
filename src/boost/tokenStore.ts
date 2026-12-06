@@ -1,11 +1,11 @@
 /**
- * Memory-only holder for the optional Boost token. The token lives in this module's closure for the lifetime of
+ * Memory-only holder for the GitHub sign-in token. The token lives in this module's closure for the lifetime of
  * the tab: never written to storage, never put in a URL, never logged. Reloading the page forgets it.
  */
 import { useSyncExternalStore } from 'react'
 
-/** Where the held token came from: a pasted personal access token, or "Sign in with GitHub". */
-export type TokenSource = 'pat' | 'github'
+/** Where the held token came from. Only "Sign in with GitHub" adds one. */
+export type TokenSource = 'github'
 
 let token: string | null = null
 let includePrivate = false
@@ -36,9 +36,9 @@ export function setBoostToken(next: string | null, options: SetTokenOptions = {}
   const replaced = cleaned !== token
   // The private-contributions choice belongs to a token session: without a token it is always the safe default (off).
   const nextPrivate = cleaned === null ? false : (options.includePrivate ?? includePrivate)
-  // Identity follows the token: a new token without identity details is an anonymous PAT.
+  // Identity follows the token: a new token without identity details has no known login.
   const nextLogin = cleaned === null ? null : options.login !== undefined ? options.login : replaced ? null : login
-  const nextSource = cleaned === null ? null : (options.source ?? (replaced ? 'pat' : source))
+  const nextSource = cleaned === null ? null : (options.source ?? 'github')
   if (!replaced && nextPrivate === includePrivate && nextLogin === login && nextSource === source) return
   if (replaced) version++
   token = cleaned
@@ -118,55 +118,4 @@ export function setIncludePrivate(next: boolean): void {
 
 export function useIncludePrivate(): boolean {
   return useSyncExternalStore(subscribeBoostToken, getIncludePrivate, () => false)
-}
-
-/**
- * Cheap sanity check before spending a request on it: GitHub tokens (`ghp_…`, `github_pat_…`, legacy 40-hex…) are
- * one unbroken run of letters, digits and underscores. This only catches typos and pasted sentences; GitHub is the
- * judge of whether a token actually works.
- */
-export function isPlausibleToken(value: string): boolean {
-  return /^[A-Za-z0-9_]{20,255}$/.test(value.trim())
-}
-
-/*
- * One-shot hand-offs between screens. They carry intent only, never the token, and live in memory like the token.
- */
-interface TokenPanelRequest {
-  /** Drop the held token as the panel opens (used when GitHub has just rejected it). */
-  forget: boolean
-}
-
-let panelRequest: TokenPanelRequest | null = null
-let unlockPending = false
-
-/** Asks the landing page to open its token panel the next time it mounts. */
-export function requestTokenPanel(options: { forget?: boolean } = {}): void {
-  panelRequest = { forget: options.forget === true }
-  unlockPending = false
-}
-
-export function takeTokenPanelRequest(): TokenPanelRequest | null {
-  const request = panelRequest
-  panelRequest = null
-  return request
-}
-
-export function peekTokenPanelRequest(): TokenPanelRequest | null {
-  return panelRequest
-}
-
-/** Marks that a token was just added from the dashboard, so the Boost chapter can scroll into view once it exists. */
-export function markBoostUnlock(): void {
-  unlockPending = true
-}
-
-export function peekBoostUnlock(): boolean {
-  return unlockPending
-}
-
-export function takeBoostUnlock(): boolean {
-  const pending = unlockPending
-  unlockPending = false
-  return pending
 }

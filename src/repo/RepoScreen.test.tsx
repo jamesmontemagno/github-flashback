@@ -214,31 +214,21 @@ describe('RepoScreen live', () => {
     expect(buttonByText('Cancel')).toBeTruthy()
   })
 
-  it('lets a rate-limited visitor add a PAT in place and starts again with it', async () => {
+  it('never offers token entry to a rate-limited visitor', async () => {
     const reset = String(Math.floor(Date.now() / 1000) + 3_000)
-    const fetchSpy = vi.fn((_url: RequestInfo | URL, init?: RequestInit) =>
-      new Headers(init?.headers).has('authorization')
-        ? new Promise<Response>(() => undefined)
-        : Promise.resolve(
-            new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
-              status: 403,
-              headers: { 'content-type': 'application/json', 'x-ratelimit-remaining': '0', 'x-ratelimit-limit': '60', 'x-ratelimit-reset': reset },
-            }),
-          ),
-    )
-    vi.stubGlobal('fetch', fetchSpy)
+    vi.stubGlobal('fetch', vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+          status: 403,
+          headers: { 'content-type': 'application/json', 'x-ratelimit-remaining': '0', 'x-ratelimit-limit': '60', 'x-ratelimit-reset': reset },
+        }),
+      ),
+    ))
     await mount({ owner: 'octocat', repo: 'Hello-World', year: 2024 })
     await settle(() => expect(host.textContent).toContain('GitHub needs a breather.'))
     expect(host.textContent).toMatch(/needs about 19 of them/)
-    // Repository Wrapped is public-only, so a PAT added here never offers private contributions.
+    expect(host.querySelector('input[type="password"]')).toBeNull()
     expect(host.querySelector('input[type="checkbox"]')).toBeNull()
-
-    await click(buttonByText('Add a GitHub PAT for a higher limit'))
-    await type(host.querySelector<HTMLInputElement>('input[type="password"]')!, `ghp_${'b'.repeat(36)}`)
-    await click(buttonByText('Add PAT'))
-
-    await settle(() => expect(buttonByText('Cancel')).toBeTruthy())
-    const last = fetchSpy.mock.calls.at(-1)!
-    expect(new Headers(last[1]?.headers).get('authorization')).toMatch(/b{36}/)
+    expect(host.textContent).not.toMatch(/\bPAT\b/)
   })
 })

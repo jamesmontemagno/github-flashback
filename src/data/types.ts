@@ -21,7 +21,7 @@ export interface CollectProgress {
 export interface CollectOptions {
   username: string
   year: number
-  /** Optional personal access token (Boost). Memory only, never persisted or logged. */
+  /** Optional GitHub sign-in token (Boost). Memory only, never persisted or logged. */
   token?: string
   /**
    * Only meaningful with a token. Off (the default) keeps the run strictly public: searches are limited to public

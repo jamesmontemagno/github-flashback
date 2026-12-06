@@ -105,7 +105,7 @@ export interface CompareData extends CompareState {
   /** Both profiles are ready. */
   pair: { a: WrappedStats; b: WrappedStats } | null
   retrySide: (side: Side) => void
-  /** Retry every side that failed, e.g. right after a PAT was added, replaced or forgotten. */
+  /** Retry every side that failed, e.g. right after signing in. */
   retryFailed: () => void
   /** Start over, re-reading the rate limit. */
   recheck: () => void

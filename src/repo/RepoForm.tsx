@@ -4,7 +4,6 @@ import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { currentYear, yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { useHasBoostToken } from '../boost/tokenStore.ts'
-import { isSignInEnabled } from '../auth/config.ts'
 import { REPO_REQUEST_BUDGET } from './collect.ts'
 import { parseRepoInput } from './parse.ts'
 
@@ -90,11 +89,9 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo }: R
         {error ?? ''}
       </p>
       <p id={hintId} className="rp-form__hint">
-        {boost && isSignInEnabled()
+        {boost
           ? `Public repositories only, even when signed in. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 5,000 an hour GitHub gives your account.`
-          : boost
-          ? `Public repositories only, even with a PAT. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 5,000 an hour your PAT allows.`
-          : `Public repositories only. Private ones look exactly like missing ones to GitHub. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 60 an hour GitHub gives you without ${isSignInEnabled() ? 'signing in' : 'a token'}.`}
+          : `Public repositories only. Private ones look exactly like missing ones to GitHub. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 60 an hour GitHub gives you without signing in.`}
       </p>
     </form>
   )
