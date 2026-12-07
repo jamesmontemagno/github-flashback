@@ -21,22 +21,22 @@ const aspects = {
   square: { label: /1:1|square/i, w: 1080, h: 1080 },
   landscape: { label: /16:9|landscape/i, w: 1920, h: 1080 },
 }
-// heavy at all three aspects (47–50 s); the other variants at 9:16 only, shorter durations allowed.
+// The scene plan adapts to visible content, so each export is checked against its own preview duration.
 const cases = [
-  { id: 'heavy-vertical', route: '#/demo', aspect: 'vertical', duration: [47, 50] },
-  { id: 'heavy-square', route: '#/demo', aspect: 'square', duration: [47, 50] },
-  { id: 'heavy-landscape', route: '#/demo', aspect: 'landscape', duration: [47, 50] },
-  { id: 'light-vertical', route: '#/demo?variant=light', aspect: 'vertical', duration: [10, 50] },
-  { id: 'nocopilot-vertical', route: '#/demo?variant=no-copilot', aspect: 'vertical', duration: [10, 50] },
-  { id: 'boost-vertical', route: '#/demo?variant=boost', aspect: 'vertical', duration: [49, 53] },
-  { id: 'zero-vertical', route: '#/u/monalisa?year=2025', mock: 'zero', aspect: 'vertical', duration: [5, 50] },
+  { id: 'heavy-vertical', route: '#/demo', aspect: 'vertical' },
+  { id: 'heavy-square', route: '#/demo', aspect: 'square' },
+  { id: 'heavy-landscape', route: '#/demo', aspect: 'landscape' },
+  { id: 'light-vertical', route: '#/demo?variant=light', aspect: 'vertical' },
+  { id: 'nocopilot-vertical', route: '#/demo?variant=no-copilot', aspect: 'vertical' },
+  { id: 'boost-vertical', route: '#/demo?variant=boost', aspect: 'vertical' },
+  { id: 'zero-vertical', route: '#/u/monalisa?year=2025', mock: 'zero', aspect: 'vertical' },
   // A Copilot export blended in: the full cut gains three scenes (about a minute), the Copilot-only cut is short.
-  { id: 'copilot-full-vertical', route: '#/demo', example: true, aspect: 'vertical', duration: [55, 62] },
-  { id: 'copilot-only-vertical', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'vertical', duration: [15, 30] },
-  { id: 'copilot-only-landscape', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'landscape', duration: [15, 30] },
-  { id: 'repo-recap-vertical', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'vertical', duration: [25, 50] },
-  { id: 'repo-thanks-square', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'square', duration: [15, 35] },
-  { id: 'repo-thanks-landscape', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'landscape', duration: [15, 35] },
+  { id: 'copilot-full-vertical', route: '#/demo', example: true, aspect: 'vertical' },
+  { id: 'copilot-only-vertical', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'vertical' },
+  { id: 'copilot-only-landscape', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'landscape' },
+  { id: 'repo-recap-vertical', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'vertical' },
+  { id: 'repo-thanks-square', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'square' },
+  { id: 'repo-thanks-landscape', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'landscape' },
 ].filter((c) => !only.length || only.includes(c.id))
 
 const probe = async (file) =>
@@ -90,9 +90,11 @@ for (const c of cases) {
     await panel.waitFor({ timeout: 60_000 })
     if (c.example) await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()
     if (c.kind) await panel.getByRole('radio', { name: c.kind }).click()
-    if (c.aspect !== 'vertical') await panel.getByRole('radio', { name: aspects[c.aspect].label }).click()
+    await panel.getByRole('radio', { name: aspects[c.aspect].label }).click()
     const dl = panel.getByRole('button', { name: /^Download/ })
     await page.waitForFunction(() => !document.querySelector('[data-testid="video-panel"] button[aria-label^="Download"]')?.disabled, null, { timeout: 120_000 })
+    const previewDuration = Number(await panel.getByRole('slider', { name: 'Seek' }).getAttribute('max'))
+    if (!Number.isFinite(previewDuration) || previewDuration <= 0) throw new Error('Invalid preview duration')
     row.format = (await dl.getAttribute('aria-label')) ?? ''
     await dl.click()
     const link = panel.locator('a[download]')
@@ -123,7 +125,7 @@ for (const c of cases) {
     if (v?.codec_name !== 'h264') problems.push(`codec ${v?.codec_name}`)
     if (v?.pix_fmt !== 'yuv420p') problems.push(`pix_fmt ${v?.pix_fmt}`)
     if (row.res !== `${aspects[c.aspect].w}x${aspects[c.aspect].h}`) problems.push(`resolution ${row.res}`)
-    if (dur < c.duration[0] || dur > c.duration[1]) problems.push(`duration ${dur}`)
+    if (Math.abs(dur - previewDuration) > 0.1) problems.push(`duration ${dur} (preview ${previewDuration})`)
     if (!a || a.codec_name !== 'aac') problems.push('no aac audio')
     if (Math.abs(fps - 30) > 0.5) problems.push(`fps ${fps}`)
     if (bytes < 200_000 || bytes > 150 * 1048576) problems.push(`size ${bytes}`)

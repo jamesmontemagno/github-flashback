@@ -49,7 +49,7 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
   const sceneTheme = (id: string): Theme => isPearlScene(id)
     ? themes.pearl
     : id === 'archetype' ? themeForAccent(stats.archetype.accent) : baseTheme
-  const { scenes, duration } = planScenes(stats, kind)
+  const { scenes, duration } = planScenes(stats, kind, opts.aspect)
   const cues = buildCues(stats, scenes)
   const seed = hashSeed(`${stats.username}:${stats.year}`)
   const layout = makeLayout(dims)

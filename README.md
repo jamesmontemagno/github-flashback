@@ -23,7 +23,7 @@ publication; the rest of the report stays in the browser:
 
 - Stats for any username and year: commits, pull requests, issues, reviews, languages, busiest day / month / hour, streaks, top repositories.
 - Copilot signals with provenance labels (`exact`, `sampled`, `detected`, `estimated`) so you can see how each number was obtained.
-- A dashboard with story sections, a **video studio** (13 scenes, synthesized soundtrack styled to your archetype, mastered at -19 LUFS, 9:16 / 16:9 / 1:1, MP4 export), an **11-card gallery** in four sizes and five themes (PNG, copy, ZIP) and a **share panel**.
+- A dashboard with story sections, a **video studio** (13 scenes with reading time adapted to their content, synthesized soundtrack styled to your archetype, mastered at -19 LUFS, 9:16 / 16:9 / 1:1, MP4 export), an **11-card gallery** in four sizes and five themes (PNG, copy, ZIP) and a **share panel**.
 - **Public Wrapped links:** the signed-in owner can publish a small snapshot for a year so anyone can watch a short animated recap and see a few public stats without signing in. The first publish asks for confirmation; later shares refresh the same link. The owner can unpublish it from Share.
 - The video end screen renders a downloadable file only when you click **Download video**. **Share video** opens platform choices for your Wrapped link; attach the downloaded video yourself, or share the prepared file through your device's share sheet.
 - Resilient loading: rate-limit countdown, friendly 404, offline screen, a search-based calendar estimate when no exact calendar is available, and a dated browser cache ("Updated 3 hours ago · Refresh") for Wrapped, Compare and Repo Wrapped.

@@ -91,4 +91,20 @@ describe('repository video cuts', () => {
     expect(thanks.size).toEqual({ width: 1920, height: 1080 })
     expect(main.seed).not.toBe(thanks.seed)
   })
+
+  it('gives a fuller credits page more reading time and keeps cues aligned', () => {
+    const makePeople = (count: number) => Array.from({ length: count }, (_, i) => ({
+      login: `developer-${i}`, avatarUrl: null, url: 'https://github.com', commits: i, firstTime: false,
+    }))
+    const withPeople = (count: number) => ({ ...stats, people: { ...stats.people, contributors: exact(makePeople(count)) } })
+    const sparse = planRepoVideo(withPeople(1), 'thanks', 'landscape')
+    const full = planRepoVideo(withPeople(12), 'thanks', 'landscape')
+    const creditDuration = (plan: typeof full) => {
+      const scene = plan.scenes.find((s) => s.kind === 'credits')!
+      return scene.end - scene.start
+    }
+    expect(creditDuration(full)).toBeGreaterThan(creditDuration(sparse))
+    expect(buildRepoVideoProject(withPeople(12), { aspect: 'landscape', kind: 'thanks' }).scenes).toEqual(full.scenes)
+    expect(repoVideoCues(full.scenes).every((cue) => cue.t >= 0 && cue.t < full.duration)).toBe(true)
+  })
 })
