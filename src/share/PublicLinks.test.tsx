@@ -71,6 +71,16 @@ describe('PublicLinkCard', () => {
     expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('one of 1,234 developers')
     resetActivityCountsForTests()
   })
+
+  it('always shows a number on a live link, counting the owner', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    resetActivityCountsForTests()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ wrapped: 3, compare: 0, repo: 0, shared: 0 }), { status: 200 })))
+    await act(async () => root.render(<PublicLinkCard {...cardProps} mode="live" canManage onUnpublish={noop} />))
+    await act(async () => new Promise((r) => setTimeout(r, 0)))
+    expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('1 of 1 developer')
+    resetActivityCountsForTests()
+  })
 })
 
 describe('PublicLinksManager', () => {

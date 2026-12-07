@@ -24,10 +24,12 @@ function SharedCount({ live }: { live: boolean }) {
   if (!counts) return null
   const n = counts.shared
   if (!live && n === 0) return null
+  // A live link counts itself, even if the cached counter hasn't caught up yet.
+  const liveCount = Math.max(n, 1)
   const text = live
-    ? n <= 1
-      ? 'You’re one of the first to share a Wrapped publicly.'
-      : `You’re one of ${formatNumber(n)} developers sharing their Wrapped publicly.`
+    ? liveCount === 1
+      ? 'You’re 1 of 1 developer sharing their Wrapped publicly. You’re the first!'
+      : `You’re one of ${formatNumber(liveCount)} developers sharing their Wrapped publicly.`
     : `${formatNumber(n)} ${n === 1 ? 'developer has' : 'developers have'} already shared theirs publicly.`
   return (
     <p className="pl-count" data-testid="share-public-count">
