@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { AccountControl } from '../../auth/SignIn.tsx'
-import { getActivityCounts, loadActivityCounts, subscribeActivityCounts, type ActivityKind } from '../../stats/activityApi.ts'
+import type { ActivityKind } from '../../stats/activityApi.ts'
+import { useActivityCounts } from '../../stats/useActivityCounts.ts'
 import { formatNumber } from '../../stats/format.ts'
 import type { Route } from '../router.ts'
 import { Icon } from './icons.tsx'
@@ -89,26 +90,32 @@ export function SiteHeader({ route }: { route: Route }) {
   )
 }
 
-function activityForRoute(route: Route): ActivityKind | null {
-  if (route.name === 'landing' || route.name === 'results') return 'wrapped'
-  if (route.name === 'shared') return 'shared'
-  if (route.name === 'compare' && !route.demo) return 'compare'
-  if (route.name === 'repo' && !route.demo) return 'repo'
-  return null
+function activityForRoute(route: Route): ActivityKind[] {
+  if (route.name === 'landing' || route.name === 'results') return ['wrapped']
+  if (route.name === 'shared') return ['wrapped', 'shared']
+  if (route.name === 'compare' && !route.demo) return ['compare']
+  if (route.name === 'repo' && !route.demo) return ['repo']
+  return []
 }
 
 export function PageActivity({ route }: { route: Route }) {
-  const activity = activityForRoute(route)
-  return activity ? <ActivityBadge kind={activity} /> : null
+  const kinds = activityForRoute(route)
+  return kinds.length > 0 ? <ActivityBadges kinds={kinds} /> : null
 }
 
-function ActivityBadge({ kind }: { kind: ActivityKind }) {
-  const counts = useSyncExternalStore(subscribeActivityCounts, getActivityCounts, () => null)
-  useEffect(() => {
-    void loadActivityCounts()
-  }, [kind])
+function ActivityBadges({ kinds }: { kinds: ActivityKind[] }) {
+  const counts = useActivityCounts()
   if (!counts) return null
-  const count = counts[kind]
+  return (
+    <div className="wr-container wr-activity">
+      {kinds.map((kind) => (
+        <ActivityBadge key={kind} kind={kind} count={counts[kind]} />
+      ))}
+    </div>
+  )
+}
+
+function ActivityBadge({ kind, count }: { kind: ActivityKind; count: number }) {
   const badges: Record<ActivityKind, { icon: IconName; label: string; detail: string }> = {
     wrapped: {
       icon: 'sparkle',
@@ -133,12 +140,10 @@ function ActivityBadge({ kind }: { kind: ActivityKind }) {
   }
   const { icon, label, detail } = badges[kind]
   return (
-    <div className="wr-container wr-activity">
-      <p className={`wr-activity__badge wr-activity__badge--${kind}`} title={detail}>
-        <span className="wr-activity__icon"><Icon name={icon} size={16} /></span>
-        <span><span className="wr-activity__number">{formatNumber(count)}</span> {label}</span>
-      </p>
-    </div>
+    <p className={`wr-activity__badge wr-activity__badge--${kind}`} title={detail}>
+      <span className="wr-activity__icon"><Icon name={icon} size={16} /></span>
+      <span><span className="wr-activity__number">{formatNumber(count)}</span> {label}</span>
+    </p>
   )
 }
 

@@ -235,7 +235,7 @@ function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate
       <div className="wr-dash-controls">
         <div className="wr-dash-year">
           <FormControl id="repo-year">
-            <FormControl.Label>Year</FormControl.Label>
+            <FormControl.Label visuallyHidden>Year</FormControl.Label>
             <Select value={String(stats.year)} onChange={(e) => goto(Number(e.target.value))}>
               {yearList.map((y) => (
                 <Select.Option key={y} value={String(y)}>

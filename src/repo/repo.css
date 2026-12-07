@@ -864,3 +864,41 @@
     text-align: left;
   }
 }
+
+/* ───────── Header controls: year + actions on one tidy row ───────── */
+.wr-dash-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.wr-dash-controls .wr-dash-year {
+  min-width: 0;
+}
+
+.wr-dash-controls .wr-dash-year [class*='Select-wrapper'] {
+  height: auto;
+  border-radius: var(--radius-pill);
+}
+
+.wr-dash-controls .wr-dash-year [class*='Select-wrapper'] > select {
+  height: auto;
+  min-height: calc(1.4rem + 1.5em + 2px);
+  padding-inline: 1.25rem 2.5rem;
+  border-radius: var(--radius-pill);
+  font-weight: 650;
+}
+
+@media (max-width: 560px) {
+  /* Year + primary action share a row; the secondary actions get full-width rows so labels never wrap. */
+  .wr-dash-controls > .wr-button {
+    flex: 1 1 100%;
+    white-space: nowrap;
+  }
+
+  .wr-dash-controls > .wr-dash-year + .wr-button {
+    flex: 1 1 0;
+  }
+}

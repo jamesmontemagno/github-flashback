@@ -502,6 +502,24 @@
   color: var(--text-default);
   line-height: 1.5;
 }
+.pl-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--gh-pink-2) 30%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--gh-pink-2) 8%, transparent);
+  color: var(--text-strong);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.pl-count svg {
+  flex: none;
+  color: var(--gh-pink-2);
+}
 .pl-perks {
   list-style: none;
   margin: 0;

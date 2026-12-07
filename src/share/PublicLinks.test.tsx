@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../auth/config.ts'
 import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { sampleStats } from '../stats/sample.ts'
+import { resetActivityCountsForTests } from '../stats/activityApi.ts'
 import { PublicLinkCard } from './PublicLinkCard.tsx'
 
 const warm = vi.fn<(login: string, year: number) => Promise<{ url: string | null }>>()
@@ -57,6 +58,18 @@ describe('PublicLinkCard', () => {
     expect(onUnpublish).toHaveBeenCalledOnce()
     await act(async () => root.render(<PublicLinkCard {...cardProps} mode="live" canManage={false} onUnpublish={onUnpublish} />))
     expect(button('Unpublish')).toBeUndefined()
+  })
+
+  it('shows how many Wrappeds are already public', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    resetActivityCountsForTests()
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ wrapped: 900, compare: 0, repo: 0, shared: 1234 }), { status: 200 })))
+    await act(async () => root.render(<PublicLinkCard {...cardProps} mode="ready" canManage={false} onUnpublish={noop} />))
+    await act(async () => new Promise((r) => setTimeout(r, 0)))
+    expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('1,234 developers have already shared')
+    await act(async () => root.render(<PublicLinkCard {...cardProps} mode="live" canManage onUnpublish={noop} />))
+    expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('one of 1,234 developers')
+    resetActivityCountsForTests()
   })
 })
 
