@@ -629,8 +629,17 @@ async function collectCredits(ctx: CollectContext): Promise<Credits | null> {
 const sameLogin = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 
 export async function collectBoost(ctx: CollectContext): Promise<RawBoost> {
+  const ignored = () => {
+    ctx.warn('Boost only works for your own account, and this token belongs to a different one, so it was ignored.')
+    return {}
+  }
+  if (ctx.viewer && !sameLogin(ctx.viewer, ctx.login)) return ignored()
+  // Resolve unknown ownership before starting details that would otherwise be discarded.
+  const checkedSummary = ctx.viewer ? undefined : await fetchSummary(ctx)
+  if (checkedSummary?.viewer && !sameLogin(checkedSummary.viewer, ctx.login)) return ignored()
+
   const [summary, privacy, pullRequests, reviews, issues, discussions, premium, credits] = await Promise.all([
-    fetchSummary(ctx),
+    checkedSummary === undefined ? fetchSummary(ctx) : Promise.resolve(checkedSummary),
     // Strictly public runs never ask for private contribution counts at all.
     ctx.publicOnly ? Promise.resolve(EMPTY) : collectPrivate(ctx),
     collectPullRequests(ctx),
@@ -643,8 +652,7 @@ export async function collectBoost(ctx: CollectContext): Promise<RawBoost> {
 
   // Private activity and billing only make sense for the token's own account.
   if (summary?.viewer && !sameLogin(summary.viewer, ctx.login)) {
-    ctx.warn('Boost only works for your own account, and this token belongs to a different one, so it was ignored.')
-    return {}
+    return ignored()
   }
 
   const pieces: Piece[] = [privacy, pullRequests, reviews, issues, discussions]

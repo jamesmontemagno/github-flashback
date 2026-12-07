@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GitHubClient, type ClientOptions } from '../client.ts'
 import { AbortedError, InvalidTokenError } from '../errors.ts'
 import type { DayCount } from '../../stats/types.ts'
@@ -57,6 +57,41 @@ const bulkPrs = (count: number): FakePullRequest[] =>
 const sumDays = (boost: RawBoost) => (boost.calendarDays ?? []).reduce((total, day) => total + day.count, 0)
 
 describe('collectBoost: happy path', () => {
+  it('does not request details or billing that would be discarded for a known non-owner', async () => {
+    const { ctx, fake, warnings } = setupStrict()
+    ctx.viewer = 'someone-else'
+    expect(await collectBoost(ctx)).toEqual({})
+    expect(fake.requests).toEqual([])
+    expect(warnings).toEqual(['Boost only works for your own account, and this token belongs to a different one, so it was ignored.'])
+  })
+
+  it('resolves unknown ownership with only the summary before discarding a non-owner', async () => {
+    const { ctx, fake } = setupStrict({ viewer: 'someone-else' })
+    expect(await collectBoost(ctx)).toEqual({})
+    expect(fake.requests.map((request) => request.document)).toEqual(['summary'])
+  })
+
+  it('preserves all owner data with a known viewer and keeps detail requests concurrent', async () => {
+    const baseline = setupStrict()
+    const expected = await collectBoost(baseline.ctx)
+    const owner = setupStrict()
+    owner.ctx.viewer = 'MonaLisa'
+    const summaryFetch = owner.fake.fetch
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const fetchImpl: typeof fetch = async (input, init) => {
+      if (String(init?.body).includes('previous:')) await pending
+      return summaryFetch(input, init)
+    }
+    const client = new GitHubClient({ fetch: fetchImpl, token: TOKEN, sleep: noSleep })
+    owner.ctx.client = client
+    const result = collectBoost(owner.ctx)
+    await vi.waitFor(() => expect(owner.fake.requests.length).toBeGreaterThan(1))
+    expect(owner.fake.ofDocument('summary')).toHaveLength(0)
+    release()
+    expect(await result).toEqual(expected)
+  })
+
   it('collects exact counts, the exact calendar and every Boost-only figure', async () => {
     const { ctx, fake, warnings } = setup()
     const boost = await collectBoost(ctx)

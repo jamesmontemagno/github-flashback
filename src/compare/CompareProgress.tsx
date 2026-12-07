@@ -210,7 +210,7 @@ export function CompareProgress({ data, logins, onEdit }: CompareProgressProps) 
       )}
       {data.phase === 'loading' && waitSeconds > 0 && (
         <p className="wr-cmp-load__note wr-muted">
-          New profiles take about a minute each, because GitHub limits how fast we can read them. Anyone loaded before comes back instantly.
+          GitHub limits how fast we can read new profiles. Fresh saved profiles appear right away; older ones need another look.
         </p>
       )}
     </div>

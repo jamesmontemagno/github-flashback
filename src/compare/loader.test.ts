@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NetworkError, RateLimitError, UserNotFoundError } from '../data/errors.ts'
+import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import type { CollectedData, CollectOptions } from '../data/types.ts'
 import { clearCompareMemory, compareProgressLabel, countUncached, listCompareMemory, peekCompareMemory, runCompare } from './loader.ts'
 import type { LoaderEvent, LoaderModules } from './loader.ts'
@@ -59,6 +60,124 @@ async function run(
 const types = (events: LoaderEvent[]) => events.map((e) => `${e.type}:${e.side}`)
 
 describe('runCompare', () => {
+  it('starts both signed-in profiles before either finishes, using one request coordinator', async () => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const h = harness(() => pending)
+    const comparison = run(h, { token: 'token', viewer: 'mona' })
+    await vi.waitFor(() => expect(h.calls).toHaveLength(2))
+    expect(h.calls.map((call) => call.username)).toEqual(['mona', 'hubot'])
+    expect(h.calls[0].coordinator).toBeDefined()
+    expect(h.calls[0].coordinator).toBe(h.calls[1].coordinator)
+    release()
+    expect(types(await comparison)).toEqual(['start:a', 'start:b', 'ready:a', 'ready:b'])
+  })
+
+  it.each([null, 'token'])('publishes a saved B while fresh A is still pending (token=%s)', async (token) => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const h = harness(() => pending)
+    const events: LoaderEvent[] = []
+    const readCached = vi.fn(async (login: string) => login === 'hubot' ? fakeData(login) : undefined)
+    const comparison = runCompare({
+      a: 'mona', b: 'hubot', year: 2025,
+      signal: new AbortController().signal,
+      onEvent: (event) => events.push(event),
+      deps: {
+        loadModules: async () => h.modules,
+        getToken: () => token,
+        getViewer: async () => 'mona',
+        readCached,
+      },
+    })
+    await vi.waitFor(() => expect(h.calls).toHaveLength(1))
+    expect(types(events)).toEqual(['ready:b', 'start:a'])
+    expect(h.calls[0].username).toBe('mona')
+    expect(readCached).toHaveBeenCalledWith('hubot', 2025, token ? { mode: 'boost', viewer: 'mona' } : { mode: 'public' })
+    release()
+    expect(await comparison).toEqual({ readySides: ['a', 'b'], freshSides: token ? ['a'] : [] })
+  })
+
+  it('bypasses saved sides on refresh', async () => {
+    const h = harness()
+    const readCached = vi.fn(async () => fakeData('cached'))
+    await runCompare({
+      a: 'mona', b: 'hubot', year: 2025, refresh: true,
+      signal: new AbortController().signal, onEvent: () => {},
+      deps: { loadModules: async () => h.modules, getToken: () => 'token', getViewer: async () => 'mona', readCached },
+    })
+    expect(readCached).not.toHaveBeenCalled()
+    expect(h.calls.map((call) => [call.username, call.refresh])).toEqual([['mona', true], ['hubot', true]])
+  })
+
+  it('keeps a cache failure on its own side instead of rejecting the whole comparison', async () => {
+    const h = harness()
+    const events: LoaderEvent[] = []
+    const result = await runCompare({
+      a: 'mona', b: 'hubot', year: 2025,
+      signal: new AbortController().signal, onEvent: (event) => events.push(event),
+      deps: {
+        loadModules: async () => h.modules,
+        getToken: () => 'token',
+        getViewer: async () => 'mona',
+        readCached: async (login) => {
+          if (login === 'mona') throw new NetworkError('cache read failed')
+          return undefined
+        },
+      },
+    })
+    expect(result).toEqual({ readySides: ['b'], freshSides: ['b'] })
+    expect(events.filter((event) => event.type === 'error').map((event) => event.side)).toEqual(['a'])
+    expect(h.calls.map((call) => call.username)).toEqual(['hubot'])
+  })
+
+  it('cancels both active signed-in sides without publishing results or errors', async () => {
+    const controller = new AbortController()
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const h = harness(() => pending)
+    const events: LoaderEvent[] = []
+    const result = runCompare({
+      a: 'mona', b: 'hubot', year: 2025,
+      signal: controller.signal, onEvent: (event) => events.push(event),
+      deps: { loadModules: async () => h.modules, getToken: () => 'token', getViewer: async () => 'mona', readCached: async () => undefined },
+    })
+    await vi.waitFor(() => expect(h.calls).toHaveLength(2))
+    controller.abort()
+    release()
+    expect(await result).toEqual({ readySides: [], freshSides: [] })
+    expect(types(events)).toEqual(['start:a', 'start:b'])
+    expect(h.calls.every((call) => call.signal?.aborted)).toBe(true)
+  })
+
+  it('does not publish either side after the token changes during an overlapping load', async () => {
+    let token: string | null = 'original'
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const h = harness(() => pending)
+    const events: LoaderEvent[] = []
+    const comparison = runCompare({
+      a: 'mona', b: 'hubot', year: 2025,
+      signal: new AbortController().signal, onEvent: (event) => events.push(event),
+      deps: { loadModules: async () => h.modules, getToken: () => token, getViewer: async () => 'mona', readCached: async () => undefined },
+    })
+    await vi.waitFor(() => expect(h.calls).toHaveLength(2))
+    token = 'replacement'
+    release()
+    expect(await comparison).toEqual({ readySides: [], freshSides: [] })
+    expect(events.filter((event) => event.type === 'ready' || event.type === 'error')).toEqual([])
+    expect(peekCompareMemory('mona', 2025, true)).toBeUndefined()
+  })
+
+  it('keeps the successful signed-in side and stable side ordering when the other fails', async () => {
+    const h = harness((options) => {
+      if (options.username === 'mona') throw new UserNotFoundError('mona')
+    })
+    const events = await run(h, { token: 'token', viewer: 'mona' })
+    expect(events.filter((event) => event.type === 'error').map((event) => event.side)).toEqual(['a'])
+    expect(events.filter((event) => event.type === 'ready').map((event) => event.side)).toEqual(['b'])
+  })
+
   it('marks successful fresh sides only for an authenticated run', async () => {
     const h = harness()
     const events: LoaderEvent[] = []
@@ -229,6 +348,19 @@ describe('refresh', () => {
 })
 
 describe('token handling', () => {
+  it('clears authenticated memory when the signed-in session changes', async () => {
+    setBoostToken('first', { login: 'mona' })
+    try {
+      const h = harness()
+      await run(h, { token: 'first', viewer: 'mona' })
+      expect(peekCompareMemory('mona', 2025, true)).toBeDefined()
+      setBoostToken('second', { login: 'other' })
+      expect(peekCompareMemory('mona', 2025, true)).toBeUndefined()
+    } finally {
+      clearBoostToken()
+    }
+  })
+
   it('passes the token to the collector only when there is one', async () => {
     const without = harness()
     await run(without)

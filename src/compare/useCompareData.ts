@@ -1,6 +1,6 @@
 /** React wrapper around the loader: one state machine for the budget check, two side loads, retries and demo mode. */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
-import { getBoostToken } from '../boost/tokenStore.ts'
+import { getBoostToken, useBoostTokenVersion } from '../boost/tokenStore.ts'
 import { recordActivity } from '../stats/activityApi.ts'
 import type { CollectProgress } from '../data/types.ts'
 import type { ErrorInfo } from '../app/wrappedState.ts'
@@ -131,6 +131,7 @@ function countCompletedComparison(
 const demoSide = (stats: WrappedStats): SideState => ({ status: 'ready', progress: null, stats, error: null })
 
 export function useCompareData({ a, b, year, demo = false }: UseCompareOptions): CompareData {
+  const tokenVersion = useBoostTokenVersion()
   const [state, dispatch] = useReducer(compareReducer, initialCompareState)
   const controller = useRef<AbortController | null>(null)
   const phaseRef = useRef<ComparePhase>('idle')
@@ -141,6 +142,7 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
   }, [state.phase, state.sides])
 
   const target = useMemo(() => (a && b ? { a, b } : null), [a, b])
+  const targetKey = target ? `${compareKey(target.a, target.b, year)}|${tokenVersion}` : ''
   // Set by `refresh` and kept through a rate-limit heads-up (so "load anyway" still refreshes) until a load starts.
   const refreshPending = useRef(false)
 
@@ -153,7 +155,7 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       const run = new AbortController()
       controller.current = run
       const { signal } = run
-      dispatch({ type: 'reset', sides: ['a', 'b'], key: compareKey(target.a, target.b, year) })
+      dispatch({ type: 'reset', sides: ['a', 'b'], key: targetKey })
       dispatch({ type: 'phase', phase: 'checking' })
       const expectedToken = getBoostToken()
       const authenticated = Boolean(expectedToken)
@@ -187,10 +189,8 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
         dispatch({ type: 'phase', phase: 'done' })
       }
     },
-    [target, year],
+    [target, year, targetKey],
   )
-
-  const targetKey = target ? compareKey(target.a, target.b, year) : ''
 
   useEffect(() => {
     refreshPending.current = false

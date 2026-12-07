@@ -1,13 +1,13 @@
 /**
- * Non-React orchestrator for loading two profiles. Sides load one after the other (GitHub search is capped at 10
- * a minute, so parallel loading would only trade places in the queue), one side failing never stops the other,
- * and aborting stops everything quietly.
+ * Cache hits are published first. Signed-in profiles overlap within one request budget; fresh anonymous profiles
+ * remain sequential because of their smaller Search budget. One side failing never stops the other.
  */
 import { classifyError, isAbort, type ErrorInfo } from '../app/wrappedState.ts'
-import { getBoostToken } from '../boost/tokenStore.ts'
+import { getBoostToken, getBoostTokenVersion, subscribeBoostToken } from '../boost/tokenStore.ts'
 import { resolveTokenViewer } from '../boost/viewer.ts'
 import type { ResultScope } from '../data/cache.ts'
 import { isFetchUsable } from '../data/freshness.ts'
+import { GitHubRequestCoordinator } from '../data/client.ts'
 import type { CollectedData, CollectOptions, CollectProgress } from '../data/types.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import type { Side } from './rows.ts'
@@ -27,6 +27,7 @@ export interface LoaderDeps {
   loadModules?: () => Promise<LoaderModules>
   /** Whether the browser cache already holds a usable result for this profile (so loading it is cheap). */
   isCached?: (login: string, year: number, scope: ResultScope) => Promise<boolean>
+  readCached?: (login: string, year: number, scope: ResultScope) => Promise<CollectedData | undefined>
   /** Read just in time; a public run never sees it. */
   getToken?: () => string | null
   /** The token owner's login, under which Boost results are saved. Only asked when a token is held. */
@@ -38,21 +39,32 @@ const defaultModules = async (): Promise<LoaderModules> => {
   return { collectAll: (options) => collectAll(options), computeStats: (data) => computeStats(data) }
 }
 
-const defaultIsCached = async (login: string, year: number, scope: ResultScope): Promise<boolean> => {
+const defaultReadCached = async (login: string, year: number, scope: ResultScope): Promise<CollectedData | undefined> => {
   try {
     const [{ getSharedCache }, { assessFreshness }] = await Promise.all([import('../data/cache.ts'), import('../data/freshness.ts')])
     const stored = await getSharedCache().results.get(login, year, scope)
-    return !!stored && assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, new Date()).usable
+    return stored && assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, new Date()).usable
+      ? stored.data
+      : undefined
   } catch {
-    return false
+    return undefined
   }
 }
+const defaultIsCached = async (login: string, year: number, scope: ResultScope): Promise<boolean> =>
+  (await defaultReadCached(login, year, scope)) !== undefined
 
 /**
  * Finished profiles for this tab only, so flipping back to a comparison (or retrying one side) costs nothing.
  * Token-backed results are keyed apart from public ones. Saving in the browser is the data layer's job.
  */
 const memory = new Map<string, WrappedStats>()
+let memoryViewer: string | null = null
+let tokenVersion = getBoostTokenVersion()
+subscribeBoostToken(() => {
+  const nextVersion = getBoostTokenVersion()
+  if (nextVersion !== tokenVersion) clearCompareMemory()
+  tokenVersion = nextVersion
+})
 
 const memoryKey = (login: string, year: number, authenticated: boolean): string =>
   `${login.toLowerCase()}:${year}:${authenticated ? 'auth' : 'pub'}`
@@ -69,6 +81,15 @@ function recall(key: string): WrappedStats | undefined {
 
 export function clearCompareMemory(): void {
   memory.clear()
+  memoryViewer = null
+}
+
+function selectMemoryViewer(viewer: string | null): void {
+  const next = viewer?.toLowerCase() ?? null
+  if (next !== memoryViewer) {
+    for (const key of memory.keys()) if (key.endsWith(':auth')) memory.delete(key)
+    memoryViewer = next
+  }
 }
 
 export function peekCompareMemory(login: string, year: number, authenticated = false): WrappedStats | undefined {
@@ -97,6 +118,7 @@ export async function countUncached(logins: readonly string[], year: number, dep
   const isCached = deps.isCached ?? defaultIsCached
   // Compare token runs are always strictly public numbers (see `loadSide`), saved per token owner.
   const viewer = authenticated ? await (deps.getViewer ?? resolveTokenViewer)() : null
+  if (authenticated) selectMemoryViewer(viewer)
   const scope: ResultScope | null = !authenticated ? { mode: 'public' } : viewer ? { mode: 'boost', viewer } : null
   const flags = await Promise.all(
     logins.map(
@@ -152,15 +174,11 @@ async function loadSide(
   modules: LoaderModules,
   token: string | null,
   viewer: string | null,
+  coordinator?: GitHubRequestCoordinator,
 ): Promise<{ ready: boolean; fresh: boolean }> {
   const login = side === 'a' ? opts.a : opts.b
   const { signal, onEvent } = opts
   const key = memoryKey(login, opts.year, Boolean(token))
-  const remembered = opts.refresh ? undefined : recall(key)
-  if (remembered) {
-    onEvent({ type: 'ready', side, stats: remembered })
-    return { ready: true, fresh: false }
-  }
   onEvent({ type: 'start', side })
   try {
     let fresh = false
@@ -169,7 +187,7 @@ async function loadSide(
       year: opts.year,
       signal,
       onProgress: (progress) => {
-        if (!signal.aborted) onEvent({ type: 'progress', side, progress })
+        if (!signal.aborted && (opts.deps?.getToken ?? getBoostToken)() === token) onEvent({ type: 'progress', side, progress })
       },
       ...(opts.refresh ? { refresh: true } : {}),
       ...(token
@@ -180,15 +198,16 @@ async function loadSide(
           }
         : {}),
       ...(token ? { token, includePrivate: false, viewer } : {}),
+      ...(coordinator ? { coordinator } : {}),
     })
     const stats = modules.computeStats(data)
-    if (signal.aborted) return { ready: false, fresh: false }
+    if (signal.aborted || (opts.deps?.getToken ?? getBoostToken)() !== token) return { ready: false, fresh: false }
     memory.set(key, stats)
     onEvent({ type: 'ready', side, stats })
     return { ready: true, fresh }
   } catch (error) {
     if (token) scrub(error, token)
-    if (signal.aborted || isAbort(error)) return { ready: false, fresh: false }
+    if (signal.aborted || isAbort(error) || (opts.deps?.getToken ?? getBoostToken)() !== token) return { ready: false, fresh: false }
     onEvent({ type: 'error', side, error: classifyError(error, login) })
     return { ready: false, fresh: false }
   }
@@ -208,15 +227,48 @@ export async function runCompare(opts: RunCompareOptions): Promise<RunCompareRes
     ])
   } catch (error) {
     if (opts.signal.aborted) return { readySides, freshSides }
+    if (token) scrub(error, token)
     for (const side of sides) opts.onEvent({ type: 'error', side, error: classifyError(error, side === 'a' ? opts.a : opts.b) })
     return { readySides, freshSides }
   }
   const [modules, viewer] = loaded
+  const active = () => !opts.signal.aborted && (deps.getToken ?? getBoostToken)() === token
+  if (!active()) return { readySides, freshSides }
+  if (token) selectMemoryViewer(viewer)
+  const scope: ResultScope | null = token ? (viewer ? { mode: 'boost', viewer } : null) : { mode: 'public' }
+  const cached = await Promise.allSettled(sides.map(async (side) => {
+    if (opts.refresh) return false
+    const login = side === 'a' ? opts.a : opts.b
+    const key = memoryKey(login, opts.year, Boolean(token))
+    let stats = recall(key)
+    if (!stats && scope) {
+      const data = await (deps.readCached ?? defaultReadCached)(login, opts.year, scope)
+      if (data) stats = modules.computeStats(data)
+    }
+    if (!stats || !active()) return false
+    memory.set(key, stats)
+    opts.onEvent({ type: 'ready', side, stats })
+    return true
+  }))
+  const results = new Map<Side, { ready: boolean; fresh: boolean }>()
+  const coordinator = token ? new GitHubRequestCoordinator({ authenticated: true }) : undefined
+  const load = async (side: Side, index: number) => {
+    if (!active()) return
+    const saved = cached[index]
+    if (saved.status === 'rejected') {
+      if (token) scrub(saved.reason, token)
+      opts.onEvent({ type: 'error', side, error: classifyError(saved.reason, side === 'a' ? opts.a : opts.b) })
+      return
+    }
+    results.set(side, saved.value ? { ready: true, fresh: false } : await loadSide(opts, side, modules, token, viewer, coordinator))
+  }
+  if (token) await Promise.all(sides.map(load))
+  else {
+    for (const [index, side] of sides.entries()) await load(side, index)
+  }
   for (const side of sides) {
-    if (opts.signal.aborted) return { readySides, freshSides }
-    const result = await loadSide(opts, side, modules, token, viewer)
-    if (result.ready) readySides.push(side)
-    if (result.fresh) freshSides.push(side)
+    if (results.get(side)?.ready) readySides.push(side)
+    if (results.get(side)?.fresh) freshSides.push(side)
   }
   return { readySides, freshSides }
 }

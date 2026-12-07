@@ -21,19 +21,21 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 
 interface Waiter {
   start: () => void
+  owner?: object
 }
 
-/** FIFO task lane with a concurrency cap. Queued tasks can be cancelled with an `AbortSignal`. */
+/** Bounded task lane, FIFO within each owner and alternating owners when a budget is shared. */
 export class Lane {
   private active = 0
   private readonly waiting: Waiter[] = []
   private readonly concurrency: number
+  private lastOwner: object | undefined
 
   constructor(concurrency: number) {
     this.concurrency = concurrency
   }
 
-  run<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  run<T>(task: () => Promise<T>, signal?: AbortSignal, owner?: object): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       if (signal?.aborted) {
         reject(new AbortedError())
@@ -46,6 +48,7 @@ export class Lane {
         reject(new AbortedError())
       }
       const waiter: Waiter = {
+        owner,
         start: () => {
           signal?.removeEventListener('abort', onAbort)
           this.active++
@@ -66,8 +69,10 @@ export class Lane {
 
   private drain(): void {
     while (this.active < this.concurrency) {
-      const next = this.waiting.shift()
+      const other = this.waiting.findIndex((waiter) => waiter.owner !== this.lastOwner)
+      const [next] = this.waiting.splice(other < 0 ? 0 : other, 1)
       if (!next) return
+      this.lastOwner = next.owner
       next.start()
     }
   }

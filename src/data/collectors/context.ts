@@ -22,6 +22,8 @@ export interface CollectContext {
    * (`is:public`) and nothing derived from private repositories is collected.
    */
   publicOnly: boolean
+  /** Known token owner, when sign-in has already resolved it. */
+  viewer: string | null
   /** Token runs: batches issue/repository searches through GraphQL (REST Search is the fallback). */
   searchBatch: SearchBatcher | null
 }
@@ -31,11 +33,11 @@ export function makeContext(
   login: string,
   year: number,
   span: DateSpan,
-  hooks: Pick<CollectContext, 'warn' | 'noteRateLimited'> & { publicOnly?: boolean; graphqlSearch?: boolean },
+  hooks: Pick<CollectContext, 'warn' | 'noteRateLimited'> & { publicOnly?: boolean; graphqlSearch?: boolean; viewer?: string | null },
 ): CollectContext {
-  const { publicOnly = false, graphqlSearch = false, ...rest } = hooks
+  const { publicOnly = false, graphqlSearch = false, viewer = null, ...rest } = hooks
   const searchBatch = graphqlSearch && client.authenticated ? new SearchBatcher(client) : null
-  return { client, login, year, span, range: rangeQuery(span), publicOnly, searchBatch, ...rest }
+  return { client, login, year, span, range: rangeQuery(span), publicOnly, viewer, searchBatch, ...rest }
 }
 
 export const failedCount = (): Counted => ({ total: 0, ok: false, incomplete: false })
