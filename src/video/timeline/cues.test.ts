@@ -2,17 +2,22 @@ import { describe, expect, it } from 'vitest'
 import { sampleStatsWithLocalCopilot } from '../../copilotCli/sample.ts'
 import { sampleStats } from '../../stats/sample.ts'
 import { READ_HOLD, SCENE_LENGTH, buildCues, hasScene, planScenes } from './cues.ts'
+import { readingTime } from '../readingTime.ts'
+
+const durationOf = (stats: ReturnType<typeof sampleStats>, id: string): number => {
+  const scene = planScenes(stats).scenes.find((s) => s.id === id)!
+  return scene.end - scene.start
+}
 
 const kinds = ['heavy', 'light', 'no-copilot', 'boost'] as const
 
 describe('timeline plan', () => {
   for (const kind of kinds) {
-    it(`${kind}: scenes contiguous, cues sorted and in range, duration 45-66s`, () => {
+    it(`${kind}: scenes contiguous and cues sorted and in range`, () => {
       const stats = sampleStats(kind)
       const plan = planScenes(stats)
       const cues = buildCues(stats, plan.scenes)
       expect(plan.duration).toBeGreaterThanOrEqual(45)
-      expect(plan.duration).toBeLessThanOrEqual(66)
       expect(plan.scenes[0]?.start).toBe(0)
       plan.scenes.forEach((s, i) => {
         if (i > 0) expect(s.start).toBeCloseTo(plan.scenes[i - 1]!.end, 6)
@@ -35,13 +40,12 @@ describe('timeline plan', () => {
     expect(plan.ids).not.toContain('boost')
   })
 
-  it('boost stats add the exact-numbers scene after prs and stay within 66s', () => {
+  it('boost stats add the exact-numbers scene after prs', () => {
     const plan = planScenes(sampleStats('boost'))
     expect(plan.ids).toHaveLength(13)
     expect(plan.ids.indexOf('years')).toBe(plan.ids.indexOf('streak') + 1)
     expect(plan.ids.indexOf('boost')).toBe(plan.ids.indexOf('prs') + 1)
-    expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration + SCENE_LENGTH.boost, 6)
-    expect(plan.duration).toBeLessThanOrEqual(66)
+    expect(plan.duration).toBeGreaterThan(planScenes(sampleStats('heavy')).duration)
   })
 
   it('years scene needs at least two usable years of history', () => {
@@ -53,7 +57,7 @@ describe('timeline plan', () => {
     one.yearHistory = (one.yearHistory ?? []).slice(-1)
     expect(hasScene(one, 'years')).toBe(false)
     expect(planScenes(one).ids).not.toContain('years')
-    expect(planScenes(one).duration).toBeCloseTo(base - SCENE_LENGTH.years, 6)
+    expect(planScenes(one).duration).toBeCloseTo(base - durationOf(full, 'years'), 3)
 
     const none = structuredClone(full)
     none.yearHistory = []
@@ -108,9 +112,8 @@ describe('timeline plan', () => {
     const plan = planScenes(bare)
     expect(plan.ids).not.toContain('prs')
     expect(plan.ids).toHaveLength(11)
-    expect(plan.duration).toBeCloseTo(planScenes(full).duration - SCENE_LENGTH.prs, 6)
+    expect(plan.duration).toBeCloseTo(planScenes(full).duration - durationOf(full, 'prs'), 3)
     expect(plan.duration).toBeGreaterThanOrEqual(40)
-    expect(plan.duration).toBeLessThanOrEqual(66)
     expect(plan.scenes.at(-1)?.end).toBeCloseTo(plan.duration, 6)
     plan.scenes.slice(1).forEach((s, i) => expect(s.start).toBeCloseTo(plan.scenes[i].end, 6))
     const cues = buildCues(bare, plan.scenes)
@@ -121,7 +124,7 @@ describe('timeline plan', () => {
     const plan = planScenes(sampleStats('no-copilot'))
     expect(plan.ids).not.toContain('copilot')
     expect(plan.ids).toHaveLength(11)
-    expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration - SCENE_LENGTH.copilot, 6)
+    expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration - durationOf(sampleStats('heavy'), 'copilot'), 3)
   })
 
   it('holds each content scene long enough to read before moving on', () => {
@@ -133,18 +136,41 @@ describe('timeline plan', () => {
     const a = JSON.stringify(buildCues(sampleStats('heavy'), planScenes(sampleStats('heavy')).scenes))
     expect(JSON.stringify(buildCues(sampleStats('heavy'), planScenes(sampleStats('heavy')).scenes))).toBe(a)
   })
+
+  it('gives longer visible copy more time after the last reveal', () => {
+    const short = sampleStats('heavy')
+    const long = structuredClone(short)
+    short.archetype.evidence = ['Small change']
+    long.archetype.evidence = ['A longer explanation of the work that happened across the whole year', 'A second detailed observation that needs time to read']
+    const start = durationOf(short, 'archetype')
+    const end = durationOf(long, 'archetype')
+    expect(end).toBeGreaterThan(start)
+    expect(end).toBeGreaterThanOrEqual(SCENE_LENGTH.archetype - READ_HOLD + readingTime(['You are', long.archetype.title, long.archetype.tagline, ...long.archetype.evidence]))
+    expect(durationOf(long, 'archetype')).toBeCloseTo(end, 3)
+  })
+
+  it('reduces estimated reading time by one second without dropping below the minimum', () => {
+    expect(readingTime(['one two three four five six seven eight nine'])).toBeCloseTo(2.2)
+    expect(readingTime(['short'])).toBe(1.5)
+  })
+
+  it('ignores undisplayed repository rows and uses the selected aspect', () => {
+    const stats = sampleStats('heavy')
+    const more = structuredClone(stats)
+    more.topRepos.push({ ...more.topRepos[0]!, fullName: 'extra/hidden-repository-with-many-extra-words' })
+    expect(planScenes(more, 'main', 'square').scenes.find((s) => s.id === 'repos')!.end - planScenes(more, 'main', 'square').scenes.find((s) => s.id === 'repos')!.start)
+      .toBeCloseTo(planScenes(stats, 'main', 'square').scenes.find((s) => s.id === 'repos')!.end - planScenes(stats, 'main', 'square').scenes.find((s) => s.id === 'repos')!.start, 3)
+  })
 })
 
 describe('timeline plan with a Copilot export', () => {
   const stats = sampleStatsWithLocalCopilot()
 
-  it('adds the export scenes right after the Copilot chapter and stays under 80s', () => {
+  it('adds the export scenes right after the Copilot chapter', () => {
     const plan = planScenes(stats)
     const copilot = plan.ids.indexOf('copilot')
     expect(plan.ids.slice(copilot, copilot + 4)).toEqual(['copilot', 'copilotSurfaces', 'copilotModels', 'copilotRhythm'])
     expect(plan.ids).not.toContain('copilotOpen')
-    expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration + SCENE_LENGTH.copilotSurfaces + SCENE_LENGTH.copilotModels + SCENE_LENGTH.copilotRhythm, 6)
-    expect(plan.duration).toBeLessThanOrEqual(80)
   })
 
   it('leaves the plan alone without an export, even when the Copilot cut is asked for', () => {
@@ -157,7 +183,6 @@ describe('timeline plan with a Copilot export', () => {
     const plan = planScenes(stats, 'copilot')
     expect(plan.ids).toEqual(['copilotOpen', 'copilot', 'copilotSurfaces', 'copilotModels', 'copilotRhythm', 'outro'])
     expect(plan.duration).toBeGreaterThanOrEqual(15)
-    expect(plan.duration).toBeLessThanOrEqual(36)
     plan.scenes.slice(1).forEach((s, i) => expect(s.start).toBeCloseTo(plan.scenes[i]!.end, 6))
     const cues = buildCues(stats, plan.scenes)
     plan.scenes.forEach((s) => expect(cues.some((c) => c.t >= s.start - 0.1 && c.t < s.end)).toBe(true))

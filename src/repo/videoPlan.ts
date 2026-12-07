@@ -1,5 +1,6 @@
 import type { VideoAspectId } from '../render/types.ts'
 import type { AudioCue, VideoScene } from '../video/types.ts'
+import { readableDuration } from '../video/readingTime.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
 import { isKnown } from './copy.ts'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
@@ -29,6 +30,16 @@ export function repoVideoMetrics(stats: RepoStats): RepoVideoMetric[] {
   ].filter((m) => isKnown(m.stat))
 }
 
+export function repoCopilotMetrics(stats: RepoStats): RepoVideoMetric[] {
+  const c = stats.copilot
+  return [
+    { label: 'Commits with Copilot', stat: c.commits },
+    { label: 'Agent PRs opened', stat: c.agentPullRequests },
+    { label: 'Agent PRs merged', stat: c.agentPullRequestsMerged },
+    { label: 'PRs reviewed by Copilot', stat: c.reviewedPullRequests },
+  ].filter((m) => isKnown(m.stat) && m.stat.value > 0)
+}
+
 /** How a contributor is named in the credits: `@login`, or "GitHub Copilot". */
 export const creditName = (person: Contributor): string => (person.kind === 'copilot' ? COPILOT_NAME : `@${person.login}`)
 
@@ -52,25 +63,28 @@ export function creditNote(stats: RepoStats): string {
 export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: VideoAspectId) {
   const scenes: RepoVideoScene[] = []
   let at = 0
-  const add = (data: SceneData, title: string, seconds: number) => {
-    const end = Math.round((at + seconds) * 1000) / 1000
+  const period = stats.isPartialYear ? `${stats.year} through ${stats.through} UTC` : `${stats.year} activity`
+  const note = creditNote(stats)
+  const add = (data: SceneData, title: string, seconds: number, revealEnd: number, text: string[]) => {
+    const end = Math.round((at + readableDuration(seconds, revealEnd, text)) * 1000) / 1000
     scenes.push({ ...data, id: data.kind === 'credits' ? `credits-${data.page}` : data.kind, title, start: at, end })
     at = end
   }
-  add({ kind: 'intro' }, kind === 'thanks' ? 'For the contributors' : 'The repository year', 4.2)
+  add({ kind: 'intro' }, kind === 'thanks' ? 'For the contributors' : 'The repository year', 4.2, 1.5, [kind === 'thanks' ? 'For the people behind the project' : 'A year built together', stats.repo.owner, stats.repo.name, String(stats.year), kind === 'thanks' ? 'This one is for you' : 'The code. The progress. The people.', kind === 'thanks' ? note : period])
   if (kind === 'recap') {
-    if (repoVideoMetrics(stats).length > 0) add({ kind: 'totals' }, 'What we built', 6.6)
-    if (isKnown(stats.activity.months) && stats.activity.months.value.some((n) => n > 0)) add({ kind: 'rhythm' }, 'The busiest month', 5.8)
-    if (isKnown(stats.languages) && stats.languages.value.length > 0) add({ kind: 'languages' }, 'The language mix', 5.8)
-    if (hasCopilot(stats)) add({ kind: 'copilot' }, 'Built with Copilot', 5.8)
+    if (repoVideoMetrics(stats).length > 0) add({ kind: 'totals' }, 'What we built', 6.6, 2, ['Look what we built', ...repoVideoMetrics(stats).map((m) => `${m.stat.value} ${m.label}`), `${period} at least estimated or sampled`])
+    if (isKnown(stats.activity.months) && stats.activity.months.value.some((n) => n > 0)) add({ kind: 'rhythm' }, 'The busiest month', 5.8, 1.8, ['Every year has its moment', 'Your busiest month for commits', `${period} ${stats.activity.months.provenance === 'exact' ? 'Commits by month' : 'Monthly timing estimated from weekly history'}`])
+    if (isKnown(stats.languages) && stats.languages.value.length > 0) add({ kind: 'languages' }, 'The language mix', 5.8, 1.1 + (stats.languages.value.length - 1) * 0.09, ['A little of this. A lot of that.', ...stats.languages.value.map((l) => `${l.name} ${Math.round(l.share * 100)} percent`), 'Current repository language mix; not historical usage'])
+    if (hasCopilot(stats)) add({ kind: 'copilot' }, 'Built with Copilot', 5.8, 2, ['Built with GitHub Copilot', ...repoCopilotMetrics(stats).map((m) => `${m.stat.value} ${m.label}`), `${period} Coding agent, co-authored commits and code review`])
   }
   const people = creditPeople(stats)
   const size = PAGE_SIZE[aspect]
   const pages = Math.ceil(people.length / size)
   for (let page = 0; page < pages; page++) {
-    add({ kind: 'credits', people: people.slice(page * size, (page + 1) * size), page, pages }, `Contributor thanks ${page + 1} of ${pages}`, 6)
+    const pagePeople = people.slice(page * size, (page + 1) * size)
+    add({ kind: 'credits', people: pagePeople, page, pages }, `Contributor thanks ${page + 1} of ${pages}`, 6, 0.7 + (pagePeople.length - 1) * 0.07, ['Thank you, contributors', `Alphabetical not ranked ${page + 1} of ${pages}`, ...pagePeople.map(creditName), note])
   }
-  add({ kind: 'outro' }, 'Built together', 4.4)
+  add({ kind: 'outro' }, 'Built together', 4.4, 1.5, [stats.repo.fullName, 'Built together. Thank you. Every idea. Every review. Every commit.', note])
   return { scenes, duration: at }
 }
 

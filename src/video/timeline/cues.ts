@@ -3,7 +3,10 @@ import type { WrappedStats } from '../../stats/types.ts'
 import { hasBoost, hasYears } from '../../cards/mediaModel.ts'
 import { hourTotals } from '../../copilotCli/derive.ts'
 import { activeSurfaces, hasLocalModels } from '../../copilotCli/mediaModel.ts'
+import type { VideoAspectId } from '../../render/types.ts'
 import type { AudioCue, VideoScene } from '../types.ts'
+import { readableDuration } from '../readingTime.ts'
+import { sceneText } from './sceneText.ts'
 
 export type MainSceneId =
   | 'intro'
@@ -103,7 +106,7 @@ export function resolveKind(stats: WrappedStats, kind: VideoKind = 'main'): Vide
   return kind === 'copilot' && stats.localCopilot !== undefined ? 'copilot' : 'main'
 }
 
-/** Scenes whose data is empty are dropped and the others keep their own length (the piece simply gets shorter). */
+/** Scenes whose data is empty are dropped. */
 export function hasScene(stats: WrappedStats, id: SceneId): boolean {
   switch (id) {
     case 'copilotOpen':
@@ -135,18 +138,21 @@ export function hasScene(stats: WrappedStats, id: SceneId): boolean {
   }
 }
 
-export function sceneLength(id: SceneId): number {
-  return SCENE_LENGTH[id]
+export function sceneLength(id: SceneId, stats: WrappedStats, kind: VideoKind = 'main', aspect: VideoAspectId = 'vertical'): number {
+  const revealEnd = id === 'intro' ? 1.5 : id === 'outro' ? 2 : id === 'copilotOpen' ? 2.4 : SCENE_LENGTH[id] - READ_HOLD
+  return readableDuration(SCENE_LENGTH[id], revealEnd, sceneText(stats, id, kind, aspect))
 }
 
-export function planScenes(stats: WrappedStats, kind: VideoKind = 'main'): { scenes: VideoScene[]; ids: SceneId[]; duration: number } {
-  const ids = (resolveKind(stats, kind) === 'copilot' ? COPILOT_ORDER : ORDER).filter((id) => hasScene(stats, id))
+export function planScenes(stats: WrappedStats, kind: VideoKind = 'main', aspect: VideoAspectId = 'vertical'): { scenes: VideoScene[]; ids: SceneId[]; duration: number } {
+  const resolvedKind = resolveKind(stats, kind)
+  const ids = (resolvedKind === 'copilot' ? COPILOT_ORDER : ORDER).filter((id) => hasScene(stats, id))
   const scenes: VideoScene[] = []
   let at = 0
   for (const id of ids) {
-    const len = sceneLength(id)
-    scenes.push({ id, title: TITLES[id], start: round(at), end: round(at + len) })
-    at += len
+    const len = sceneLength(id, stats, resolvedKind, aspect)
+    const end = round(at + len)
+    scenes.push({ id, title: TITLES[id], start: at, end })
+    at = end
   }
   return { scenes, ids, duration: round(at) }
 }

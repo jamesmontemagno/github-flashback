@@ -9,10 +9,10 @@ import {
 import { hashSeed } from '../util/rng.ts'
 import { VIDEO_FPS, type VideoProject } from '../video/types.ts'
 import { drawMascot, loadMascot } from '../render/mascot.ts'
-import { isKnown, statText } from './copy.ts'
+import { statText } from './copy.ts'
 import {
-  creditColumns, creditName, creditNote, creditPeople, planRepoVideo, repoVideoCues, repoVideoMetrics,
-  type RepoVideoKind, type RepoVideoMetric, type RepoVideoScene,
+  creditColumns, creditName, creditNote, creditPeople, planRepoVideo, repoCopilotMetrics, repoVideoCues, repoVideoMetrics,
+  type RepoVideoKind, type RepoVideoScene,
 } from './videoPlan.ts'
 import type { RepoStats } from './types.ts'
 
@@ -150,13 +150,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
 
   function copilot(env: DrawEnv, lt: number): void {
     title(env, 'Built with GitHub Copilot.', lt)
-    const c = stats.copilot
-    const items: RepoVideoMetric[] = [
-      { label: 'Commits with Copilot', stat: c.commits },
-      { label: 'Agent PRs opened', stat: c.agentPullRequests },
-      { label: 'Agent PRs merged', stat: c.agentPullRequestsMerged },
-      { label: 'PRs reviewed by Copilot', stat: c.reviewedPullRequests },
-    ].filter((m) => isKnown(m.stat) && m.stat.value > 0)
+    const items = repoCopilotMetrics(stats)
     const hero = items[0]
     const heroBox = { x: body.x, y: body.y + s(108), w: body.w, h: body.h * 0.46 }
     drawCard(env, heroBox, { radius: s(28), border: withAlpha(theme.accent, 0.45), alpha: reveal(lt, 0.1) })
