@@ -14,6 +14,7 @@ import {
   headline,
   heatLevels,
   hoursSummary,
+  modelLabel,
   shares,
   topDays,
   WEEK_ORDER,
@@ -234,8 +235,10 @@ function Bars({ rows, label }: { rows: Array<{ name: string; fraction: number; v
 }
 
 function ModelMix({ usage }: { usage: CopilotCliUsage }) {
+  const byLabel = new Map<string, number>()
+  for (const m of usage.models) byLabel.set(modelLabel(m.name), (byLabel.get(modelLabel(m.name)) ?? 0) + m.requests)
   const rows = shares(
-    usage.models.map((m) => ({ name: m.name, value: m.requests })),
+    [...byLabel].map(([name, value]) => ({ name, value })),
     6,
   )
   return (

@@ -138,9 +138,24 @@ export function friendlyToolName(name: string): string {
   return Object.prototype.hasOwnProperty.call(TOOL_NAMES, name) ? (TOOL_NAMES[name] as string) : name
 }
 
-/** "claude-sonnet-4.5" -> "Claude Sonnet 4.5", "gpt-5-mini" -> "GPT-5 Mini", "auto" -> "Auto". Unknown ids stay readable. */
+const MODEL_WORDS: Record<string, string> = {
+  mai: 'MAI',
+  gguf: 'GGUF',
+  gpu: 'GPU',
+  npu: 'NPU',
+  cpu: 'CPU',
+  eap: 'EAP',
+  xhigh: 'XHigh',
+}
+
+/**
+ * "claude-sonnet-4.5" -> "Claude Sonnet 4.5", "gpt-5-mini" -> "GPT-5 Mini", "qwen2.5-coder:1.5b" -> "Qwen2.5 Coder 1.5B".
+ * Local model ids lose their "owner/" prefix and non-size tags (":latest", ":Q4_K_M", ":5"). Unknown ids stay readable.
+ */
 export function modelLabel(id: string): string {
-  const parts = id.split(/[-_\s]+/).filter(Boolean)
+  const [base = '', tag = ''] = (id.split('/').pop() ?? id).split(':')
+  const size = /^\d+(\.\d+)?[bm]$/i.test(tag) ? tag.toUpperCase() : ''
+  const parts = [...base.split(/[-_\s]+/), size].filter(Boolean)
   if (parts.length === 0) return id
   const words: string[] = []
   for (const part of parts) {
@@ -154,7 +169,10 @@ export function modelLabel(id: string): string {
 }
 
 function titleWord(word: string): string {
-  if (/\d/.test(word)) return word
+  const known = MODEL_WORDS[word.toLowerCase()]
+  if (known) return known
+  if (/^\d+(\.\d+)?b$/.test(word)) return word.toUpperCase()
+  if (/^\d/.test(word)) return word
   return word.charAt(0).toUpperCase() + word.slice(1)
 }
 

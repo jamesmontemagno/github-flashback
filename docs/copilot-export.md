@@ -44,10 +44,10 @@ summary and write nothing. The file is plain text: open it in any editor to chec
 
 | Surface | Where it comes from | What is read |
 | --- | --- | --- |
-| Copilot app | The session store | Per-session counts, models, tool names and token totals. One line (`client_name`) of each session's `workspace.yaml` tells the app and the CLI apart. |
-| Copilot CLI | The same session store | The same numbers, attributed to the CLI. |
+| Copilot app | The session store | Per-session counts, models, tool names and token totals. One line (`client_name`) of each session's `workspace.yaml` tells the app and the CLI apart. When that line is missing, the app's own `data.db` (next to the session store) settles it: only each session's **id and `session_type`** are read. |
+| Copilot CLI | The same session store | The same numbers, attributed to the CLI. CLI sessions the app picked up (`session_type` `cli_session`) count here too. |
 | VS Code | Chat logs in VS Code's own `User` folder | Only each request's **time, model name, token counts and elapsed time**. Prompts and replies are never read. |
-| App or CLI (unlabeled) | The same session store | Sessions with no `client_name` (older versions did not write one) or whose session folder was removed. Nothing on disk tells the app from the CLI for these, so they are not guessed. |
+| App or CLI (unlabeled) | The same session store | Sessions with no `client_name` (older versions did not write one) that the app's database does not list either, for example CLI sessions from before `client_name` existed or app sessions you deleted. They are not guessed. |
 | SDK and other | The same session store | Sessions from other clients, grouped together. |
 
 The database is opened read-only. The script exits with code `0` on success, `2` for a bad option, `3` for a database
