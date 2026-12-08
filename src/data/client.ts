@@ -45,6 +45,8 @@ export interface ClientOptions {
   coreConcurrency?: number
   /** Longest wait we are willing to sit through before giving up with `RateLimitError`. */
   maxWaitMs?: number
+  /** Shared only by profiles in the same authenticated comparison, never across token sessions. */
+  coordinator?: GitHubRequestCoordinator
 }
 
 export interface RequestOptions {
@@ -108,6 +110,25 @@ export function isAbortError(error: unknown): boolean {
   return error instanceof AbortedError || (isRecord(error) && error.name === 'AbortError')
 }
 
+/** A run-scoped budget. Clients retain their own signal, credentials, progress and request count. */
+export class GitHubRequestCoordinator {
+  readonly coreLane: Lane
+  readonly searchLane = new Lane(1)
+  readonly graphqlLane = new Lane(GRAPHQL_CONCURRENCY)
+  readonly limits = new Map<string, LimitState>()
+  readonly tripped: Partial<Record<Resource, RateLimitError>> = {}
+  pauseUntil = 0
+  secondaryTripped: RateLimitError | null = null
+  invalidToken: InvalidTokenError | null = null
+  nextSearchAt = 0
+  searchGapMs: number
+
+  constructor(options: { authenticated?: boolean; coreConcurrency?: number } = {}) {
+    this.coreLane = new Lane(options.coreConcurrency ?? DEFAULT_CORE_CONCURRENCY)
+    this.searchGapMs = options.authenticated ? AUTH_SEARCH_GAP_MS : PUBLIC_SEARCH_GAP_MS
+  }
+}
+
 export class GitHubClient {
   private readonly token: string | null
   private readonly signal: AbortSignal | undefined
@@ -118,23 +139,11 @@ export class GitHubClient {
   private readonly onWait: ((notice: WaitNotice) => void) | undefined
   private readonly maxWaitMs: number
 
-  private readonly coreLane: Lane
-  private readonly searchLane = new Lane(1)
-  private readonly graphqlLane = new Lane(GRAPHQL_CONCURRENCY)
-
-  private readonly limits = new Map<string, LimitState>()
-  private pauseUntil = 0
-  private secondaryTripped: RateLimitError | null = null
-  private readonly tripped: Partial<Record<Resource, RateLimitError>> = {}
-  /** Once GitHub rejects the token, queued requests fail immediately instead of repeating the 401. */
-  private invalidToken: InvalidTokenError | null = null
-  private nextSearchAt = 0
-  private searchGapMs: number
+  private readonly coordinator: GitHubRequestCoordinator
   private requests = 0
 
   constructor(options: ClientOptions = {}) {
     this.token = options.token?.trim() ? options.token.trim() : null
-    this.searchGapMs = this.token ? AUTH_SEARCH_GAP_MS : PUBLIC_SEARCH_GAP_MS
     this.signal = options.signal
     this.fetchImpl = options.fetch ?? ((input, init) => globalThis.fetch(input, init))
     this.now = options.now ?? (() => Date.now())
@@ -143,7 +152,10 @@ export class GitHubClient {
     this.cache = this.token ? null : (options.cache ?? null)
     this.onWait = options.onWait
     this.maxWaitMs = options.maxWaitMs ?? DEFAULT_MAX_WAIT_MS
-    this.coreLane = new Lane(options.coreConcurrency ?? DEFAULT_CORE_CONCURRENCY)
+    this.coordinator = options.coordinator ?? new GitHubRequestCoordinator({
+      authenticated: this.authenticated,
+      coreConcurrency: options.coreConcurrency,
+    })
   }
 
   get authenticated(): boolean {
@@ -157,8 +169,8 @@ export class GitHubClient {
 
   /** Budget snapshot for `CollectedData.rateLimit`. */
   rateLimit(): CollectedData['rateLimit'] {
-    const core = this.limits.get('core')
-    const search = this.limits.get('search')
+    const core = this.coordinator.limits.get('core')
+    const search = this.coordinator.limits.get('search')
     return {
       remaining: core?.remaining ?? null,
       limit: core?.limit ?? null,
@@ -171,8 +183,8 @@ export class GitHubClient {
   /** GET an api.github.com path and map the JSON body with `parse` (which should throw on a wrong shape). */
   get<T>(path: string, parse: (json: unknown) => T, options: RequestOptions = {}): Promise<T> {
     const resource = options.resource ?? 'core'
-    const lane = resource === 'search' ? this.searchLane : this.coreLane
-    return lane.run(() => this.execute(path, parse, resource, options), this.signal)
+    const lane = resource === 'search' ? this.coordinator.searchLane : this.coordinator.coreLane
+    return lane.run(() => this.execute(path, parse, resource, options), this.signal, this)
   }
 
   /**
@@ -186,9 +198,10 @@ export class GitHubClient {
     options: Pick<RequestOptions, 'step'> = {},
   ): Promise<GraphQLResult<T>> {
     const body = JSON.stringify({ query, variables })
-    return this.graphqlLane.run(
+    return this.coordinator.graphqlLane.run(
       () => this.execute(GRAPHQL_PATH, (json) => readGraphQL(json, parse), 'graphql', { ...options, cache: false }, body),
       this.signal,
+      this,
     )
   }
 
@@ -220,12 +233,12 @@ export class GitHubClient {
       this.recordLimits(response.headers, resource)
       if (resource === 'search') {
         const now = this.now()
-        const search = this.limits.get('search')
+        const search = this.coordinator.limits.get('search')
         // Spread the remaining budget across its actual window instead of spending it in a burst.
         const budgetGap = search && search.remaining !== null && search.reset !== null
           ? Math.ceil(Math.max(0, search.reset * 1000 - now + RESET_MARGIN_MS) / (search.remaining + 1))
           : 0
-        this.nextSearchAt = now + Math.max(this.searchGapMs, budgetGap)
+        this.coordinator.nextSearchAt = now + Math.max(this.coordinator.searchGapMs, budgetGap)
       }
 
       if (response.status === 304 && cached) return cached.value as T
@@ -247,8 +260,8 @@ export class GitHubClient {
       }
 
       if (failure.kind === 'invalid-token') {
-        this.invalidToken = new InvalidTokenError()
-        throw this.invalidToken
+        this.coordinator.invalidToken = new InvalidTokenError()
+        throw this.coordinator.invalidToken
       }
 
       if (failure.kind === 'primary') {
@@ -265,11 +278,11 @@ export class GitHubClient {
         const waitSeconds = failure.retryAfter ?? SECONDARY_BACKOFF_SECONDS[attempt]
         if (attempt >= SECONDARY_BACKOFF_SECONDS.length || waitSeconds === undefined || waitSeconds * 1000 > this.maxWaitMs) {
           const resetAt = Math.ceil(this.now() / 1000) + (failure.retryAfter ?? DEFAULT_SECONDARY_RESET_SECONDS)
-          this.secondaryTripped = new RateLimitError(resetAt, this.authenticated)
-          throw this.secondaryTripped
+          this.coordinator.secondaryTripped = new RateLimitError(resetAt, this.authenticated)
+          throw this.coordinator.secondaryTripped
         }
-        this.searchGapMs = Math.min(this.searchGapMs * 2, MAX_SEARCH_GAP_MS)
-        this.pauseUntil = Math.max(this.pauseUntil, this.now() + waitSeconds * 1000)
+        this.coordinator.searchGapMs = Math.min(this.coordinator.searchGapMs * 2, MAX_SEARCH_GAP_MS)
+        this.coordinator.pauseUntil = Math.max(this.coordinator.pauseUntil, this.now() + waitSeconds * 1000)
         continue
       }
 
@@ -302,29 +315,29 @@ export class GitHubClient {
   }
 
   private trip(resource: Resource, error: RateLimitError): RateLimitError {
-    this.tripped[resource] = error
+    this.coordinator.tripped[resource] = error
     return error
   }
 
   /** Waits for everything that must happen before the next request on `resource` may be sent. */
   private async waitForBudget(resource: Resource, step: string | undefined): Promise<void> {
     for (;;) {
-      if (this.invalidToken) throw this.invalidToken
-      if (this.secondaryTripped) throw this.secondaryTripped
-      const tripped = this.tripped[resource]
+      if (this.coordinator.invalidToken) throw this.coordinator.invalidToken
+      if (this.coordinator.secondaryTripped) throw this.coordinator.secondaryTripped
+      const tripped = this.coordinator.tripped[resource]
       if (tripped) throw tripped
 
       const now = this.now()
       let waitMs = 0
       let reason: WaitReason = resource === 'search' ? 'search-window' : 'core-window'
 
-      const secondaryPause = this.pauseUntil - now
+      const secondaryPause = this.coordinator.pauseUntil - now
       if (secondaryPause > 0) {
         waitMs = secondaryPause
         reason = 'secondary-limit'
       }
 
-      const state = this.limits.get(resource)
+      const state = this.coordinator.limits.get(resource)
       if (state && state.remaining !== null && state.remaining <= 0 && state.reset !== null) {
         const untilReset = state.reset * 1000 - now + RESET_MARGIN_MS
         if (untilReset > this.maxWaitMs) throw this.trip(resource, new RateLimitError(state.reset, this.authenticated))
@@ -334,7 +347,7 @@ export class GitHubClient {
         }
       }
 
-      const pacing = resource === 'search' ? this.nextSearchAt - now : 0
+      const pacing = resource === 'search' ? this.coordinator.nextSearchAt - now : 0
       if (waitMs <= 0 && pacing <= 0) return
       if (waitMs <= 0) {
         await this.wait(pacing, 'search-pacing', step)
@@ -364,7 +377,16 @@ export class GitHubClient {
     const reset = intHeader(headers, 'x-ratelimit-reset')
     if (remaining === null && limit === null && reset === null) return
     const resource = headers.get('x-ratelimit-resource') ?? requested
-    this.limits.set(resource, { remaining, limit, reset })
+    const previous = this.coordinator.limits.get(resource)
+    // Concurrent responses can arrive out of order; an older response must not refill the shared budget.
+    if (previous && previous.reset !== null && reset !== null) {
+      if (previous.reset > reset) return
+      if (previous.reset === reset && previous.remaining !== null && remaining !== null) {
+        this.coordinator.limits.set(resource, { remaining: Math.min(previous.remaining, remaining), limit, reset })
+        return
+      }
+    }
+    this.coordinator.limits.set(resource, { remaining, limit, reset })
   }
 
   private async send(url: string, init: RequestInit): Promise<Response> {

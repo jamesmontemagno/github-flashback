@@ -106,6 +106,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     fetch: deps.fetch,
     sleep: deps.sleep,
     now: deps.clock,
+    coordinator: options.coordinator,
     // ETag responses are only ever shared for token-less requests (the client enforces this too).
     cache: authenticated ? null : shared?.http,
     onWait: (notice) => progress.wait(notice),
@@ -129,6 +130,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       },
       publicOnly: authenticated && !includePrivate,
       graphqlSearch: authenticated,
+      viewer,
     })
     const tracked = <T>(step: string, work: Promise<T>): Promise<T> =>
       work.then((value) => {

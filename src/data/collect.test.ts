@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createWrappedCache, type WrappedCache } from './cache.ts'
 import { collectAll, type CollectDeps } from './collect.ts'
+import { GitHubRequestCoordinator } from './client.ts'
 import {
   AbortedError,
   InvalidTokenError,
@@ -437,6 +438,20 @@ describe('collectAll: graceful degradation', () => {
 describe('collectAll: Boost', () => {
   const TOKEN = 'ghp_boost_secret_value'
 
+  it('preserves non-owner results while removing discarded Boost requests with a known viewer', async () => {
+    const unknown = setupBoost({ viewer: 'other-person' }, { mock: { graphql: true } })
+    const before = await unknown.collect({ token: TOKEN })
+    const known = setupBoost({ viewer: 'other-person' }, { mock: { graphql: true } })
+    const after = await known.collect({ token: TOKEN, viewer: 'other-person' })
+    const { rateLimit: _beforeLimit, ...beforeStats } = before
+    const { rateLimit: _afterLimit, ...afterStats } = after
+    expect(afterStats).toEqual(beforeStats)
+    expect(unknown.fake.ofDocument('summary')).toHaveLength(1)
+    expect(known.fake.ofDocument('summary')).toHaveLength(0)
+    expect(known.fake.requests.map((request) => request.document)).toEqual(['history'])
+    expect(known.github.searches()).toHaveLength(5)
+  })
+
   it('does not touch GraphQL or billing, and keeps boost null, without a token', async () => {
     const { collect, fake, github } = setupBoost()
     const data = await collect()
@@ -575,6 +590,26 @@ describe('collectAll: GraphQL fast paths on token runs', () => {
     const graphql = fast.github.calls.filter((call) => call.url.pathname === '/graphql')
     expect(graphql.every((call) => call.headers.get('authorization') === `Bearer ${TOKEN}`)).toBe(true)
     expect(graphql.length).toBeLessThan(rest.github.apiCalls().length - fast.github.apiCalls().length)
+  })
+
+  it.each([false, true])('preserves both full results under a shared budget (REST fallback=%s)', async (fallback) => {
+    const respond: MockOptions['respond'] = (call) =>
+      fallback && call.body?.includes('search(query:')
+        ? jsonResponse({ message: 'Not Found' }, { status: 404 })
+        : undefined
+    const mock = { graphql: true, searchLimit: 30, respond }
+    const baseline = setupBoost({ viewer: USERNAME }, { mock })
+    const expected = await baseline.collect({ token: TOKEN, viewer: USERNAME })
+    const pair = setupBoost({ viewer: USERNAME }, { mock })
+    const coordinator = new GitHubRequestCoordinator({ authenticated: true })
+    const results = await Promise.all([
+      pair.collect({ token: TOKEN, viewer: USERNAME, coordinator }),
+      pair.collect({ token: TOKEN, viewer: USERNAME, coordinator }),
+    ])
+    for (const result of results) {
+      expect({ ...result, rateLimit: undefined }).toEqual({ ...expected, rateLimit: undefined })
+    }
+    expect(pair.github.searches()).toHaveLength(fallback ? 38 : 10)
   })
 
   it('falls back to REST Search, per batch, when GraphQL search fails', async () => {

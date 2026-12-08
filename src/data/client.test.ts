@@ -1,12 +1,165 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createWrappedCache } from './cache.ts'
-import { GitHubClient, type ClientOptions, type WaitNotice } from './client.ts'
+import { GitHubClient, GitHubRequestCoordinator, type ClientOptions, type WaitNotice } from './client.ts'
 import { AbortedError, HttpError, InvalidTokenError, NetworkError, RateLimitError } from './errors.ts'
 import { createFakeClock, createMockGitHub, jsonResponse, searchBody, USERNAME, type MockOptions } from './__fixtures__/mockGitHub.ts'
 
 const identity = (json: unknown) => json
 const SEARCH = '/search/issues?q=type%3Apr&per_page=1'
 const USER = `/users/${USERNAME}`
+
+describe('shared comparison request budget', () => {
+  it('lets the second profile take a turn before draining searches queued by the first', async () => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const sent: string[] = []
+    const clock = createFakeClock()
+    const fetchImpl: typeof fetch = async (input) => {
+      const path = new URL(String(input)).pathname
+      sent.push(path)
+      if (path === '/a-1') await pending
+      return jsonResponse({})
+    }
+    const coordinator = new GitHubRequestCoordinator({ authenticated: true })
+    const options = { token: 'token', fetch: fetchImpl, now: clock.now, sleep: clock.sleep, coordinator }
+    const a = new GitHubClient(options)
+    const b = new GitHubClient(options)
+    const first = a.get('/a-1', identity, { resource: 'search' })
+    await vi.waitFor(() => expect(sent).toEqual(['/a-1']))
+    const rest = [
+      a.get('/a-2', identity, { resource: 'search' }),
+      a.get('/a-3', identity, { resource: 'search' }),
+      b.get('/b-1', identity, { resource: 'search' }),
+      b.get('/b-2', identity, { resource: 'search' }),
+    ]
+    release()
+    await Promise.all([first, ...rest])
+    expect(sent).toEqual(['/a-1', '/b-1', '/a-2', '/b-2', '/a-3'])
+  })
+
+  it('does not refill a shared primary budget when an older response arrives late', async () => {
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const fetchImpl: typeof fetch = async (input) => {
+      const older = String(input).endsWith('/older')
+      if (older) await pending
+      return jsonResponse({}, { headers: {
+        'x-ratelimit-resource': 'core', 'x-ratelimit-limit': '5000',
+        'x-ratelimit-remaining': older ? '4999' : '4998', 'x-ratelimit-reset': '2000000000',
+      } })
+    }
+    const coordinator = new GitHubRequestCoordinator({ authenticated: true })
+    const a = new GitHubClient({ token: 'token', fetch: fetchImpl, coordinator })
+    const b = new GitHubClient({ token: 'token', fetch: fetchImpl, coordinator })
+    const older = a.get('/older', identity)
+    await b.get('/newer', identity)
+    release()
+    await older
+    expect(a.rateLimit().remaining).toBe(4998)
+    expect(b.rateLimit().remaining).toBe(4998)
+  })
+
+  it.each(['core', 'graphql'] as const)('caps combined %s concurrency and retains per-client request counts', async (resource) => {
+    let active = 0
+    let peak = 0
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => { release = resolve })
+    const fetchImpl = vi.fn(async () => {
+      active++
+      peak = Math.max(peak, active)
+      await pending
+      active--
+      return jsonResponse({ data: { ok: true } })
+    })
+    const coordinator = new GitHubRequestCoordinator({ authenticated: true })
+    const a = new GitHubClient({ token: 'token', fetch: fetchImpl, coordinator })
+    const b = new GitHubClient({ token: 'token', fetch: fetchImpl, coordinator })
+    const request = (client: GitHubClient) => resource === 'graphql'
+      ? client.graphql('query { viewer { login } }', {}, identity)
+      : client.get('/user', identity)
+    const jobs = Array.from({ length: 4 }, () => [request(a), request(b)]).flat()
+    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(3))
+    expect(peak).toBe(3)
+    release()
+    await Promise.all(jobs)
+    expect(peak).toBe(3)
+    expect(a.requestsMade).toBe(4)
+    expect(b.requestsMade).toBe(4)
+  })
+
+  it('paces Search across both clients and attributes waits to the requesting side', async () => {
+    const clock = createFakeClock()
+    const sentAt: number[] = []
+    const fetchImpl = vi.fn(async () => {
+      sentAt.push(clock.now())
+      return jsonResponse(searchBody(1))
+    })
+    const coordinator = new GitHubRequestCoordinator({ authenticated: true })
+    const aNotices: WaitNotice[] = []
+    const bNotices: WaitNotice[] = []
+    const options = { token: 'token', fetch: fetchImpl, now: clock.now, sleep: clock.sleep, coordinator }
+    const a = new GitHubClient({ ...options, onWait: (notice) => aNotices.push(notice) })
+    const b = new GitHubClient({ ...options, onWait: (notice) => bNotices.push(notice) })
+    await Promise.all([
+      a.get(SEARCH, identity, { resource: 'search', step: 'commits-a' }),
+      b.get(SEARCH, identity, { resource: 'search', step: 'commits-b' }),
+      a.get(SEARCH, identity, { resource: 'search', step: 'copilot-a' }),
+    ])
+    expect(sentAt.slice(1).every((time, index) => time - sentAt[index] >= 2_100)).toBe(true)
+    expect(bNotices.some((notice) => notice.reason === 'search-pacing' && notice.step === 'commits-b')).toBe(true)
+    expect(aNotices.some((notice) => notice.step === 'copilot-a')).toBe(true)
+    expect(aNotices.some((notice) => notice.step === 'commits-b')).toBe(false)
+  })
+
+  it('shares an exhausted primary window with the next client', async () => {
+    const clock = createFakeClock()
+    const started = clock.now()
+    const fetchImpl = vi.fn(async () => jsonResponse({}, { headers: {
+      'x-ratelimit-resource': 'core',
+      'x-ratelimit-limit': '5000',
+      'x-ratelimit-remaining': '0',
+      'x-ratelimit-reset': String((started + 10_000) / 1000),
+    } }))
+    const coordinator = new GitHubRequestCoordinator({ authenticated: true })
+    const options = { token: 'token', fetch: fetchImpl, now: clock.now, sleep: clock.sleep, coordinator }
+    const a = new GitHubClient(options)
+    const b = new GitHubClient(options)
+    await a.get(USER, identity)
+    await b.get(USER, identity)
+    expect(clock.now() - started).toBeGreaterThanOrEqual(11_000)
+    expect(a.requestsMade).toBe(1)
+    expect(b.requestsMade).toBe(1)
+  })
+
+  it('pauses both clients and lanes after a secondary limit', async () => {
+    vi.useFakeTimers()
+    try {
+      let limited = false
+      const fetchImpl = vi.fn(async () => {
+        if (!limited) {
+          limited = true
+          return jsonResponse({ message: 'You have exceeded a secondary rate limit.' }, { status: 403, headers: { 'retry-after': '3' } })
+        }
+        return jsonResponse({})
+      })
+      const coordinator = new GitHubRequestCoordinator({ authenticated: true })
+      const options = { token: 'token', fetch: fetchImpl, coordinator }
+      const a = new GitHubClient(options)
+      const b = new GitHubClient(options)
+      const first = a.get(SEARCH, identity, { resource: 'search' })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+      const second = b.get(USER, identity)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(3_000)
+      await Promise.all([first, second])
+      expect(fetchImpl).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
 
 function setup(mock: MockOptions = {}, client: ClientOptions = {}) {
   const clock = createFakeClock()

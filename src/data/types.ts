@@ -4,6 +4,7 @@
  * whole object can be cached in IndexedDB/localStorage.
  */
 import type { DayCount, IsoDate } from '../stats/types.ts'
+import type { GitHubRequestCoordinator } from './client.ts'
 
 export interface CollectProgress {
   /** stable machine id of the step, e.g. 'profile', 'calendar', 'commits', 'copilot' */
@@ -34,6 +35,8 @@ export interface CollectOptions {
    * same account; without it a token run neither reads nor saves results.
    */
   viewer?: string | null
+  /** Optional run-scoped scheduler for comparing profiles on the same GitHub budget. */
+  coordinator?: GitHubRequestCoordinator
   /** Skip a saved result and fetch again. A saved one is still the fallback if GitHub's rate limit gets in the way. */
   refresh?: boolean
   signal?: AbortSignal
