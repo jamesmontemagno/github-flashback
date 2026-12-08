@@ -111,13 +111,13 @@
   white-space: nowrap;
 }
 
-.wr-header .wr-account__in {
+.wr-navbar .wr-account__in {
   gap: var(--space-2);
   padding: 0.45rem 0.9rem;
   white-space: nowrap;
 }
 
-.wr-header .wr-account__in .wr-invertocat {
+.wr-navbar .wr-account__in .wr-invertocat {
   flex: none;
   width: 16px;
   height: 16px;
@@ -129,7 +129,7 @@
     display: none;
   }
 
-  .wr-header .wr-account__in {
+  .wr-navbar .wr-account__in {
     width: 40px;
     min-width: 0;
     height: 40px;
@@ -149,7 +149,7 @@
 
   .wr-account__who,
   .wr-account__out,
-  .wr-header .wr-account__in {
+  .wr-navbar .wr-account__in {
     min-height: 44px;
   }
 }

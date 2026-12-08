@@ -1,8 +1,7 @@
 /* Easter eggs: the toast and Mona's cameo. The confetti canvas styles itself (see confetti.ts). */
 
-/* Keeps rapid taps on the footer Invertocat from selecting it, dragging it or zooming the page. */
-.wr-footer img.wr-invertocat,
-.wr-footer img[src*='Invertocat'] {
+/* Keeps rapid taps on the footer GitHub mark from selecting it, dragging it or zooming the page. */
+.wr-footer a[aria-label='GitHub'] {
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;

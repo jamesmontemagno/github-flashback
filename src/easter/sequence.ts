@@ -13,7 +13,7 @@ export const KONAMI_SEQUENCE: readonly string[] = [
   'a',
 ]
 
-/** A keyboard-only way to Mona's cameo, since the footer Invertocat is not focusable. */
+/** A keyboard shortcut to Mona's cameo, so nobody has to press the footer GitHub mark seven times. */
 export const MONA_SEQUENCE: readonly string[] = ['m', 'o', 'n', 'a']
 
 /** A pause longer than this starts the sequence over. */

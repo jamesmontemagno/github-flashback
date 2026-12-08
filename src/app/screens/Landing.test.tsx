@@ -37,7 +37,20 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
 let host: HTMLDivElement
 let root: Root
 
+const stubMatchMedia = (matches: (media: string) => boolean) =>
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (media: string) => ({
+      matches: matches(media),
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  })
+
 beforeEach(() => {
+  // Primer Brand components query reduced motion on mount, which jsdom does not implement.
+  stubMatchMedia(() => false)
   setAuthConfigForTests({ clientId: 'test', brokerUrl: 'https://auth.example.com' })
   host = document.createElement('div')
   document.body.append(host)
@@ -52,17 +65,7 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'matchMedia')
 })
 
-const actAsPhone = () => {
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    value: (media: string) => ({
-      matches: media === PHONE_MEDIA_QUERY,
-      media,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }),
-  })
-}
+const actAsPhone = () => stubMatchMedia((media) => media === PHONE_MEDIA_QUERY)
 
 const submitForm = () => act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
 

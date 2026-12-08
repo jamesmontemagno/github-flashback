@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef } from 'react'
-import type { MouseEvent } from 'react'
 import { ErrorBoundary } from './app/components/ErrorBoundary.tsx'
 import { PageActivity, SiteFooter, SiteHeader } from './app/components/SiteChrome.tsx'
 import { routeKey, useHashRoute } from './app/router.ts'
@@ -38,18 +37,8 @@ function App() {
     mainRef.current?.focus({ preventScroll: true })
   }, [key])
 
-  // A plain #main link would be read as a route by the hash router, so the skip link focuses it directly.
-  const skip = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault()
-    mainRef.current?.focus()
-    mainRef.current?.scrollIntoView()
-  }
-
   return (
     <>
-      <a className="wr-skip-link" href="#main" onClick={skip}>
-        Skip to main content
-      </a>
       <SiteHeader route={route} />
       <main id="main" className="wr-main" tabIndex={-1} ref={mainRef}>
         <PageActivity route={route} />
