@@ -107,7 +107,9 @@ export declare function parseArgs(argv: string[], now?: Date): ExportOptions
 export declare function resolveDbPath(options?: { db?: string | null; env?: Record<string, string | undefined>; home?: string }): string
 export declare function defaultVsCodeDirs(options?: { env?: Record<string, string | undefined>; home?: string; platform?: NodeJS.Platform }): string[]
 export declare function surfaceForClient(client: string | null | undefined, hasVscodeMarker?: boolean): SurfaceId
-export declare function createSurfaceResolver(stateDir: string | null): (sessionId: string) => SurfaceId
+export declare function createSurfaceResolver(stateDir: string | null, appSessionTypes?: Map<string, string> | null): (sessionId: string) => SurfaceId
+export declare function readAppSessionTypes(Database: SqliteConstructor | null | undefined, appDbPath: string): Map<string, string>
+export declare function surfaceForAppSessionType(type: string | null | undefined): SurfaceId | null
 export declare function createAccumulators(): Accumulators
 export declare function createSurfaceAccumulator(): SurfaceAccumulator
 export declare function finalizeSurface(acc: SurfaceAccumulator): ExportedSurface | null

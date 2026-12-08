@@ -16,6 +16,7 @@ import {
   parseArgs,
   parseChatLog,
   privacyNotice,
+  readAppSessionTypes,
   resolveDbPath,
   surfaceForClient,
 } from '../../scripts/export-copilot-usage.mjs'
@@ -310,6 +311,35 @@ describe('which surface a session came from', () => {
       expect(surfaceOf('')).toBe('unlabeled')
       expect(createSurfaceResolver(path.join(dir, 'missing'))('app1')).toBe('unlabeled')
       expect(createSurfaceResolver(null)('app1')).toBe('unlabeled')
+    })
+
+    it('falls back to the app session list only when no client is recorded', () => {
+      const types = new Map([
+        ['old', 'project'],
+        ['seen', 'cli_session'],
+        ['cli1', 'project'],
+        ['gone', 'workflow_workspace'],
+      ])
+      const surfaceOf = createSurfaceResolver(dir, types)
+      expect(surfaceOf('old')).toBe('app')
+      expect(surfaceOf('seen')).toBe('cli')
+      expect(surfaceOf('cli1')).toBe('cli')
+      expect(surfaceOf('gone')).toBe('app')
+      expect(surfaceOf('emptyMarker')).toBe('unlabeled')
+      expect(createSurfaceResolver(null, types)('old')).toBe('app')
+    })
+
+    it.skipIf(!Database)('reads only session ids and types from the app database', () => {
+      const file = path.join(dir, 'data.db')
+      const db = new Database!(file)
+      db.exec("CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, session_type TEXT); INSERT INTO sessions VALUES ('a', 'SECRET_SUMMARY', 'project'), ('c', 'x', 'cli_session'), ('n', 'x', NULL)")
+      db.close()
+      expect([...readAppSessionTypes(Database, file)]).toEqual([
+        ['a', 'project'],
+        ['c', 'cli_session'],
+      ])
+      expect(readAppSessionTypes(Database, path.join(dir, 'missing.db')).size).toBe(0)
+      expect(readAppSessionTypes(Database, path.join(dir, 'app1', 'workspace.yaml')).size).toBe(0)
     })
   })
 })

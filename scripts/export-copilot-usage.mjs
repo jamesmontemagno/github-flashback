@@ -344,7 +344,8 @@ export function yearsWithActivity(db) {
  * `client_name:` in workspace.yaml. Older sessions have none; those whose `vscode.metadata.json` says
  * `"origin": "vscode"` came from VS Code. VS Code also writes that file, with `"origin": "other"`, into sessions
  * it only discovered (app and CLI ones), so the file alone proves nothing. The rest, and sessions whose folder is
- * gone, could be the app or the CLI; nothing left on disk tells them apart, so they are counted as "unlabeled".
+ * gone, could be the app or the CLI; the app's own session list (see `readAppSessionTypes`) settles many of them,
+ * and the rest are counted as "unlabeled" rather than guessed.
  */
 export function surfaceForClient(client, hasVscodeMarker = false) {
   const name = String(client ?? '').trim().toLowerCase()
@@ -386,18 +387,59 @@ function createdByVsCode(file) {
   }
 }
 
-/** A cached `(sessionId) => surface` lookup over `<stateDir>/<sessionId>/workspace.yaml`. Unknown sessions are "unlabeled". */
-export function createSurfaceResolver(stateDir) {
+/**
+ * The Copilot app keeps its own `data.db` next to the session store, listing every session it ran by `session_type`.
+ * `cli_session` means a CLI session the app picked up; every other type was started by the app. Only `id` and
+ * `session_type` are read. A missing, locked or unexpected database yields an empty map, so nothing is guessed.
+ */
+export function readAppSessionTypes(Database, appDbPath) {
+  const types = new Map()
+  let db
+  try {
+    if (!Database || !appDbPath || !fs.statSync(appDbPath).isFile()) return types
+    db = new Database(appDbPath, { readOnly: true })
+    db.exec('PRAGMA busy_timeout = 2000')
+    db.exec('PRAGMA query_only = ON')
+    if (!columnsOf(db, 'sessions')?.has('session_type')) return types
+    for (const row of db.prepare('SELECT id, session_type FROM sessions').all()) {
+      if (typeof row.id === 'string' && typeof row.session_type === 'string') types.set(row.id, row.session_type)
+    }
+  } catch {
+    types.clear()
+  } finally {
+    try {
+      db?.close()
+    } catch {
+      // Already closed.
+    }
+  }
+  return types
+}
+
+/** The surface for a session the app's database lists, or null when it does not list it. */
+export function surfaceForAppSessionType(type) {
+  if (!type) return null
+  return type === 'cli_session' ? 'cli' : 'app'
+}
+
+/**
+ * A cached `(sessionId) => surface` lookup over `<stateDir>/<sessionId>/workspace.yaml`. A recorded `client_name`
+ * always wins; sessions without one fall back to the app's own list of sessions, then to "unlabeled".
+ */
+export function createSurfaceResolver(stateDir, appSessionTypes = null) {
   const cache = new Map()
   return (sessionId) => {
     const sid = String(sessionId ?? '')
     const cached = cache.get(sid)
     if (cached) return cached
     let surface = 'unlabeled'
-    if (stateDir && SESSION_ID.test(sid)) {
-      const folder = path.join(stateDir, sid)
-      const client = readClientName(path.join(folder, 'workspace.yaml'))
-      surface = surfaceForClient(client, !client && createdByVsCode(path.join(folder, 'vscode.metadata.json')))
+    if (SESSION_ID.test(sid)) {
+      if (stateDir) {
+        const folder = path.join(stateDir, sid)
+        const client = readClientName(path.join(folder, 'workspace.yaml'))
+        surface = surfaceForClient(client, !client && createdByVsCode(path.join(folder, 'vscode.metadata.json')))
+      }
+      if (surface === 'unlabeled') surface = surfaceForAppSessionType(appSessionTypes?.get(sid)) ?? surface
     }
     cache.set(sid, surface)
     return surface
@@ -955,7 +997,8 @@ export function privacyNotice(includeRepos) {
     '  Your prompts, Copilot\'s replies, session titles or summaries, file names or paths, working folders,',
     '  branch names, shell commands, tokens or credentials' + (includeRepos ? ', or repository paths.' : ', or repository names.'),
     'How the surfaces are told apart: one line (client_name) of each session\'s workspace.yaml (or, if missing, the',
-    '"origin" field of vscode.metadata.json), and from VS Code chat logs',
+    '"origin" field of vscode.metadata.json, then the id and session_type of the Copilot app\'s own data.db),',
+    'and from VS Code chat logs',
     'only each request\'s time, model name and token counts. Nothing else in those files is read.',
     'It is only a file on your disk. This script makes no network requests. Open it in any text editor to check.',
   ]
@@ -1003,7 +1046,9 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       const Database = io.Database ?? (await loadSqlite())
       out(`Reading ${dbPath} (read-only) for ${options.year}...`)
       db = openReadOnly(Database, dbPath)
-      const surfaceOf = io.surfaceOf ?? createSurfaceResolver(path.join(path.dirname(dbPath), 'session-state'))
+      const copilotHome = path.dirname(dbPath)
+      const surfaceOf =
+        io.surfaceOf ?? createSurfaceResolver(path.join(copilotHome, 'session-state'), readAppSessionTypes(Database, path.join(copilotHome, 'data.db')))
       try {
         repos = collectFromDatabase(db, { year: options.year, timeZone, includeRepos: options.includeRepos, surfaceOf }, accs)
       } catch (error) {
