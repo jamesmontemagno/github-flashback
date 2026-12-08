@@ -301,26 +301,6 @@ export function Landing({ navigate }: { navigate: Navigate }) {
         </div>
       </Section>
 
-      <Section className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
-        <CTABanner hasBorder={false} hasGridLines align="center">
-          <CTABanner.Heading as="h2" size="3">
-            Ready to see your {year}?
-          </CTABanner.Heading>
-          <CTABanner.Description>
-            Start with your username, or look around with a sample profile first. Curious how the numbers are made? Read the{' '}
-            <InlineLink href="#/about">methodology and privacy notes</InlineLink>.
-          </CTABanner.Description>
-          <CTABanner.ButtonGroup>
-            <Button variant="primary" onClick={focusForm}>
-              {gated ? 'Go to sign-in' : 'Enter a username'}
-            </Button>
-            <Button as="a" variant="secondary" href="#/demo">
-              See a demo
-            </Button>
-          </CTABanner.ButtonGroup>
-        </CTABanner>
-      </Section>
-
       <section className="wr-ways" aria-labelledby="ways-title">
         <Section as="div" className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
           <SectionIntro fullWidth>
@@ -344,6 +324,26 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           </ul>
         </Section>
       </section>
+
+      <Section className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
+        <CTABanner hasBorder={false} hasGridLines align="center">
+          <CTABanner.Heading as="h2" size="3">
+            Ready to see your {year}?
+          </CTABanner.Heading>
+          <CTABanner.Description>
+            Start with your username, or look around with a sample profile first. Curious how the numbers are made? Read the{' '}
+            <InlineLink href="#/about">methodology and privacy notes</InlineLink>.
+          </CTABanner.Description>
+          <CTABanner.ButtonGroup>
+            <Button variant="primary" onClick={focusForm}>
+              {gated ? 'Go to sign-in' : 'Enter a username'}
+            </Button>
+            <Button as="a" variant="secondary" href="#/demo">
+              See a demo
+            </Button>
+          </CTABanner.ButtonGroup>
+        </CTABanner>
+      </Section>
       {pending && (
         <MoreStatsDialog
           year={pending.year}
