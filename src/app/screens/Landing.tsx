@@ -242,7 +242,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
     <>
       <HeroStart.Provider value={heroStart}>
         <Section className="wr-landing-hero" paddingBlockStart="none" paddingBlockEnd="none" fullWidth>
-          <Hero className="wr-hero" variant="gridline-expressive" trailingComponent={HeroStartSlot}>
+          <Hero className="wr-hero wr-hero--unwrap" variant="gridline-expressive" trailingComponent={HeroStartSlot}>
             <Hero.Label>{year} edition</Hero.Label>
             <Hero.Heading size="1">Your year in code. Wrapped.</Hero.Heading>
             <Hero.Description>

@@ -510,6 +510,11 @@
 }
 
 @media screen and (min-width: 63.25rem) {
+  /* Primer bottom-aligns this column; keep the primary action up beside the heading. */
+  .wr-hero--unwrap [class*='Hero-expressive-body-column'] {
+    justify-content: flex-start;
+  }
+
   .wr-gridlines {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
