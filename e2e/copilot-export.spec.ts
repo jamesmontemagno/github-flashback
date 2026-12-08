@@ -41,8 +41,7 @@ test.describe('copilot export', () => {
     const landing = page.getByTestId('landing-copilot')
     const hero = page.locator('.wr-hero')
     await expect(hero.getByRole('button', { name: 'See a demo', exact: true })).toHaveCount(0)
-    await expect(hero.getByRole('button', { name: 'Open a saved Wrapped', exact: true })).toHaveCount(0)
-    await expect(page.locator('.wr-ways').getByRole('button', { name: 'Open a saved Wrapped', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open a saved Wrapped', exact: true })).toHaveCount(0)
     const toggle = landing.getByRole('button', { name: /Add Local AI Usage/ })
     const instructions = landing.getByRole('region', { name: 'How do I make the file?' })
     await expect(instructions).toBeHidden()
@@ -74,49 +73,46 @@ test.describe('copilot export', () => {
     await expect(instructions).toBeHidden()
   })
 
-  test('keeps the desktop hero artwork in place when local AI usage expands', async ({ page }) => {
+  test('keeps the landing hero within the viewport when local AI usage expands', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('./')
     await page.evaluate(() => document.fonts.ready)
 
     const toggle = page.getByTestId('landing-copilot').getByRole('button', { name: /Add Local AI Usage/ })
-    const visual = page.locator('.wr-hero__visual')
-    const visualTop = () => visual.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)
+    const fits = () =>
+      page.evaluate(() => {
+        const hero = document.querySelector('.wr-landing-hero')!.getBoundingClientRect()
+        const start = document.querySelector('.wr-landing-start')!.getBoundingClientRect()
+        return (
+          document.documentElement.scrollWidth <= window.innerWidth &&
+          start.left >= hero.left &&
+          start.right <= hero.right &&
+          start.bottom <= hero.bottom
+        )
+      })
 
-    for (const width of [1024, 1440]) {
+    for (const width of [1440, 1024, 390]) {
       await page.setViewportSize({ width, height: 900 })
-      const before = await visualTop()
+      expect(await fits()).toBe(true)
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      expect(Math.abs((await visualTop()) - before)).toBeLessThan(1)
+      expect(await fits()).toBe(true)
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      expect(Math.abs((await visualTop()) - before)).toBeLessThan(1)
     }
-
-    await page.setViewportSize({ width: 390, height: 900 })
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    const stacked = await page.evaluate(() => {
-      const copy = document.querySelector('.wr-hero__copy')!.getBoundingClientRect()
-      const visual = document.querySelector('.wr-hero__visual')!.getBoundingClientRect()
-      return visual.top >= copy.bottom
-    })
-    expect(stacked).toBe(true)
   })
 
   test('AI Usage page supports choosing a year and importing multiple agent files', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('./')
-    const primary = page.getByRole('navigation', { name: 'Primary' })
+    const primary = page.getByRole('navigation', { name: 'Wrapped' })
     await primary.getByRole('link', { name: 'AI Usage' }).click()
     await expect(page).toHaveURL(/#\/copilot$/)
     await expect(primary.getByRole('link', { name: 'AI Usage' })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByRole('navigation', { name: 'Footer' }).getByRole('link', { name: 'AI Usage' })).toBeAttached()
     await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2024')
-    await expect(page.locator('.cp-hero .wr-eyebrow')).toHaveText('AI Wrapped · 2024')
+    await expect(page.locator('.wr-landing-hero').getByText('AI Wrapped · 2024', { exact: true })).toBeVisible()
 
     await page.getByRole('button', { name: 'Add my AI usage' }).click()
     const section = page.locator('#section-copilot-cli')
@@ -142,7 +138,7 @@ test.describe('copilot export', () => {
     const surfaces = section.getByTestId('copilot-surfaces')
     await expect(surfaces).toContainText('Claude Code')
     await expect(surfaces).toContainText('Codex')
-    await expect(page.locator('.cp-hero .wr-eyebrow')).toHaveText('AI Wrapped · 2025')
+    await expect(page.locator('.wr-landing-hero').getByText('AI Wrapped · 2025', { exact: true })).toBeVisible()
     await expect(page).toHaveTitle('AI Wrapped 2025 · GitHub Wrapped')
 
     await section.locator('input[type="file"]').setInputFiles([exportFile(2025), agentFile('codex', 2025)])

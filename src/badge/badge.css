@@ -132,14 +132,14 @@
   background: var(--m-bg);
   border: 1px solid var(--m-border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.7);
+  box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--base-color-scale-black-0) 70%, transparent);
 }
 .bd-mock[data-theme='light'] {
-  --m-bg: #fff;
+  --m-bg: var(--base-color-scale-white-0);
   --m-bar: var(--gh-gray-1);
   --m-border: var(--gh-gray-2);
   --m-text: var(--gh-gray-6);
-  --m-muted: #5b625d;
+  --m-muted: #5b625d; /* matches the light badge SVG (src/badge/svg.ts) */
   --m-line: var(--gh-gray-2);
 }
 .bd-mock__bar {

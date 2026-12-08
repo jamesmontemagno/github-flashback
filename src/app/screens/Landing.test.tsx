@@ -37,7 +37,20 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
 let host: HTMLDivElement
 let root: Root
 
+const stubMatchMedia = (matches: (media: string) => boolean) =>
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (media: string) => ({
+      matches: matches(media),
+      media,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
+  })
+
 beforeEach(() => {
+  // Primer Brand components query reduced motion on mount, which jsdom does not implement.
+  stubMatchMedia(() => false)
   setAuthConfigForTests({ clientId: 'test', brokerUrl: 'https://auth.example.com' })
   host = document.createElement('div')
   document.body.append(host)
@@ -52,17 +65,7 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'matchMedia')
 })
 
-const actAsPhone = () => {
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    value: (media: string) => ({
-      matches: media === PHONE_MEDIA_QUERY,
-      media,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }),
-  })
-}
+const actAsPhone = () => stubMatchMedia((media) => media === PHONE_MEDIA_QUERY)
 
 const submitForm = () => act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
 
@@ -73,7 +76,8 @@ it('keeps the signed-out hero focused on sign-in and local Copilot data', () => 
   expect(hero.textContent).not.toContain('Open a saved Wrapped')
   expect(hero.textContent).not.toContain('See a demo')
   expect(hero.querySelectorAll('.wr-trust li')).toHaveLength(1)
-  expect(host.querySelector('.wr-ways')?.textContent).toContain('Open a saved Wrapped')
+  // Opening a saved copy lives on the About page, not the landing page.
+  expect(host.textContent).not.toContain('Open a saved Wrapped')
 })
 
 it('offers the agent prompt in the local usage panel without signing in', () => {

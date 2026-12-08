@@ -1,3 +1,4 @@
+import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { Invertocat } from '../app/components/Logo.tsx'
 import { getIncludePrivate, useHasBoostToken, useTokenLogin, useTokenSource } from '../boost/tokenStore.ts'
@@ -13,20 +14,21 @@ export function SignInPanel({ onDemo, returnHash, compact = false }: { onDemo?: 
   return (
     <div className="wr-signin">
       <div className="wr-signin__actions">
-        <button
+        <Button
           type="button"
-          className="wr-button wr-button--primary wr-signin__button"
+          variant="primary"
+          size="medium"
           onClick={() => void beginSignIn(returnHash)}
           disabled={busy}
           aria-describedby="wr-signin-status"
+          leadingVisual={<Invertocat size={20} />}
         >
-          <Invertocat size={20} />
           {status.kind === 'working' ? 'Signing you in…' : status.kind === 'redirecting' ? 'Opening GitHub…' : 'Sign in with GitHub'}
-        </button>
+        </Button>
         {onDemo && (
-          <button type="button" className="wr-button" onClick={onDemo}>
-            <Icon name="play" size={18} /> See a demo
-          </button>
+          <Button type="button" variant="secondary" size="medium" onClick={onDemo} leadingVisual={<Icon name="play" size={18} />}>
+            See a demo
+          </Button>
         )}
       </div>
       <p id="wr-signin-status" className={`wr-signin__status ${compact && status.kind !== 'error' ? 'wr-sr-only' : ''} ${status.kind === 'error' ? 'is-error' : ''}`} role="status" aria-live="polite">
@@ -72,16 +74,18 @@ export function AccountControl() {
   }
   if (holding) return null
   return (
-    <button
+    <Button
       type="button"
-      className="wr-button wr-account__in"
+      variant="secondary"
+      size="small"
+      className="wr-account__in"
       aria-label={status.kind === 'working' ? 'Signing in' : 'Sign in with GitHub'}
       onClick={() => void beginSignIn()}
       disabled={status.kind === 'working' || status.kind === 'redirecting'}
+      leadingVisual={<Invertocat size={16} />}
     >
-      <Invertocat size={16} />
       <span className="wr-account__label">{status.kind === 'working' ? 'Signing in…' : 'Sign in'}</span>
-    </button>
+    </Button>
   )
 }
 

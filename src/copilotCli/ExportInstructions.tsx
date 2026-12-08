@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import agentPromptSource from '../../prompts/export-agent-usage.md?raw'
 import { ExternalLink } from '../app/dashboard/common.tsx'
 import { AGENT_PROMPT_URL, RAW_SCRIPT_URL, exportCommand } from './commands.ts'
@@ -118,9 +119,9 @@ export function ExportInstructions({ year }: { year: number }) {
             <li>When it finishes, review its <code>agent-usage.&lt;tool&gt;.jsonl</code> file, then choose or drop it here.</li>
           </ol>
           <div className="wr-cli-prompt__actions">
-            <button type="button" className="wr-button wr-cli-btn--sm" disabled={!prompt} onClick={() => prompt && void copy(prompt)}>
-              <CopyIcon /> {status === 'copied' ? 'Copied' : 'Copy prompt'}
-            </button>
+            <Button type="button" variant="secondary" size="small" className="wr-cli-btn--sm" disabled={!prompt} onClick={() => prompt && void copy(prompt)} leadingVisual={<CopyIcon />}>
+              {status === 'copied' ? 'Copied' : 'Copy prompt'}
+            </Button>
             <ExternalLink href={AGENT_PROMPT_URL}>Read the prompt</ExternalLink>
           </div>
           {!prompt && (

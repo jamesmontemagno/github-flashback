@@ -85,7 +85,7 @@
 
 .wr-dash-avatar .wr-face {
   border: 3px solid var(--surface-page);
-  box-shadow: 0 0 0 2px var(--accent-line), 0 0 48px color-mix(in srgb, var(--gh-green-4) 35%, transparent);
+  box-shadow: 0 0 0 2px var(--accent-line);
 }
 
 .wr-dash-head__names {
@@ -149,21 +149,15 @@
   box-sizing: border-box;
 }
 
-/* Segmented control for the demo variants */
+/* Demo variants: a group of Primer buttons, the pressed one primary. */
 .wr-dash-variants {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-pill);
-  background: var(--surface-sunken);
-}
-
-@media (max-width: 480px) {
-  .wr-dash-variants {
-    gap: 2px;
-  }
+  gap: var(--base-size-4);
+  padding: var(--base-size-4);
+  border: var(--brand-borderWidth-thin) solid var(--brand-color-border-default);
+  border-radius: var(--brand-borderRadius-full);
+  background: var(--brand-color-canvas-subtle);
 }
 @media (max-width: 560px) {
   .wr-dash-head__who {
@@ -188,9 +182,8 @@
     border-radius: var(--radius-lg);
   }
 
-  .wr-dash-variants .wr-seg {
+  .wr-dash-variants > * {
     justify-content: center;
-    text-align: center;
   }
 }
 
@@ -205,18 +198,6 @@
   }
 }
 
-@media (max-width: 420px) {
-  .wr-dash-head__restart svg,
-  .wr-dash-head__watch svg {
-    display: none;
-  }
-
-  .wr-dash-head__restart,
-  .wr-dash-head__watch {
-    padding: 0.45rem 0.85rem;
-    font-size: var(--fs-small);
-  }
-}
 
 /* ───────── Avatars ───────── */
 .wr-face {
@@ -241,8 +222,8 @@
   position: sticky;
   top: var(--header-h);
   z-index: 40;
-  border-block: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--surface-page) 86%, transparent);
+  border-block: var(--brand-borderWidth-thin) solid var(--brand-color-border-muted);
+  background: color-mix(in srgb, var(--brand-color-canvas-default) 88%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
@@ -272,54 +253,71 @@
 }
 
 .wr-secnav__label {
-  margin-inline-end: var(--space-1);
-  color: var(--text-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin-inline-end: var(--base-size-8);
+  color: var(--brand-color-text-muted);
+  font-family: var(--brand-body-fontFamily);
+  font-size: var(--brand-text-size-100);
+  font-weight: var(--brand-text-weight-semibold);
   white-space: nowrap;
 }
 
+/* Styled after Primer's AnchorNav: quiet text links, the current chapter underlined. They stay buttons because
+   plain `#anchor` links would fight the hash router (see `jumpTo`). */
 .wr-secnav button {
   appearance: none;
-  border: 1px solid var(--border-strong);
-  background: color-mix(in srgb, var(--surface-raised, var(--surface-page)) 92%, transparent);
+  position: relative;
+  border: 0;
+  background: none;
   cursor: pointer;
-  padding: 0.5rem 1rem;
+  padding: var(--base-size-8) var(--base-size-12);
   min-height: 40px;
-  border-radius: var(--radius-pill);
-  color: var(--text-strong);
-  font-size: 0.95rem;
-  font-weight: 650;
+  border-radius: var(--brand-borderRadius-medium);
+  color: var(--brand-color-text-muted);
+  font-family: var(--brand-body-fontFamily);
+  font-size: var(--brand-text-size-200);
+  font-weight: var(--brand-text-weight-semibold);
   white-space: nowrap;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+  transition: color var(--brand-animation-duration-fast, 0.15s) ease-out;
 }
 
 .wr-secnav button:hover {
-  border-color: var(--gh-green-3);
-  background: color-mix(in srgb, var(--gh-green-3) 14%, transparent);
+  color: var(--brand-color-text-default);
 }
 
 .wr-secnav button.is-make,
 .wr-secnav button.is-lead {
-  color: var(--text-accent);
-  border-color: color-mix(in srgb, var(--gh-green-3) 55%, transparent);
+  color: var(--brand-color-text-default);
+}
+
+.wr-secnav button::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--base-size-12);
+  bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: transparent;
 }
 
 .wr-secnav button[aria-current='location'] {
-  color: var(--text-on-green);
-  background: var(--gh-green-3);
-  border-color: var(--gh-green-3);
+  color: var(--brand-color-text-default);
+}
+
+.wr-secnav button[aria-current='location']::after {
+  background: var(--brand-color-accent-primary);
+}
+
+.wr-secnav button:focus-visible {
+  outline: var(--brand-borderWidth-thick) solid var(--brand-color-focus);
+  outline-offset: 2px;
 }
 
 .wr-secnav__sep {
-  width: 1px;
+  width: var(--brand-borderWidth-thin);
   height: 20px;
-  margin-inline: var(--space-2);
-  background: var(--border-strong);
+  margin-inline: var(--base-size-4);
+  background: var(--brand-color-border-default);
 }
-
 /* ───────── Dashboard chapters ───────── */
 .wr-dash-section {
   position: relative;
@@ -608,7 +606,6 @@
 
 .wr-mini__col.is-peak i {
   background: var(--gh-green-3);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--gh-green-3) 45%, transparent);
 }
 
 .wr-mini__col b {

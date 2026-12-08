@@ -11,15 +11,16 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
-  color: #f0f6fc;
-  background: radial-gradient(120% 80% at 50% 0%, #0f2a18 0%, #05070a 60%);
+  color: var(--brand-color-text-default);
+  background: radial-gradient(120% 80% at 50% 0%, var(--base-color-scale-green-9) 0%, var(--base-color-scale-gray-9) 60%);
   overflow: hidden;
 }
 .vt::backdrop {
-  background: #05070a;
+  /* Fallback: older engines don't inherit custom properties into ::backdrop. */
+  background: var(--base-color-scale-gray-9, #060907);
 }
 .vt :focus-visible {
-  outline: 3px solid #58a6ff;
+  outline: 3px solid var(--brand-color-focus);
   outline-offset: 2px;
 }
 .vt-top {
@@ -37,9 +38,9 @@
   padding: 6px 14px;
   border-radius: 999px;
   font-size: 14px;
-  color: #aff5b4;
-  background: rgb(46 160 67 / 0.15);
-  border: 1px solid rgb(63 185 80 / 0.5);
+  color: var(--gh-green-1);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
 }
 .vt-skip,
 .vt-btn,
@@ -55,19 +56,19 @@
 .vt-btn {
   font-size: 15px;
   padding: 8px 18px;
-  color: #f0f6fc;
-  background: rgb(255 255 255 / 0.08);
-  border: 1px solid rgb(255 255 255 / 0.25);
+  color: var(--brand-color-text-default);
+  background: color-mix(in srgb, var(--base-color-scale-white-0) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--base-color-scale-white-0) 25%, transparent);
 }
 .vt-skip {
   font-size: 16px;
-  background: #f0f6fc;
-  color: #0d1117;
-  border-color: #f0f6fc;
+  background: var(--brand-color-text-default);
+  color: var(--brand-color-canvas-default);
+  border-color: var(--brand-color-text-default);
 }
 .vt-skip:hover,
 .vt-btn:hover:not(:disabled) {
-  border-color: #3fb950;
+  border-color: var(--accent);
 }
 .vt-btn:disabled {
   opacity: 0.45;
@@ -76,10 +77,10 @@
 .vt-play {
   font-size: clamp(18px, 2.4vw, 24px);
   padding: 14px 32px;
-  color: #fff;
-  background: #1f883d;
+  color: var(--base-color-scale-white-0);
+  background: var(--base-color-scale-green-5);
   border: 0;
-  box-shadow: 0 10px 40px rgb(46 160 67 / 0.45);
+  box-shadow: 0 10px 40px color-mix(in srgb, var(--base-color-scale-green-5) 45%, transparent);
 }
 a.vt-play {
   display: inline-flex;
@@ -88,7 +89,7 @@ a.vt-play {
   text-decoration: none;
 }
 .vt-play:hover {
-  background: #2da44e;
+  background: color-mix(in srgb, var(--base-color-scale-green-5) 70%, var(--base-color-scale-green-4));
 }
 .vt-play:active,
 .vt-btn:active:not(:disabled) {
@@ -110,8 +111,8 @@ a.vt-play {
   width: auto;
   height: auto;
   border-radius: 16px;
-  background: #0d1117;
-  box-shadow: 0 20px 80px rgb(0 0 0 / 0.6);
+  background: var(--brand-color-canvas-default);
+  box-shadow: 0 20px 80px color-mix(in srgb, var(--base-color-scale-black-0) 60%, transparent);
   cursor: pointer;
 }
 .vt-overlay {
@@ -122,11 +123,11 @@ a.vt-play {
   align-content: center;
   gap: 18px;
   font-weight: 600;
-  color: #9198a1;
-  background: rgb(5 7 10 / 0.35);
+  color: var(--text-subtle);
+  background: color-mix(in srgb, var(--base-color-scale-gray-9) 35%, transparent);
 }
 .vt-overlay--end {
-  background: rgb(5 7 10 / 0.84);
+  background: color-mix(in srgb, var(--base-color-scale-gray-9) 84%, transparent);
   padding: 16px;
   overflow-y: auto;
   align-content: safe center;
@@ -134,7 +135,7 @@ a.vt-play {
 .vt-end-title {
   margin: 0;
   font-size: clamp(24px, 4vw, 40px);
-  color: #f0f6fc;
+  color: var(--brand-color-text-default);
   text-align: center;
 }
 .vt-end-actions {
@@ -183,20 +184,20 @@ a.vt-play {
   width: 100%;
   height: 4px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.15);
+  background: color-mix(in srgb, var(--base-color-scale-white-0) 15%, transparent);
   overflow: hidden;
 }
 .vt-save-progress span {
   display: block;
   height: 100%;
-  background: #3fb950;
+  background: var(--accent);
   transition: width 0.2s;
 }
 .vt-save-status {
   margin: 0;
   min-height: 1.4em;
   font-size: 14px;
-  color: #c9d1d9;
+  color: var(--base-color-scale-gray-1);
   text-align: center;
 }
 .vt-progress {
@@ -224,14 +225,14 @@ a.vt-play {
   border-radius: 999px;
 }
 .vt-seg::before {
-  background: rgb(255 255 255 / 0.18);
+  background: color-mix(in srgb, var(--base-color-scale-white-0) 18%, transparent);
 }
 .vt-seg span {
-  background: #3fb950;
+  background: var(--accent);
   transform-origin: left center;
 }
 .vt-seg:hover::before {
-  background: rgb(255 255 255 / 0.32);
+  background: color-mix(in srgb, var(--base-color-scale-white-0) 32%, transparent);
 }
 .vt-btn--icon {
   min-width: 2.5rem;
@@ -252,8 +253,8 @@ a.vt-play {
   margin: 0;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.55);
-  color: rgb(255 255 255 / 0.85);
+  background: color-mix(in srgb, var(--base-color-scale-black-0) 55%, transparent);
+  color: color-mix(in srgb, var(--base-color-scale-white-0) 85%, transparent);
   font-size: 0.8rem;
   pointer-events: none;
   animation: vt-hint-fade 4s ease forwards;
@@ -277,9 +278,9 @@ a.vt-play {
   max-width: 520px;
   margin: 0 auto 12px;
   padding: 16px 18px;
-  border: 1px solid rgb(63 185 80 / 0.55);
+  border: 1px solid var(--accent-line);
   border-radius: 16px;
-  background: rgb(46 160 67 / 0.14);
+  background: var(--accent-soft);
   text-align: center;
 }
 .vt-upsell-title {
@@ -288,16 +289,16 @@ a.vt-play {
   gap: 8px;
   margin: 0;
   font-weight: 700;
-  color: #fff;
+  color: var(--base-color-scale-white-0);
 }
 .vt-upsell-copy {
   margin: 0;
-  color: #c9d1d9;
+  color: var(--base-color-scale-gray-1);
   font-size: 14px;
   line-height: 1.45;
 }
 .vt-upsell-progress .pub-progress__row {
-  color: #c9d1d9;
+  color: var(--base-color-scale-gray-1);
   font-size: 13px;
 }
 .vt-upsell-btn {

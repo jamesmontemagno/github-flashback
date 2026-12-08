@@ -1,6 +1,6 @@
 /**
- * Decorative hero preview: a GitHub-style contribution wall built from demo data, popping in as a diagonal wave
- * with a few cells twinkling afterwards. Purely DOM/CSS; hidden from assistive tech.
+ * Decorative landing preview: a GitHub-style contribution wall built from the sample profile, popping in once as a
+ * diagonal wave. Purely DOM/CSS; hidden from assistive tech.
  */
 import { useMemo } from 'react'
 import { sampleStats } from '../../stats/sample.ts'
@@ -8,13 +8,13 @@ import { currentYear } from '../years.ts'
 import { formatInt, weekdayOf } from '../fmt.ts'
 import { useMatchMedia } from '../hooks.ts'
 import { Icon } from './icons.tsx'
+import type { IconName } from './icons.tsx'
 
 interface Cell {
   key: string
   col: number
   row: number
   level: number
-  twinkle: boolean
 }
 
 function buildCells(weeks: number): Cell[] {
@@ -23,9 +23,7 @@ function buildCells(weeks: number): Cell[] {
   const cells: Cell[] = days.map((d, i) => {
     const col = Math.floor((i + offset) / 7)
     const row = (i + offset) % 7
-    // Cheap deterministic hash so the same cells twinkle on every load.
-    const h = ((i * 2654435761) >>> 0) % 97
-    return { key: d.date, col, row, level: d.level, twinkle: d.level >= 2 && h < 9 }
+    return { key: d.date, col, row, level: d.level }
   })
   const maxCol = Math.max(...cells.map((c) => c.col))
   const first = Math.max(0, maxCol + 1 - weeks)
@@ -38,26 +36,49 @@ export function ContributionWall() {
   const cells = useMemo(() => buildCells(weeks), [weeks])
   const stats = useMemo(() => sampleStats('heavy', currentYear()), [])
   const hourMax = Math.max(1, ...stats.timing.hourly)
+  const headline: { icon: IconName; value: string; label: string }[] = [
+    { icon: 'calendar', value: formatInt(stats.calendar.total), label: 'contributions' },
+    { icon: 'flame', value: `${stats.calendar.longestStreak?.days ?? 0} days`, label: 'longest streak' },
+    { icon: 'pr', value: formatInt(stats.totals.pullRequestsMerged.value), label: 'PRs merged' },
+    { icon: 'code', value: stats.languages[0]?.name ?? 'Code', label: 'top language' },
+  ]
 
   return (
     <div className="wr-wall" aria-hidden="true">
-      <div className="wr-wall__glow" />
       <div className="wr-wall__card">
         <div className="wr-wall__head">
-          <span className="wr-wall__title">
-            <Icon name="calendar" size={16} /> {formatInt(stats.calendar.total)} contributions in {stats.year}
+          <span className="wr-wall__who">
+            <span className="wr-wall__avatar">
+              <Icon name="user" size={16} />
+            </span>
+            <span>
+              <span className="wr-wall__title">@{stats.username}</span>
+              <span className="wr-wall__sub">{stats.year} Wrapped · sample</span>
+            </span>
+          </span>
+          <span className="wr-wall__pill">
+            <Icon name="sparkle" size={12} /> {stats.archetype.title}
           </span>
         </div>
+        <dl className="wr-wall__stats">
+          {headline.map((s, i) => (
+            <div key={s.label} className="wr-wall__stat" style={{ ['--d' as string]: `${200 + i * 90}ms` }}>
+              <dt>
+                <Icon name={s.icon} size={12} /> {s.label}
+              </dt>
+              <dd>{s.value}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="wr-wall__grid" style={{ ['--weeks' as string]: weeks }}>
           {cells.map((c) => (
             <i
               key={c.key}
-              className={`wr-heat wr-heat--${c.level}${c.twinkle ? ' wr-heat--twinkle' : ''}`}
+              className={`wr-heat wr-heat--${c.level}`}
               style={{
                 gridColumn: c.col + 1,
                 gridRow: c.row + 1,
                 ['--d' as string]: `${c.col * 16 + c.row * 7}ms`,
-                ['--t' as string]: `${(c.col * 37 + c.row * 11) % 5}s`,
               }}
             />
           ))}
@@ -87,15 +108,6 @@ export function ContributionWall() {
             </div>
           </div>
         </div>
-      </div>
-      <div className="wr-wall__chip wr-wall__chip--a">
-        <Icon name="flame" size={16} /> {stats.calendar.longestStreak.days}-day streak
-      </div>
-      <div className="wr-wall__chip wr-wall__chip--b">
-        <Icon name="sparkle" size={16} /> {stats.archetype.title}
-      </div>
-      <div className="wr-wall__chip wr-wall__chip--c">
-        <Icon name="pr" size={16} /> {formatInt(stats.totals.pullRequests.value)} pull requests
       </div>
     </div>
   )

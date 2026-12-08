@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { formatInt, plural } from '../app/fmt.ts'
 import { surfaceShares, usageBrand } from './blend.ts'
@@ -119,12 +120,12 @@ export function LandingImport({ year, onYear, openRequest = 0 }: LandingImportPr
                 <input type="checkbox" checked={cli.remembered} onChange={(event) => imp.remember(event.target.checked)} />
                 <span>Remember on this device</span>
               </label>
-              <button ref={chooseFile} type="button" className="wr-button wr-cli-btn--sm" onClick={() => picker.current?.click()}>
+              <Button ref={chooseFile} type="button" variant="secondary" size="small" className="wr-cli-btn--sm" onClick={() => picker.current?.click()}>
                 Choose another file
-              </button>
-              <button type="button" className="wr-button wr-cli-btn--sm" onClick={imp.forget} data-testid="landing-copilot-remove">
+              </Button>
+              <Button type="button" variant="secondary" size="small" className="wr-cli-btn--sm" onClick={imp.forget} data-testid="landing-copilot-remove">
                 Remove
-              </button>
+              </Button>
             </div>
             <p className="wr-cli-note">
               {imp.rememberFailed

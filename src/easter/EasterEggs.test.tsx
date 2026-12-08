@@ -47,9 +47,9 @@ const toast = () => document.querySelector('.wr-egg-toast')
 const addFooterMark = () => {
   const footer = document.createElement('footer')
   footer.className = 'wr-footer'
-  footer.innerHTML = '<img class="wr-invertocat" src="/wrapped/brand/GitHub_Invertocat_White.svg" alt="" />'
+  footer.innerHTML = '<a href="#/" aria-label="GitHub"><svg aria-hidden="true"></svg></a>'
   document.body.appendChild(footer)
-  return footer.querySelector('img') as HTMLImageElement
+  return footer.querySelector('svg') as SVGSVGElement
 }
 
 const click = async (element: Element, times = 1) => {

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import { ExternalLink } from '../app/dashboard/common.tsx'
 import { Icon } from '../app/components/icons.tsx'
 import { DOCS_URL } from './commands.ts'
@@ -51,12 +52,12 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
           </p>
         </div>
         <div className="wr-cli-card__actions">
-          <button type="button" className="wr-button wr-button--primary" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
+          <Button type="button" variant="primary" size="medium" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
             {open ? 'Hide the steps' : 'Show me how'}
-          </button>
-          <button type="button" className="wr-button" onClick={onExample}>
+          </Button>
+          <Button type="button" variant="secondary" size="medium" onClick={onExample}>
             Try an example
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -159,9 +160,9 @@ export function Intake({ year, open, onToggle, onExample, onFile, onPaste, error
                   onChange={(event) => setPasted(event.target.value)}
                   placeholder={'{ "schema": "github-wrapped.copilot/2", … }'}
                 />
-                <button type="button" className="wr-button wr-cli-btn--sm" disabled={pasted.trim() === ''} onClick={() => onPaste(pasted)}>
+                <Button type="button" variant="secondary" size="small" className="wr-cli-btn--sm" disabled={pasted.trim() === ''} onClick={() => onPaste(pasted)}>
                   Load pasted export
-                </button>
+                </Button>
               </details>
             </section>
           </div>

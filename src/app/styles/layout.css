@@ -13,165 +13,11 @@
 }
 
 /* ───────── Header ───────── */
-.wr-header {
+/* Primer's SubdomainNavBar renders the bar; this only keeps it pinned above the page while scrolling. */
+.wr-navbar {
   position: sticky;
   top: 0;
   z-index: 50;
-  height: var(--header-h);
-  display: flex;
-  align-items: center;
-  background: color-mix(in srgb, var(--surface-page) 92%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.wr-header__inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.wr-brand {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--text-strong);
-  text-decoration: none;
-  min-width: 0;
-}
-
-.wr-lockup {
-  height: 28px;
-  width: auto;
-}
-
-.wr-brand__sep {
-  width: 1px;
-  height: 22px;
-  background: var(--border-strong);
-  transform: rotate(18deg);
-}
-
-.wr-brand__name {
-  font-weight: 650;
-  font-size: 1.25rem;
-  letter-spacing: -0.02em;
-  font-stretch: 112%;
-}
-
-.wr-nav {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.wr-header .wr-header__toggle {
-  display: none;
-}
-
-.wr-header__panel {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.wr-nav a {
-  padding: 0.55rem 0.95rem;
-  border-radius: var(--radius-pill);
-  color: var(--text-default);
-  font-weight: 550;
-  text-decoration: none;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
-}
-
-.wr-nav a:hover {
-  background: color-mix(in srgb, var(--gh-gray-3) 14%, transparent);
-  color: var(--text-strong);
-}
-
-.wr-nav a[aria-current='page'] {
-  color: var(--text-strong);
-  background: color-mix(in srgb, var(--gh-gray-3) 18%, transparent);
-}
-
-/* Leave room for Sign out just above the flyout breakpoint. */
-@media (800px < width <= 880px) {
-  .wr-nav a {
-    padding-inline: var(--space-2);
-  }
-}
-
-@media (max-width: 800px) {
-  .wr-header .wr-header__toggle {
-    display: inline-flex;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-  }
-
-  .wr-header__toggle[aria-expanded='false'] + .wr-header__panel {
-    display: none;
-  }
-
-  .wr-header__panel {
-    position: absolute;
-    inset-block-start: 100%;
-    inset-inline-end: var(--gutter);
-    width: min(18rem, calc(100% - 2 * var(--gutter)));
-    max-height: calc(100dvh - var(--header-h));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border: 1px solid var(--border-default);
-    border-radius: var(--radius-md);
-    background: var(--surface-raised);
-    box-shadow: 0 12px 32px #0006;
-  }
-
-  .wr-nav {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .wr-nav a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-  }
-}
-
-@media (max-width: 480px) {
-  .wr-lockup {
-    height: 24px;
-  }
-
-  .wr-brand {
-    gap: var(--space-2);
-  }
-
-  .wr-brand__name {
-    font-size: 1.05rem;
-  }
-}
-
-@media (max-width: 380px) {
-  .wr-header__inner {
-    gap: var(--space-2);
-  }
-
-  .wr-brand__sep {
-    display: none;
-  }
-
-  .wr-brand__name {
-    font-size: 0.95rem;
-  }
 }
 
 /* ───────── Community activity ───────── */
@@ -235,60 +81,9 @@
 }
 
 /* ───────── Footer ───────── */
+/* Primer's MinimalFooter renders the footer; only the gap above it is ours. */
 .wr-footer {
-  margin-top: var(--space-9);
-  border-top: 1px solid var(--border-subtle);
-  background: var(--surface-sunken);
-  padding-block: var(--space-7);
-}
-
-.wr-footer__inner {
-  display: grid;
-  gap: var(--space-5) var(--space-7);
-  grid-template-columns: 1fr auto;
-  align-items: start;
-}
-
-.wr-footer__brand {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.wr-footer__tag {
-  color: var(--text-muted);
-  max-width: 46ch;
-  text-wrap: balance;
-}
-
-.wr-footer__links {
-  display: flex;
-  gap: var(--space-5);
-  flex-wrap: wrap;
-}
-
-.wr-footer__links a {
-  color: var(--text-default);
-  font-weight: 550;
-  text-decoration: none;
-}
-
-.wr-footer__links a:hover {
-  color: var(--text-accent);
-  text-decoration: underline;
-}
-
-.wr-footer__legal {
-  grid-column: 1 / -1;
-  max-width: 78ch;
-  color: var(--text-subtle);
-  font-size: var(--fs-small);
-}
-
-@media (max-width: 720px) {
-  .wr-footer__inner {
-    grid-template-columns: 1fr;
-  }
+  margin-top: var(--base-size-128);
 }
 
 /* ───────── Sections & text patterns ───────── */
@@ -531,64 +326,14 @@
   color: var(--text-muted);
 }
 
-/* Brand-tuned pill buttons (used where a lightweight native control is better than a Primer Button). */
-.wr-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: 0.7rem 1.25rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong);
-  background: transparent;
-  color: var(--text-strong);
-  font-weight: 650;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-
-.wr-button:hover {
-  background: color-mix(in srgb, var(--gh-gray-3) 16%, transparent);
-  border-color: var(--text-muted);
-  color: var(--text-strong);
-}
-
-.wr-button:active {
-  transform: scale(0.98);
-}
-
-.wr-button--primary {
-  background: var(--gh-green-3);
-  border-color: var(--gh-green-3);
-  color: var(--text-on-green);
-}
-
-.wr-button--primary:hover {
-  background: var(--gh-green-2);
-  border-color: var(--gh-green-2);
-  color: var(--text-on-green);
-}
-
 /* Touch targets: 44px on small or coarse-pointer screens (the `html` prefix beats per-screen sheets). */
 @media (max-width: 640px), (pointer: coarse) {
-  html .wr-brand,
-  html .wr-nav a,
-  html .wr-footer__links a,
   html .wr-seg,
   html .wr-secnav button,
   html .wr-about__toc a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-  }
-
-  html .wr-footer__links {
-    gap: var(--space-2) var(--space-4);
-  }
-
-  html .wr-footer__links a {
-    padding-inline: 0.25rem;
   }
 
   html .wr-prov {

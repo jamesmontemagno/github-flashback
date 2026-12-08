@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Accordion, Button, Heading, SectionIntro, Text } from '@primer/react-brand/esm'
 import { Icon } from '../components/icons.tsx'
 import type { IconName } from '../components/icons.tsx'
 import { brandConfig } from '../../brand/brand.config.ts'
@@ -6,8 +7,9 @@ import { dataSources } from '../../data/sources.ts'
 import { isSignInEnabled } from '../../auth/config.ts'
 import { clearCachedData } from '../clearCache.ts'
 import { PublicLinksManager } from '../../share/PublicLinksManager.tsx'
+import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { useDocumentTitle } from '../hooks.ts'
-import type { AboutSection } from '../router.ts'
+import type { AboutSection, Navigate } from '../router.ts'
 import '../styles/about.css'
 
 const sectionIds: Record<AboutSection, string> = {
@@ -28,6 +30,15 @@ const sectionTitles: Record<AboutSection, string> = {
   legal: 'Trademarks',
 }
 
+function OpenSavedCard({ onOpened }: { onOpened: () => void }) {
+  return (
+    <div className="wr-card wr-clearcache">
+      <h3 className="wr-privacy__title">Open a saved Wrapped</h3>
+      <OpenSaved onOpened={onOpened} acceptDrop={false} />
+    </div>
+  )
+}
+
 function ClearCacheButton() {
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
   const [found, setFound] = useState(false)
@@ -43,10 +54,9 @@ function ClearCacheButton() {
           {state === 'done' && (found ? 'Done. Your cached data is gone.' : 'Nothing was cached in this browser.')}
         </p>
       </div>
-      <button
-        type="button"
-        className="wr-button"
+      <Button
         disabled={state === 'busy'}
+        leadingVisual={<Icon name="refresh" size={16} />}
         onClick={() => {
           setState('busy')
           void clearCachedData().then((cleared) => {
@@ -55,8 +65,8 @@ function ClearCacheButton() {
           })
         }}
       >
-        <Icon name="refresh" size={16} /> Clear cached data
-      </button>
+        Clear cached data
+      </Button>
     </div>
   )
 }
@@ -76,13 +86,13 @@ function Block({
 }) {
   return (
     <section id={id} className="wr-about__block" aria-labelledby={`${id}-h`}>
-      <header className="wr-section__head">
-        <span className="wr-eyebrow">{eyebrow}</span>
-        <h2 id={`${id}-h`} className="wr-h2">
+      <SectionIntro fullWidth className="wr-about__intro">
+        <SectionIntro.Label>{eyebrow}</SectionIntro.Label>
+        <SectionIntro.Heading as="h2" size="4" id={`${id}-h`}>
           {title}
-        </h2>
-        {lead && <p className="wr-lead">{lead}</p>}
-      </header>
+        </SectionIntro.Heading>
+        {lead && <SectionIntro.Description>{lead}</SectionIntro.Description>}
+      </SectionIntro>
       {children}
     </section>
   )
@@ -208,7 +218,7 @@ const privacyWithSignIn = privacy.map((item) => ({
   ...signInOverrides[item.title],
 }))
 
-export default function About({ section }: { section?: AboutSection }) {
+export default function About({ section, navigate }: { section?: AboutSection; navigate?: Navigate }) {
   useDocumentTitle(section ? `${sectionTitles[section]} · GitHub Wrapped` : 'Methodology & privacy · GitHub Wrapped')
   useEffect(() => {
     if (!section) return
@@ -225,15 +235,19 @@ export default function About({ section }: { section?: AboutSection }) {
   return (
     <div className="wr-about">
       <header className="wr-container wr-about__hero">
-        <span className="wr-eyebrow">About</span>
-        <h1 className="wr-h1">How Wrapped works, and what it knows.</h1>
-        <p className="wr-lead">
+        <Text as="p" size="200" weight="semibold" variant="muted">
+          About
+        </Text>
+        <Heading as="h1" size="2">
+          How Wrapped works, and what it knows.
+        </Heading>
+        <Text as="p" size="300" variant="muted" className="wr-about__lead">
           Every number on your Wrapped comes from GitHub,{' '}
           {isSignInEnabled()
             ? 'from public data or, for your own account, exact counts read with your sign-in,'
             : 'from public data,'}{' '}
           and is labelled with how trustworthy it is. Here is the whole story, in plain language.
-        </p>
+        </Text>
         <nav aria-label="On this page" className="wr-about__toc">
           <a href="#/about/tags">Exact vs. detected</a>
           <a href="#/about/methodology">Methodology</a>
@@ -277,8 +291,10 @@ export default function About({ section }: { section?: AboutSection }) {
         >
           <ol className="wr-sources">
             {dataSources.map((s) => (
-              <li key={s.id} className="wr-card wr-source">
-                <h3 className="wr-source__stat">{s.stat}</h3>
+              <li key={s.id} className="wr-source">
+                <Accordion>
+                  <Accordion.Heading as="h3">{s.stat}</Accordion.Heading>
+                  <Accordion.Content>
                 <p className="wr-source__source">{s.source}</p>
                 {s.query && (
                   <p className="wr-source__query">
@@ -290,6 +306,8 @@ export default function About({ section }: { section?: AboutSection }) {
                   <Icon name="info" size={16} />
                   <span>{s.caveat}</span>
                 </p>
+                  </Accordion.Content>
+                </Accordion>
               </li>
             ))}
           </ol>
@@ -371,6 +389,9 @@ export default function About({ section }: { section?: AboutSection }) {
               </li>
             )}
             <li className="wr-privacy__wide">
+              <OpenSavedCard onOpened={() => navigate?.({ name: 'saved' })} />
+            </li>
+            <li className="wr-privacy__wide">
               <ClearCacheButton />
             </li>
           </ul>
@@ -413,12 +434,12 @@ export default function About({ section }: { section?: AboutSection }) {
             </p>
           </div>
           <div className="wr-about__cta">
-            <a className="wr-button wr-button--primary" href="#/">
-              Make my Wrapped <Icon name="arrow-right" size={16} />
-            </a>
-            <a className="wr-button" href="#/demo">
+            <Button as="a" variant="primary" href="#/" trailingVisual={<Icon name="arrow-right" size={16} />}>
+              Make my Wrapped
+            </Button>
+            <Button as="a" href="#/demo">
               See a demo
-            </a>
+            </Button>
           </div>
         </Block>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { trapDialogTabKeyDown } from '../dialogKeys.ts'
 import { CopilotHeadIcon } from './CopilotHeadIcon.tsx'
@@ -107,22 +108,17 @@ export function MoreStatsDialog({
                 <Icon name="lock" size={16} />
                 <span>Off unless you turn it on. Read in your browser with your sign-in, never uploaded.</span>
               </p>
-              <button
+              <Button
                 type="button"
-                className={`wr-button${includePrivate ? ' wr-extras__on' : ''}`}
+                variant={includePrivate ? 'primary' : 'secondary'}
+                size="medium"
                 aria-pressed={includePrivate}
                 onClick={() => onIncludePrivate?.(!includePrivate)}
+                leadingVisual={includePrivate ? <Icon name="check" size={17} /> : undefined}
+                trailingVisual={includePrivate ? undefined : <Icon name="eye" size={17} />}
               >
-                {includePrivate ? (
-                  <>
-                    <Icon name="check" size={17} /> Private included
-                  </>
-                ) : (
-                  <>
-                    Include private <Icon name="eye" size={17} />
-                  </>
-                )}
-              </button>
+                {includePrivate ? 'Private included' : 'Include private'}
+              </Button>
             </section>
           )}
           {copilotOption && (
@@ -144,9 +140,9 @@ export function MoreStatsDialog({
                 <Icon name="lock" size={16} />
                 <span>Aggregate totals only, read in your browser. Your file is never uploaded.</span>
               </p>
-              <button type="button" className="wr-button" onClick={() => finish(() => onAdd())}>
-                Add AI usage <Icon name="arrow-right" size={17} />
-              </button>
+              <Button type="button" variant="secondary" size="medium" onClick={() => finish(() => onAdd())} trailingVisual={<Icon name="arrow-right" size={17} />}>
+                Add AI usage
+              </Button>
             </section>
           )}
         </div>
@@ -163,9 +159,9 @@ export function MoreStatsDialog({
 
       <div className="wr-extras__footer">
         <p>Your current choices work, too.</p>
-        <button type="button" className="wr-button wr-button--primary" onClick={() => finish(onContinue)}>
-          Okay, continue <Icon name="arrow-right" size={18} />
-        </button>
+        <Button type="button" variant="primary" size="medium" onClick={() => finish(onContinue)} trailingVisual={<Icon name="arrow-right" size={18} />}>
+          Okay, continue
+        </Button>
       </div>
     </dialog>
   )

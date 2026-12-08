@@ -40,7 +40,8 @@
 :root {
   color-scheme: dark;
 
-  /* Brand palette: Gray + GitHub Green */
+  /* Brand palette: Gray + GitHub Green. These primitives (and the surface/heat/danger values below) are the
+     source tokens, mirrored in src/brand/colors.ts for the canvas renderers and in src/brand/contrast.test.ts. */
   --gh-gray-1: #f2f5f3;
   --gh-gray-2: #e4ebe6;
   --gh-gray-3: #b6bfb8;
@@ -133,7 +134,8 @@
   --radius-pill: 999px;
   --container: 1240px;
   --gutter: clamp(1rem, 4vw, 2.5rem);
-  --header-h: 72px;
+  /* Matches the sticky SubdomainNavBar: compact under 48rem, single row to 63.25rem, then title row plus links row. */
+  --header-h: 56px;
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -149,6 +151,18 @@
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+@media screen and (min-width: 48rem) {
+  :root {
+    --header-h: 64px;
+  }
+}
+
+@media screen and (min-width: 63.25rem) {
+  :root {
+    --header-h: 112px;
+  }
 }
 
 /* Primer Brand token overrides so its components sit on the official Gray 6 surface. */
@@ -251,7 +265,7 @@ kbd {
 
 ::selection {
   background: color-mix(in srgb, var(--gh-green-4) 45%, transparent);
-  color: #fff;
+  color: var(--base-color-scale-white-0);
 }
 
 :focus-visible {
@@ -275,26 +289,6 @@ main:focus {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
-}
-
-.wr-skip-link {
-  position: fixed;
-  top: var(--space-3);
-  left: var(--space-3);
-  z-index: 1000;
-  padding: var(--space-3) var(--space-5);
-  border-radius: var(--radius-pill);
-  background: var(--gh-gray-1);
-  color: var(--gh-gray-6);
-  font-weight: 600;
-  text-decoration: none;
-  transform: translateY(-200%);
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.wr-skip-link:focus-visible {
-  transform: translateY(0);
-  outline-offset: 2px;
 }
 
 /* Shared motion */

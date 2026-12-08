@@ -1,4 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  Button,
+  Card,
+  CTABanner,
+  Hero,
+  InlineLink,
+  Pillar,
+  Section,
+  SectionIntro,
+  Timeline,
+} from '@primer/react-brand/esm'
 import { PHONE_MEDIA_QUERY, useDocumentTitle, useMatchMedia } from '../hooks.ts'
 import type { Navigate } from '../router.ts'
 import { ContributionWall } from '../components/ContributionWall.tsx'
@@ -19,7 +32,6 @@ import { isSignInEnabled } from '../../auth/config.ts'
 import { SignInPanel } from '../../auth/SignIn.tsx'
 import { LandingImport } from '../../copilotCli/LandingImport.tsx'
 import { getCopilotCliState } from '../../copilotCli/store.ts'
-import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { currentYear } from '../years.ts'
 import '../../boost/boost.css'
 import '../styles/landing.css'
@@ -93,6 +105,35 @@ const stepsFor = (signIn: boolean): { title: string; body: string }[] => [
   },
 ]
 
+/** The hero's right column holds the live form. Hero renders `trailingComponent` as a component, so it has to be a stable one
+ *  that reads its content from context; an inline arrow would remount the form (and lose what was typed) on every render. */
+const HeroStart = createContext<ReactNode>(null)
+function HeroStartSlot() {
+  return <div className="wr-landing-start">{useContext(HeroStart)}</div>
+}
+
+/** Matches Primer's large breakpoint, where the expressive Hero splits into two columns. */
+const HERO_SPLIT_QUERY = '(min-width: 63.25rem)'
+
+/** Decorative sample recap card that previews what a Wrapped looks like. */
+function HeroSample() {
+  return (
+    <div className="wr-landing-sample">
+      <ContributionWall />
+    </div>
+  )
+}
+
+/** The expressive Hero only renders its label and heading in the left column, so on wide screens the sample is portaled
+ *  under the heading to sit beside the form instead of leaving that column empty. */
+function HeroHeaderPortal({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    setTarget(document.querySelector<HTMLElement>('.wr-landing-hero h1')?.parentElement ?? null)
+  }, [])
+  return target ? createPortal(children, target) : null
+}
+
 interface PendingWrapped {
   username: string
   year: number
@@ -119,6 +160,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   const login = useTokenLogin()
   const includePrivate = useIncludePrivate()
   const phone = useMatchMedia(PHONE_MEDIA_QUERY)
+  const wide = useMatchMedia(HERO_SPLIT_QUERY)
   const gated = signIn && !holding
   const steps = stepsFor(signIn)
   const unwrap = (username: string, selected: number) => {
@@ -156,157 +198,148 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   }, [unwrapRequest])
   const focusForm = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
-    window.setTimeout(() => document.querySelector<HTMLInputElement>('.wr-form input[name="username"]')?.focus(), 350)
+    window.setTimeout(() => {
+      const start = document.querySelector<HTMLElement>('.wr-form input[name="username"], .wr-landing-start button, .wr-landing-start a[href]')
+      start?.focus()
+    }, 350)
   }
+
+  const heroStart = (
+    <>
+      {gated ? (
+        <SignInPanel compact />
+      ) : (
+        <UsernameForm
+          key={login ?? 'anon'}
+          initialUsername={login ?? undefined}
+          privateFor={login}
+          initialYear={rememberedYear}
+          suggestedYear={suggestedYear}
+          onYearChange={setSelectedYear}
+          onSubmit={unwrap}
+        />
+      )}
+      <div className="wr-hero__invite">
+        <LandingImport
+          year={selectedYear}
+          openRequest={copilotOpenRequest}
+          onYear={(y) => {
+            setSuggestedYear({ year: y })
+            setSelectedYear(y)
+          }}
+        />
+      </div>
+      <ul className="wr-trust" aria-label="Privacy at a glance">
+        <li>
+          <Icon name="lock" size={18} /> Runs entirely in your browser
+        </li>
+      </ul>
+      {!wide && <HeroSample />}
+    </>
+  )
 
   return (
     <>
-      <section className="wr-hero" aria-labelledby="hero-title">
-        <div className="wr-hero__bg" aria-hidden="true" />
-        <div className="wr-container wr-hero__inner">
-          <div className="wr-hero__copy">
-            <p className="wr-eyebrow wr-rise" style={{ ['--i' as string]: 0 }}>
-              {year} edition
-            </p>
-            <h1 id="hero-title" className="wr-hero__title wr-hero__title--split wr-rise" style={{ ['--i' as string]: 1 }}>
-              <span className="wr-hero__line">Your year in code.</span> <span className="wr-hero__accent wr-hero__line">Wrapped.</span>
-            </h1>
-            <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
-              Every commit, pull request and late-night push, turned into a story you can watch, download and share. Made from public GitHub
-              data in your browser; publish a small public snapshot only when you choose.
-            </p>
-            <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
-              {gated ? (
-                <SignInPanel compact />
-              ) : (
-                <UsernameForm
-                  key={login ?? 'anon'}
-                  initialUsername={login ?? undefined}
-                  privateFor={login}
-                  initialYear={rememberedYear}
-                  suggestedYear={suggestedYear}
-                  onYearChange={setSelectedYear}
-                  onSubmit={unwrap}
-                />
-              )}
-            </div>
-            <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
-              <LandingImport
-                year={selectedYear}
-                openRequest={copilotOpenRequest}
-                onYear={(y) => {
-                  setSuggestedYear({ year: y })
-                  setSelectedYear(y)
-                }}
-              />
-            </div>
-            <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
-              <li>
-                <Icon name="lock" size={18} /> Runs entirely in your browser
-              </li>
-            </ul>
-          </div>
-          <div className="wr-hero__visual">
-            <ContributionWall />
-          </div>
-        </div>
-      </section>
+      <HeroStart.Provider value={heroStart}>
+        <Section className="wr-landing-hero" paddingBlockStart="none" paddingBlockEnd="none" fullWidth>
+          <Hero className="wr-hero wr-hero--unwrap" variant="gridline-expressive" trailingComponent={HeroStartSlot}>
+            <Hero.Label>{year} edition</Hero.Label>
+            <Hero.Heading size="1">Your year in code. Wrapped.</Hero.Heading>
+            <Hero.Description>
+              Commits, pull requests and late-night pushes, turned into a recap you can watch, download and share. Made from public GitHub data
+              in your browser; a small public snapshot is published only when you choose.
+            </Hero.Description>
+          </Hero>
+        </Section>
+      </HeroStart.Provider>
+      {wide && (
+        <HeroHeaderPortal>
+          <HeroSample />
+        </HeroHeaderPortal>
+      )}
 
-      <section className="wr-section wr-features" aria-labelledby="features-title">
-        <div className="wr-container">
-          <div className="wr-section__head">
-            <p className="wr-eyebrow">What you get</p>
-            <h2 id="features-title" className="wr-h2">
-              Your whole year, <span className="wr-accent">wrapped.</span>
-            </h2>
-          </div>
-          <ul className="wr-feature-grid">
-            {features.map((f) => (
-              <li key={f.title} className="wr-card wr-card--lift wr-feature">
-                <span className="wr-feature__icon">
-                  <Icon name={f.icon} size={24} />
-                </span>
-                <h3 className="wr-h3">{f.title}</h3>
-                <p className="wr-muted">{f.body}</p>
-              </li>
+      <Section className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
+        <SectionIntro fullWidth>
+          <SectionIntro.Label>What you get</SectionIntro.Label>
+          <SectionIntro.Heading as="h2" size="3" id="features-title">
+            Your whole year in one recap
+          </SectionIntro.Heading>
+        </SectionIntro>
+        <ul className="wr-gridlines wr-gridlines--padded" aria-label="What you get">
+          {features.map((f) => (
+            <li key={f.title} className="wr-gridlines__cell">
+              <Pillar>
+                <Pillar.Icon icon={<Icon name={f.icon} />} />
+                <Pillar.Heading as="h3" size="6">
+                  {f.title}
+                </Pillar.Heading>
+                <Pillar.Description>{f.body}</Pillar.Description>
+              </Pillar>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
+        <div className="wr-landing-steps">
+          <SectionIntro fullWidth>
+            <SectionIntro.Label>How it works</SectionIntro.Label>
+            <SectionIntro.Heading as="h2" size="3" id="steps-title">
+              {signIn ? 'Three steps with read-only access' : 'Three steps, no account needed'}
+            </SectionIntro.Heading>
+          </SectionIntro>
+          <Timeline fullWidth>
+            {steps.map((s) => (
+              <Timeline.Item key={s.title}>
+                <em>{s.title}.</em> {s.body}
+              </Timeline.Item>
             ))}
-          </ul>
+          </Timeline>
         </div>
-      </section>
+      </Section>
 
-      <section className="wr-section wr-steps" aria-labelledby="steps-title">
-        <div className="wr-container">
-          <div className="wr-section__head">
-            <p className="wr-eyebrow">How it works</p>
-            <h2 id="steps-title" className="wr-h2">
-              {signIn ? 'Three steps. Read-only access.' : 'Three steps. No account needed.'}
-            </h2>
-          </div>
-          <ol className="wr-step-list">
-            {steps.map((s, i) => (
-              <li key={s.title} className="wr-step">
-                <span className="wr-step__num" aria-hidden="true">
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <h3 className="wr-h3">{s.title}</h3>
-                <p className="wr-muted">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+      <Section className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
+        <CTABanner hasBorder={false} hasGridLines align="center">
+          <CTABanner.Heading as="h2" size="3">
+            Ready to see your {year}?
+          </CTABanner.Heading>
+          <CTABanner.Description>
+            Start with your username, or look around with a sample profile first. Curious how the numbers are made? Read the{' '}
+            <InlineLink href="#/about">methodology and privacy notes</InlineLink>.
+          </CTABanner.Description>
+          <CTABanner.ButtonGroup>
+            <Button variant="primary" onClick={focusForm}>
+              {gated ? 'Go to sign-in' : 'Enter a username'}
+            </Button>
+            <Button as="a" variant="secondary" href="#/demo">
+              See a demo
+            </Button>
+          </CTABanner.ButtonGroup>
+        </CTABanner>
+      </Section>
 
-      <section className="wr-section wr-cta" aria-labelledby="cta-title">
-        <div className="wr-container">
-          <div className="wr-cta__panel">
-            <div className="wr-cta__glow" aria-hidden="true" />
-            <h2 id="cta-title" className="wr-h2">
-              Ready to see your {year}?
-            </h2>
-            <p className="wr-lead">It takes about as long as a coffee refill. Or look around with a demo profile first.</p>
-            <div className="wr-cta__actions">
-              <button type="button" className="wr-button wr-button--primary" onClick={focusForm}>
-                Wrap up my year <Icon name="arrow-up-right" size={18} />
-              </button>
-              <a className="wr-button" href="#/demo">
-                <Icon name="play" size={18} /> See a demo
-              </a>
-            </div>
-            <p className="wr-cta__fine">
-              Curious how the numbers are made? Read the <a href="#/about">methodology and privacy notes</a>.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="wr-section wr-ways" aria-labelledby="ways-title">
-        <div className="wr-container">
-          <div className="wr-section__head">
-            <p className="wr-eyebrow">More ways to play</p>
-            <h2 id="ways-title" className="wr-h2">
-              Not just your own year.
-            </h2>
-          </div>
-          <ul className="wr-ways__list">
+      <section className="wr-ways" aria-labelledby="ways-title">
+        <Section as="div" className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
+          <SectionIntro fullWidth>
+            <SectionIntro.Label>More ways to use it</SectionIntro.Label>
+            <SectionIntro.Heading as="h2" size="3" id="ways-title">
+              Not just your own year
+            </SectionIntro.Heading>
+          </SectionIntro>
+          <ul className="wr-gridlines" aria-label="More ways to use it">
             {ways.map((w) => (
-              <li key={w.title}>
-                <a className="wr-card wr-card--lift wr-way" href={w.href}>
-                  <span className="wr-way__icon" aria-hidden="true">
-                    <Icon name={w.icon} size={22} />
-                  </span>
-                  <span className="wr-way__body">
-                    <span className="wr-way__title">{w.title}</span>
-                    <span className="wr-way__text">{w.body}</span>
-                  </span>
-                  <Icon name="arrow-right" size={18} className="wr-way__go" />
-                </a>
+              <li key={w.title} className="wr-gridlines__cell">
+                <Card href={w.href} hasBorder={false} ctaVariant="arrow" ctaText="Open" fullWidth>
+                  <Card.Icon icon={<Icon name={w.icon} />} color="green" hasBackground />
+                  <Card.Heading as="h3" size="6">
+                    {w.title}
+                  </Card.Heading>
+                  <Card.Description>{w.body}</Card.Description>
+                </Card>
               </li>
             ))}
           </ul>
-          <div className="wr-hero__saved">
-            <OpenSaved onOpened={() => navigate({ name: 'saved' })} acceptDrop={false} />
-          </div>
-        </div>
+        </Section>
       </section>
       {pending && (
         <MoreStatsDialog

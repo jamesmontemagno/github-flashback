@@ -1,4 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { Button } from '@primer/react-brand/esm'
+import { Icon } from '../app/components/icons.tsx'
 import type { PublicWrappedSnapshot, PublicWrappedSnapshotV1 } from './publicSnapshot.ts'
 import { fetchPublicShare } from './publicShareApi.ts'
 import { formatDateWithYear, formatNumber, monthName } from '../stats/format.ts'
@@ -70,16 +72,18 @@ function PublicWrappedPlayer({ snapshot }: { snapshot: PublicWrappedSnapshotV1 }
           />
         </div>
       </div>
-      <button
+      <Button
         type="button"
-        className="wr-button wr-button--primary public-wrap-play"
+        variant="primary"
+        size="large"
+        className="public-wrap-play"
         onClick={() => {
           setScene(0)
           setPlaying(true)
         }}
       >
         {playing ? 'Playing your recap…' : scene > 0 ? 'Replay your recap' : `Play ${snapshot.year} Wrapped`}
-      </button>
+      </Button>
       <p className="public-wrap-caption">A short animated recap, rendered in your browser. No video file is stored.</p>
     </div>
   )
@@ -196,9 +200,9 @@ export default function PublicShareScreen({ username, year }: { username: string
           <p className="wr-lead">The owner may not have published it, or may have unpublished it.</p>
           <p className="wr-muted">Meanwhile, see your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
           <div className="public-wrap-cta-row" data-testid="public-wrap-missing-cta">
-            <a className="wr-button wr-button--primary" href={routeHref({ name: 'landing' })}>
+            <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
               Create your own Wrapped
-            </a>
+            </Button>
           </div>
         </div>
       </section>
@@ -212,9 +216,9 @@ export default function PublicShareScreen({ username, year }: { username: string
           <h1 className="wr-h2">The share service is temporarily unavailable.</h1>
           <p className="wr-lead">Please try again in a moment.</p>
           <div className="public-wrap-cta-row" data-testid="public-wrap-error-cta">
-            <a className="wr-button wr-button--primary" href={routeHref({ name: 'landing' })}>
+            <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
               Create your own Wrapped
-            </a>
+            </Button>
           </div>
         </div>
       </section>
@@ -268,9 +272,9 @@ function YourTurn() {
       <h2 className="wr-h3">Your turn</h2>
       <p className="wr-muted">See your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
       <div className="public-wrap-cta-row">
-        <a className="wr-button wr-button--primary" href={routeHref({ name: 'landing' })}>
+        <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
           Wrap up my year
-        </a>
+        </Button>
         <CopyLinkButton />
       </div>
     </div>
@@ -304,9 +308,9 @@ function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string 
           <strong>{stats.archetype.title}</strong>
           <span>{stats.archetype.tagline}</span>
         </p>
-        <button type="button" className="wr-button wr-button--primary public-wrap-play" onClick={() => setTheater(true)} data-testid="public-wrap-watch">
-          <span aria-hidden="true">▶</span> Play the video
-        </button>
+        <Button type="button" variant="primary" size="large" className="public-wrap-play" onClick={() => setTheater(true)} data-testid="public-wrap-watch" leadingVisual={<Icon name="play" size={18} />}>
+          Play the video
+        </Button>
         <div className="public-wrap-stats" aria-label="Public highlights">
           <Stat label="Contributions" value={totals.contributions.value} />
           <Stat label="Commits" value={totals.commits.value} />
@@ -387,14 +391,15 @@ function Stat({ label, value }: { label: string; value: number }) {
 function CopyLinkButton() {
   const [copied, setCopied] = useState(false)
   return (
-    <button
+    <Button
       type="button"
-      className="wr-button"
+      variant="secondary"
+      size="medium"
       onClick={() => {
         void copyPlainText(window.location.href).then((ok) => setCopied(ok))
       }}
     >
       {copied ? 'Link copied' : 'Copy this link'}
-    </button>
+    </Button>
   )
 }

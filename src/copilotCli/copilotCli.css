@@ -411,19 +411,8 @@
   outline-offset: 2px;
 }
 
-.wr-cli-paste .wr-button {
+.wr-cli-paste > button {
   justify-self: start;
-}
-
-.wr-cli-btn--sm {
-  min-height: 36px;
-  padding: 0.4rem 0.95rem;
-  font-size: var(--fs-small);
-}
-
-.wr-cli .wr-button[disabled] {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .wr-cli-dropveil {
@@ -907,7 +896,7 @@
 }
 
 @media (max-width: 560px) {
-  .wr-cli-card__actions .wr-button {
+  .wr-cli-card__actions > button {
     flex: 1 1 auto;
   }
 
@@ -988,10 +977,5 @@
     animation: wr-pop 0.5s var(--ease-out) both;
     animation-delay: calc(var(--c, 0) * 12ms + 150ms);
   }
-}
-
-/* The standalone page's title shares its row with the 'What you'll get' card, so it runs a step smaller than the landing hero. */
-.cp-hero .wr-hero__title {
-  font-size: clamp(2.5rem, 1rem + 3.3vw, 3.9rem);
 }
 

@@ -44,6 +44,11 @@ const buttonByText = (text: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))
 
 beforeEach(() => {
+  // Primer Brand components query reduced motion on mount, which jsdom does not implement.
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (media: string) => ({ matches: false, media, addEventListener: () => {}, removeEventListener: () => {} }),
+  })
   host = document.createElement('div')
   document.body.append(host)
   navigate.mockReset()
@@ -60,6 +65,7 @@ afterEach(async () => {
   clearCachedReports()
   resetReportCache()
   clearBoostToken()
+  Reflect.deleteProperty(window, 'matchMedia')
   vi.unstubAllGlobals()
 })
 

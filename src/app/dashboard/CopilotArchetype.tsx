@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import type { WrappedStats } from '../../stats/types.ts'
 import { accents } from '../../brand/colors.ts'
 import { drawMascot, drawPearlOrb, loadMascot } from '../../render/mascot.ts'
@@ -285,9 +286,18 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
               No Copilot activity showed up in {stats.year}, and that is completely fine. Copilot can pair with you in your
               editor, review your pull requests and even take on issues as a coding agent.
             </p>
-            <ExternalLink href="https://github.com/features/copilot" className="wr-button">
-              Meet Copilot <Icon name="arrow-up-right" size={16} />
-            </ExternalLink>
+            <Button
+              as="a"
+              variant="secondary"
+              size="medium"
+              href="https://github.com/features/copilot"
+              target="_blank"
+              rel="noopener noreferrer"
+              trailingVisual={<Icon name="arrow-up-right" size={16} />}
+            >
+              Meet Copilot
+              <span className="wr-sr-only"> (opens in a new tab)</span>
+            </Button>
           </div>
         )}
       </div>

@@ -82,7 +82,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     })
     const envelope = JSON.parse(text(saved.entries['wrapped.json']!)) as { stats: { username: string; year: number } }
 
-    await page.goto('./')
+    await page.goto('./#/about')
     await expect(page.getByTestId('open-saved-button')).toBeVisible({ timeout: 30_000 })
     await page.getByTestId('open-saved-input').setInputFiles(saved.zipPath)
 
@@ -125,7 +125,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     const wrongPath = testInfo.outputPath('not-wrapped.json')
     writeFileSync(wrongPath, JSON.stringify({ hello: 'world' }))
 
-    await page.goto('./')
+    await page.goto('./#/about')
     const input = page.getByTestId('open-saved-input')
     await input.setInputFiles(wrongPath)
     await expect(page.getByTestId('open-saved-error')).toContainText('does not look like a GitHub Wrapped')

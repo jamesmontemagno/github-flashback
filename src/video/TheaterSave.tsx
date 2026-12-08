@@ -10,7 +10,8 @@ import { NetworkGlyph } from '../share/icons.tsx'
 import { MASTODON_STORAGE_KEY, buildNetworkIntent, networkIds, networks, normalizeInstance } from '../share/intents.ts'
 import type { NetworkId } from '../share/intents.ts'
 import { copyPlainText, detectCaps, nativeShare } from '../share/flow.ts'
-import { canPublishSnapshot, prepareWrappedShare, publishPublicShare, warmPublicShare } from '../share/publicShareApi.ts'
+import { canPublishSnapshot, prepareWrappedShare, warmPublicShare } from '../share/publicShareApi.ts'
+import { startPublish, usePublishJob } from '../share/publishJobs.ts'
 import { PublishProgress } from '../share/PublishProgress.tsx'
 import { isPrivateInclusive } from '../share/publicSnapshot.ts'
 import { getPrepared, getVersion, mainFlavor, setPrepared, subscribe, videoKey } from '../share/exportStore.ts'
@@ -49,9 +50,13 @@ export default function TheaterSave({
   const [showShare, setShowShare] = useState(false)
   const [instance] = useState(savedInstance)
   const shareId = useId()
-  const [link, setLink] = useState(() => deepLinkFor(stats))
-  const [isPublic, setIsPublic] = useState(false)
-  const [publishing, setPublishing] = useState(false)
+  const [storedLink, setLink] = useState(() => deepLinkFor(stats))
+  const [isStoredPublic, setIsPublic] = useState(false)
+  const job = usePublishJob(stats.username, stats.year)
+  const publishing = job?.status === 'running'
+  const jobUrl = job?.status === 'done' ? job.url : null
+  const isPublic = isStoredPublic || jobUrl !== null
+  const link = jobUrl ?? storedLink
   useEffect(() => {
     let active = true
     void warmPublicShare(stats.username, stats.year).then(
@@ -72,20 +77,9 @@ export default function TheaterSave({
   const shownNetworks = networkIds.filter((n) => n !== 'mastodon' || instance)
 
   const createPublicLink = async () => {
-    setPublishing(true)
     setStatus('')
-    try {
-      const url = await publishPublicShare(stats, false)
-      if (url) {
-        setLink(url)
-        setIsPublic(true)
-        setStatus('Your public link is live. Pick a platform to share it.')
-      }
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not create your public link.')
-    } finally {
-      setPublishing(false)
-    }
+    const result = await startPublish(stats)
+    setStatus(result.status === 'done' ? 'Your public link is live. Pick a platform to share it.' : (result.error ?? ''))
   }
 
   const download = useCallback((v: PreparedVideo) => {
@@ -228,6 +222,11 @@ export default function TheaterSave({
                 {publishing ? (isPrivateInclusive(stats) ? 'Making a public-only copy…' : 'Publishing…') : 'Create public link'}
               </button>
               {publishing && <PublishProgress className="vt-upsell-progress" />}
+              {publishing && (
+                <p className="vt-upsell-copy" data-testid="theater-publish-background">
+                  You can close the video. Publishing keeps going, and its status shows in the Share section.
+                </p>
+              )}
             </div>
           )}
           <p className="vt-save-status">

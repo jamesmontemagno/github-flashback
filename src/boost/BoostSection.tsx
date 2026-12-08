@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { ExternalLink, ProvChip, Quiet, Section } from '../app/dashboard/common.tsx'
@@ -509,12 +510,12 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
         </ul>
         {live && own ? (
           <div className="wr-unlock__actions">
-            <button type="button" className="wr-button wr-button--primary" onClick={own.run}>
+            <Button type="button" variant="primary" size="medium" onClick={own.run}>
               {own.label}
-            </button>
-            <a className="wr-button" href={routeHref({ name: 'demo', variant: 'boost' })}>
-              <Icon name="bolt" size={16} /> See Boost in the demo
-            </a>
+            </Button>
+            <Button as="a" variant="secondary" size="medium" href={routeHref({ name: 'demo', variant: 'boost' })} leadingVisual={<Icon name="bolt" size={16} />}>
+              See Boost in the demo
+            </Button>
           </div>
         ) : live ? (
           <a className="wr-unlock__demo" href={routeHref({ name: 'demo', variant: 'boost' })}>
@@ -522,13 +523,13 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
           </a>
         ) : (
           <div className="wr-unlock__actions">
-            <a className="wr-button wr-button--primary" href={routeHref({ name: 'demo', variant: 'boost' })}>
-              <Icon name="bolt" size={16} /> See Boost in the demo
-            </a>
+            <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'demo', variant: 'boost' })} leadingVisual={<Icon name="bolt" size={16} />}>
+              See Boost in the demo
+            </Button>
             {own && (
-              <button type="button" className="wr-button" onClick={own.run}>
+              <Button type="button" variant="secondary" size="medium" onClick={own.run}>
                 {own.label}
-              </button>
+              </Button>
             )}
           </div>
         )}

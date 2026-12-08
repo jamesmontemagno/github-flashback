@@ -1,6 +1,8 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { Icon } from '../app/components/icons.tsx'
+import type { IconName } from '../app/components/icons.tsx'
+import { ToolHero } from '../app/components/ToolHero.tsx'
 import { formatTimestamp } from '../app/fmt.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref, type Navigate } from '../app/router.ts'
@@ -26,6 +28,19 @@ export interface CompareScreenProps {
 }
 
 type Stage = 'form' | 'loading' | 'view'
+
+const compareTrust: { icon: IconName; text: string }[] = [
+  { icon: 'lock', text: 'Runs in your browser' },
+  ...(isSignInEnabled() ? [{ icon: 'user' as IconName, text: 'Read-only GitHub sign-in' }] : []),
+  { icon: 'globe', text: 'Public data only for both profiles' },
+]
+
+const compareGets: { icon: IconName; title: string; body: string }[] = [
+  { icon: 'commit', title: 'Side-by-side stats', body: 'Commits, pull requests, reviews and issues for the same year.' },
+  { icon: 'calendar', title: 'Rhythm and streaks', body: 'Busiest days, longest streaks and when each of you codes.' },
+  { icon: 'star', title: 'A friendly verdict', body: 'Who led where, written so both people come out looking good.' },
+  { icon: 'image', title: 'A card to share', body: 'A head-to-head card and link, ready for the group chat.' },
+]
 
 function ComparePublicNotice() {
   return (
@@ -84,42 +99,32 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
 
   if (stage === 'form') {
     return (
-      <section className="wr-cmp-hero" aria-labelledby="wr-cmp-title">
-        <div className="wr-cmp-hero__bg" aria-hidden="true" />
-        <div className="wr-container wr-cmp-hero__inner">
-          <p className="wr-eyebrow">Head to head</p>
-          <h1 id="wr-cmp-title" ref={headingRef} tabIndex={-1} className="wr-cmp-hero__title">
-            Two developers.
-            <span className="wr-hero__accent wr-cmp-hero__accent">One friendly rivalry.</span>
-          </h1>
-          <p className="wr-lead wr-cmp-hero__lead">
-            Put two public GitHub profiles side by side for a year. Everyone gets their moment, whether it is the most commits, the most reviews or the longest streak.
-          </p>
-          <ComparePublicNotice />
-          <CompareForm
-            key={routeKey}
-            initialA={a}
-            initialB={b}
-            initialYear={year}
-            pairError={same ? 'Pick two different people to compare.' : null}
-            onSubmit={submit}
-          />
-          <ul className="wr-trust wr-cmp-trust" aria-label="Privacy at a glance">
-            <li>
-              <Icon name="lock" size={16} /> Runs in your browser
-            </li>
-            <li>
-              <Icon name="user" size={16} /> {isSignInEnabled() ? 'Read-only sign-in' : 'No sign-in'}
-            </li>
-            <li>
-              <Icon name="globe" size={16} /> Public data only for both profiles
-            </li>
-          </ul>
-        </div>
-      </section>
+      <ToolHero
+        headingId="wr-cmp-title"
+        headingRef={headingRef}
+        label={`Head to head · ${year}`}
+        heading="Two developers. One friendly rivalry."
+        description="Put two public GitHub profiles side by side for a year. Everyone gets their moment, whether it is the most commits, the most reviews or the longest streak."
+        start={
+          <>
+            <ComparePublicNotice />
+            <CompareForm
+              key={routeKey}
+              initialA={a}
+              initialB={b}
+              initialYear={year}
+              pairError={same ? 'Pick two different people to compare.' : null}
+              onSubmit={submit}
+            />
+          </>
+        }
+        trust={compareTrust}
+        getsHeading="Everyone gets their moment"
+        gets={compareGets}
+        note="Both profiles are read from public GitHub data in your browser."
+      />
     )
   }
-
   if (stage === 'loading' && target) {
     return (
       <section className="wr-cmp-hero wr-cmp-hero--load" aria-labelledby="wr-cmp-title" aria-busy={data.phase === 'loading' || data.phase === 'checking'}>

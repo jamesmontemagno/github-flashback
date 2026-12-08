@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
@@ -407,17 +408,17 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
             </label>
           )}
           {isExample ? (
-            <button type="button" className="wr-button wr-button--primary wr-cli-btn--sm" onClick={onUseOwn}>
+            <Button type="button" variant="primary" size="small" className="wr-cli-btn--sm" onClick={onUseOwn}>
               Use my own file
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="wr-button wr-cli-btn--sm" onClick={onPickFile}>
+            <Button type="button" variant="secondary" size="small" className="wr-cli-btn--sm" onClick={onPickFile}>
               Choose another file
-            </button>
+            </Button>
           )}
-          <button type="button" className="wr-button wr-cli-btn--sm" onClick={onForget}>
+          <Button type="button" variant="secondary" size="small" className="wr-cli-btn--sm" onClick={onForget}>
             {isExample ? 'Clear example' : 'Forget'}
-          </button>
+          </Button>
         </div>
         {!isExample && (
           <p className="wr-cli-bar__hint">

@@ -1,3 +1,4 @@
+import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { routeHref } from '../app/router.ts'
 import type { Navigate } from '../app/router.ts'
@@ -33,17 +34,18 @@ export function SavedBanner({ stats, saved, navigate }: { stats: WrappedStats; s
         </p>
       </div>
       <div className="of-banner__actions">
-        <button
+        <Button
           type="button"
-          className="wr-button"
+          variant="secondary"
+          size="medium"
           onClick={() => navigate({ name: 'results', username: stats.username, year: stats.year })}
+          leadingVisual={<Icon name="refresh" size={16} />}
         >
-          <Icon name="refresh" size={16} />
           Get fresh numbers
-        </button>
-        <a className="wr-button" href={routeHref({ name: 'landing' })}>
+        </Button>
+        <Button as="a" variant="secondary" size="medium" href={routeHref({ name: 'landing' })}>
           Open another file
-        </a>
+        </Button>
       </div>
     </aside>
   )

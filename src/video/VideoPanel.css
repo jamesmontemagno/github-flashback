@@ -1,10 +1,10 @@
 .vp {
-  --vp-accent: var(--accent, #8957e5);
-  --vp-on-accent: var(--text-on-green, #fff);
-  --vp-fg: var(--fg, #f0f6fc);
-  --vp-muted: var(--fg-muted, #9198a1);
-  --vp-surface: var(--surface, #151b23);
-  --vp-border: var(--border, #3d444d);
+  --vp-accent: var(--accent);
+  --vp-on-accent: var(--text-on-green);
+  --vp-fg: var(--brand-color-text-default);
+  --vp-muted: var(--text-subtle);
+  --vp-surface: var(--brand-color-canvas-subtle);
+  --vp-border: var(--brand-color-border-muted);
   display: grid;
   gap: 16px;
   color: var(--vp-fg);
@@ -64,7 +64,7 @@
   align-items: center;
 }
 .vp :focus-visible {
-  outline: 3px solid #58a6ff;
+  outline: 3px solid var(--brand-color-focus);
   outline-offset: 2px;
 }
 .vp-stage {
@@ -73,7 +73,7 @@
   width: 100%;
   display: grid;
   place-items: center;
-  background: #0b0d12;
+  background: var(--brand-color-canvas-inset);
   border: 1px solid var(--vp-border);
   border-radius: 20px;
   padding: 12px;
@@ -90,7 +90,7 @@
   height: auto;
   border-radius: 12px;
   cursor: pointer;
-  background: #0d1117;
+  background: var(--brand-color-canvas-default);
 }
 .vp-loading {
   position: absolute;
@@ -112,7 +112,7 @@
   font-size: 32px;
   color: var(--vp-on-accent);
   background: var(--vp-accent);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 0.5);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--base-color-scale-black-0) 50%, transparent);
   cursor: pointer;
 }
 .vp-time {
@@ -165,7 +165,7 @@
 }
 .vp-error {
   margin: 0;
-  color: #ff7b72;
+  color: var(--danger);
 }
 .vp-progress {
   position: relative;
@@ -177,7 +177,7 @@
 }
 .vp-progress-bar {
   height: 100%;
-  background: linear-gradient(90deg, var(--vp-accent), #db61a2);
+  background: linear-gradient(90deg, var(--vp-accent), var(--base-color-scale-pink-3));
   transition: width 0.2s;
 }
 .vp-progress-label {
@@ -197,7 +197,7 @@
   max-width: 100%;
   max-height: 60vh;
   border-radius: 12px;
-  background: #000;
+  background: var(--base-color-scale-black-0);
 }
 @media (prefers-reduced-motion: reduce) {
   .vp * {
