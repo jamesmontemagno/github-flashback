@@ -108,9 +108,11 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
             <li>
               <Icon name="lock" size={16} /> Runs in your browser
             </li>
-            <li>
-              <Icon name="user" size={16} /> {isSignInEnabled() ? 'Read-only sign-in' : 'No sign-in'}
-            </li>
+            {isSignInEnabled() && (
+              <li>
+                <Icon name="user" size={16} /> Read-only GitHub sign-in
+              </li>
+            )}
             <li>
               <Icon name="globe" size={16} /> Public data only for both profiles
             </li>

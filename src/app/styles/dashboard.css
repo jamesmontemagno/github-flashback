@@ -85,7 +85,7 @@
 
 .wr-dash-avatar .wr-face {
   border: 3px solid var(--surface-page);
-  box-shadow: 0 0 0 2px var(--accent-line), 0 0 48px color-mix(in srgb, var(--gh-green-4) 35%, transparent);
+  box-shadow: 0 0 0 2px var(--accent-line);
 }
 
 .wr-dash-head__names {
@@ -608,7 +608,6 @@
 
 .wr-mini__col.is-peak i {
   background: var(--gh-green-3);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--gh-green-3) 45%, transparent);
 }
 
 .wr-mini__col b {

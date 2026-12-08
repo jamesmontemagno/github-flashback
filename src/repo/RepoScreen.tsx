@@ -46,7 +46,7 @@ type Load =
 
 const trust: { icon: IconName; text: string }[] = [
   { icon: 'lock', text: 'Runs in your browser' },
-  isSignInEnabled() ? { icon: 'user', text: 'Read-only sign-in' } : { icon: 'user', text: 'No sign-in' },
+  ...(isSignInEnabled() ? [{ icon: 'user' as IconName, text: 'Read-only GitHub sign-in' }] : []),
   { icon: 'globe', text: 'Public repositories' },
 ]
 

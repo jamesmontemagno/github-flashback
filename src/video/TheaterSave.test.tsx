@@ -5,6 +5,7 @@ import TheaterSave from './TheaterSave.tsx'
 import type { VideoProject } from './types.ts'
 import { sampleStats } from '../stats/sample.ts'
 import { clear, getPrepared, mainFlavor, setPrepared, videoKey } from '../share/exportStore.ts'
+import { getPublishJob, resetPublishJobsForTests } from '../share/publishJobs.ts'
 
 const exportVideo = vi.fn()
 const detectExportSupport = vi.fn()
@@ -34,6 +35,7 @@ let root: Root
 
 beforeEach(() => {
   clear()
+  resetPublishJobsForTests()
   exportVideo.mockReset()
   detectExportSupport.mockResolvedValue({ mp4: true, webm: false, preferred: 'mp4' })
   host = document.createElement('div')
@@ -172,6 +174,23 @@ describe('theater save', () => {
     expect(host.textContent).toContain('Your public link is live')
     const x = host.querySelector<HTMLAnchorElement>('a[aria-label^="Share on X"]')
     expect(x?.href).toContain(encodeURIComponent('https://example.test/#/share/octocat?year=2025'))
+  })
+
+  it('keeps publishing after the theater closes and remembers the link', async () => {
+    canPublishSnapshot.mockReturnValue(true)
+    let finish: (v: string) => void = () => {}
+    publishPublicShare.mockReturnValue(new Promise((r) => (finish = r)))
+    await mount()
+    await act(async () => button('Share video').click())
+    await act(async () => button('Create public link').click())
+    expect(host.querySelector('[data-testid="theater-publish-background"]')).not.toBeNull()
+    await act(async () => root.render(<div />))
+    await act(async () => finish('https://example.test/#/share/octocat?year=2025'))
+    expect(getPublishJob(stats.username, stats.year)).toMatchObject({ status: 'done', url: 'https://example.test/#/share/octocat?year=2025' })
+    await mount()
+    await act(async () => button('Share video').click())
+    expect(host.querySelector('[data-testid="theater-publish"]')).toBeNull()
+    expect(publishPublicShare).toHaveBeenCalledTimes(1)
   })
 
   it('does not upsell when the visitor cannot publish', async () => {
