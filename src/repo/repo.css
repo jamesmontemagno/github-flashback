@@ -1,68 +1,6 @@
 /* Repository Wrapped. Builds on the dashboard, landing, status and share-panel sheets; everything here is `rp-` prefixed. */
 
 /* ───────── Intro ───────── */
-.rp-hero__visual {
-  display: grid;
-  align-content: center;
-}
-
-.rp-gets {
-  display: grid;
-  gap: var(--space-5);
-  padding: clamp(1.25rem, 3vw, 2rem);
-  background:
-    radial-gradient(80% 90% at 100% 0%, color-mix(in srgb, var(--gh-green-4) 16%, transparent), transparent 65%),
-    var(--surface-raised);
-  border-color: var(--border-default);
-}
-
-.rp-gets__title {
-  color: var(--text-strong);
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-stretch: 106%;
-}
-
-.rp-gets__list {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.rp-gets__list li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-4);
-}
-
-.rp-gets__icon {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--text-accent);
-}
-
-.rp-gets__text {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.rp-gets__text strong {
-  color: var(--text-strong);
-}
-
-.rp-gets__budget {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
-  font-size: var(--fs-small);
-}
-
 .rp-form__hint,
 .rp-budget {
   max-width: 62ch;
@@ -893,12 +831,12 @@
 
 @media (max-width: 560px) {
   /* Year + primary action share a row; the secondary actions get full-width rows so labels never wrap. */
-  .wr-dash-controls > .wr-button {
+  .wr-dash-controls > button {
     flex: 1 1 100%;
     white-space: nowrap;
   }
 
-  .wr-dash-controls > .wr-dash-year + .wr-button {
+  .wr-dash-controls > .wr-dash-year + button {
     flex: 1 1 0;
   }
 }

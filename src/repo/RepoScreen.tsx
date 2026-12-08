@@ -8,7 +8,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { Navigate } from '../app/router.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
-import { Icon } from '../app/components/icons.tsx'
+import { ToolHero } from '../app/components/ToolHero.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { useBoostTokenVersion, useHasBoostToken } from '../boost/tokenStore.ts'
 import '../app/styles/landing.css'
@@ -62,60 +62,23 @@ function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
   const boost = useHasBoostToken()
   const demo = (y: number) => navigate({ name: 'repo', owner: DEMO_OWNER, repo: DEMO_REPO, year: y, demo: true })
   return (
-    <section className="wr-hero rp-hero" aria-labelledby="repo-hero-title">
-      <div className="wr-hero__bg" aria-hidden="true" />
-      <div className="wr-container wr-hero__inner">
-        <div className="wr-hero__copy">
-          <p className="wr-eyebrow wr-rise" style={{ ['--i' as string]: 0 }}>
-            Repository Wrapped · {year}
-          </p>
-          <h1 id="repo-hero-title" className="wr-hero__title wr-rise" style={{ ['--i' as string]: 1 }}>
-            Your repo's year,
-            <span className="wr-hero__accent"> wrapped.</span>
-          </h1>
-          <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
-            Paste any public GitHub repository and celebrate what its community built: commits, pull requests, new faces and releases, ready to share.
-          </p>
-          <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
-            <RepoForm initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} onDemo={demo} />
-          </div>
-          <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
-            {trust.map((t) => (
-              <li key={t.text}>
-                <Icon name={t.icon} size={18} />
-                {t.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="wr-hero__visual rp-hero__visual">
-          <div className="wr-card rp-gets">
-            <h2 className="rp-gets__title">What you'll get</h2>
-            <ul className="rp-gets__list">
-              {gets.map((g) => (
-                <li key={g.title}>
-                  <span className="rp-gets__icon" aria-hidden="true">
-                    <Icon name={g.icon} size={18} />
-                  </span>
-                  <span className="rp-gets__text">
-                    <strong>{g.title}</strong>
-                    <span className="wr-muted">{g.body}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="wr-muted rp-gets__budget">
-              {boost
-                ? `A report uses about ${REPO_REQUEST_BUDGET.authenticatedTypical} of the 5,000 requests an hour GitHub gives your account.`
-                : `A report uses about ${REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests an hour.`}
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
+    <ToolHero
+      headingId="repo-hero-title"
+      label={`Repository Wrapped · ${year}`}
+      heading="Your repo's year, wrapped."
+      description="Paste any public GitHub repository and celebrate what its community built: commits, pull requests, new faces and releases, ready to share."
+      start={<RepoForm initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} onDemo={demo} />}
+      trust={trust}
+      getsHeading="A celebration of everyone who shipped"
+      gets={gets}
+      note={
+        boost
+          ? `A report uses about ${REPO_REQUEST_BUDGET.authenticatedTypical} of the 5,000 requests an hour GitHub gives your account.`
+          : `A report uses about ${REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests an hour.`
+      }
+    />
   )
 }
-
 function ResultsFallback() {
   return (
     <div className="wr-container rp-fallback" role="status" aria-live="polite">

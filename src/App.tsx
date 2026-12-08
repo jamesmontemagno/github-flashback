@@ -45,7 +45,7 @@ function App() {
         <ErrorBoundary resetKey={key} fallback={(reset, error) => <CrashScreen onReset={reset} error={error} navigate={navigate} />}>
           <Suspense fallback={<PageFallback />}>
             {route.name === 'landing' && <Landing navigate={navigate} />}
-            {route.name === 'about' && <About section={route.section} />}
+            {route.name === 'about' && <About section={route.section} navigate={navigate} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
             {route.name === 'copilot' && <CopilotScreen year={route.year} navigate={navigate} />}
             {route.name === 'saved' && <SavedScreen navigate={navigate} />}

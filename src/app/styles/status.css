@@ -236,7 +236,7 @@
 }
 
 .wr-wait strong {
-  color: #f2d95c;
+  color: var(--base-color-scale-lemon-2);
 }
 
 .wr-wait__count {

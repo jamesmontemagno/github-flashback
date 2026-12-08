@@ -41,8 +41,7 @@ test.describe('copilot export', () => {
     const landing = page.getByTestId('landing-copilot')
     const hero = page.locator('.wr-hero')
     await expect(hero.getByRole('button', { name: 'See a demo', exact: true })).toHaveCount(0)
-    await expect(hero.getByRole('button', { name: 'Open a saved Wrapped', exact: true })).toHaveCount(0)
-    await expect(page.locator('.wr-ways').getByRole('button', { name: 'Open a saved Wrapped', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open a saved Wrapped', exact: true })).toHaveCount(0)
     const toggle = landing.getByRole('button', { name: /Add Local AI Usage/ })
     const instructions = landing.getByRole('region', { name: 'How do I make the file?' })
     await expect(instructions).toBeHidden()
@@ -113,7 +112,7 @@ test.describe('copilot export', () => {
     await expect(page).toHaveURL(/#\/copilot$/)
     await expect(primary.getByRole('link', { name: 'AI Usage' })).toHaveAttribute('aria-current', 'page')
     await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2024')
-    await expect(page.locator('.cp-hero .wr-eyebrow')).toHaveText('AI Wrapped · 2024')
+    await expect(page.locator('.wr-landing-hero').getByText('AI Wrapped · 2024', { exact: true })).toBeVisible()
 
     await page.getByRole('button', { name: 'Add my AI usage' }).click()
     const section = page.locator('#section-copilot-cli')
@@ -139,7 +138,7 @@ test.describe('copilot export', () => {
     const surfaces = section.getByTestId('copilot-surfaces')
     await expect(surfaces).toContainText('Claude Code')
     await expect(surfaces).toContainText('Codex')
-    await expect(page.locator('.cp-hero .wr-eyebrow')).toHaveText('AI Wrapped · 2025')
+    await expect(page.locator('.wr-landing-hero').getByText('AI Wrapped · 2025', { exact: true })).toBeVisible()
     await expect(page).toHaveTitle('AI Wrapped 2025 · GitHub Wrapped')
 
     await section.locator('input[type="file"]').setInputFiles([exportFile(2025), agentFile('codex', 2025)])

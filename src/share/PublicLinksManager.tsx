@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { yearOptions } from '../app/years.ts'
 import { getAuthConfig } from '../auth/config.ts'
@@ -67,9 +68,9 @@ export function PublicLinksManager() {
           </p>
         </div>
         {!owner && (
-          <button type="button" className="wr-button" onClick={() => void beginSignIn()}>
-            <Icon name="user" size={16} /> Sign in with GitHub
-          </button>
+          <Button type="button" variant="secondary" size="medium" onClick={() => void beginSignIn()} leadingVisual={<Icon name="user" size={16} />}>
+            Sign in with GitHub
+          </Button>
         )}
       </div>
 
@@ -85,15 +86,16 @@ export function PublicLinksManager() {
                 {link.url.replace(/^https?:\/\//, '')}
                 <span className="wr-sr-only"> (opens in a new tab)</span>
               </a>
-              <button
+              <Button
                 type="button"
-                className="wr-button"
+                variant="secondary"
+                size="medium"
                 disabled={busy !== null}
                 aria-busy={busy === link.year || undefined}
                 onClick={() => void unpublish(link.year)}
               >
                 {busy === link.year ? 'Unpublishing…' : `Unpublish ${link.year}`}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

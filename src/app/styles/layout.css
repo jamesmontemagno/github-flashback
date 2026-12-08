@@ -326,45 +326,6 @@
   color: var(--text-muted);
 }
 
-/* Brand-tuned pill buttons (used where a lightweight native control is better than a Primer Button). */
-.wr-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  padding: 0.7rem 1.25rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong);
-  background: transparent;
-  color: var(--text-strong);
-  font-weight: 650;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-}
-
-.wr-button:hover {
-  background: color-mix(in srgb, var(--gh-gray-3) 16%, transparent);
-  border-color: var(--text-muted);
-  color: var(--text-strong);
-}
-
-.wr-button:active {
-  transform: scale(0.98);
-}
-
-.wr-button--primary {
-  background: var(--gh-green-3);
-  border-color: var(--gh-green-3);
-  color: var(--text-on-green);
-}
-
-.wr-button--primary:hover {
-  background: var(--gh-green-2);
-  border-color: var(--gh-green-2);
-  color: var(--text-on-green);
-}
-
 /* Touch targets: 44px on small or coarse-pointer screens (the `html` prefix beats per-screen sheets). */
 @media (max-width: 640px), (pointer: coarse) {
   html .wr-seg,

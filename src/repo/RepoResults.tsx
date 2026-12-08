@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
-import { FormControl, Select, Tooltip } from '@primer/react-brand/esm'
+import { Button, FormControl, Select, Tooltip } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
@@ -141,10 +141,9 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
           fallback={(reset) => (
             <div className="wr-card wr-panel-error" role="alert">
               <p>The {label} could not load. Your numbers are fine.</p>
-              <button type="button" className="wr-button" onClick={reset}>
-                <Icon name="refresh" size={16} />
+              <Button type="button" variant="secondary" size="medium" onClick={reset} leadingVisual={<Icon name="refresh" size={16} />}>
                 Try again
-              </button>
+              </Button>
             </div>
           )}
         >
@@ -247,20 +246,17 @@ function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate
         </div>
         {canShare && (
           <>
-            <button type="button" className="wr-button wr-button--primary" onClick={() => jumpTo('video')}>
-              <Icon name="play" size={16} />
+            <Button type="button" variant="primary" size="medium" onClick={() => jumpTo('video')} leadingVisual={<Icon name="play" size={16} />}>
               Watch the video
-            </button>
-            <button type="button" className="wr-button" onClick={() => jumpTo('share')}>
-              <Icon name="image" size={16} />
+            </Button>
+            <Button type="button" variant="secondary" size="medium" onClick={() => jumpTo('share')} leadingVisual={<Icon name="image" size={16} />}>
               Make the card
-            </button>
+            </Button>
           </>
         )}
-        <button type="button" className="wr-button" onClick={() => navigate({ name: 'repo', year: stats.year })}>
-          <Icon name="search" size={16} />
+        <Button type="button" variant="secondary" size="medium" onClick={() => navigate({ name: 'repo', year: stats.year })} leadingVisual={<Icon name="search" size={16} />}>
           {stats.demo ? 'Use a real repo' : 'Try another repo'}
-        </button>
+        </Button>
       </div>
     </header>
   )

@@ -8,6 +8,7 @@ import { currentYear } from '../years.ts'
 import { formatInt, weekdayOf } from '../fmt.ts'
 import { useMatchMedia } from '../hooks.ts'
 import { Icon } from './icons.tsx'
+import type { IconName } from './icons.tsx'
 
 interface Cell {
   key: string
@@ -35,15 +36,40 @@ export function ContributionWall() {
   const cells = useMemo(() => buildCells(weeks), [weeks])
   const stats = useMemo(() => sampleStats('heavy', currentYear()), [])
   const hourMax = Math.max(1, ...stats.timing.hourly)
+  const headline: { icon: IconName; value: string; label: string }[] = [
+    { icon: 'calendar', value: formatInt(stats.calendar.total), label: 'contributions' },
+    { icon: 'flame', value: `${stats.calendar.longestStreak?.days ?? 0} days`, label: 'longest streak' },
+    { icon: 'pr', value: formatInt(stats.totals.pullRequestsMerged.value), label: 'PRs merged' },
+    { icon: 'code', value: stats.languages[0]?.name ?? 'Code', label: 'top language' },
+  ]
 
   return (
     <div className="wr-wall" aria-hidden="true">
       <div className="wr-wall__card">
         <div className="wr-wall__head">
-          <span className="wr-wall__title">
-            <Icon name="calendar" size={16} /> Sample profile: {formatInt(stats.calendar.total)} contributions in {stats.year}
+          <span className="wr-wall__who">
+            <span className="wr-wall__avatar">
+              <Icon name="user" size={16} />
+            </span>
+            <span>
+              <span className="wr-wall__title">@{stats.username}</span>
+              <span className="wr-wall__sub">{stats.year} Wrapped · sample</span>
+            </span>
+          </span>
+          <span className="wr-wall__pill">
+            <Icon name="sparkle" size={12} /> {stats.archetype.title}
           </span>
         </div>
+        <dl className="wr-wall__stats">
+          {headline.map((s, i) => (
+            <div key={s.label} className="wr-wall__stat" style={{ ['--d' as string]: `${200 + i * 90}ms` }}>
+              <dt>
+                <Icon name={s.icon} size={12} /> {s.label}
+              </dt>
+              <dd>{s.value}</dd>
+            </div>
+          ))}
+        </dl>
         <div className="wr-wall__grid" style={{ ['--weeks' as string]: weeks }}>
           {cells.map((c) => (
             <i

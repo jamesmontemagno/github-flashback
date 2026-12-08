@@ -76,7 +76,8 @@ it('keeps the signed-out hero focused on sign-in and local Copilot data', () => 
   expect(hero.textContent).not.toContain('Open a saved Wrapped')
   expect(hero.textContent).not.toContain('See a demo')
   expect(hero.querySelectorAll('.wr-trust li')).toHaveLength(1)
-  expect(host.querySelector('.wr-ways')?.textContent).toContain('Open a saved Wrapped')
+  // Opening a saved copy lives on the About page, not the landing page.
+  expect(host.textContent).not.toContain('Open a saved Wrapped')
 })
 
 it('offers the agent prompt in the local usage panel without signing in', () => {

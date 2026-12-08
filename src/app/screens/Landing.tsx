@@ -1,18 +1,15 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Button,
   Card,
   CTABanner,
-  Heading,
   Hero,
   InlineLink,
-  Link,
   Pillar,
-  River,
   Section,
   SectionIntro,
-  Text,
   Timeline,
 } from '@primer/react-brand/esm'
 import { PHONE_MEDIA_QUERY, useDocumentTitle, useMatchMedia } from '../hooks.ts'
@@ -35,7 +32,6 @@ import { isSignInEnabled } from '../../auth/config.ts'
 import { SignInPanel } from '../../auth/SignIn.tsx'
 import { LandingImport } from '../../copilotCli/LandingImport.tsx'
 import { getCopilotCliState } from '../../copilotCli/store.ts'
-import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { currentYear } from '../years.ts'
 import '../../boost/boost.css'
 import '../styles/landing.css'
@@ -116,6 +112,28 @@ function HeroStartSlot() {
   return <div className="wr-landing-start">{useContext(HeroStart)}</div>
 }
 
+/** Matches Primer's large breakpoint, where the expressive Hero splits into two columns. */
+const HERO_SPLIT_QUERY = '(min-width: 63.25rem)'
+
+/** Decorative sample recap card that previews what a Wrapped looks like. */
+function HeroSample() {
+  return (
+    <div className="wr-landing-sample">
+      <ContributionWall />
+    </div>
+  )
+}
+
+/** The expressive Hero only renders its label and heading in the left column, so on wide screens the sample is portaled
+ *  under the heading to sit beside the form instead of leaving that column empty. */
+function HeroHeaderPortal({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    setTarget(document.querySelector<HTMLElement>('.wr-landing-hero h1')?.parentElement ?? null)
+  }, [])
+  return target ? createPortal(children, target) : null
+}
+
 interface PendingWrapped {
   username: string
   year: number
@@ -142,6 +160,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
   const login = useTokenLogin()
   const includePrivate = useIncludePrivate()
   const phone = useMatchMedia(PHONE_MEDIA_QUERY)
+  const wide = useMatchMedia(HERO_SPLIT_QUERY)
   const gated = signIn && !holding
   const steps = stepsFor(signIn)
   const unwrap = (username: string, selected: number) => {
@@ -215,6 +234,7 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           <Icon name="lock" size={18} /> Runs entirely in your browser
         </li>
       </ul>
+      {!wide && <HeroSample />}
     </>
   )
 
@@ -232,6 +252,11 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           </Hero>
         </Section>
       </HeroStart.Provider>
+      {wide && (
+        <HeroHeaderPortal>
+          <HeroSample />
+        </HeroHeaderPortal>
+      )}
 
       <Section className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
         <SectionIntro fullWidth>
@@ -253,23 +278,6 @@ export function Landing({ navigate }: { navigate: Navigate }) {
             </li>
           ))}
         </ul>
-      </Section>
-
-      <Section className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
-        <River variant="gridline" className="wr-landing-river">
-          <River.Visual padding="default" className="wr-landing-river__visual">
-            <ContributionWall />
-          </River.Visual>
-          <River.Content>
-            <Heading as="h2" size="4">
-              Start from your contribution graph
-            </Heading>
-            <Text>
-              The recap opens on your year as GitHub counts it: busy weeks, quiet stretches and streaks, then the stories behind them.
-            </Text>
-            <Link href="#/demo">Explore a sample year</Link>
-          </River.Content>
-        </River>
       </Section>
 
       <Section className="wr-landing-section" variant="gridline" paddingBlockEnd="none">
@@ -331,9 +339,6 @@ export function Landing({ navigate }: { navigate: Navigate }) {
               </li>
             ))}
           </ul>
-          <div className="wr-hero__saved">
-            <OpenSaved onOpened={() => navigate({ name: 'saved' })} acceptDrop={false} />
-          </div>
         </Section>
       </section>
       {pending && (

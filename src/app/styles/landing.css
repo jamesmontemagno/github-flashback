@@ -56,10 +56,6 @@
   min-width: 0;
 }
 
-.wr-ways .wr-hero__saved {
-  margin-top: var(--space-5);
-}
-
 .wr-hero__title {
   font-size: clamp(2.7rem, 1rem + 4.2vw, 4.6rem);
   font-weight: 800;
@@ -225,11 +221,94 @@
 }
 
 .wr-wall__title {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+  display: block;
   color: var(--text-default);
   font-weight: 600;
+  font-size: var(--brand-text-size-200);
+}
+
+.wr-wall__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--base-size-12);
+}
+
+.wr-wall__avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--brand-color-text-onEmphasis);
+  background: linear-gradient(135deg, var(--heat-2), var(--heat-4));
+}
+
+.wr-wall__sub {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+}
+
+.wr-wall__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--base-size-4);
+  padding: var(--base-size-4) var(--base-size-12);
+  border-radius: 999px;
+  border: var(--brand-borderWidth-thin) solid var(--brand-color-border-muted);
+  color: var(--brand-color-text-default);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.wr-wall__stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.3fr);
+  gap: var(--base-size-8);
+  margin: 0 0 var(--base-size-20);
+}
+
+.wr-wall__stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--base-size-4);
+  min-width: 0;
+  padding: var(--base-size-12);
+  border-radius: var(--brand-borderRadius-medium);
+  background: var(--brand-color-canvas-subtle);
+  animation: wr-fade 0.6s var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+}
+
+.wr-wall__stat dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--base-size-4);
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  white-space: nowrap;
+}
+
+.wr-wall__stat dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--brand-color-text-default);
+  font-size: clamp(1.05rem, 1.6vw, 1.4rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.wr-wall__stat:first-child dd {
+  color: var(--heat-4);
+}
+
+@media (max-width: 640px) {
+  .wr-wall__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .wr-wall__legend {
@@ -439,4 +518,25 @@
 .wr-landing-steps {
   display: grid;
   gap: var(--base-size-40);
+  padding-block-end: var(--base-size-64);
 }
+
+/* The decorative sample graph: under the heading on wide screens, under the form on narrow ones. */
+.wr-landing-sample {
+  display: grid;
+  gap: var(--base-size-16);
+  justify-items: start;
+  width: 100%;
+  max-width: 560px;
+  margin-block-start: var(--base-size-40);
+}
+
+.wr-landing-start .wr-landing-sample {
+  margin-block-start: var(--base-size-8);
+}
+
+/* Tool start pages (Repo, Compare, AI Usage): the footnote under the What you'll get pillars. */
+.wr-tool-gets__note {
+  margin-block-start: var(--base-size-16);
+}
+

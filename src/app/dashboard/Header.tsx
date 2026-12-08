@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Button, Label } from '@primer/react-brand/esm'
 import type { Navigate } from '../router.ts'
 import { demoVariants } from '../router.ts'
 import type { SampleVariant } from '../../stats/sample.ts'
@@ -65,25 +66,27 @@ export function DashboardHeader({ stats, mode, navigate, variant, onRefresh, onW
           {mode === 'demo' ? 'Demo · sample data' : mode === 'saved' ? `Saved ${stats.year} Wrapped` : `Your ${stats.year} Wrapped`}
         </span>
         {stats.isPartialYear && (
-          <span className="wr-chip wr-chip--accent">
-            <Icon name="calendar" size={14} />
+          <Label color="green" size="small" leadingVisual={<Icon name="calendar" size={14} />}>
             Through {formatDate(stats.through, 'short')}
-          </span>
+          </Label>
         )}
         {mode === 'live' && stats.fetchedAt && (
           <Freshness fetchedAt={stats.fetchedAt} onRefresh={onRefresh} refreshName="Refresh these stats from GitHub" />
         )}
         {/* The year is fixed once a Wrapped is made; starting over is how people change it. */}
         {onWatch && (
-          <button type="button" className="wr-button wr-button--primary wr-dash-head__watch" onClick={onWatch}>
-            <Icon name="play" size={16} />
+          <Button variant="primary" size="small" className="wr-dash-head__watch" leadingVisual={<Icon name="play" size={16} />} onClick={onWatch}>
             Watch my video
-          </button>
+          </Button>
         )}
-        <button type="button" className="wr-button wr-dash-head__restart" onClick={() => navigate({ name: 'landing' })}>
-          <Icon name={mode === 'demo' ? 'search' : 'refresh'} size={16} />
+        <Button
+          size="small"
+          className="wr-dash-head__restart"
+          leadingVisual={<Icon name={mode === 'demo' ? 'search' : 'refresh'} size={16} />}
+          onClick={() => navigate({ name: 'landing' })}
+        >
           {mode === 'demo' ? 'Use my username' : 'Start over'}
-        </button>
+        </Button>
       </div>
 
       <div className="wr-dash-head__who">
@@ -111,15 +114,15 @@ export function DashboardHeader({ stats, mode, navigate, variant, onRefresh, onW
           {mode === 'demo' && (
             <div className="wr-dash-variants" role="group" aria-label="Demo data variant">
               {demoVariants.map((v) => (
-                <button
+                <Button
                   key={v}
-                  type="button"
-                  className="wr-seg"
+                  size="small"
+                  variant={variant === v ? 'primary' : 'subtle'}
                   aria-pressed={variant === v}
                   onClick={() => navigate({ name: 'demo', variant: v }, { replace: true })}
                 >
                   {variantLabels[v]}
-                </button>
+                </Button>
               ))}
             </div>
           )}

@@ -82,7 +82,7 @@
   max-width: 46ch;
   font-size: var(--fs-small);
   line-height: 1.45;
-  color: var(--danger, #ff7b72);
+  color: var(--danger);
 }
 
 .of-open__input {

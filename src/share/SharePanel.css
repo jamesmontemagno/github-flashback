@@ -282,7 +282,7 @@
   font-variant-numeric: tabular-nums;
 }
 .sp-limits [data-over] {
-  color: var(--gh-yellow, #e3b341);
+  color: var(--gh-yellow);
 }
 .sp-linkbtn {
   margin-top: var(--space-2);
@@ -341,7 +341,7 @@
   max-height: 240px;
   max-width: 100%;
   border-radius: var(--radius-md, 12px);
-  background: #000;
+  background: var(--base-color-scale-black-0);
 }
 .sp-ready-actions {
   display: grid;
@@ -442,7 +442,7 @@
   border: 1px solid var(--accent-line);
   background:
     radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 55%),
-    radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, var(--gh-purple-4, #a371f7) 14%, transparent) 0%, transparent 60%),
+    radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, var(--base-color-scale-purple-3) 14%, transparent) 0%, transparent 60%),
     var(--surface-raised);
   overflow: hidden;
   isolation: isolate;
@@ -639,7 +639,7 @@
   border-radius: 14px;
   border: 1px solid var(--border-default);
   background: var(--surface-sunken);
-  box-shadow: 0 24px 48px -24px rgb(0 0 0 / 0.6);
+  box-shadow: 0 24px 48px -24px color-mix(in srgb, var(--base-color-scale-black-0) 60%, transparent);
   overflow: hidden;
   transform: rotate(2deg);
   transition: transform 0.4s var(--ease-out, ease);
@@ -693,7 +693,7 @@
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1;
-  background: linear-gradient(90deg, var(--gh-green-2, #7ee787), var(--gh-purple-3, #d2a8ff));
+  background: linear-gradient(90deg, var(--gh-green-2), var(--gh-purple-3));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

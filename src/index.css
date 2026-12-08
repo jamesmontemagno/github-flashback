@@ -40,7 +40,8 @@
 :root {
   color-scheme: dark;
 
-  /* Brand palette: Gray + GitHub Green */
+  /* Brand palette: Gray + GitHub Green. These primitives (and the surface/heat/danger values below) are the
+     source tokens, mirrored in src/brand/colors.ts for the canvas renderers and in src/brand/contrast.test.ts. */
   --gh-gray-1: #f2f5f3;
   --gh-gray-2: #e4ebe6;
   --gh-gray-3: #b6bfb8;
@@ -264,7 +265,7 @@ kbd {
 
 ::selection {
   background: color-mix(in srgb, var(--gh-green-4) 45%, transparent);
-  color: #fff;
+  color: var(--base-color-scale-white-0);
 }
 
 :focus-visible {
