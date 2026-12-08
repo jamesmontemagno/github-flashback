@@ -76,12 +76,14 @@
 .wr-account {
   display: inline-flex;
   flex: none;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-2);
 }
 
 .wr-account__who {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-2);
   color: var(--text-strong);
@@ -97,10 +99,7 @@
 }
 
 .wr-account__login {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 12ch;
+  overflow-wrap: anywhere;
 }
 
 .wr-account__out {
@@ -118,7 +117,6 @@
 }
 
 @media (800px < width <= 960px) {
-  .wr-account__login,
   .wr-account__label {
     display: none;
   }

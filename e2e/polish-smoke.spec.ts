@@ -18,6 +18,18 @@ test('landing renders and links to the demo', async ({ page }) => {
   await expect(page.locator('[data-testid="video-panel"]')).toBeVisible({ timeout: 30_000 })
 })
 
+test('the landing headline keeps each sentence on its own line', async ({ page }) => {
+  await page.goto('./')
+  const heading = page.getByRole('heading', { level: 1, name: 'Your year in code. Wrapped.', exact: true })
+  await expect(heading).toHaveJSProperty('innerText', 'Your year in code.\nWrapped.')
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 1012, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const lines = await heading.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))
+    expect(lines, `headline at ${width}px`).toBeCloseTo(2, 1)
+  }
+})
+
 test('about sub-routes are linkable', async ({ page }) => {
   await page.goto('./#/about/privacy')
   await expect(page).toHaveTitle(/Privacy/)

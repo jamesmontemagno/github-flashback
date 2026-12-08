@@ -244,7 +244,10 @@ export function Landing({ navigate }: { navigate: Navigate }) {
         <Section className="wr-landing-hero" paddingBlockStart="none" paddingBlockEnd="none" fullWidth>
           <Hero className="wr-hero wr-hero--unwrap" variant="gridline-expressive" trailingComponent={HeroStartSlot}>
             <Hero.Label>{year} edition</Hero.Label>
-            <Hero.Heading size="1">Your year in code. Wrapped.</Hero.Heading>
+            <Hero.Heading size="1">
+              Your year in code. <br />
+              Wrapped.
+            </Hero.Heading>
             <Hero.Description>
               Commits, pull requests and late-night pushes, turned into a recap you can watch, download and share. Made from public GitHub data
               in your browser; a small public snapshot is published only when you choose.

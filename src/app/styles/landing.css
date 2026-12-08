@@ -89,6 +89,10 @@
   align-items: flex-start;
 }
 
+.wr-hero--unwrap .wr-form__row {
+  flex-wrap: wrap;
+}
+
 .wr-form__user {
   flex: 1 1 14rem;
   min-width: 0;
@@ -462,6 +466,12 @@
 .wr-landing-hero .wr-hero {
   padding-block: 0;
   overflow: visible;
+}
+
+@media (max-width: 21rem) {
+  .wr-landing-hero h1 {
+    font-size: 2rem;
+  }
 }
 
 /* The live start form sits in the Hero's trailing slot, under the description. */
