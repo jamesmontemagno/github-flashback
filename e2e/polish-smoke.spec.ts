@@ -35,7 +35,7 @@ test("landing offers all report types from one form", async ({ page }) => {
   const type = page.getByRole("combobox", { name: "What do you want unwrapped?" });
   await expect(type.locator("option")).toHaveText(["GitHub Profile", "Compare", "Repo", "AI usage"]);
   await type.selectOption("compare");
-  await expect(page.getByRole("heading", { name: "Compare two developers" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Head to head" })).toBeVisible();
   await type.selectOption("repo");
   await expect(page.getByRole("heading", { name: "Unwrap a public repository" })).toBeVisible();
   await type.selectOption("ai");

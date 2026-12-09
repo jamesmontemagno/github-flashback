@@ -102,6 +102,7 @@ it.each([
 
 it('keeps selected live modes gated when sign-in is configured', () => {
   act(() => root.render(<Landing initialKind="compare" navigate={vi.fn()} />))
+  expect(host.querySelector('h1')?.textContent).toBe('Head to head')
   expect(host.querySelector('form')).toBeNull()
   expect(host.querySelector('.wr-signin__button')).not.toBeNull()
 })
