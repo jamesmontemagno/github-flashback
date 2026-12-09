@@ -239,7 +239,7 @@ export function HourlyChart({ stats }: { stats: WrappedStats }) {
       </div>
 
       {empty ? (
-        <Quiet>We did not find enough public commits to read your clock. Make a few and check back!</Quiet>
+        <Quiet>We did not find enough public commits to read your clock.</Quiet>
       ) : (
         <>
           <div

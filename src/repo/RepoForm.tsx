@@ -3,17 +3,16 @@ import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { currentYear, yearOptions } from '../app/years.ts'
 import { parseRepoInput } from './parse.ts'
-import { ContributorFilter, type ContributorFilterProps } from './ContributorFilter.tsx'
 import './repo.css'
 
-interface RepoFormProps extends ContributorFilterProps {
+interface RepoFormProps {
   initialValue?: string
   initialYear?: number
   selectedYear?: number
   onSubmit: (owner: string, repo: string, year: number) => void
 }
 
-export function RepoForm({ initialValue = '', initialYear, selectedYear, hideBots, onHideBotsChange, onSubmit }: RepoFormProps) {
+export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmit }: RepoFormProps) {
   const uid = useId()
   const inputId = `${uid}-repo`
   const errorId = `${uid}-error`
@@ -75,7 +74,6 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, hideBot
           </FormControl>
         </div>}
       </div>
-      <ContributorFilter hideBots={hideBots} onHideBotsChange={onHideBotsChange} />
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="medium">
           Unwrap this repo

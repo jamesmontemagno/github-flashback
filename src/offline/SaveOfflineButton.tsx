@@ -93,7 +93,7 @@ export function SaveOfflineButton({ stats }: { stats: WrappedStats }) {
       <p className="of-hint">
         {hasVideo
           ? 'Your rendered video is added to the ZIP.'
-          : 'Render the video first and it is added to the ZIP too. Nothing slow runs unless you ask.'}
+          : 'Render the video first and it is added to the ZIP too.'}
       </p>
       {stats.localCopilot && (
         <p className="of-hint" data-testid="offline-copilot-note">

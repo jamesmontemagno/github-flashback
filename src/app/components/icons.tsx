@@ -7,6 +7,8 @@ const paths = {
   'arrow-up-right': 'M7 17 17 7M8 7h9v9',
   play: 'M8 5.5v13l11-6.5z',
   pause: 'M9 5.5v13M15 5.5v13',
+  maximize: 'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5',
+  minimize: 'M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3',
   image: 'M4 5h16v14H4zM4 16l4.5-4.5 3.5 3.5 3-3L20 16M9 9.5h.01',
   share: 'M12 15V4M8 8l4-4 4 4M5 13v6h14v-6',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2',

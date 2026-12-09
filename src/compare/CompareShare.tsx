@@ -169,7 +169,6 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
         <Heading as="h2" size="3" id="wr-cmp-share-title" className="wr-h2">
           Settle it on the timeline
         </Heading>
-        <p className="wr-muted">A card for the pair, a link that reopens this comparison, and a post you can edit before you send it.</p>
       </div>
 
       <div className="wr-cmp-share__grid">

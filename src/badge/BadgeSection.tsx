@@ -238,7 +238,7 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
       id="badge"
       eyebrow="README badge"
       title="Wear it on your profile"
-      lead="A tiny, self-contained SVG for your GitHub profile README. Light and dark versions, generated right here in your browser."
+      lead="A tiny, self-contained SVG for your GitHub profile README."
     >
       <div className="bd">
         <div className="bd-controls" role="group" aria-label="Badge options">

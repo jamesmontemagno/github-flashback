@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { VideoAspectId } from '../render/index.ts'
 import { Icon } from '../app/components/icons.tsx'
@@ -7,6 +7,7 @@ import type { ExportMeta, ExportProgress, ExportResult, ExportSupport, VideoProj
 import { soundtrackInputFor } from './types.ts'
 import { nextPlayhead, type AudioClock } from './clock.ts'
 import { defaultVideoAspect } from './aspect.ts'
+import { useFullscreen } from './useFullscreen.ts'
 import './VideoPanel.css'
 
 type Playback = AudioClock & { stop(): void; setMuted(m: boolean): void }
@@ -33,7 +34,6 @@ interface VideoStudioProps<K extends string> {
 }
 
 const POSTER_T = 2.2
-const PREVIEW_LONG_EDGE = 720
 const PEAK = 0.8
 
 function fmt(t: number): string {
@@ -59,7 +59,8 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   const [wantedKind, setWantedKind] = useState<K>(cuts[0].id)
   const kind = cuts.some((c) => c.id === wantedKind) ? wantedKind : cuts[0].id
   const project = useMemo<VideoProject>(() => buildProject(aspect, kind), [buildProject, aspect, kind])
-  const [ready, setReady] = useState(false)
+  const [readyProject, setReadyProject] = useState<VideoProject | null>(null)
+  const ready = readyProject === project
   const [loadError, setLoadError] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>(reduced ? 'slides' : 'video')
   const [playing, setPlaying] = useState(false)
@@ -69,6 +70,10 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   const [slide, setSlide] = useState(0)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const playerRef = useRef<HTMLDivElement>(null)
+  const fullscreen = useFullscreen(playerRef)
+  const frameRef = useRef(POSTER_T)
+  const resizePreviewRef = useRef<(() => void) | null>(null)
   const tRef = useRef(0)
   const playingRef = useRef(false)
   const lastRef = useRef(0)
@@ -81,6 +86,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
 
   const draw = useCallback(
     (t: number) => {
+      frameRef.current = t
       const canvas = canvasRef.current
       const ctx = canvas?.getContext('2d')
       if (!canvas || !ctx) return
@@ -90,6 +96,34 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
     [project],
   )
 
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current
+    if (!ready || !canvas) return
+    const resize = () => {
+      const box = canvas.getBoundingClientRect()
+      if (!box.width || !box.height) return
+      const density = window.devicePixelRatio || 1
+      // Match the contained image's physical pixels, up to the source video's full resolution.
+      const scale = Math.min(1, box.width * density / project.size.width, box.height * density / project.size.height)
+      const width = Math.max(1, Math.round(project.size.width * scale))
+      const height = Math.max(1, Math.round(project.size.height * scale))
+      if (canvas.width === width && canvas.height === height) return
+      canvas.width = width
+      canvas.height = height
+      draw(frameRef.current)
+    }
+    resize()
+    resizePreviewRef.current = resize
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize)
+    observer?.observe(canvas)
+    window.addEventListener('resize', resize)
+    return () => {
+      resizePreviewRef.current = null
+      observer?.disconnect()
+      window.removeEventListener('resize', resize)
+    }
+  }, [ready, project, draw])
+
   const stopAudio = useCallback(() => {
     playbackRef.current?.stop()
     playbackRef.current = null
@@ -97,23 +131,17 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
 
   useEffect(() => {
     let cancelled = false
-    setReady(false)
+    setReadyProject(null)
     setLoadError(null)
     setPlaying(false)
     playingRef.current = false
     stopAudio()
-    const canvas = canvasRef.current
-    if (canvas) {
-      const k = Math.min(1, PREVIEW_LONG_EDGE / Math.max(project.size.width, project.size.height))
-      canvas.width = Math.round(project.size.width * k)
-      canvas.height = Math.round(project.size.height * k)
-    }
     tRef.current = 0
     setTime(0)
     setSlide(0)
     const done = () => {
       if (cancelled) return
-      setReady(true)
+      setReadyProject(project)
       draw(POSTER_T)
     }
     project.preload().then(done, (error: unknown) => {
@@ -130,7 +158,13 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   useEffect(() => {
     if (!ready) return
     let raf = 0
+    let density = window.devicePixelRatio
     const loop = (now: number) => {
+      // Moving between screens can change density without a resize event, even while paused.
+      if (density !== window.devicePixelRatio) {
+        density = window.devicePixelRatio
+        resizePreviewRef.current?.()
+      }
       if (playingRef.current) {
         tRef.current = nextPlayhead(tRef.current, (now - lastRef.current) / 1000, playbackRef.current)
         if (tRef.current >= project.duration) {
@@ -442,12 +476,11 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
         </div>
       </div>
 
-      <div id="vp-mode-panel" className="vp-mode-panel" role="tabpanel" aria-labelledby={mode === 'video' ? 'vp-mode-video' : 'vp-mode-slides'} tabIndex={0}>
-        <div className="vp-stage" data-aspect={aspect}>
+      <div ref={playerRef} id="vp-mode-panel" className="vp-mode-panel" role="tabpanel" aria-labelledby={mode === 'video' ? 'vp-mode-video' : 'vp-mode-slides'} tabIndex={0}>
+        <div className="vp-stage" data-aspect={aspect} style={{ aspectRatio: `${w} / ${h}` }}>
           <canvas
             ref={canvasRef}
             className="vp-canvas"
-            style={{ aspectRatio: `${w} / ${h}` }}
             role="img"
             aria-label={`${label}, scene ${project.scenes[sceneIdx]?.title ?? ''}`}
             data-testid="video-canvas"
@@ -492,6 +525,9 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
             </span>
           </>
         )}
+        <button type="button" className="vp-btn vp-fullscreen" onClick={() => void fullscreen.toggle()} aria-label={fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'} title={fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}>
+          <Icon name={fullscreen.active ? 'minimize' : 'maximize'} />
+        </button>
         </div>
 
         {mode === 'video' && (
@@ -515,6 +551,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
           </div>
           </div>
         )}
+        {fullscreen.error && <p className="vp-error" role="alert">{fullscreen.error}</p>}
       </div>
 
       <div className="vp-export">

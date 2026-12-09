@@ -72,9 +72,13 @@ export async function waitForMockedReport(page, selector = '#section-numbers') {
   await page.clock.resume()
 }
 
-export async function showChapter(page, label) {
+export async function showChapter(page, label, navigationLabel = 'Your Unwrapped chapters') {
   const chapter = page
-    .getByRole('navigation', { name: 'Your Unwrapped chapters' })
+    .getByRole('navigation', { name: navigationLabel })
     .getByRole('button', { name: `Show ${label} chapter` })
   if ((await chapter.getAttribute('aria-current')) !== 'step') await chapter.click()
+}
+
+export async function showRepoChapter(page, label) {
+  await showChapter(page, label, 'Repository Unwrapped chapters')
 }

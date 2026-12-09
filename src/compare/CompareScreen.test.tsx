@@ -79,21 +79,22 @@ describe('CompareScreen demo', () => {
     vi.unstubAllGlobals()
   })
 
-  it('swaps sides through navigation', async () => {
-    const navigate = vi.fn()
-    await render(<CompareScreen a="octocat" b="hubot" year={2025} demo navigate={navigate} />)
-    const swap = [...host.querySelectorAll('button')].find((b) => /swap sides/i.test(b.textContent ?? ''))
-    act(() => swap?.click())
-    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'hubot', b: 'octocat', year: 2025, demo: true })
-    expect([...host.querySelectorAll('button')].some((b) => /new challenger/i.test(b.textContent ?? ''))).toBe(false)
+  it('keeps only New comparison as a header action and labels demo data', async () => {
+    await render(<CompareScreen a="octocat" b="hubot" year={2025} demo navigate={vi.fn()} />)
+    const toolbar = host.querySelector('nav[aria-label="Comparison options"]')!
+    expect(toolbar.querySelectorAll('a')).toHaveLength(1)
+    expect(toolbar.querySelector('a')?.textContent?.trim()).toBe('New comparison')
+    expect(toolbar.querySelector('a')?.getAttribute('href')).toBe('#/compare?year=2025')
+    expect(toolbar.querySelectorAll('button, details')).toHaveLength(0)
+    expect(toolbar.textContent).toContain('Demo')
+    expect(host.querySelectorAll('.wr-cmp-head, .wr-cmp-public-note')).toHaveLength(0)
+    expect(host.querySelector('h1')?.className).toBe('wr-sr-only')
   })
 })
 
-describe('CompareScreen new challenger', () => {
-  const findButton = (text: RegExp) => [...host.querySelectorAll('button')].find((b) => text.test(b.textContent ?? ''))
-
+describe('CompareScreen results', () => {
   /** Loads a pair into the tab memory with fake modules, the way an earlier comparison would have. */
-  const seed = (a: string, b: string, fetchedAt: Record<string, string> = {}) =>
+  const seed = (a: string, b: string) =>
     runCompare({
       a,
       b,
@@ -105,7 +106,7 @@ describe('CompareScreen new challenger', () => {
           collectAll: async (o) => ({ username: o.username }) as unknown as CollectedData,
           computeStats: (d) => {
             const login = (d as unknown as { username: string }).username
-            return { ...person({ login }), ...(fetchedAt[login] ? { fetchedAt: fetchedAt[login] } : {}) }
+            return person({ login })
           },
         }),
         getToken: () => null,
@@ -123,103 +124,62 @@ describe('CompareScreen new challenger', () => {
     throw new Error('Timed out waiting for the comparison')
   }
 
-  async function openPanel(navigate: (route: Route) => void) {
-    await seed('mona', 'octocat')
-    await seed('mona', 'hubot')
-    await render(<CompareScreen a="mona" b="hubot" year={2025} navigate={navigate} />)
-    const toggle = await waitFor(() => findButton(/New challenger/))
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    act(() => toggle.click())
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    const panel = host.querySelector<HTMLFormElement>('#wr-cmp-challenger')!
-    expect(panel).not.toBeNull()
-    return { toggle, panel, input: panel.querySelector<HTMLInputElement>('input[name="challenger"]')! }
-  }
-
   afterEach(() => clearCompareMemory())
 
-  it('keeps one person and brings back someone already loaded, without fetching', async () => {
-    const navigate = vi.fn<(route: Route) => void>()
-    const { panel, input } = await openPanel(navigate)
-    expect(document.activeElement).toBe(input)
-    expect(panel.textContent).toContain('only the challenger is fetched')
-
-    const chips = [...panel.querySelectorAll<HTMLButtonElement>('.wr-cmp-loaded__chip')]
-    expect(chips.map((c) => c.textContent)).toEqual(['Bring in @octocat'])
-
-    act(() => chips[0].click())
-    expect(navigate).toHaveBeenLastCalledWith({ name: 'compare', a: 'mona', b: 'octocat', year: 2025 })
-
-    act(() => panel.querySelector<HTMLInputElement>('input[type="radio"][value="b"]')!.click())
-    act(() => chips[0].click())
-    expect(navigate).toHaveBeenLastCalledWith({ name: 'compare', a: 'octocat', b: 'hubot', year: 2025 })
-  }, 15_000)
-
-  it('dates the comparison by its older profile and refreshes both from GitHub', async () => {
-    const hubotFetched = new Date(Date.now() - 3 * 3_600_000).toISOString()
-    await seed('mona', 'hubot', { mona: new Date(Date.now() - 60_000).toISOString(), hubot: hubotFetched })
-    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
-    vi.stubGlobal('fetch', fetchSpy)
-    try {
-      await render(<CompareScreen a="mona" b="hubot" year={2025} navigate={vi.fn()} />)
-      const refresh = await waitFor(() => host.querySelector<HTMLButtonElement>('button[aria-label="Refresh both profiles from GitHub"]'))
-      expect(refresh.textContent).toBe('Refresh both')
-      const time = host.querySelector('.wr-cmp-toolbar time')!
-      expect(time.getAttribute('datetime')).toBe(hubotFetched)
-      expect(time.textContent).toBe('3 hours ago')
-      expect(time.getAttribute('title')).toMatch(/@mona: .*, @hubot: /)
-
-      act(() => refresh.click())
-      await waitFor(() => (host.textContent?.includes('Warming up') ? true : null))
-      expect(fetchSpy).toHaveBeenCalled()
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  it('opens live results with just New comparison and an accessible focused heading', async () => {
+    await seed('mona', 'hubot')
+    await render(<CompareScreen a="mona" b="hubot" year={2025} navigate={vi.fn()} />)
+    const toolbar = await waitFor(() => host.querySelector('nav[aria-label="Comparison options"]'))
+    expect(toolbar.textContent?.trim()).toBe('New comparison')
+    expect(toolbar.querySelector('a')?.getAttribute('href')).toBe('#/compare?year=2025')
+    expect(host.querySelectorAll('.wr-cmp-profile')).toHaveLength(2)
+    expect(document.activeElement).toBe(host.querySelector('h1'))
+    expect(host.querySelector('h1')?.className).toBe('wr-sr-only')
   })
-
-  it('checks a typed challenger and closes on Escape', async () => {
-    const navigate = vi.fn<(route: Route) => void>()
-    const { toggle, panel, input } = await openPanel(navigate)
-    const submit = () => act(() => void panel.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
-
-    type(input, 'HUBOT')
-    submit()
-    expect(navigate).not.toHaveBeenCalled()
-    expect(panel.querySelector('.wr-form__error')?.textContent).toBe('@HUBOT is already in this comparison. Pick someone new.')
-
-    type(input, 'monalisa')
-    submit()
-    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'mona', b: 'monalisa', year: 2025 })
-
-    act(() => void input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-    expect(host.querySelector('#wr-cmp-challenger')).toBeNull()
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(document.activeElement).toBe(toggle)
-  }, 15_000)
 
   it('never shows the previous pair under the new names while switching', async () => {
     await seed('mona', 'octocat')
     await seed('mona', 'hubot')
     const navigate = vi.fn<(route: Route) => void>()
     await render(<CompareScreen a="mona" b="hubot" year={2025} navigate={navigate} />)
-    await waitFor(() => findButton(/New challenger/))
+    await waitFor(() => host.querySelector('.wr-cmp-faceoff'))
 
     const titles: string[] = []
     vi.spyOn(document, 'title', 'set').mockImplementation((title) => void titles.push(title))
     await render(<CompareScreen a="mona" b="octocat" year={2025} navigate={navigate} />)
-    await waitFor(() => (titles.length > 1 ? findButton(/New challenger/) : null))
+    await waitFor(() => (titles.length > 1 ? host.querySelector('.wr-cmp-faceoff') : null))
     expect(titles).toEqual(['Comparing @mona and @octocat… · GitHub Unwrapped', '@mona vs @octocat · 2025 · GitHub Unwrapped'])
   }, 15_000)
 })
 
 describe('CompareScreen form', () => {
+  const profile = (login: string) => new Response(JSON.stringify({
+    login, id: { mona: 1, hubot: 2, octocat: 3 }[login] ?? 4,
+    type: 'User', name: login, avatar_url: `https://avatars.githubusercontent.com/${login}`,
+  }))
+  const checkAccounts = () => act(async () => { await vi.advanceTimersByTimeAsync(450) })
+  const inputs = () => [...host.querySelectorAll<HTMLInputElement>('input[type="text"], input:not([type])')]
+  const submitForm = () => act(() => void host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  const compareButton = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => profile(new URL(String(input)).pathname.split('/').at(-1)!)))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
   it('validates before navigating without a demo CTA', async () => {
     const navigate = vi.fn<(route: Route) => void>()
     await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
 
     expect(host.querySelector('h1')?.textContent).toBe('Compare two developers')
     expect(document.title).toBe('Compare two developers · GitHub Unwrapped')
     expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
+    expect(host.textContent).not.toContain('We check both GitHub accounts before comparing.')
     expect([...host.querySelectorAll('a')].some((a) => /try the demo/i.test(a.textContent ?? ''))).toBe(false)
 
     const [first, second] = [...host.querySelectorAll<HTMLInputElement>('input[type="text"], input:not([type])')]
@@ -238,7 +198,103 @@ describe('CompareScreen form', () => {
 
     type(second, 'hubot')
     submit()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(compareButton().disabled).toBe(true)
+    await checkAccounts()
+    expect(host.querySelectorAll('.wr-cmp-account img')).toHaveLength(2)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(compareButton().disabled).toBe(false)
+    submit()
     expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'mona', b: 'hubot', year: 2024 })
+  })
+
+  it.each([
+    { status: 404, body: { message: 'Not Found' }, message: /couldn.t find @missing/ },
+    { status: 200, body: { login: 'missing', id: 8, type: 'Organization' }, message: /@missing is an organization/ },
+  ])('blocks an unsupported account response ($status, $body.type)', async ({ status, body, message }) => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(body), { status }))
+    const navigate = vi.fn()
+    await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
+    const [first, second] = inputs()
+    type(first, 'missing')
+    type(second, 'hubot')
+    await checkAccounts()
+    expect(host.textContent).toMatch(message)
+    expect(first.getAttribute('aria-invalid')).toBe('true')
+    expect(compareButton().disabled).toBe(true)
+    submitForm()
+    expect(navigate).not.toHaveBeenCalled()
+
+    type(first, 'https://github.com/mona')
+    await checkAccounts()
+    expect(first.hasAttribute('aria-invalid')).toBe(false)
+    submitForm()
+    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'mona', b: 'hubot', year: 2024 })
+  })
+
+  it.each(['network', 'rate-limit'])('retries a %s failure without losing the verified second account', async (failure) => {
+    if (failure === 'network') vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Offline'))
+    else vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+      status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 3600) },
+    }))
+    const navigate = vi.fn()
+    await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
+    const [first, second] = inputs()
+    type(first, '@mona')
+    type(second, 'hubot')
+    await checkAccounts()
+    expect(compareButton().disabled).toBe(true)
+    expect(host.querySelectorAll('.wr-cmp-account')).toHaveLength(1)
+    act(() => [...host.querySelectorAll('button')].find((button) => button.textContent === 'Check @mona again')!.click())
+    await checkAccounts()
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(second.value).toBe('hubot')
+    submitForm()
+    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'mona', b: 'hubot', year: 2024 })
+  })
+
+  it('discards late account responses and never submits the previous identity after an edit', async () => {
+    let finish!: (response: Response) => void
+    vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>((resolve) => { finish = resolve }))
+    const navigate = vi.fn()
+    await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
+    const [first, second] = inputs()
+    type(first, 'mona')
+    type(second, 'hubot')
+    await checkAccounts()
+    type(first, 'octocat')
+    submitForm()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(compareButton().disabled).toBe(true)
+    await checkAccounts()
+    await act(async () => { finish(profile('mona')) })
+    expect(host.querySelector('.wr-cmp-account')?.textContent).toContain('@octocat')
+    submitForm()
+    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'octocat', b: 'hubot', year: 2024 })
+  })
+
+  it('rejects different usernames that resolve to the same GitHub account', async () => {
+    vi.mocked(fetch).mockImplementation(async () => profile('mona'))
+    const navigate = vi.fn()
+    await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
+    const [first, second] = inputs()
+    type(first, 'old-name')
+    type(second, 'mona')
+    await checkAccounts()
+    expect(host.textContent).toContain('Pick two different people to compare.')
+    expect(compareButton().disabled).toBe(true)
+    submitForm()
+    expect(navigate).not.toHaveBeenCalled()
+    vi.mocked(fetch).mockImplementation(async (input) => profile(new URL(String(input)).pathname.split('/').at(-1)!))
+    type(first, 'octocat')
+    await checkAccounts()
+    expect(host.textContent).not.toContain('Pick two different people to compare.')
+    submitForm()
+    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'octocat', b: 'mona', year: 2024 })
   })
 
   it('asks for two different people when the route repeats one', async () => {

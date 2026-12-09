@@ -110,16 +110,10 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
   const { names, tally, leader } = verdict
   return (
     <div className="wr-cmp-view">
-      <header className="wr-cmp-head">
-        <p className="wr-eyebrow">
-          Head to head · {year}
-          {a.isPartialYear || b.isPartialYear ? ' · year so far' : ''}
-        </p>
-        <Heading as="h1" size="1" ref={headingRef} tabIndex={-1} className="wr-cmp-head__title">
-          {verdict.headline}
-        </Heading>
-        <p className="wr-lead wr-cmp-head__sub">{verdict.sub}</p>
-      </header>
+      <h1 ref={headingRef} tabIndex={-1} className="wr-sr-only">
+        {names.a} vs {names.b} · {year}
+        {a.isPartialYear || b.isPartialYear ? ' · year so far' : ''}
+      </h1>
 
       <div className="wr-cmp-faceoff">
         <Profile side="a" stats={a} name={names.a} won={tally.a} leading={leader === 'a'} year={year} demo={demo} />
@@ -159,7 +153,7 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
         <span>
           Edge marks the round winner. ≈ means an estimate, and n/a means GitHub could not tell us. Rounds count
           commits, merged PRs, reviews and the other scored rows; busiest month, top language and the Copilot extras
-          are just for fun.
+          are just for fun. Public GitHub activity only for both profiles. Private activity is never included.
         </span>
       </p>
     </div>

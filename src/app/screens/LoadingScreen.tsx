@@ -200,7 +200,7 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
       )}
 
       {elapsed >= 15 && !wait.text && (
-        <p className="wr-muted">Busy profiles take a little longer. We are making a lot of polite requests to GitHub.</p>
+        <p className="wr-muted">Busy profiles take a little longer.</p>
       )}
 
       <div className="wr-loading__actions">

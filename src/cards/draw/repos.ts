@@ -20,7 +20,6 @@ function heroCard(fr: Frame, repo: TopRepo | undefined, rect: Rect, numSize: num
   eyebrow(fr, 'Most active repo', x, rect.y + pad + f(10), w)
   if (!repo) {
     drawText(env, 'No repos yet', x, rect.y + rect.h * 0.5, { size: f(56), weight: 760, color: theme.textMuted }, { maxWidth: w })
-    drawText(env, 'Your first commit puts a repo on the board', x, rect.y + rect.h * 0.5 + f(52), { size: f(28), weight: 500, color: theme.textMuted }, { maxWidth: w, minSize: f(18) })
     return
   }
   const { owner, name } = split(repo.fullName)

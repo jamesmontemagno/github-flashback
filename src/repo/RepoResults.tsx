@@ -12,9 +12,9 @@ import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
+import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
-import { ContributorFilter } from './ContributorFilter.tsx'
 import { WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
 
@@ -151,11 +151,10 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate, onRefresh, onHideBotsChange }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onHideBotsChange: (hide: boolean) => void
+function RepoHeader({ stats, navigate, onRefresh }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void
 }) {
   const { repo } = stats
-  const canShare = !stats.notYetCreated && !repo.isEmpty
   const years = yearOptions()
   const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
   const goto = (year: number) =>
@@ -241,7 +240,6 @@ function RepoHeader({ stats, navigate, onRefresh, onHideBotsChange }: {
           {stats.demo ? 'Use a real repo' : 'Change repository'}
         </button>
       </div>
-      {canShare && <ContributorFilter hideBots={!!stats.people.botsHidden} onHideBotsChange={onHideBotsChange} />}
     </header>
   )
 }
@@ -259,7 +257,7 @@ function Numbers({ stats }: { stats: RepoStats }) {
   ].filter(Boolean)
 
   return (
-    <Section id="numbers" eyebrow="The numbers" title="What the community made" lead={`Everything that happened in ${repo.fullName} during ${year}, straight from GitHub.`}>
+    <Section id="numbers" eyebrow="The numbers" title="What the community made">
       <ul className="wr-tiles">
         <Tile
           big
@@ -305,7 +303,7 @@ function Numbers({ stats }: { stats: RepoStats }) {
 }
 
 function Rhythm({ stats }: { stats: RepoStats }) {
-  const { activity, year, repo } = stats
+  const { activity, year } = stats
   const weeks = activity.weekly
   const day = activity.busiestDay
   const month = activity.busiestMonth
@@ -361,7 +359,7 @@ function Rhythm({ stats }: { stats: RepoStats }) {
   }
 
   return (
-    <Section id="rhythm" eyebrow="The rhythm" title="One week at a time" lead={`How the work in ${repo.name} flowed through ${year}.`}>
+    <Section id="rhythm" eyebrow="The rhythm" title="One week at a time">
       {isKnown(weeks) && weeks.value.length > 0 ? (
         <div className="wr-card rp-chart-card">
           <div className="rp-chart-card__head">
@@ -411,14 +409,14 @@ function People({ stats }: { stats: RepoStats }) {
   const welcome = list.filter((p) => p.firstTime).slice(0, WELCOME_LIMIT)
   const allTime = people.scope === 'all-time'
   const partial = people.contributors.provenance !== 'exact'
-  const who = people.botsHidden ? 'People who contributed' : partial ? 'Identified contributors' : 'Everyone who committed'
+  const who = partial ? 'Identified contributors' : 'Everyone who committed'
 
   return (
     <Section
       id="people"
       eyebrow="The people"
       title="Thank you"
-      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${who} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
+      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${who} to ${repo.name} in ${year}.`}
     >
       {known ? (
         <>
@@ -435,9 +433,7 @@ function People({ stats }: { stats: RepoStats }) {
           {people.truncated && <p className="rp-wall__note wr-muted">This is a partial contributor list. There may be more people to thank.</p>}
           {people.bots > 0 && (
             <p className="rp-wall__note wr-muted">
-              {people.botsHidden
-                ? `${formatInt(people.bots)} ${plural(people.bots, 'bot or agent', 'bots or agents')} excluded from contributor counts and credits.`
-                : `${formatInt(people.bots)} ${list.some((p) => p.kind === 'copilot') ? 'other ' : ''}${plural(people.bots, 'bot')} helped too and ${plural(people.bots, 'was', 'were')} left off the wall.`}
+              {`${formatInt(people.bots)} ${list.some((p) => p.kind === 'copilot') ? 'other ' : ''}${plural(people.bots, 'bot')} helped too and ${plural(people.bots, 'was', 'were')} left off the wall.`}
             </p>
           )}
           {welcome.length > 0 && (
@@ -471,8 +467,6 @@ function People({ stats }: { stats: RepoStats }) {
             </div>
           )}
         </>
-      ) : people.botsHidden && isKnown(people.contributors) ? (
-        <Quiet>No identified profiles to show with bots and agents hidden.</Quiet>
       ) : people.contributors.provenance === 'exact' ? (
         <Quiet>
           No contributor profiles to show for {repo.name} in {year}. Bot accounts other than GitHub Copilot are left off this wall. Thank you to everyone who helped build it.
@@ -629,7 +623,7 @@ function Releases({ stats }: { stats: RepoStats }) {
           </ol>
         </>
       ) : (
-        <p className="wr-muted">{known ? `No releases were published in ${stats.year}. Plenty of great projects ship from the main branch.` : "GitHub didn't give us the release list this time."}</p>
+        <p className="wr-muted">{known ? `No releases were published in ${stats.year}.` : "GitHub didn't give us the release list this time."}</p>
       )}
     </div>
   )
@@ -637,12 +631,10 @@ function Releases({ stats }: { stats: RepoStats }) {
 
 function Stack({ stats }: { stats: RepoStats }) {
   const hasLanguages = isKnown(stats.languages) && stats.languages.value.length > 0
+  if (!hasLanguages) return null
   return (
-    <Section id="stack" eyebrow="The shape of it" title="Languages and releases" lead="What the code is made of, and what went out the door.">
-      <div className={`rp-stack ${hasLanguages ? '' : 'rp-stack--single'}`}>
-        <Languages stats={stats} />
-        <Releases stats={stats} />
-      </div>
+    <Section id="stack" title="What the code is made of">
+      <Languages stats={stats} />
     </Section>
   )
 }
@@ -733,19 +725,19 @@ function Nothing({ stats }: { stats: RepoStats }) {
   )
 }
 
-export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive, onHideBotsChange }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void; onHideBotsChange: (hide: boolean) => void
+export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
 }) {
   return (
     <ReportArrival kind="repository" subject={stats.repo.fullName} year={stats.year} reveal={reveal}
       canPlayVideo={!stats.notYetCreated && !stats.repo.isEmpty} onArrive={onArrive}>
-      {(openVideo) => <RepoReport stats={stats} navigate={navigate} onRefresh={onRefresh} openVideo={openVideo} onHideBotsChange={onHideBotsChange} />}
+      {(openVideo) => <RepoReport stats={stats} navigate={navigate} onRefresh={onRefresh} openVideo={openVideo} />}
     </ReportArrival>
   )
 }
 
-function RepoReport({ stats, navigate, onRefresh, openVideo, onHideBotsChange }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; openVideo: boolean; onHideBotsChange: (hide: boolean) => void
+function RepoReport({ stats, navigate, onRefresh, openVideo }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; openVideo: boolean
 }) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
   const [theater, setTheater] = useState<'arrival' | 'studio' | null>(() => openVideo && !empty ? 'arrival' : null)
@@ -758,26 +750,29 @@ function RepoReport({ stats, navigate, onRefresh, openVideo, onHideBotsChange }:
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
         <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
       </ErrorBoundary>}
-      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onHideBotsChange={onHideBotsChange} />
+      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (
-        <>
-          <Numbers stats={stats} />
-          <Rhythm stats={stats} />
-          <People stats={stats} />
-          <CopilotSection stats={stats} />
-          <Speed stats={stats} />
-          <Stack stats={stats} />
-          <PersonalityCard stats={stats} />
-          <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
-            <Button id="rp-fullscreen" type="button" variant="secondary" size="medium" onClick={() => setTheater('studio')}>Play recap full screen</Button>
-            {!theater && <DeferredStudio stats={stats} kind="video" />}
-          </Section>
-          <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">
-            <DeferredStudio stats={stats} kind="cards" />
-          </Section>
-        </>
+        <ChapterCarousel key={`${stats.repo.fullName}:${stats.year}`} id="repo-carousel-slide"
+          label="Your repository Unwrapped story" navigationLabel="Repository Unwrapped chapters"
+          chapters={[
+            { label: 'Overview', content: <><Numbers stats={stats} /><Stack stats={stats} /><PersonalityCard stats={stats} /></> },
+            { label: 'Timeline', content: <><Rhythm stats={stats} /><Speed stats={stats} /></> },
+            { label: 'Contributors', content: <><People stats={stats} /><CopilotSection stats={stats} /></> },
+            { label: 'Releases', content: <Section id="releases" title="Shipped this year"><Releases stats={stats} /></Section> },
+            { label: 'Video', content: (
+              <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors.">
+                <Button id="rp-fullscreen" type="button" variant="secondary" size="medium" onClick={() => setTheater('studio')}>Play recap full screen</Button>
+                {!theater && <DeferredStudio stats={stats} kind="video" />}
+              </Section>
+            ) },
+            { label: 'Share', content: (
+              <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post.">
+                <DeferredStudio stats={stats} kind="cards" />
+              </Section>
+            ) },
+          ]} />
       )}
       <Footnotes stats={stats} />
     </div>

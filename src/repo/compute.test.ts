@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { computeRepoStats, CONTRIBUTOR_STATS_CAP, hasCopilot, withoutBotContributors } from './compute.ts'
+import { computeRepoStats, CONTRIBUTOR_STATS_CAP, hasCopilot } from './compute.ts'
 import { demoRepoRaw, demoRepoStats } from './demo.ts'
 import { archetypes, pickPersonality, type PersonalityInput } from './personality.ts'
 import type { RawContributorStats, RawCopilot, RepoRaw } from './types.ts'
@@ -149,47 +149,6 @@ describe('computeRepoStats with daily data (the demo fixture)', () => {
     expect(stats.demo).toBe(true)
     expect(stats.repo.fullName).toBe('octocat/Hello-World')
     expect(stats.isPartialYear).toBe(false)
-  })
-})
-
-describe('hiding bots and agents from contributors', () => {
-  it('removes only credited automation and its newcomers, without changing the original report or project activity', () => {
-    const original = computeRepoStats(blank({
-      contributorStats: [
-        person('human-agent', [['2024-03-03', 4]]), person('robotics-fan', [['2023-03-05', 1], ['2024-03-03', 3]]),
-        person('CURSORAGENT', [['2024-03-03', 9]]), person('release-bot', [['2024-03-03', 8]]),
-        person('Copilot', [['2024-03-03', 7]]), person('github-actions[bot]', [['2024-03-03', 6]], true),
-      ],
-    }))
-    const visible = withoutBotContributors(original)
-    expect(visible.people.contributors.value.map((p) => p.login)).toEqual(['human-agent', 'robotics-fan'])
-    expect(visible.people.bots).toBe(4)
-    expect(visible.totals.contributors).toMatchObject({ value: 2, provenance: 'exact' })
-    expect(visible.totals.newContributors.value).toBe(1)
-    expect(visible.totals.commits).toBe(original.totals.commits)
-    expect(visible.copilot).toBe(original.copilot)
-    expect(original.totals.contributors.value).toBe(5)
-    expect(original.people.contributors.value).toHaveLength(5)
-    expect(original.people.bots).toBe(1)
-    expect(original.people.botsHidden).toBeUndefined()
-  })
-
-  it('preserves the distinction between identified, lower-bound, all-time and exact-zero totals', () => {
-    const bot = { login: 'copilot-swe-agent[bot]', isBot: true, avatarUrl: null, contributions: 5 }
-    const human = { ...bot, login: 'tay', isBot: false }
-    const sample = { contributors: [bot, human], commits: 6, complete: false, unidentified: 0 }
-    const partial = withoutBotContributors(computeRepoStats(blank({ contributorSample: sample })))
-    expect(partial.totals.contributors).toMatchObject({ value: 1, atLeast: true, note: expect.stringContaining('capped') })
-    expect(partial.totals.newContributors.provenance).toBe('unavailable')
-    const onlyBot = withoutBotContributors(computeRepoStats(blank({ contributorSample: { ...sample, contributors: [bot] } })))
-    expect(onlyBot.totals.contributors.provenance).toBe('unavailable')
-    const lifetime = withoutBotContributors(computeRepoStats(blank({ contributorList: [bot, human] })))
-    expect(lifetime.people.contributors.value.map((p) => p.login)).toEqual(['tay'])
-    expect(lifetime.people.scope).toBe('all-time')
-    expect(lifetime.totals.contributors.provenance).toBe('unavailable')
-    const complete = withoutBotContributors(computeRepoStats(blank({ contributorStats: [person('Copilot', [['2024-03-03', 60]])] })))
-    expect(complete.totals.contributors).toMatchObject({ value: 0, provenance: 'exact' })
-    expect(complete.personality.copy).not.toContain('from just 0 people')
   })
 })
 

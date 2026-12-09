@@ -128,8 +128,6 @@ export interface RepoPeople {
   scope: 'year' | 'all-time'
   /** Identified automation accounts left off the wall. By default Copilot gets one combined credit instead. */
   bots: number
-  /** Only set on the opt-in presentation view, never on the collected or cached report. */
-  botsHidden?: true
   /** The underlying contributor or commit listing was capped or interrupted. */
   truncated: boolean
 }

@@ -53,7 +53,6 @@ export function VideoSection({ stats }: { stats: WrappedStats }) {
       id="video"
       eyebrow="Video"
       title="Your year as a video"
-      lead="Download a short video of your stats."
     >
       <Deferred kind="video" label="Loading the video studio" eager>
         <VideoPanel stats={stats} />

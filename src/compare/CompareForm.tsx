@@ -3,7 +3,12 @@ import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { parseUsernameInput } from '../app/username.ts'
 import { currentYear, yearOptions } from '../app/years.ts'
+import { Face } from '../app/dashboard/common.tsx'
+import { Icon } from '../app/components/icons.tsx'
+import { beginSignIn } from '../auth/session.ts'
 import '../app/styles/landing.css'
+import { sideErrorCopy } from './errorCopy.ts'
+import { useCompareProfile, type ProfileCheck } from './useCompareProfile.ts'
 import { sameUser } from './url.ts'
 
 export interface CompareFormProps {
@@ -22,14 +27,19 @@ interface PersonFieldProps {
   placeholder: string
   value: string
   error: string | null
+  check: ProfileCheck
+  onRetry: () => void
   onChange: (value: string) => void
 }
 
-function PersonField({ id, label, placeholder, value, error, onChange }: PersonFieldProps) {
+function PersonField({ id, label, placeholder, value, error, check, onRetry, onChange }: PersonFieldProps) {
   const errorId = `${id}-error`
+  const previewId = `${id}-preview`
+  const copy = check.status === 'error' ? sideErrorCopy(check.error, check.username) : null
+  const message = error ?? (copy ? `${copy.title}. ${copy.body}` : null)
   return (
     <div className="wr-cmp-field">
-      <FormControl id={id} fullWidth validationStatus={error ? 'error' : undefined}>
+      <FormControl id={id} fullWidth validationStatus={message ? 'error' : undefined}>
         <FormControl.Label>{label}</FormControl.Label>
         <TextInput
           name={id}
@@ -43,13 +53,34 @@ function PersonField({ id, label, placeholder, value, error, onChange }: PersonF
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="go"
-          aria-describedby={error ? errorId : undefined}
-          aria-invalid={error ? true : undefined}
+          aria-describedby={message ? errorId : check.status !== 'idle' ? previewId : undefined}
+          aria-invalid={message ? true : undefined}
         />
       </FormControl>
       <p id={errorId} className="wr-form__error" role="status" aria-live="polite">
-        {error ?? ''}
+        {message ?? ''}
       </p>
+      <div id={previewId} role="status" aria-live="polite" aria-atomic="true">
+        {check.status === 'checking' && (
+          <p className="wr-cmp-account__checking"><span className="wr-cmp-spinner" aria-hidden="true" />Checking @{check.username}...</p>
+        )}
+        {check.status === 'ready' && (
+          <div className="wr-cmp-account">
+            <Face key={check.profile.avatarUrl} src={check.profile.avatarUrl} label={check.profile.login} size={48} />
+            <div className="wr-cmp-account__identity">
+              <strong>{check.profile.name || check.profile.login}</strong>
+              <span>@{check.profile.login}</span>
+              <span className="wr-cmp-account__verified"><Icon name="check" size={14} />Account verified</span>
+            </div>
+          </div>
+        )}
+      </div>
+      {copy?.canRetry && check.status === 'error' && (
+        <button type="button" className="wr-link-button" onClick={onRetry}>Check @{check.username} again</button>
+      )}
+      {copy?.tokenAction === 'signin' && (
+        <button type="button" className="wr-link-button" onClick={() => void beginSignIn(window.location.hash)}>Sign in with GitHub</button>
+      )}
     </div>
   )
 }
@@ -66,22 +97,32 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
   const [errorB, setErrorB] = useState<string | null>(null)
   const years = yearOptions()
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]
+  const parsedA = parseUsernameInput(a)
+  const parsedB = parseUsernameInput(b)
+  const sameTyped = parsedA.ok && parsedB.ok && sameUser(parsedA.username, parsedB.username)
+  const profileA = useCompareProfile(parsedA.ok ? parsedA.username : null)
+  const profileB = useCompareProfile(parsedB.ok && !sameTyped ? parsedB.username : null)
+  const checkedA = profileA.check
+  const checkedB = profileB.check
+  const sameAccount = checkedA.status === 'ready' && checkedB.status === 'ready' &&
+    (checkedA.profile.id === checkedB.profile.id || sameUser(checkedA.profile.login, checkedB.profile.login))
+  const checking = checkedA.status === 'checking' || checkedB.status === 'checking'
+  const failed = checkedA.status === 'error' || checkedB.status === 'error'
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const ra = parseUsernameInput(a)
     const rb = parseUsernameInput(b)
     const nextA = ra.ok ? null : ra.message
-    let nextB = rb.ok ? null : rb.message
-    if (ra.ok && rb.ok && sameUser(ra.username, rb.username)) nextB = 'Pick two different people to compare.'
+    const nextB = rb.ok ? null : rb.message
     setErrorA(nextA)
     setErrorB(nextB)
     if (nextA) return void document.getElementById(idA)?.focus()
-    if (nextB) return void document.getElementById(idB)?.focus()
-    if (ra.ok && rb.ok) onSubmit(ra.username, rb.username, Number(year))
+    if (nextB || sameTyped || sameAccount) return void document.getElementById(idB)?.focus()
+    if (checkedA.status === 'ready' && checkedB.status === 'ready') onSubmit(checkedA.profile.login, checkedB.profile.login, Number(year))
   }
 
-  const shownB = errorB ?? pairError
+  const shownB = errorB ?? (sameTyped || sameAccount ? 'Pick two different people to compare.' : a === initialA && b === initialB ? pairError : null)
 
   return (
     <form className="wr-form wr-cmp-form" onSubmit={handleSubmit} noValidate aria-label="Compare two GitHub users">
@@ -92,6 +133,8 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
           placeholder="octocat"
           value={a}
           error={errorA}
+          check={checkedA}
+          onRetry={profileA.retry}
           onChange={(value) => {
             setA(value)
             if (errorA) setErrorA(null)
@@ -103,6 +146,8 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
           placeholder="hubot"
           value={b}
           error={shownB}
+          check={checkedB}
+          onRetry={profileB.retry}
           onChange={(value) => {
             setB(value)
             if (errorB) setErrorB(null)
@@ -122,7 +167,7 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
             </Select>
           </FormControl>
         </div>}
-        <Button type="submit" variant="primary" size="medium">
+        <Button type="submit" variant="primary" size="medium" disabled={checking || failed || sameAccount} aria-busy={checking}>
           Compare
         </Button>
       </div>
