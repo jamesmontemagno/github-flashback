@@ -1,7 +1,7 @@
 /** GitHub avatars: CORS-clean loading, circular crop + ring, and a branded fallback when the image is missing. */
 import { type DrawEnv, withState } from './env.ts'
 import { drawImageCover, loadImage, type ImageSource } from './images.ts'
-import { contrastRatio } from './color.ts'
+import { contrastingInk } from './color.ts'
 import { graphemes } from './text-layout.ts'
 import { drawLogo } from './logo.ts'
 import { font, SANS } from './fonts.ts'
@@ -76,7 +76,7 @@ export function drawAvatar(env: DrawEnv, img: ImageSource | null, cx: number, cy
     g.addColorStop(1, theme.accent)
     ctx.fillStyle = g
     ctx.fillRect(cx - inner, cy - inner, inner * 2, inner * 2)
-    const ink = contrastRatio(theme.accent, '#101411') >= contrastRatio(theme.accent, '#FFFFFF') ? '#101411' : '#FFFFFF'
+    const ink = contrastingInk(theme.accent)
     const letter = opts.monogram ? graphemes(opts.monogram.trim())[0]?.toUpperCase() : undefined
     if (letter) {
       ctx.fillStyle = ink

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { imageSizes } from '../render/types.ts'
+import { selectableThemeIds, themes, themeSwatches, type SelectableThemeId } from '../render/themes.ts'
 import { downloadBlob } from '../cards/export.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
 import { buildNetworkIntent, networks } from '../share/intents.ts'
@@ -23,6 +24,7 @@ const openComposer = (href: string): void => {
 
 export default function RepoShare({ stats }: { stats: RepoStats }) {
   const [size, setSize] = useState<RepoCardSize>('landscape')
+  const [theme, setTheme] = useState<SelectableThemeId>('dark')
   const [picked, setPicked] = useState<RepoDesign>('yearbook')
   const available = useMemo(() => repoDesigns.filter((d) => d.id === 'yearbook' || repoHighlight(stats, d.id)), [stats])
   const index = Math.max(0, available.findIndex((d) => d.id === picked))
@@ -41,13 +43,13 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
   const text = `${copy.text} ${link}`, alt = copy.alt
   const dims = imageSizes[size]
   const strategy = pickStrategy(caps)
-  // Keep the last image hidden until the render for this report, design and size finishes.
-  const previewKey = useMemo(() => ({ stats, size, design }), [stats, size, design])
+  // Keep the last image hidden until the render for this selection finishes.
+  const previewKey = useMemo(() => ({ stats, size, design, theme }), [stats, size, design, theme])
   const previewState = preview?.key === previewKey ? preview.state : 'loading'
 
   const getBlob = useCallback(
     (s: RepoCardSize): Promise<Blob> => {
-      const key = `${design}:${s}`
+      const key = `${design}:${s}:${theme}`
       let report = blobs.current.get(stats)
       if (!report) {
         report = new Map()
@@ -55,20 +57,20 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
       }
       let p = report.get(key)
       if (!p) {
-        p = renderRepoCard({ stats, size: s, design }).then((r) => r.blob())
+        p = renderRepoCard({ stats, size: s, design, theme }).then((r) => r.blob())
         p.catch(() => report.delete(key))
         report.set(key, p)
       }
       return p
     },
-    [stats, design],
+    [stats, design, theme],
   )
 
   // Live preview at reduced scale; then warm the full-size PNG so the click needs no rendering.
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void renderRepoCard({ stats, size, design, scale: Math.min(1, 720 / imageSizes[size].width), dom: true })
+      void renderRepoCard({ stats, size, design, theme, scale: Math.min(1, 720 / imageSizes[size].width), dom: true })
         .then((r) => {
           if (cancelled || !host.current) return
           const canvas = r.canvas as HTMLCanvasElement
@@ -89,7 +91,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [stats, size, design, getBlob, previewKey])
+  }, [stats, size, design, theme, getBlob, previewKey])
 
   useEffect(() => {
     if (!copiedLink) return
@@ -97,7 +99,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     return () => window.clearTimeout(t)
   }, [copiedLink])
 
-  const fileName = repoFileName(stats, size, design)
+  const fileName = repoFileName(stats, size, design, theme)
   const intentFor = (n: NetworkId) => buildNetworkIntent(n, { text, url: link })
 
   const onPrimary = async () => {
@@ -164,6 +166,18 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
                 {available.map((d) => (
                   <button type="button" role="radio" key={d.id} className="sp-chip" aria-checked={design === d.id}
                     tabIndex={radioTabIndex(design === d.id)} onClick={() => setPicked(d.id)}>{d.name}</button>
+                ))}
+              </div>
+            </div>
+            <div className="sp-field">
+              <span id="rp-theme-label">Color theme</span>
+              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-theme-label" onKeyDown={onRadioGroupKeyDown}>
+                {selectableThemeIds.map((id) => (
+                  <button key={id} type="button" className="sp-chip rp-theme-chip" role="radio" aria-checked={theme === id}
+                    tabIndex={radioTabIndex(theme === id)} onClick={() => setTheme(id)}>
+                    <span className="rp-theme-swatch" aria-hidden="true" style={{ background: themeSwatches[id] }} />
+                    {themes[id].label}
+                  </button>
                 ))}
               </div>
             </div>

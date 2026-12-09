@@ -186,7 +186,7 @@ test('opts into human credits before wrapping and can restore the original repor
   await page.getByRole('button', { name: 'Browse cards' }).click()
   const share = page.getByTestId('repo-share')
   await share.getByRole('radio', { name: 'Crew' }).click()
-  await expect(share.getByRole('img', { name: /Crew card.*≈23 contributors.*≈12 first-time contributors/ })).toBeVisible()
+  await expect(share.getByRole('img', { name: /Crew card.*≈23 contributors.*≈12 first-time contributors.*23 identified profiles/ })).toBeVisible()
   await expect(share.getByRole('textbox', { name: /Link to this repository/ })).toHaveValue(/hideBots=1$/)
 
   await page.getByRole('button', { name: 'Video studio' }).click()
@@ -210,11 +210,11 @@ test('opts into human credits before wrapping and can restore the original repor
   await expect(people.locator('.rp-wall__name')).toHaveCount(25)
   await expect(page).not.toHaveURL(/hideBots/)
   await page.getByRole('button', { name: 'Browse cards' }).click()
-  await expect(share.getByRole('img', { name: /Crew card.*≈25 contributors.*≈13 first-time contributors/ })).toBeVisible()
+  await expect(share.getByRole('img', { name: /Crew card.*≈25 contributors.*≈13 first-time contributors.*25 identified profiles/ })).toBeVisible()
   expect(apiCalls).toEqual([])
 })
 
-test('browses six designs and downloads the selected design and size', async ({ page }) => {
+test('browses six designs and downloads the selected theme, design and size', async ({ page }) => {
   await mockNetwork(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
@@ -222,6 +222,9 @@ test('browses six designs and downloads the selected design and size', async ({ 
   const share = page.getByTestId('repo-share')
   const designs = share.getByRole('radiogroup', { name: 'Card design' }).getByRole('radio')
   await expect(designs).toHaveCount(6)
+  const themes = share.getByRole('radiogroup', { name: 'Color theme' })
+  await expect(themes.getByRole('radio')).toHaveCount(5)
+  await expect(themes.getByRole('radio', { name: 'Dark' })).toBeChecked()
   await share.getByRole('button', { name: 'Turn the card to the next design' }).click()
   await expect(share.getByRole('img', { name: /^Ship Log card/ })).toBeVisible()
   const checkPng = async (filename: RegExp, width: number, height: number) => {
@@ -231,14 +234,21 @@ test('browses six designs and downloads the selected design and size', async ({ 
     expect(download.suggestedFilename()).toMatch(filename)
     const png = PNG.sync.read(await readFile((await download.path())!))
     expect([png.width, png.height]).toEqual([width, height])
+    return png.data[0]!
   }
-  await checkPng(/ship-landscape\.png$/, 1200, 630)
+  expect(await checkPng(/ship-landscape\.png$/, 1200, 630)).toBeLessThan(80)
+  await themes.getByRole('radio', { name: 'Dark' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(themes.getByRole('radio', { name: 'Light' })).toBeChecked()
+  const corner = () => share.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, 1, 1).data[0])
+  await expect.poll(corner).toBeGreaterThan(200)
+  expect(await checkPng(/ship-landscape-light\.png$/, 1200, 630)).toBeGreaterThan(200)
   await share.getByRole('radio', { name: 'Ship Log' }).focus()
   await page.keyboard.press('ArrowRight')
   await expect(share.getByRole('radio', { name: 'Pulse' })).toBeChecked()
   await share.getByRole('radio', { name: 'Square' }).click()
   await expect(share.getByRole('img', { name: /^Pulse card/ })).toBeVisible()
-  await checkPng(/pulse-square\.png$/, 1080, 1080)
+  expect(await checkPng(/pulse-square-light\.png$/, 1080, 1080)).toBeGreaterThan(200)
   await page.setViewportSize({ width: 320, height: 780 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect((await new AxeBuilder({ page }).include('[data-testid=repo-share]').analyze()).violations).toEqual([])

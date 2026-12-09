@@ -1,4 +1,4 @@
-import { formatDate, formatPercent, MONTH_NAMES, plural } from '../app/fmt.ts'
+import { formatDate, formatInt, formatPercent, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { brandConfig } from '../brand/brand.config.ts'
 import { hoursText, isKnown, repoAlt, reportPeriod, repoShareText, statText } from './copy.ts'
 import type { RepoStat, RepoStats } from './types.ts'
@@ -65,10 +65,11 @@ export function repoHighlight(stats: RepoStats, kind: RepoFeature): RepoHighligh
       const yearly = people.scope === 'year' && isKnown(t.contributors)
       if (!named && !(yearly && t.contributors.value > 0)) return null
       const welcome = yearly && isKnown(t.newContributors) ? `${statText(t.newContributors)} first-time contributors` : ''
+      const rosterNote = !named ? 'No identified profiles available' : people.truncated ? 'Partial contributor list' : ''
       return {
         value: yearly ? statText(t.contributors) : String(named),
         label: yearly ? plural(t.contributors.value, 'contributor') : people.scope === 'all-time' ? 'identified all-time contributors' : 'identified contributors',
-        detail: [welcome, people.truncated ? 'Partial contributor list' : ''].filter(Boolean).join('  ·  ') || 'Thank you for building this together',
+        detail: [welcome, rosterNote].filter(Boolean).join('  ·  ') || 'Thank you for building this together',
       }
     }
     case 'stack': {
@@ -94,5 +95,7 @@ export function repoDesignCopy(stats: RepoStats, design: RepoDesign) {
   const release = design === 'ship' ? latestRelease(stats) : undefined
   const info = [factText(fact), fact.detail, release && `${release.tag} (${formatDate(release.date, 'short')})`].filter(Boolean).join('. ')
   const intro = `${stats.repo.fullName} · ${reportPeriod(stats)}`
-  return { alt: `${name} card for ${intro}. ${info}.`, text: `${intro}: ${info}. ${brandConfig.hashtag}` }
+  const pictured = design === 'crew' && isKnown(stats.people.contributors) ? stats.people.contributors.value.length : 0
+  const mural = pictured ? ` Avatars or initials for ${formatInt(pictured)} identified ${plural(pictured, 'profile')}.` : ''
+  return { alt: `${name} card for ${intro}. ${info}.${mural}`, text: `${intro}: ${info}. ${brandConfig.hashtag}` }
 }

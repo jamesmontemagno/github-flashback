@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
-import { imageSizes } from '../render/index.ts'
+import { imageSizes, themeSwatches } from '../render/index.ts'
 import { trapDialogTabKeyDown } from '../app/dialogKeys.ts'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
@@ -19,13 +19,6 @@ const themeLabels: Record<string, string> = {
   spectrum: 'Spectrum',
   'mona-purple': 'Mona purple',
   'high-contrast': 'High contrast',
-}
-const swatch: Record<string, string> = {
-  dark: 'linear-gradient(135deg,#0d1117,#1a7f37)',
-  light: 'linear-gradient(135deg,#ffffff,#a7f3c0)',
-  spectrum: 'linear-gradient(135deg,#6e40c9,#f778ba,#1f6feb)',
-  'mona-purple': 'linear-gradient(135deg,#271052,#8957e5)',
-  'high-contrast': 'linear-gradient(135deg,#000000 50%,#ffffff 50%)',
 }
 
 // Sequential render queue so previews never compete for the main thread.
@@ -208,7 +201,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
         <div className="cg-group" role="radiogroup" aria-label="Theme" onKeyDown={onRadioGroupKeyDown}>
           {selectableThemeIds.map((t) => (
             <button key={t} type="button" role="radio" aria-checked={theme === t} tabIndex={radioTabIndex(theme === t)} aria-label={themeLabels[t] ?? t} title={themeLabels[t] ?? t}
-              className={`cg-swatch${theme === t ? ' is-on' : ''}`} style={{ background: swatch[t] }} onClick={() => setTheme(t)} />
+              className={`cg-swatch${theme === t ? ' is-on' : ''}`} style={{ background: themeSwatches[t] }} onClick={() => setTheme(t)} />
           ))}
         </div>
         <div className="cg-group" role="radiogroup" aria-label="Size" onKeyDown={onRadioGroupKeyDown}>

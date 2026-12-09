@@ -26,6 +26,12 @@ describe('repo poster stories', () => {
     expect(repoDesignCopy(s, 'crew').text).not.toContain('first-time')
   })
 
+  it('keeps a known Crew total without claiming to show unavailable profiles', () => {
+    const s = { ...stats, people: { ...stats.people, contributors: unavailable([]) }, totals: { ...stats.totals, contributors: exact(40) } }
+    expect(repoDesignCopy(s, 'crew').alt).toMatch(/40 contributors.*No identified profiles available/)
+    expect(repoDesignCopy(s, 'crew').alt).not.toContain('Avatars or initials')
+  })
+
   it('carries partial-year and sample labels into overview and specialty share copy', () => {
     const partial = { ...stats, through: '2024-06-30', isPartialYear: true }
     for (const design of ['yearbook', 'pulse'] as const) {

@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { type ImageSizeId, imageSizes, makeLayout, themes } from '../render/index.ts'
-import type { Ctx2D, RenderEnv } from '../render/index.ts'
+import type { RenderEnv } from '../render/index.ts'
+import { renderRepoCard, repoCardSizes } from '../repo/card.ts'
+import { demoRepoStats } from '../repo/demo.ts'
+import { atLeast, exact } from '../repo/stat.ts'
 import { cardKinds, getCard, resolveTheme } from './registry.ts'
 import { type EdgeDatasetName, edgeDataset, edgeDatasetNames } from './edgeDatasets.ts'
 
@@ -12,7 +15,7 @@ interface Text {
 }
 
 /** A recording 2D context: deterministic text metrics (0.56em per char), everything else is a no-op. */
-function recordingCtx(): { ctx: Ctx2D; texts: Text[] } {
+function recordingCtx(): { ctx: CanvasRenderingContext2D; texts: Text[] } {
   const texts: Text[] = []
   const state: Record<string, unknown> = { font: '10px sans-serif', textAlign: 'left', globalAlpha: 1 }
   const sizeOf = (): number => Number(/(\d+(?:\.\d+)?)px/.exec(String(state.font))?.[1] ?? 10)
@@ -39,7 +42,7 @@ function recordingCtx(): { ctx: Ctx2D; texts: Text[] } {
       target[prop] = value
       return true
     },
-  }) as unknown as Ctx2D
+  }) as unknown as CanvasRenderingContext2D
   return { ctx, texts }
 }
 
@@ -111,6 +114,26 @@ describe('languages card', () => {
       expect(sweeps.get(language.color)).toBeCloseTo(language.share * 2 * Math.PI)
       expect(texts.some((t) => t.text === language.name)).toBe(true)
     }
+  })
+
+  describe('Repo Crew card', () => {
+    it.each(repoCardSizes)('fits every identified profile without inventing faces for a partial total (%s)', async (size) => {
+      const stats = demoRepoStats(2024)
+      const people = Array.from({ length: 92 }, (_, i) => ({ login: `q-${i}`, url: '', avatarUrl: null, commits: 1, firstTime: false }))
+      stats.people = { ...stats.people, contributors: exact(people), truncated: true }
+      stats.totals.contributors = atLeast(130)
+      const { ctx, texts } = recordingCtx()
+      const faces: { x: number; y: number; r: number }[] = []
+      ctx.arc = (x, y, r) => { faces.push({ x, y, r }) }
+      vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValueOnce(ctx)
+
+      const { alt, width, height } = await renderRepoCard({ stats, size, design: 'crew', dom: true })
+      expect(alt).toMatch(/130\+ contributors.*Partial contributor list.*92 identified profiles/)
+      expect(texts.filter((t) => t.text === 'Q')).toHaveLength(people.length)
+      expect(faces).toHaveLength(people.length)
+      expect(faces.every(({ x, y, r }) => r >= 16 && x - r >= 0 && x + r <= width && y - r >= 0 && y + r <= height)).toBe(true)
+      expect(faces.every((a, i) => faces.slice(i + 1).every((b) => Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r))).toBe(true)
+    })
   })
 
   it('combines overflow from a saved mix with Other without losing its share', () => {

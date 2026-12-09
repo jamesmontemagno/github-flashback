@@ -173,7 +173,16 @@ export const themes: Record<ThemeId, Theme> = {
 }
 
 /** User-selectable themes for image cards (pearl is auto-applied to the Copilot card). */
-export const selectableThemeIds: ThemeId[] = ['dark', 'light', 'spectrum', 'mona-purple', 'high-contrast']
+export const selectableThemeIds = ['dark', 'light', 'spectrum', 'mona-purple', 'high-contrast'] as const satisfies readonly ThemeId[]
+export type SelectableThemeId = (typeof selectableThemeIds)[number]
+
+export const themeSwatches: Record<SelectableThemeId, string> = {
+  dark: 'linear-gradient(135deg,#0d1117,#1a7f37)',
+  light: 'linear-gradient(135deg,#ffffff,#a7f3c0)',
+  spectrum: 'linear-gradient(135deg,#6e40c9,#f778ba,#1f6feb)',
+  'mona-purple': 'linear-gradient(135deg,#271052,#8957e5)',
+  'high-contrast': 'linear-gradient(135deg,#000000 50%,#ffffff 50%)',
+}
 
 /** Video colour treatment follows the user's archetype accent over the dark brand base. */
 export function themeForAccent(accent: AccentKey): Theme {

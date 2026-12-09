@@ -93,3 +93,7 @@ export function contrastRatio(fg: string, bg: string): number {
   const l2 = relativeLuminance(bg)
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
 }
+
+export function contrastingInk(fill: string): string {
+  return contrastRatio(fill, '#101411') >= contrastRatio(fill, '#FFFFFF') ? '#101411' : '#FFFFFF'
+}

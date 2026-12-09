@@ -10,6 +10,7 @@ import {
   type ImageSource,
   type Rect,
   type RenderEnv,
+  type SelectableThemeId,
   createSurface,
   drawAvatar,
   drawBackground,
@@ -31,6 +32,7 @@ import {
   measureText,
   surfaceEnv,
   themeForAccent,
+  themes,
   withAlpha,
   withState,
 } from '../render/index.ts'
@@ -40,7 +42,7 @@ import { formatDate } from '../app/fmt.ts'
 import { isKnown, statText } from './copy.ts'
 import { repoDesignCopy, repoHighlight, type RepoDesign } from './highlights.ts'
 import { drawFeature } from './posters.ts'
-import { creditPeople } from './videoPlan.ts'
+import { collectPortraits, creditPeople } from './videoPlan.ts'
 import type { Contributor, RepoStats } from './types.ts'
 
 export type RepoCardSize = Extract<ImageSizeId, 'landscape' | 'square'>
@@ -53,6 +55,7 @@ export interface RepoCardOptions {
   stats: RepoStats
   size: RepoCardSize
   design?: RepoDesign
+  theme?: SelectableThemeId
   /** Output scale vs the exact pixels (default 1). Use < 1 for previews. */
   scale?: number
   /** Return an HTMLCanvasElement (for display) instead of an OffscreenCanvas. */
@@ -148,6 +151,7 @@ function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(low.canvas as CanvasImageSource, 0, 0, size.width, size.height)
   })
+  if (theme.id === 'high-contrast') return
   const u = Math.min(size.width, size.height) / 1080
   const step = 36 * u
   const radius = Math.max(0.8, 1.6 * u)
@@ -166,7 +170,7 @@ function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }
   }
   withState(ctx, () => {
     paths.forEach((p, i) => {
-      ctx.fillStyle = withAlpha('#FFFFFF', 0.45 * ((i + 1) / buckets) * 0.6)
+      ctx.fillStyle = withAlpha(theme.dark ? '#FFFFFF' : theme.text, (theme.dark ? 0.27 : 0.12) * (i + 1) / buckets)
       ctx.fill(p)
     })
   })
@@ -365,12 +369,16 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
 }
 
 export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRepoCard> {
-  const { stats, size, design = 'yearbook' } = opts
-  const crew = design === 'crew' ? creditPeople(stats).slice(0, 12) : []
+  const { stats, size, design = 'yearbook', theme = 'dark' } = opts
+  const colors = theme === 'dark' ? themeForAccent(stats.personality.accent) : themes[theme]
+  const crew = design === 'crew' ? creditPeople(stats) : []
+  const portraits = collectPortraits([], crew)
+  const copilot = crew.find((p) => p.kind === 'copilot')
+  if (copilot) portraits.push(copilot)
   const images = new Map<string, ImageSource | null>()
   const [avatar] = await Promise.all([
     design === 'yearbook' ? loadAvatar(stats.repo.avatarUrl, { size: 384 }) : null, loadFonts(), loadLogo(),
-    ...crew.map(async (p) => {
+    ...portraits.map(async (p) => {
       images.set(p.login, p.kind === 'copilot' ? await loadMascot('pearl') : await loadAvatar(p.avatarUrl, { size: 192 }))
     }),
   ])
@@ -378,7 +386,7 @@ export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRep
   const { width, height } = imageSizes[size]
   const paint = (dpr: number, dom: boolean) => {
     const surface = createSurface(width, height, { dpr, opaque: true, dom })
-    drawRepoCard(surfaceEnv(surface, themeForAccent(stats.personality.accent)), stats, avatar, size, design, crew, images)
+    drawRepoCard(surfaceEnv(surface, colors), stats, avatar, size, design, crew, images)
     return surface.canvas
   }
   const canvas = paint(scale, opts.dom ?? false)

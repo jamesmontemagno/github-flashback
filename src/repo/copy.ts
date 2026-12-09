@@ -1,5 +1,6 @@
 /** Words for Repository Wrapped: headlines, alt text and share text. Celebratory, never a scoreboard. */
 import { brandConfig } from '../brand/brand.config.ts'
+import type { SelectableThemeId } from '../render/themes.ts'
 import { routeHref } from '../app/router.ts'
 import { formatDate, formatHours, formatInt, MONTH_NAMES, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
 import type { RepoStat, RepoStats } from './types.ts'
@@ -28,8 +29,8 @@ export function repoLink(stats: Pick<RepoStats, 'repo' | 'year' | 'people'>): st
 
 const safeSegment = (text: string): string => text.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
 
-export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, design: RepoDesign = 'yearbook'): string {
-  return `github-wrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}.png`
+export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, design: RepoDesign = 'yearbook', theme: SelectableThemeId = 'dark'): string {
+  return `github-wrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}${theme === 'dark' ? '' : `-${theme}`}.png`
 }
 
 /** One celebratory sentence for the top of the page. */
