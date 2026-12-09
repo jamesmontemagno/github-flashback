@@ -121,6 +121,9 @@ export interface CollectRepoDeps {
 /** The personal token for this tab, if the visitor opted in. */
 export const repoToken = (): string | null => getBoostToken()
 
+const SAML_FALLBACK_WARNING =
+  'This organization requires SAML single sign-on for your sign-in, so this report uses public data only, as if you were signed out.'
+
 // ---------------------------------------------------------------------------------------------------------------
 // Parsers (throw on the wrong shape; the client turns that into an HttpError).
 
@@ -313,7 +316,6 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   if (signal?.aborted) throw new AbortedError()
 
   const token = options.token?.trim() || null
-  const cache = token ? null : deps.cache === undefined ? getSharedCache() : deps.cache
   const sleep = deps.sleep ?? defaultSleep
   const warnings: string[] = []
   const state: { rateLimitedUntil: number | null } = { rateLimitedUntil: null }
@@ -341,21 +343,28 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       return value
     })
 
-  const client =
-    options.client ??
+  const makeClient = (clientToken: string | null): GitHubClient =>
     new GitHubClient({
-      token: token ?? undefined,
+      token: clientToken ?? undefined,
       signal,
       fetch: deps.fetch,
       sleep: deps.sleep,
       now: deps.clock,
-      cache: cache?.http,
+      cache: clientToken ? null : (deps.cache === undefined ? getSharedCache() : deps.cache)?.http,
       onWait: (notice) => {
         const prefix = notice.reason === 'search-pacing' ? 'Pacing GitHub requests:' : 'Rate limit: waiting'
         waitMessage = notice.seconds > 0 ? `${prefix} ${notice.seconds}s` : undefined
         emit(notice.step ?? 'repo', waitMessage)
       },
+      // The token is not SAML-authorized for this organization, but the repository may still be public: any
+      // blocked request (and every one after it) is read the way an anonymous visitor would.
+      samlFallback: {
+        client: () => makeClient(null),
+        onFallback: () => warnings.push(SAML_FALLBACK_WARNING),
+      },
     })
+  const client = options.client ?? makeClient(token)
+  const authenticated = (): boolean => client.authenticated && !client.samlBlocked
 
   emit('repo')
   let meta: RawRepo
@@ -380,7 +389,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     noteRateLimited: () => {
       state.rateLimitedUntil = state.rateLimitedUntil ?? client.rateLimit().resetAt ?? Math.ceil(Date.now() / 1000) + 60
     },
-    graphqlSearch: client.authenticated,
+    graphqlSearch: authenticated(),
   })
 
   const raw: RepoRaw = {
@@ -408,7 +417,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     forksGained: null,
     copilot: null,
     warnings,
-    budget: emptyBudget(client.authenticated),
+    budget: emptyBudget(authenticated()),
   }
 
   const createdAfterYear = meta.createdAt.slice(0, 10) > end
@@ -432,7 +441,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     } satisfies Partial<RepoRaw>)
     for (const { id } of REPO_STEPS) finished.add(id)
     emit('stars')
-    raw.budget = { requests: client.requestsMade, rateLimitedUntil: null, authenticated: client.authenticated }
+    raw.budget = { requests: client.requestsMade, rateLimitedUntil: null, authenticated: authenticated() }
     return raw
   }
 
@@ -509,7 +518,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   const sampleOf = (page: SearchPage): { count: RawCount; items: RawTimedItem[] } => ({ count: toCount(page), items: timed(page.items) })
   const search = <T>(what: string, query: string, parse: (page: SearchPage) => T, kind: 'issues' | 'commits' = 'issues', perPage = 1, step = 'prs'): Promise<T | null> =>
     attempt(ctx, what, async () => {
-      if (ctx.searchBatch && kind === 'issues') {
+      if (ctx.searchBatch && kind === 'issues' && !client.samlBlocked) {
         try {
           const result = await ctx.searchBatch.search({ type: 'ISSUE', query, first: perPage, step })
           return parse(parseSearch({
@@ -717,7 +726,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   )
 
   await Promise.all([prsWork, issuesWork, commitsWork, copilotWork, peopleWork, rhythmWork, releasesWork, starsWork])
-  raw.budget = { requests: client.requestsMade, rateLimitedUntil: state.rateLimitedUntil, authenticated: client.authenticated }
+  raw.budget = { requests: client.requestsMade, rateLimitedUntil: state.rateLimitedUntil, authenticated: authenticated() }
   if (state.rateLimitedUntil !== null) {
     ctx.warn("GitHub's rate limit cut this report short, so some numbers show as n/a.")
   }
