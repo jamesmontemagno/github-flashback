@@ -108,6 +108,10 @@ describe('RepoScreen demo', () => {
 
     expect(host.querySelector('h1')?.textContent).toContain('2024 Unwrapped')
     expect(host.querySelector('.rp-head input[type="checkbox"]')).toBeNull()
+    expect(host.querySelector('.rp-head select')).toBeNull()
+    expect(host.querySelector<HTMLSelectElement>('.rp-more select')?.value).toBe('2024')
+    expect(host.querySelector('#rp-more-title')?.textContent).toBe('Unwrap more')
+    expect(host.querySelector('.rp-more__grid')?.textContent).toMatch(/Another year.*Another repository/s)
     expect(host.querySelector('.rp-personality__name')?.textContent).toBe('The Welcoming Garden')
     await click(buttonByText('Contributors'))
     expect(host.querySelector('#section-people')).toBeTruthy()

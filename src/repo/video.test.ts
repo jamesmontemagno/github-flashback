@@ -54,6 +54,18 @@ describe('repository video cuts', () => {
     }
   })
 
+  it('splits named credits evenly across both pages and always ends by thanking all contributors', () => {
+    for (const [aspect, count, split] of [['vertical', 10, [5, 5]], ['vertical', 16, [8, 8]], ['square', 13, [7, 6]], ['landscape', 14, [7, 7]], ['landscape', 30, [12, 12]]] as const) {
+      const people = Array.from({ length: count }, (_, i) => ({ login: `p-${i}`, avatarUrl: null, url: '', commits: 100 - i, firstTime: false }))
+      const many = { ...stats, people: { ...stats.people, contributors: exact(people) } }
+      const { scenes } = planRepoVideo(many, 'thanks', aspect)
+      const pages = scenes.filter((s) => s.kind === 'credits')
+      expect(pages.map((s) => s.people.length)).toEqual(split)
+      expect(pages.every((s) => s.slots === split[0])).toBe(true)
+      expect(scenes.at(-1)).toMatchObject({ kind: 'outro', title: 'Thank you to all contributors' })
+    }
+  })
+
   it('shares ranks across a page boundary and uses the report total, not the overflow count', () => {
     const people = Array.from({ length: 18 }, (_, i) => ({
       login: `member-${String(i).padStart(2, '0')}`, avatarUrl: null, url: '', commits: i === 8 ? 13 : 20 - i, firstTime: false,

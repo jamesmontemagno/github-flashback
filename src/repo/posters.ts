@@ -6,6 +6,7 @@ import {
 } from '../render/index.ts'
 import { hashSeed } from '../util/rng.ts'
 import { drawMascot } from '../render/mascot.ts'
+import { seriesColors } from '../render/themes.ts'
 import { isKnown } from './copy.ts'
 import { latestRelease, type RepoFeature, type RepoHighlight } from './highlights.ts'
 import type { Contributor, RepoStats } from './types.ts'
@@ -101,7 +102,7 @@ function dial(env: DrawEnv, r: Rect, accent: string, p: number): void {
 
 function stack(env: DrawEnv, stats: RepoStats, r: Rect, p: number): void {
   const list = stats.languages.value
-  const colors = env.theme.chart
+  const colors = seriesColors(env.theme)
   const h = r.h * 0.40, bar = { x: r.x, y: r.y + r.h * 0.15, w: r.w, h }
   let left = bar.x
   withState(env.ctx, () => {

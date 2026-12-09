@@ -39,6 +39,7 @@ import {
 import { brandConfig } from '../brand/brand.config.ts'
 import { appd } from '../brand/colors.ts'
 import { loadMascot } from '../render/mascot.ts'
+import { seriesColors } from '../render/themes.ts'
 import { formatDate } from '../app/fmt.ts'
 import { isKnown, statText } from './copy.ts'
 import { repoDesignCopy, repoHighlight, type RepoDesign } from './highlights.ts'
@@ -279,15 +280,17 @@ function drawPersonality(env: RenderEnv, stats: RepoStats, rect: Rect, m: Metric
   if (langH > 0) {
     const barY = inner.y + inner.h - langH + m.gap * 0.2
     const total = slices.reduce((s, l) => s + l.share, 0) || 1
+    const colors = seriesColors(theme)
+    const color = (i: number): string => colors[i % colors.length] ?? theme.accent
     drawStackedBar(
       env,
-      slices.map((l, i) => ({ label: l.name, value: l.share / total, color: theme.chart[i % theme.chart.length] ?? theme.accent })),
+      slices.map((l, i) => ({ label: l.name, value: l.share / total, color: color(i) })),
       { x: inner.x, y: barY, w: inner.w, h: m.barH },
       { gap: 2 },
     )
     drawLegend(
       env,
-      slices.map((l, i) => ({ label: l.name, color: theme.chart[i % theme.chart.length] ?? theme.accent, value: `${Math.round(l.share * 100)}%` })),
+      slices.map((l, i) => ({ label: l.name, color: color(i), value: `${Math.round(l.share * 100)}%` })),
       inner.x,
       barY + m.barH + m.gap * 0.3,
       { size: m.legend, direction: 'row', maxWidth: inner.w, gap: m.legend * 0.8 },
