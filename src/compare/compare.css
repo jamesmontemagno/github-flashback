@@ -96,6 +96,57 @@
   min-width: 0;
 }
 
+.wr-cmp-account,
+.wr-cmp-account__checking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.wr-cmp-account {
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  background: var(--surface-sunken);
+}
+
+.wr-cmp-account .wr-face {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-overlay);
+  color: var(--text-strong);
+}
+
+.wr-cmp-account__identity {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wr-cmp-account__identity strong {
+  color: var(--text-strong);
+}
+
+.wr-cmp-account__verified {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-accent);
+  font-size: var(--fs-micro);
+}
+
+.wr-cmp-form__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
 .wr-cmp-swap__vs {
   font-family: var(--font-mono);
   font-size: var(--fs-small);

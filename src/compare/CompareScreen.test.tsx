@@ -213,9 +213,28 @@ describe('CompareScreen new challenger', () => {
 })
 
 describe('CompareScreen form', () => {
+  const profile = (login: string) => new Response(JSON.stringify({
+    login, id: { mona: 1, hubot: 2, octocat: 3 }[login] ?? 4,
+    type: 'User', name: login, avatar_url: `https://avatars.githubusercontent.com/${login}`,
+  }))
+  const checkAccounts = () => act(async () => { await vi.advanceTimersByTimeAsync(450) })
+  const inputs = () => [...host.querySelectorAll<HTMLInputElement>('input[type="text"], input:not([type])')]
+  const submitForm = () => act(() => void host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  const compareButton = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => profile(new URL(String(input)).pathname.split('/').at(-1)!)))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
   it('validates before navigating without a demo CTA', async () => {
     const navigate = vi.fn<(route: Route) => void>()
     await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
 
     expect(host.querySelector('h1')?.textContent).toBe('Compare two developers')
     expect(document.title).toBe('Compare two developers · GitHub Unwrapped')
@@ -238,7 +257,103 @@ describe('CompareScreen form', () => {
 
     type(second, 'hubot')
     submit()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(compareButton().disabled).toBe(true)
+    await checkAccounts()
+    expect(host.querySelectorAll('.wr-cmp-account img')).toHaveLength(2)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(compareButton().disabled).toBe(false)
+    submit()
     expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'mona', b: 'hubot', year: 2024 })
+  })
+
+  it.each([
+    { status: 404, body: { message: 'Not Found' }, message: /couldn.t find @missing/ },
+    { status: 200, body: { login: 'missing', id: 8, type: 'Organization' }, message: /@missing is an organization/ },
+  ])('blocks an unsupported account response ($status, $body.type)', async ({ status, body, message }) => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(body), { status }))
+    const navigate = vi.fn()
+    await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
+    const [first, second] = inputs()
+    type(first, 'missing')
+    type(second, 'hubot')
+    await checkAccounts()
+    expect(host.textContent).toMatch(message)
+    expect(first.getAttribute('aria-invalid')).toBe('true')
+    expect(compareButton().disabled).toBe(true)
+    submitForm()
+    expect(navigate).not.toHaveBeenCalled()
+
+    type(first, 'https://github.com/mona')
+    await checkAccounts()
+    expect(first.hasAttribute('aria-invalid')).toBe(false)
+    submitForm()
+    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'mona', b: 'hubot', year: 2024 })
+  })
+
+  it.each(['network', 'rate-limit'])('retries a %s failure without losing the verified second account', async (failure) => {
+    if (failure === 'network') vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Offline'))
+    else vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+      status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 3600) },
+    }))
+    const navigate = vi.fn()
+    await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
+    const [first, second] = inputs()
+    type(first, '@mona')
+    type(second, 'hubot')
+    await checkAccounts()
+    expect(compareButton().disabled).toBe(true)
+    expect(host.querySelectorAll('.wr-cmp-account')).toHaveLength(1)
+    act(() => [...host.querySelectorAll('button')].find((button) => button.textContent === 'Check @mona again')!.click())
+    await checkAccounts()
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(second.value).toBe('hubot')
+    submitForm()
+    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'mona', b: 'hubot', year: 2024 })
+  })
+
+  it('discards late account responses and never submits the previous identity after an edit', async () => {
+    let finish!: (response: Response) => void
+    vi.mocked(fetch).mockReturnValueOnce(new Promise<Response>((resolve) => { finish = resolve }))
+    const navigate = vi.fn()
+    await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
+    const [first, second] = inputs()
+    type(first, 'mona')
+    type(second, 'hubot')
+    await checkAccounts()
+    type(first, 'octocat')
+    submitForm()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(compareButton().disabled).toBe(true)
+    await checkAccounts()
+    await act(async () => { finish(profile('mona')) })
+    expect(host.querySelector('.wr-cmp-account')?.textContent).toContain('@octocat')
+    submitForm()
+    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'octocat', b: 'hubot', year: 2024 })
+  })
+
+  it('rejects different usernames that resolve to the same GitHub account', async () => {
+    vi.mocked(fetch).mockImplementation(async () => profile('mona'))
+    const navigate = vi.fn()
+    await render(<CompareScreen year={2024} navigate={navigate} />)
+    vi.useFakeTimers()
+    const [first, second] = inputs()
+    type(first, 'old-name')
+    type(second, 'mona')
+    await checkAccounts()
+    expect(host.textContent).toContain('Pick two different people to compare.')
+    expect(compareButton().disabled).toBe(true)
+    submitForm()
+    expect(navigate).not.toHaveBeenCalled()
+    vi.mocked(fetch).mockImplementation(async (input) => profile(new URL(String(input)).pathname.split('/').at(-1)!))
+    type(first, 'octocat')
+    await checkAccounts()
+    expect(host.textContent).not.toContain('Pick two different people to compare.')
+    submitForm()
+    expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'octocat', b: 'mona', year: 2024 })
   })
 
   it('asks for two different people when the route repeats one', async () => {
