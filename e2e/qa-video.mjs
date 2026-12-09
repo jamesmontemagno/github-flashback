@@ -6,7 +6,7 @@ import { mkdirSync, openSync, readSync, closeSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from '@playwright/test'
-import { mockNetwork, showChapter } from './qa-mock.mjs'
+import { mockNetwork, showChapter, showRepoChapter } from './qa-mock.mjs'
 
 const run = promisify(execFile)
 const args = process.argv.slice(2)
@@ -87,7 +87,7 @@ for (const c of cases) {
   try {
     await page.goto(`${base}${c.route}`)
     if (c.repo) {
-      await page.locator('#section-video').scrollIntoViewIfNeeded()
+      await showRepoChapter(page, 'Video')
     } else {
       await page.getByRole('navigation', { name: 'Your Unwrapped chapters' }).waitFor({ timeout: 60_000 })
       if (c.example) {

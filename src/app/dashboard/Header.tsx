@@ -75,20 +75,26 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
   )
 }
 
-export function ChapterProgress({ current, onChange }: { current: number; onChange: (chapter: number) => void }) {
+export function ChapterProgress({ current, onChange, chapters = progressChapters, controls = 'wrapped-carousel-slide', label = 'Your Unwrapped chapters' }: {
+  current: number
+  onChange: (chapter: number) => void
+  chapters?: readonly { label: string }[]
+  controls?: string
+  label?: string
+}) {
   const trackRef = useRef<HTMLDivElement>(null)
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!(event.target instanceof HTMLButtonElement)) return
     const index = Number(event.target.dataset.chapterIndex)
     if (!Number.isInteger(index)) return
     const next = event.key === 'ArrowRight'
-      ? Math.min(progressChapters.length - 1, index + 1)
+      ? Math.min(chapters.length - 1, index + 1)
       : event.key === 'ArrowLeft'
         ? Math.max(0, index - 1)
         : event.key === 'Home'
           ? 0
           : event.key === 'End'
-            ? progressChapters.length - 1
+            ? chapters.length - 1
             : null
     if (next === null) return
     event.preventDefault()
@@ -97,16 +103,16 @@ export function ChapterProgress({ current, onChange }: { current: number; onChan
   }
 
   return (
-    <nav className="wr-chapter-progress" aria-label="Your Unwrapped chapters">
+    <nav className="wr-chapter-progress" aria-label={label}>
       <div className="wr-chapter-progress__track" ref={trackRef} role="group" onKeyDown={handleKeyDown}>
-        {progressChapters.map(({ label }, index) => (
+        {chapters.map(({ label }, index) => (
           <button
             key={label}
             type="button"
             className="wr-chapter-progress__segment"
             aria-label={`Show ${label} chapter`}
             aria-current={index === current ? 'step' : undefined}
-            aria-controls="wrapped-carousel-slide"
+            aria-controls={controls}
             data-chapter-index={index}
             onClick={() => onChange(index)}
           >

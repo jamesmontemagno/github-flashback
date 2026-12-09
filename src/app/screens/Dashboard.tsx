@@ -1,5 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { TouchEvent } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import type { WrappedStats } from '../../stats/types.ts'
 import type { SampleVariant } from '../../stats/sample.ts'
 import type { Navigate } from '../router.ts'
@@ -11,7 +10,8 @@ import { hasYearsSection, YearsSection } from '../../years/YearsSection.tsx'
 import { Accuracy } from '../dashboard/Accuracy.tsx'
 import { CalendarSection, RhythmSection } from '../dashboard/Charts.tsx'
 import { ArchetypeSection, CopilotSection } from '../dashboard/CopilotArchetype.tsx'
-import { ChapterProgress, DashboardHeader, progressChapters } from '../dashboard/Header.tsx'
+import { DashboardHeader, progressChapters } from '../dashboard/Header.tsx'
+import { ChapterCarousel } from '../dashboard/ChapterCarousel.tsx'
 import { CardsSection, VideoSection } from '../dashboard/Panels.tsx'
 import { Summary } from '../dashboard/Summary.tsx'
 import { VoiceSection } from '../dashboard/Voice.tsx'
@@ -44,61 +44,10 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, op
   const showYears = hasYearsSection(stats)
   const isSaved = mode === 'saved'
   const [theater, setTheater] = useState(() => openVideo ?? (mode !== 'demo' && shouldOpenTheater()))
-  const [activeChapter, setActiveChapter] = useState(0)
-  const [chapterAnnouncement, setChapterAnnouncement] = useState('')
-  const touchStart = useRef<{ x: number; y: number } | null>(null)
-  const slideRef = useRef<HTMLDivElement>(null)
-  const jumpPending = useRef(false)
   const closeTheater = useCallback(() => {
     setTheater(false)
     requestAnimationFrame(() => document.getElementById('dash-title')?.focus({ preventScroll: true }))
   }, [])
-  /** Lines the chapter's top up under the sticky chapter bar if the reader has scrolled past it. */
-  const revealChapterTop = useCallback(() => {
-    const slide = slideRef.current
-    if (!slide) return
-    const barBottom = slide.parentElement?.querySelector('.wr-chapter-progress')?.getBoundingClientRect().bottom ?? 0
-    const gap = slide.getBoundingClientRect().top - barBottom
-    if (gap < -1) window.scrollBy({ top: gap, behavior: 'instant' })
-  }, [])
-  const selectChapter = useCallback((chapter: number) => {
-    if (chapter === activeChapter) {
-      revealChapterTop()
-      return
-    }
-    jumpPending.current = true
-    setActiveChapter(chapter)
-    setChapterAnnouncement(`${progressChapters[chapter].label}, ${chapter + 1} of ${progressChapters.length}`)
-  }, [activeChapter, revealChapterTop])
-
-  useLayoutEffect(() => {
-    if (!jumpPending.current) return
-    jumpPending.current = false
-    revealChapterTop()
-  }, [activeChapter, revealChapterTop])
-
-  useEffect(() => {
-    setActiveChapter(0)
-  }, [stats.username, stats.year, mode])
-
-  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (event.touches.length !== 1 || (event.target instanceof Element && event.target.closest('a, button, input, select, textarea, video, [contenteditable="true"]'))) {
-      touchStart.current = null
-      return
-    }
-    touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }
-  }
-  const onTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    const start = touchStart.current
-    touchStart.current = null
-    if (!start || (event.target instanceof Element && event.target.closest('a, button, input, select, textarea, video, [contenteditable="true"]'))) return
-    const touch = event.changedTouches[0]
-    const deltaX = touch.clientX - start.x
-    const deltaY = touch.clientY - start.y
-    if (Math.abs(deltaX) < 60 || Math.abs(deltaX) < Math.abs(deltaY) * 1.25) return
-    selectChapter(Math.max(0, Math.min(progressChapters.length - 1, activeChapter + (deltaX < 0 ? 1 : -1))))
-  }
-
   const chapters = [
     <Summary key="overview" stats={stats} footer={<SaveOfflineButton stats={stats} />} />,
     <>
@@ -137,22 +86,8 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, op
       )}
       {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
       <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
-      <div className="wr-story" role="region" aria-roledescription="carousel" aria-label="Your GitHub Unwrapped story">
-        <ChapterProgress current={activeChapter} onChange={selectChapter} />
-        <p className="wr-sr-only" aria-live="polite" aria-atomic="true">{chapterAnnouncement}</p>
-        <div
-          id="wrapped-carousel-slide"
-          ref={slideRef}
-          className="wr-story__slide"
-          role="group"
-          aria-roledescription="slide"
-          aria-label={`${progressChapters[activeChapter].label}, ${activeChapter + 1} of ${progressChapters.length}`}
-          onTouchStartCapture={onTouchStart}
-          onTouchEndCapture={onTouchEnd}
-        >
-          {chapters[activeChapter]}
-        </div>
-      </div>
+      <ChapterCarousel key={`${stats.username}:${stats.year}:${mode}`}
+        chapters={progressChapters.map((chapter, index) => ({ ...chapter, content: chapters[index] }))} />
     </div>
   )
 }

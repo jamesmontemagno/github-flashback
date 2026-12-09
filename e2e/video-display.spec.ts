@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator } from '@playwright/test'
-import { mockNetwork, showChapter } from './qa-mock.mjs'
+import { mockNetwork, showChapter, showRepoChapter } from './qa-mock.mjs'
 
 test.use({ deviceScaleFactor: 2 })
 
@@ -98,7 +98,7 @@ test('repository slides keep the selected cut, aspect, and slide in fullscreen',
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
-  await page.locator('#section-video').scrollIntoViewIfNeeded()
+  await showRepoChapter(page, 'Video')
   const panel = page.getByTestId('video-panel')
   await panel.getByRole('radio', { name: 'Contributor thanks', exact: true }).click()
   await panel.getByRole('radio', { name: '9:16', exact: true }).click()

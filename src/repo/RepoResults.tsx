@@ -12,6 +12,7 @@ import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
+import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
 import { ContributorFilter } from './ContributorFilter.tsx'
@@ -637,12 +638,10 @@ function Releases({ stats }: { stats: RepoStats }) {
 
 function Stack({ stats }: { stats: RepoStats }) {
   const hasLanguages = isKnown(stats.languages) && stats.languages.value.length > 0
+  if (!hasLanguages) return null
   return (
-    <Section id="stack" eyebrow="The shape of it" title="Languages and releases" lead="What the code is made of, and what went out the door.">
-      <div className={`rp-stack ${hasLanguages ? '' : 'rp-stack--single'}`}>
-        <Languages stats={stats} />
-        <Releases stats={stats} />
-      </div>
+    <Section id="stack" title="What the code is made of">
+      <Languages stats={stats} />
     </Section>
   )
 }
@@ -762,22 +761,25 @@ function RepoReport({ stats, navigate, onRefresh, openVideo, onHideBotsChange }:
       {empty ? (
         <Nothing stats={stats} />
       ) : (
-        <>
-          <Numbers stats={stats} />
-          <Rhythm stats={stats} />
-          <People stats={stats} />
-          <CopilotSection stats={stats} />
-          <Speed stats={stats} />
-          <Stack stats={stats} />
-          <PersonalityCard stats={stats} />
-          <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
-            <Button id="rp-fullscreen" type="button" variant="secondary" size="medium" onClick={() => setTheater('studio')}>Play recap full screen</Button>
-            {!theater && <DeferredStudio stats={stats} kind="video" />}
-          </Section>
-          <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">
-            <DeferredStudio stats={stats} kind="cards" />
-          </Section>
-        </>
+        <ChapterCarousel key={`${stats.repo.fullName}:${stats.year}`} id="repo-carousel-slide"
+          label="Your repository Unwrapped story" navigationLabel="Repository Unwrapped chapters"
+          chapters={[
+            { label: 'Overview', content: <><Numbers stats={stats} /><Stack stats={stats} /><PersonalityCard stats={stats} /></> },
+            { label: 'Timeline', content: <><Rhythm stats={stats} /><Speed stats={stats} /></> },
+            { label: 'Contributors', content: <><People stats={stats} /><CopilotSection stats={stats} /></> },
+            { label: 'Releases', content: <Section id="releases" title="Shipped this year"><Releases stats={stats} /></Section> },
+            { label: 'Video', content: (
+              <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
+                <Button id="rp-fullscreen" type="button" variant="secondary" size="medium" onClick={() => setTheater('studio')}>Play recap full screen</Button>
+                {!theater && <DeferredStudio stats={stats} kind="video" />}
+              </Section>
+            ) },
+            { label: 'Share', content: (
+              <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">
+                <DeferredStudio stats={stats} kind="cards" />
+              </Section>
+            ) },
+          ]} />
       )}
       <Footnotes stats={stats} />
     </div>
