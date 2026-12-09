@@ -105,7 +105,7 @@ export function SavedBoostSection({ stats }: { stats: WrappedStats }) {
     <Section
       id="boost"
       eyebrow="Boost"
-      title="The exact numbers."
+      title="The exact numbers"
       lead={strict ? 'Saved with public activity only.' : 'Saved with private contributions counted.'}
     >
       <div className="of-boost">

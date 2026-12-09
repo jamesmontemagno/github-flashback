@@ -15,13 +15,12 @@ import {
   fillRoundRect,
   formatNumber,
   measureText,
-  roundRect,
   withAlpha,
   withState,
   createSurface,
   surfaceEnv,
 } from '../../render/index.ts'
-import { formatStatNumber, provenanceLabel } from '../../stats/copy.ts'
+import { formatStatNumber } from '../../stats/copy.ts'
 import { cachedAvatar } from '../assets.ts'
 import { formatShortDate } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
@@ -100,9 +99,9 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
   const k = landscape ? 1.55 : 1
   const f = (units: number): number => L.s(units * k)
   drawSmoothBackground(env, {
-    dots: opts.dots ?? (theme.dark ? 0.45 : 0.32),
+    dots: opts.dots ?? 0,
     dotFocus: opts.dotFocus ?? { x: size.width * 0.9, y: size.height * 0.08 },
-    glow: opts.glow ?? 1,
+    glow: opts.glow ?? 0,
   })
   if (opts.scrim) {
     env.ctx.fillStyle = withAlpha('#0a0c24', opts.scrim)
@@ -153,36 +152,21 @@ export function caption(fr: Frame, text: string, x: number, y: number, opts: { s
 /** Theme card panel. */
 export function panel(fr: Frame, rect: Rect, radius?: number): void {
   const r = radius ?? Math.min(fr.f(30), Math.min(rect.w, rect.h) * 0.2)
-  fillRoundRect(fr.env.ctx, rect, r, fr.theme.card)
-  withState(fr.env.ctx, () => {
-    const { ctx } = fr.env
-    if (fr.theme.dark) {
-      const g = ctx.createLinearGradient(0, rect.y, 0, rect.y + rect.h)
-      g.addColorStop(0, 'rgba(255,255,255,0.06)')
-      g.addColorStop(0.5, 'rgba(255,255,255,0)')
-      fillRoundRect(ctx, rect, r, g)
-    }
-    ctx.lineWidth = Math.max(1.5, fr.f(2))
-    ctx.strokeStyle = fr.theme.cardBorder
-    ctx.beginPath()
-    roundRect(ctx, rect.x + ctx.lineWidth / 2, rect.y + ctx.lineWidth / 2, rect.w - ctx.lineWidth, rect.h - ctx.lineWidth, Math.max(0, r - ctx.lineWidth / 2))
-    ctx.stroke()
-  })
+  fillRoundRect(fr.env.ctx, rect, r, withAlpha(fr.theme.text, fr.theme.dark ? 0.035 : 0.045))
 }
 
 export const known = (stat: { provenance: string }): boolean => stat.provenance !== 'unavailable'
 
-/** Big stat number honouring provenance: "≈1,234" when sampled, "n/a" when unavailable. */
+/** Big stat number that keeps unavailable data distinct from zero. */
 export function bigStat(fr: Frame, stat: Stat<number>, x: number, y: number, opts: BigNumberOptions): BigNumberResult {
   if (!known(stat)) {
     const t = drawText(fr.env, 'n/a', x, y, { size: opts.size * 0.8, weight: 700, color: fr.theme.textMuted, align: opts.align }, { maxWidth: opts.maxWidth })
     return { rect: t.rect, baseline: y, size: t.size, text: 'n/a', bottom: y }
   }
-  const approx = stat.provenance === 'sampled' || stat.provenance === 'estimated'
-  return drawBigNumber(fr.env, stat.value, x, y, { tabular: false, ...opts, format: (n) => `${approx ? '≈' : ''}${formatNumber(n)}` })
+  return drawBigNumber(fr.env, stat.value, x, y, { tabular: false, ...opts, format: formatNumber })
 }
 
-export const statLabel = (stat: Stat<number>): string => provenanceLabel(stat)
+export const statLabel = (_stat: Stat<number>): string => ''
 export { formatStatNumber }
 
 export interface ChipSpec {

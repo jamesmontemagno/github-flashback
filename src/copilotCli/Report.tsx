@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from 'react'
+import { Button, Heading } from '@primer/react-brand/esm'
 import type { CSSProperties, ReactNode } from 'react'
-import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
@@ -86,7 +86,7 @@ function HourHeatmap({ hours }: { hours: number[][] }) {
     <div className="wr-card wr-cli-panel">
       <div className="wr-cli-panel__head">
         <div>
-          <h3 className="wr-h3">When you prompt</h3>
+          <Heading as="h3" size="6" className="wr-h3">When you prompt</Heading>
           <p className="wr-muted wr-card__sub">Prompts by day and hour, in the time zone of the computer that made the file.</p>
         </div>
         <Legend label="Fewer prompts to more prompts" />
@@ -159,7 +159,7 @@ function YearCalendar({ usage }: { usage: CopilotCliUsage }) {
     <div className="wr-card wr-cli-panel">
       <div className="wr-cli-panel__head">
         <div>
-          <h3 className="wr-h3">Every day you showed up</h3>
+          <Heading as="h3" size="6" className="wr-h3">Every day you showed up</Heading>
           <p className="wr-muted wr-card__sub">
             <strong className="wr-cli-strong">{formatInt(usage.totals.activeDays)}</strong> active {plural(usage.totals.activeDays, 'day')} in {usage.year}. Darker means more prompts.
           </p>
@@ -247,7 +247,7 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
   return (
     <div className="wr-card wr-cli-panel">
       <div className="wr-cli-panel__head">
-        <h3 className="wr-h3">Your model mix</h3>
+        <Heading as="h3" size="6" className="wr-h3">Your model mix</Heading>
         {all.length > 0 && (
           <button type="button" className="wr-cli-seeall" aria-haspopup="dialog" onClick={() => setShowAll(true)}>
             See all {formatInt(all.length)} {plural(all.length, 'model')}
@@ -287,7 +287,7 @@ function ToolsCard({ usage }: { usage: CopilotCliUsage }) {
   const max = Math.max(1, ...usage.tools.map((t) => t.count))
   return (
     <div className="wr-card wr-cli-panel">
-      <h3 className="wr-h3">Where {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} touched your files</h3>
+      <Heading as="h3" size="6" className="wr-h3">Where {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} touched your files</Heading>
       <p className="wr-muted wr-card__sub">How many times it edited, created or patched files for you. Counts only; no file names.</p>
       {usage.tools.length === 0 ? (
         <p className="wr-muted">No file edits recorded.</p>
@@ -310,7 +310,7 @@ function Teamwork({ usage }: { usage: CopilotCliUsage }) {
   const perPrompt = usage.totals.turns > 0 ? usage.totals.modelCalls / usage.totals.turns : 0
   return (
     <div className="wr-card wr-cli-panel">
-      <h3 className="wr-h3">Teamwork</h3>
+      <Heading as="h3" size="6" className="wr-h3">Teamwork</Heading>
       <p className="wr-muted wr-card__sub">
         {perPrompt >= 2
           ? `For every prompt you typed, about ${Math.round(perPrompt)} model calls happened behind the scenes.`
@@ -345,7 +345,7 @@ function Repos({ usage }: { usage: CopilotCliUsage }) {
   const max = Math.max(1, ...usage.repos.map((r) => r.count))
   return (
     <div className="wr-card wr-cli-panel">
-      <h3 className="wr-h3">Where you used it</h3>
+      <Heading as="h3" size="6" className="wr-h3">Where you used it</Heading>
       <p className="wr-muted wr-card__sub">Repository names you chose to include, with how many sessions you started in each.</p>
       <Bars
         label="Sessions by repository"
@@ -362,7 +362,7 @@ function Surfaces({ usage }: { usage: CopilotCliUsage }) {
   const untracked = rows.filter((r) => !r.surface.premiumTracked)
   return (
     <div className="wr-card wr-cli-panel" data-testid="copilot-surfaces">
-      <h3 className="wr-h3">Where you use {usageBrand(usage)}</h3>
+      <Heading as="h3" size="6" className="wr-h3">Where you use {usageBrand(usage)}</Heading>
       <p className="wr-muted wr-card__sub">
         Share of your prompts in each place. {rows.length} {plural(rows.length, 'surface')} in your export.
       </p>
@@ -435,15 +435,15 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
             </label>
           )}
           {isExample ? (
-            <Button type="button" variant="primary" size="small" className="wr-cli-btn--sm" onClick={onUseOwn}>
+            <Button type="button" variant="primary" onClick={onUseOwn}>
               Use my own file
             </Button>
           ) : (
-            <Button type="button" variant="secondary" size="small" className="wr-cli-btn--sm" onClick={onPickFile}>
+            <Button variant="secondary" size="medium" type="button" className="wr-cli-btn--sm" onClick={onPickFile}>
               Choose another file
             </Button>
           )}
-          <Button type="button" variant="secondary" size="small" className="wr-cli-btn--sm" onClick={onForget}>
+          <Button variant="secondary" size="medium" type="button" className="wr-cli-btn--sm" onClick={onForget}>
             {isExample ? 'Clear example' : 'Forget'}
           </Button>
         </div>
@@ -463,7 +463,7 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
           <Icon name="sparkle" size={14} />
           {brand} · {usage.year}
         </span>
-        <h3 className="wr-h2">{words.title}</h3>
+        <Heading as="h3" size="6" className="wr-h2">{words.title}</Heading>
         <p className="wr-lead">{words.lines.join(' ')}</p>
       </div>
 

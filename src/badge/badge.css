@@ -32,8 +32,9 @@
 .bd-field legend {
   padding: 0;
   margin-bottom: var(--space-2);
+  font-family: var(--font-mono);
   font-size: var(--fs-micro);
-  font-weight: 650;
+  font-weight: 400;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -131,15 +132,14 @@
   color: var(--m-text);
   background: var(--m-bg);
   border: 1px solid var(--m-border);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--base-color-scale-black-0) 70%, transparent);
+  border-radius: 0;
 }
 .bd-mock[data-theme='light'] {
-  --m-bg: var(--base-color-scale-white-0);
+  --m-bg: #fff;
   --m-bar: var(--gh-gray-1);
   --m-border: var(--gh-gray-2);
   --m-text: var(--gh-gray-6);
-  --m-muted: #5b625d; /* matches the light badge SVG (src/badge/svg.ts) */
+  --m-muted: #5b625d;
   --m-line: var(--gh-gray-2);
 }
 .bd-mock__bar {
@@ -221,8 +221,9 @@
 }
 .bd-mock__cap {
   padding: 0.55rem var(--space-5);
+  font-family: var(--font-mono);
   font-size: var(--fs-micro);
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--m-muted);
@@ -233,11 +234,13 @@
 /* ───────── Steps ───────── */
 .bd-steps {
   display: grid;
-  gap: var(--space-5);
+  gap: 1px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   align-items: stretch;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--gridline);
+  background: var(--gridline);
   list-style: none;
   counter-reset: bd-step;
 }
@@ -252,8 +255,8 @@
   min-width: 0;
   padding: var(--space-5);
   background: var(--surface-raised);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: 0;
   counter-increment: bd-step;
 }
 .bd-step > .bd-btn--primary {
@@ -264,9 +267,9 @@
   align-items: center;
   gap: var(--space-3);
   margin: 0;
-  font-size: var(--fs-lead);
-  font-weight: 650;
-  line-height: 1.2;
+
+
+
   color: var(--text-strong);
 }
 .bd-step__title::before {
@@ -276,11 +279,12 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  font-size: var(--fs-small);
-  font-weight: 750;
-  color: var(--text-on-green);
-  background: var(--accent);
-  border-radius: 50%;
+
+
+
+  color: var(--text-accent);
+  background: var(--accent-soft);
+  border-radius: 0;
 }
 .bd-step__text,
 .bd-step__hint {
@@ -386,7 +390,7 @@
   width: 32px;
   height: 32px;
   color: var(--gh-gray-1);
-  border-radius: 50%;
+  border-radius: 0;
   border: 1px solid var(--border-strong);
   background: var(--gh-gray-6);
 }

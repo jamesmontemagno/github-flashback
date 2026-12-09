@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@primer/react-brand/esm'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { setSaved } from './savedStore.ts'
 import './offline.css'
@@ -93,16 +93,14 @@ export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved W
   return (
     <div className="of-open" data-testid="open-saved">
       <div className="of-open__row">
-        <Button
+        <Button variant="secondary" size="medium"
           type="button"
-          variant="secondary"
-          size="medium"
           onClick={() => input.current?.click()}
           aria-busy={busy || undefined}
           aria-describedby="of-open-hint"
           data-testid="open-saved-button"
-          leadingVisual={<Icon name="folder" size={18} />}
         >
+          <Icon name="folder" size={18} />
           {busy ? 'Opening…' : label}
         </Button>
         <input
@@ -124,7 +122,7 @@ export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved W
       <p className="of-open__hint" id="of-open-hint">
         {acceptDrop
           ? 'Pick the ZIP from “Save for offline”, or drop it here. It opens in this tab and is never uploaded.'
-          : 'Pick the ZIP or wrapped.json from “Save for offline”. It opens in this tab and is never uploaded.'}
+          : 'Pick the ZIP from “Save for offline”. It opens in this tab and is never uploaded.'}
       </p>
       <p className="of-open__status" role="status" aria-live="polite">
         {busy ? 'Reading your file…' : ''}

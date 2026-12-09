@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button } from '@primer/react-brand/esm'
+import { Button, Heading } from '@primer/react-brand/esm'
 import { formatCountdown } from '../app/fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../app/hooks.ts'
 import { parseWaitSeconds, progressFraction } from '../app/wrappedState.ts'
@@ -72,9 +72,9 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
         )}
         {owner}/{repo} · {year}
       </span>
-      <h1 id="loading-title" className="wr-h1 wr-loading__title">
+      <Heading as="h1" size="1" id="loading-title" className="wr-h1 wr-loading__title">
         Wrapping the repo’s year…
-      </h1>
+      </Heading>
 
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">
         {cells.map((i) => (

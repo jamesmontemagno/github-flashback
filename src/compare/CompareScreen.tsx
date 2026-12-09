@@ -1,8 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
+import { Heading } from '@primer/react-brand/esm'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { Icon } from '../app/components/icons.tsx'
-import type { IconName } from '../app/components/icons.tsx'
-import { ToolHero } from '../app/components/ToolHero.tsx'
 import { formatTimestamp } from '../app/fmt.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref, type Navigate } from '../app/router.ts'
@@ -15,7 +14,6 @@ import { useCompareData } from './useCompareData.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { compareVerdict } from './verdict.ts'
 import './compare.css'
-import { isSignInEnabled } from '../auth/config.ts'
 
 const CompareShare = lazy(() => import('./CompareShare.tsx'))
 
@@ -28,19 +26,6 @@ export interface CompareScreenProps {
 }
 
 type Stage = 'form' | 'loading' | 'view'
-
-const compareTrust: { icon: IconName; text: string }[] = [
-  { icon: 'lock', text: 'Runs in your browser' },
-  ...(isSignInEnabled() ? [{ icon: 'user' as IconName, text: 'Read-only GitHub sign-in' }] : []),
-  { icon: 'globe', text: 'Public data only for both profiles' },
-]
-
-const compareGets: { icon: IconName; title: string; body: string }[] = [
-  { icon: 'commit', title: 'Side-by-side stats', body: 'Commits, pull requests, reviews and issues for the same year.' },
-  { icon: 'calendar', title: 'Rhythm and streaks', body: 'Busiest days, longest streaks and when each of you codes.' },
-  { icon: 'star', title: 'A friendly verdict', body: 'Who led where, written so both people come out looking good.' },
-  { icon: 'image', title: 'A card to share', body: 'A head-to-head card and link, ready for the group chat.' },
-]
 
 function ComparePublicNotice() {
   return (
@@ -99,49 +84,35 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
 
   if (stage === 'form') {
     return (
-      <ToolHero
-        headingId="wr-cmp-title"
-        headingRef={headingRef}
-        label={`Head to head · ${year}`}
-        heading="Two developers. One friendly rivalry."
-        description="Put two public GitHub profiles side by side for a year. Everyone gets their moment, whether it is the most commits, the most reviews or the longest streak."
-        start={
-          <>
-            <ComparePublicNotice />
-            <CompareForm
-              key={routeKey}
-              initialA={a}
-              initialB={b}
-              initialYear={year}
-              pairError={same ? 'Pick two different people to compare.' : null}
-              onSubmit={submit}
-            />
-          </>
-        }
-        trust={compareTrust}
-        getsHeading="Everyone gets their moment"
-        gets={compareGets}
-        note="Both profiles are read from public GitHub data in your browser."
-      />
+      <section className="wr-cmp-hero" aria-labelledby="wr-cmp-title">
+        <div className="wr-cmp-hero__bg" aria-hidden="true" />
+        <div className="wr-container wr-cmp-hero__inner">
+          <Heading as="h1" size="1" id="wr-cmp-title" ref={headingRef} tabIndex={-1} className="wr-cmp-hero__title">
+            Compare two developers
+          </Heading>
+          <ComparePublicNotice />
+          <CompareForm
+            key={routeKey}
+            initialA={a}
+            initialB={b}
+            initialYear={year}
+            pairError={same ? 'Pick two different people to compare.' : null}
+            onSubmit={submit}
+          />
+        </div>
+      </section>
     )
   }
+
   if (stage === 'loading' && target) {
     return (
       <section className="wr-cmp-hero wr-cmp-hero--load" aria-labelledby="wr-cmp-title" aria-busy={data.phase === 'loading' || data.phase === 'checking'}>
         <div className="wr-cmp-hero__bg" aria-hidden="true" />
         <div className="wr-container wr-cmp-hero__inner">
-          <p className="wr-eyebrow">Head to head · {year}</p>
           <ComparePublicNotice />
-          <h1 id="wr-cmp-title" ref={headingRef} tabIndex={-1} className="wr-cmp-hero__title wr-cmp-hero__title--load">
-            {needsHand ? (
-              <>One profile needs a hand</>
-            ) : (
-              <>
-                Warming up
-                <span className="wr-hero__accent"> @{target.a}</span> and <span className="wr-hero__accent">@{target.b}</span>
-              </>
-            )}
-          </h1>
+          <Heading as="h1" size="2" id="wr-cmp-title" ref={headingRef} tabIndex={-1} className="wr-cmp-hero__title">
+            {needsHand ? 'One profile needs a hand' : `Warming up @${target.a} and @${target.b}`}
+          </Heading>
           <CompareProgress data={data} logins={target} onEdit={() => setEditingKey(routeKey)} />
         </div>
       </section>
@@ -152,15 +123,21 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
   const fetched = demo ? null : oldestFetch(data.pair.a, data.pair.b)
 
   return (
-    <div className="wr-container wr-section wr-cmp">
-      <ComparePublicNotice />
-      <nav className="wr-cmp-toolbar" aria-label="Comparison options">
-        <a className="wr-link-button" href={routeHref(emptyCompareRoute(year))}>
-          New comparison
-        </a>
-        <button type="button" className="wr-link-button" onClick={() => navigate(compareRoute(target.b, target.a, year, demo))}>
-          <Icon name="refresh" size={14} /> Swap sides
-        </button>
+    <section className="wr-section wr-cmp">
+      <div className="wr-container">
+        <ComparePublicNotice />
+        <nav className="wr-cmp-toolbar" aria-label="Comparison options">
+          <details className="wr-cmp-more">
+            <summary>More options</summary>
+            <div className="wr-cmp-more__menu">
+              <a className="wr-link-button" href={routeHref(emptyCompareRoute(year))}>
+                New comparison
+              </a>
+              <button type="button" className="wr-link-button" onClick={() => navigate(compareRoute(target.b, target.a, year, demo))}>
+                <Icon name="refresh" size={14} /> Swap sides
+              </button>
+            </div>
+          </details>
         {!demo && (
           <button
             ref={challengerToggleRef}
@@ -188,24 +165,25 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
             refreshName="Refresh both profiles from GitHub"
           />
         )}
-      </nav>
-      {challengerOpen && (
-        <CompareChallenger
-          id="wr-cmp-challenger"
-          a={target.a}
-          b={target.b}
-          year={year}
-          navigate={navigate}
-          onClose={() => {
-            setChallengerKey(null)
-            challengerToggleRef.current?.focus()
-          }}
-        />
-      )}
-      <CompareView a={data.pair.a} b={data.pair.b} verdict={verdict} year={year} demo={demo} headingRef={headingRef} />
-      <Suspense fallback={<div className="wr-cmp-share wr-cmp-share--wait" aria-hidden="true" />}>
-        <CompareShare a={data.pair.a} b={data.pair.b} verdict={verdict} year={year} demo={demo} />
-      </Suspense>
-    </div>
+        </nav>
+        {challengerOpen && (
+          <CompareChallenger
+            id="wr-cmp-challenger"
+            a={target.a}
+            b={target.b}
+            year={year}
+            navigate={navigate}
+            onClose={() => {
+              setChallengerKey(null)
+              challengerToggleRef.current?.focus()
+            }}
+          />
+        )}
+        <CompareView a={data.pair.a} b={data.pair.b} verdict={verdict} year={year} demo={demo} headingRef={headingRef} />
+        <Suspense fallback={<div className="wr-cmp-share wr-cmp-share--wait" aria-hidden="true" />}>
+          <CompareShare a={data.pair.a} b={data.pair.b} verdict={verdict} year={year} demo={demo} />
+        </Suspense>
+      </div>
+    </section>
   )
 }

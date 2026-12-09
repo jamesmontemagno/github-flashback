@@ -34,16 +34,14 @@ export function SavedBanner({ stats, saved, navigate }: { stats: WrappedStats; s
         </p>
       </div>
       <div className="of-banner__actions">
-        <Button
+        <Button variant="secondary" size="medium"
           type="button"
-          variant="secondary"
-          size="medium"
           onClick={() => navigate({ name: 'results', username: stats.username, year: stats.year })}
-          leadingVisual={<Icon name="refresh" size={16} />}
         >
+          <Icon name="refresh" size={16} />
           Get fresh numbers
         </Button>
-        <Button as="a" variant="secondary" size="medium" href={routeHref({ name: 'landing' })}>
+        <Button as="a" variant="secondary" size="medium"  href={routeHref({ name: 'landing' })}>
           Open another file
         </Button>
       </div>

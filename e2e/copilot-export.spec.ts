@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { buildExampleExport } from '../src/copilotCli/fixture.ts'
-import { mockNetwork, waitForMockedReport } from './qa-mock.mjs'
+import { mockNetwork, showChapter, waitForMockedReport } from './qa-mock.mjs'
 
 // The Copilot export (app + CLI + VS Code): landing drop zone, blending, and the Copilot-only downloads. The export is
 // generated in the test and every network call is mocked or blocked, so nothing leaves the machine.
@@ -28,7 +28,7 @@ const agentFile = (harness: string, year: number) => ({
 test.describe('copilot export', () => {
   test.describe.configure({ timeout: 240_000 })
 
-  test('shows export instructions as soon as the landing panel opens', async ({ page }) => {
+  test('the AI usage entry provides export instructions and responsive import controls', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', {
@@ -36,27 +36,20 @@ test.describe('copilot export', () => {
         value: { writeText: async (value: string) => { (window as Window & { copiedText?: string }).copiedText = value } },
       })
     })
-    await page.goto('./')
-
-    const landing = page.getByTestId('landing-copilot')
-    const hero = page.locator('.wr-hero')
-    await expect(hero.getByRole('button', { name: 'See a demo', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Open a saved Wrapped', exact: true })).toHaveCount(0)
-    const toggle = landing.getByRole('button', { name: /Add Local AI Usage/ })
-    const instructions = landing.getByRole('region', { name: 'How do I make the file?' })
-    await expect(instructions).toBeHidden()
-    await toggle.click()
+    await page.goto('./#/')
+    await page.getByRole('combobox', { name: 'What do you want wrapped?' }).selectOption('ai')
+    const intake = page.locator('.wr-cli-intake')
+    await expect(intake.getByRole('button', { name: 'Choose usage files' })).toBeVisible()
+    await intake.getByRole('heading', { name: 'Export your usage' }).click()
+    const instructions = intake.locator('.wr-cli-instructions')
     await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2024')
     await expect(instructions).toBeVisible()
-    await expect(instructions.locator('details')).toHaveCount(0)
-    const methods = instructions.getByRole('group', { name: 'Export method' })
-    await expect(methods.getByRole('button')).toHaveText(['PowerShell', 'Bash', 'Prompt'])
-    await expect(methods.getByRole('button', { name: 'PowerShell' })).toHaveAttribute('aria-pressed', 'true')
+    const method = instructions.getByRole('combobox', { name: 'Export method' })
     await expect(instructions.getByRole('region', { name: 'Export command' })).toContainText('Invoke-WebRequest')
     await expect(instructions.getByRole('region', { name: 'Export command' })).toContainText('--year 2024')
-    await methods.getByRole('button', { name: 'Bash' }).click()
+    await method.selectOption('bash')
     await expect(instructions.getByRole('region', { name: 'Export command' })).toContainText('curl -fsSLO')
-    await methods.getByRole('button', { name: 'Prompt' }).click()
+    await method.selectOption('prompt')
     await expect(instructions.getByText(/paste it into the agent's chat/i)).toBeVisible()
     await expect(instructions.getByText(/cannot be combined with agent JSONL files/i)).toBeVisible()
     await instructions.getByRole('button', { name: 'Copy prompt' }).click()
@@ -69,95 +62,60 @@ test.describe('copilot export', () => {
       await expect(instructions).toBeVisible()
       expect(await instructions.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     }
-    await toggle.click()
-    await expect(instructions).toBeHidden()
   })
 
-  test('keeps the landing hero within the viewport when local AI usage expands', async ({ page }) => {
+  test('AI usage entry supports choosing a year and importing multiple agent files', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto('./')
-    await page.evaluate(() => document.fonts.ready)
-
-    const toggle = page.getByTestId('landing-copilot').getByRole('button', { name: /Add Local AI Usage/ })
-    const fits = () =>
-      page.evaluate(() => {
-        const hero = document.querySelector('.wr-landing-hero')!.getBoundingClientRect()
-        const start = document.querySelector('.wr-landing-start')!.getBoundingClientRect()
-        return (
-          document.documentElement.scrollWidth <= window.innerWidth &&
-          start.left >= hero.left &&
-          start.right <= hero.right &&
-          start.bottom <= hero.bottom
-        )
-      })
-
-    for (const width of [1440, 1024, 390]) {
-      await page.setViewportSize({ width, height: 900 })
-      expect(await fits()).toBe(true)
-      await toggle.click()
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      expect(await fits()).toBe(true)
-      await toggle.click()
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    }
-  })
-
-  test('AI Usage page supports choosing a year and importing multiple agent files', async ({ page }) => {
-    await mockNetwork(page, 'ok')
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto('./')
-    const primary = page.getByRole('navigation', { name: 'Wrapped' })
-    await primary.getByRole('link', { name: 'AI Usage' }).click()
-    await expect(page).toHaveURL(/#\/copilot$/)
-    await expect(primary.getByRole('link', { name: 'AI Usage' })).toHaveAttribute('aria-current', 'page')
-    await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2024')
-    await expect(page.locator('.wr-landing-hero').getByText('AI Wrapped · 2024', { exact: true })).toBeVisible()
-
-    await page.getByRole('button', { name: 'Add my AI usage' }).click()
-    const section = page.locator('#section-copilot-cli')
-    await section.getByRole('button', { name: 'Show me how' }).click()
-    await expect(section.getByRole('region', { name: 'Export command' })).toContainText('--year 2024')
-    await section.getByRole('button', { name: 'Prompt', exact: true }).click()
-    await expect(section.getByText(/paste it into the agent's chat/i)).toBeVisible()
-    await expect(section.getByText(/Copilot app and CLI share history/i)).toBeVisible()
-    await expect(section.getByText(/agent-usage\.\*\.jsonl/i).first()).toBeVisible()
-    await expect(section.locator('.wr-cli-prompt__steps')).toHaveCSS('list-style-type', 'decimal')
+    await page.goto('./#/copilot?year=2024')
+    await expect(page.getByRole('heading', { name: 'Your Copilot usage, wrapped' })).toBeVisible()
+    const year = page.getByRole('combobox', { name: 'Year', exact: true })
+    await expect(year).toHaveValue('2024')
+    await year.selectOption('2025')
+    const intake = page.locator('.wr-cli-intake')
+    await intake.getByRole('heading', { name: 'Export your usage' }).click()
+    const instructions = intake.locator('.wr-cli-instructions')
+    await instructions.getByRole('combobox', { name: 'Export method' }).selectOption('prompt')
+    await expect(instructions.getByText(/paste it into the agent's chat/i)).toBeVisible()
+    await expect(instructions.getByText(/Copilot app and CLI share history/i)).toBeVisible()
+    await expect(instructions.getByText('agent-usage.<tool>.jsonl')).toBeVisible()
+    await expect(instructions.locator('.wr-cli-prompt__steps')).toHaveCSS('list-style-type', 'decimal')
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 900 })
-      expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
-      await expect(section.getByRole('button', { name: 'Copy prompt' })).toBeVisible()
+      expect(await intake.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await expect(instructions.getByRole('button', { name: 'Copy prompt' })).toBeVisible()
     }
     const accessibility = await new AxeBuilder({ page })
-      .include('#section-copilot-cli')
+      .include('.wr-cli')
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze()
     expect(accessibility.violations).toEqual([])
 
-    await section.locator('input[type="file"]').first().setInputFiles([agentFile('claude-code', 2025), agentFile('codex', 2025)])
-    const surfaces = section.getByTestId('copilot-surfaces')
+    await intake.locator('input[type="file"]').first().setInputFiles([agentFile('claude-code', 2025), agentFile('codex', 2025)])
+    const surfaces = page.getByTestId('copilot-surfaces')
     await expect(surfaces).toContainText('Claude Code')
     await expect(surfaces).toContainText('Codex')
-    await expect(page.locator('.wr-landing-hero').getByText('AI Wrapped · 2025', { exact: true })).toBeVisible()
-    await expect(page).toHaveTitle('AI Wrapped 2025 · GitHub Wrapped')
+    await expect(page.locator('#hero-title')).toContainText('Your Copilot usage')
 
-    await section.locator('input[type="file"]').setInputFiles([exportFile(2025), agentFile('codex', 2025)])
-    await expect(section.getByRole('alert')).toContainText('Load copilot-usage.json on its own')
+    await page.locator('.wr-cli input[type="file"]').setInputFiles([exportFile(2025), agentFile('codex', 2025)])
+    await expect(page.locator('.wr-cli-errors')).toContainText('Load copilot-usage.json on its own')
     await expect(surfaces).toContainText('Claude Code')
   })
 
-  test('dashboard navigation distinguishes Copilot from AI Usage', async ({ page }) => {
+  test('the AI chapter keeps GitHub Copilot and local AI usage distinct', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    const navigation = page.getByRole('navigation', { name: 'Sections' })
-    await expect(navigation.getByRole('button', { name: 'Copilot', exact: true })).toBeVisible()
-    await navigation.getByRole('button', { name: 'AI Usage', exact: true }).click()
-    await expect(page.locator('#section-copilot-cli')).toBeFocused()
+    await showChapter(page, 'AI')
+    await expect(page.locator('#section-copilot')).toBeVisible()
+    await expect(page.locator('#section-copilot-cli')).toBeVisible()
+    await expect(page.locator('#section-copilot')).toContainText('Copilot')
+    await expect(page.locator('#section-copilot-cli')).toContainText('usage')
   })
 
   test('the completed report highlights local video creation without AI', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
+    await showChapter(page, 'Downloads')
     const studio = page.getByTestId('video-panel')
     await expect(studio.locator('.vp-local-badge')).toBeVisible()
     await expect(studio.locator('.vp-local-badge')).toHaveText('No AI used to create this video. Rendered locally in your browser.')
@@ -166,7 +124,7 @@ test.describe('copilot export', () => {
     expect(await studio.locator('.vp-local-badge').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 
-  test('landing drop zone blends the export into the dashboard and unlocks the Copilot downloads', async ({ page }, testInfo) => {
+  test('the profile flow blends a local export into the dashboard and Copilot downloads', async ({ page }, testInfo) => {
     const uploads: string[] = []
     page.on('request', (r) => {
       if (r.method() !== 'GET' && r.method() !== 'HEAD') uploads.push(`${r.method()} ${r.url()}`)
@@ -174,29 +132,27 @@ test.describe('copilot export', () => {
     await mockNetwork(page, 'ok')
     await page.clock.install()
     await page.goto('./')
-
+    await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2024')
+    await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
+    await page.getByRole('button', { name: 'Wrap up my year' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Add AI usage' }).click()
     const landing = page.getByTestId('landing-copilot')
-    await expect(landing).toContainText('Add Local AI Usage')
-    await landing.getByRole('button', { name: /Add Local AI Usage/ }).click()
     await landing.locator('input[type="file"]').setInputFiles(exportFile(2024))
-    await expect(landing).toContainText('Copilot usage added', { timeout: 15_000 })
-    await expect(landing).toContainText('It stays in this tab')
-
-    await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
-    await page.getByRole('button', { name: /wrap up my year/i }).first().click()
-    const extras = page.getByRole('dialog', { name: 'Want a fuller Wrapped?' })
-    await expect(extras.getByRole('button', { name: 'Add PAT', exact: true })).toBeVisible()
-    await expect(extras.getByRole('button', { name: 'Add AI usage' })).toHaveCount(0)
-    await extras.getByRole('button', { name: 'Okay, continue' }).click()
+    await expect(landing).toContainText('usage added', { timeout: 15_000 })
+    await expect(landing).toContainText('Not saved anywhere')
+    await page.getByRole('button', { name: 'Wrap up my year' }).click()
     await expect(page).toHaveURL(/#\/u\/monalisa\?.*year=2024/, { timeout: 30_000 })
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await waitForMockedReport(page)
 
     // The dashboard chapter shows the per-surface split from the file.
+    await showChapter(page, 'AI')
     const section = page.locator('#section-copilot-cli')
     await section.scrollIntoViewIfNeeded()
     await expect(section.getByTestId('copilot-surfaces')).toBeVisible()
 
     // The video offers a Copilot-only cut.
+    await showChapter(page, 'Downloads')
     const video = page.locator('#section-video')
     await video.scrollIntoViewIfNeeded()
     const kinds = video.getByTestId('video-kind')
@@ -208,9 +164,10 @@ test.describe('copilot export', () => {
     // The cards add a Copilot group with its own ZIP.
     const cards = page.locator('#section-cards')
     await cards.scrollIntoViewIfNeeded()
-    const group = cards.getByTestId('copilot-cards')
-    await expect(group).toBeVisible({ timeout: 30_000 })
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), group.getByTestId('copilot-zip').click()])
+    const gallery = cards.getByTestId('cards-gallery')
+    await expect(gallery).toBeVisible({ timeout: 30_000 })
+    await gallery.getByText('More options', { exact: true }).click()
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), gallery.getByTestId('copilot-zip').click()])
     expect(download.suggestedFilename()).toMatch(/^github-wrapped-2024-monalisa-copilot\.zip$/i)
     const zipPath = testInfo.outputPath(download.suggestedFilename())
     await download.saveAs(zipPath)
@@ -227,14 +184,15 @@ test.describe('copilot export', () => {
   test('the offline save never contains the Copilot export', async ({ page }, testInfo) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
+    await showChapter(page, 'AI')
     const section = page.locator('#section-copilot-cli')
     await expect(section).toBeAttached({ timeout: 30_000 })
     await section.scrollIntoViewIfNeeded()
-    await section.getByRole('button', { name: 'Try an example' }).click()
+    await section.locator('input[type="file"]').first().setInputFiles(exportFile(2025))
     await expect(section.getByTestId('copilot-surfaces')).toBeVisible()
 
-    const share = page.locator('#section-share')
-    await share.scrollIntoViewIfNeeded()
+    await showChapter(page, 'Downloads')
+    await page.locator('#section-cards').scrollIntoViewIfNeeded()
     const button = page.getByTestId('offline-save-button')
     await expect(button).toBeVisible({ timeout: 30_000 })
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), button.click()])

@@ -77,7 +77,7 @@ function SideRow({ side, login, state, canRetry, onRetry, onEdit }: SideRowProps
             </p>
             <div className="wr-cmp-load__error-actions">
               {copy.canRetry && (
-                  <Button type="button" variant="secondary" size="small" onClick={onRetry} disabled={!canRetry} leadingVisual={<Icon name="refresh" size={14} />}>
+                  <Button type="button" variant="secondary" size="small" onClick={onRetry} disabled={!canRetry} >
                     Try @{login} again
                   </Button>
               )}
@@ -139,7 +139,7 @@ function BudgetNotice({ data, onEdit }: { data: CompareData; onEdit: () => void 
         {signIn ? '. Signing in with GitHub lifts the limit to 5,000 an hour.' : '.'}
       </p>
       <div className="wr-cmp-budget__actions">
-        <Button type="button" variant="primary" onClick={data.recheck} leadingVisual={<Icon name="refresh" size={16} />}>
+        <Button type="button" variant="primary" onClick={data.recheck} >
           Check again
         </Button>
         {signIn && (

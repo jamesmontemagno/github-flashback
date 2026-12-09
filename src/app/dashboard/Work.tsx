@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 import type { WrappedStats } from '../../stats/types.ts'
 import type { ThreadHighlight, PrHighlight } from '../../stats/types.ts'
 import { languageColor } from '../../brand/languageColors.ts'
@@ -21,7 +22,7 @@ function TopRepos({ stats }: { stats: WrappedStats }) {
   const max = Math.max(1, ...repos.map((r) => r.activity))
   return (
     <div className="wr-card wr-repos">
-      <h3 className="wr-h3">Where you spent your time</h3>
+      <Heading as="h3" size="6" className="wr-h3">Where you spent your time</Heading>
       <p className="wr-muted wr-card__sub">Top repositories by commits, pull requests and issues.</p>
       {repos.length === 0 ? (
         <Quiet>No repository activity found yet. Your first commit will put a repo on the board.</Quiet>
@@ -73,7 +74,7 @@ function Languages({ stats }: { stats: WrappedStats }) {
   const summary = languages.map((l) => `${l.name} ${formatPercent(l.share)}`).join(', ')
   return (
     <div className="wr-card wr-langs">
-      <h3 className="wr-h3">Languages</h3>
+      <Heading as="h3" size="6" className="wr-h3">Languages</Heading>
       <p className="wr-muted wr-card__sub">What your repositories are written in, by share.</p>
       {languages.length === 0 ? (
         <Quiet>No language data yet. Push some code and we will paint this bar.</Quiet>
@@ -156,7 +157,7 @@ function PrHighlights({ stats }: { stats: WrappedStats }) {
 
   return (
     <div className="wr-prs">
-      <h3 className="wr-h3">Pull request hall of fame</h3>
+      <Heading as="h3" size="6" className="wr-h3">Pull request hall of fame</Heading>
       {nothing ? (
         <Quiet>No merged pull requests to brag about yet. Open one and this is where the highlights land.</Quiet>
       ) : (
@@ -205,7 +206,7 @@ export function WorkSection({ stats }: { stats: WrappedStats }) {
     <Section
       id="work"
       eyebrow="The work"
-      title="What you built, and where."
+      title="What you built, and where"
       lead="Your busiest repositories, your language mix and the pull requests worth a victory lap."
     >
       <div className="wr-split">

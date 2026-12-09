@@ -6,7 +6,7 @@ import { mkdirSync, openSync, readSync, closeSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from '@playwright/test'
-import { mockNetwork } from './qa-mock.mjs'
+import { mockNetwork, showChapter } from './qa-mock.mjs'
 
 const run = promisify(execFile)
 const args = process.argv.slice(2)
@@ -32,8 +32,8 @@ const cases = [
   { id: 'zero-vertical', route: '#/u/monalisa?year=2025', mock: 'zero', aspect: 'vertical' },
   // A Copilot export blended in: the full cut gains three scenes (about a minute), the Copilot-only cut is short.
   { id: 'copilot-full-vertical', route: '#/demo', example: true, aspect: 'vertical' },
-  { id: 'copilot-only-vertical', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'vertical' },
-  { id: 'copilot-only-landscape', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'landscape' },
+  { id: 'copilot-only-vertical', route: '#/demo', example: true, kind: /AI usage only/i, aspect: 'vertical' },
+  { id: 'copilot-only-landscape', route: '#/demo', example: true, kind: /AI usage only/i, aspect: 'landscape' },
   { id: 'repo-recap-vertical', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'vertical' },
   { id: 'repo-recap-landscape', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'landscape' },
   { id: 'repo-thanks-square', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'square' },
@@ -86,10 +86,19 @@ for (const c of cases) {
   await mockNetwork(page, c.mock ?? 'ok')
   try {
     await page.goto(`${base}${c.route}`)
-    if (c.repo) await page.getByRole('button', { name: 'Video studio' }).click()
+    if (c.repo) {
+      await page.locator('#section-video').scrollIntoViewIfNeeded()
+    } else {
+      await page.getByRole('navigation', { name: 'Your Wrapped chapters' }).waitFor({ timeout: 60_000 })
+      if (c.example) {
+        await showChapter(page, 'AI')
+        await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()
+      }
+      await showChapter(page, 'Downloads')
+      await page.locator('#section-video').scrollIntoViewIfNeeded()
+    }
     const panel = page.getByTestId('video-panel')
     await panel.waitFor({ timeout: 60_000 })
-    if (c.example) await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()
     if (c.kind) await panel.getByRole('radio', { name: c.kind }).click()
     await panel.getByRole('radio', { name: aspects[c.aspect].label }).click()
     const dl = panel.getByRole('button', { name: /^Download/ })

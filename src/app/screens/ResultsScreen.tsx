@@ -12,7 +12,7 @@ interface ResultsScreenProps {
 }
 
 export default function ResultsScreen({ username, year, navigate }: ResultsScreenProps) {
-  const { state, retry, refresh } = useWrapped(username, year)
+  const { state, retry } = useWrapped(username, year)
 
   const title =
     state.status === 'ready'
@@ -23,7 +23,7 @@ export default function ResultsScreen({ username, year, navigate }: ResultsScree
   useDocumentTitle(title)
 
   if (state.status === 'ready') {
-    return <Dashboard stats={state.stats} mode="live" navigate={navigate} onRefresh={refresh} />
+    return <Dashboard stats={state.stats} mode="live" navigate={navigate} />
   }
   if (state.status === 'error') {
     return <ErrorScreen error={state.error} username={username} year={year} navigate={navigate} onRetry={retry} />

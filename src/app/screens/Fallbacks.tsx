@@ -1,6 +1,5 @@
 import { Button } from '@primer/react-brand/esm'
 import type { Navigate } from '../router.ts'
-import { Icon } from '../components/icons.tsx'
 import { StatusPanel } from '../components/StatusPanel.tsx'
 import { isChunkLoadError } from '../staleBuild.ts'
 import { isSignInEnabled } from '../../auth/config.ts'
@@ -28,7 +27,7 @@ export function CrashScreen({ onReset, error, navigate }: { onReset: () => void;
       role="alert"
       actions={
         <>
-          <Button variant="primary" onClick={staleBuild ? () => window.location.reload() : onReset} leadingVisual={<Icon name="refresh" />}>
+          <Button variant="primary" onClick={staleBuild ? () => window.location.reload() : onReset} >
             {staleBuild ? 'Reload' : 'Try again'}
           </Button>
           <Button variant="secondary" onClick={() => navigate({ name: 'landing' })}>

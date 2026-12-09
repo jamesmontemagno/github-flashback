@@ -1,38 +1,33 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Tooltip } from '@primer/react-brand/esm'
+import { Heading } from '@primer/react-brand/esm'
 import { statBadge } from '../provenance.ts'
 import type { Stat } from '../../stats/types.ts'
 import { Icon } from '../components/icons.tsx'
-import { useInView } from '../hooks.ts'
 
 interface SectionProps {
   id: string
-  eyebrow: string
+  eyebrow?: string
   title: ReactNode
   lead?: ReactNode
   children: ReactNode
   className?: string
 }
 
-/** A dashboard chapter: eyebrow, heading and optional lead, revealed as it scrolls into view. */
-export function Section({ id, eyebrow, title, lead, children, className = '' }: SectionProps) {
-  const [ref, seen] = useInView<HTMLElement>({ threshold: 0.08 })
+/** A dashboard chapter with a consistent heading and content grid. */
+export function Section({ id, title, children, className = '' }: SectionProps) {
   return (
     <section
-      ref={ref}
       id={`section-${id}`}
       tabIndex={-1}
       aria-labelledby={`heading-${id}`}
-      className={`wr-section wr-dash-section ${seen ? 'is-seen' : ''} ${className}`}
+      className={`wr-section wr-dash-section ${className}`}
     >
       <div className="wr-container">
         <header className="wr-section__head">
-          <span className="wr-eyebrow">{eyebrow}</span>
-          <h2 id={`heading-${id}`} className="wr-h2">
+          <Heading as="h2" size="4" weight="medium" id={`heading-${id}`} className="wr-h2">
             {title}
-          </h2>
-          {lead && <p className="wr-lead">{lead}</p>}
+          </Heading>
         </header>
         {children}
       </div>
@@ -43,14 +38,8 @@ export function Section({ id, eyebrow, title, lead, children, className = '' }: 
 /** Provenance chip with a tooltip explaining how trustworthy the number is. */
 export function ProvChip({ stat, subject }: { stat: Stat<unknown>; subject: string }) {
   const badge = statBadge(stat)
-  const icon = badge.tone === 'exact' ? 'check' : badge.tone === 'muted' ? 'x' : 'info'
   return (
-    <Tooltip text={badge.description} direction="n" type="description">
-      <button type="button" className={`wr-prov wr-prov--${badge.tone}`} aria-label={`${subject}: ${badge.chip}`}>
-        <Icon name={icon} size={12} />
-        {badge.chip}
-      </button>
-    </Tooltip>
+    <span className="wr-sr-only">{subject}: {badge.description}</span>
   )
 }
 

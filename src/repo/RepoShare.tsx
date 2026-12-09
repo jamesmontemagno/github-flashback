@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
@@ -213,7 +214,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
           </p>
 
           <div>
-            <h3 className="sp-h">Post to</h3>
+            <Heading as="h3" size="6" className="sp-h">Post to</Heading>
             <ul className="sp-networks">
               {NETWORKS.map((n) => {
                 const intent = intentFor(n)
@@ -232,7 +233,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
           </div>
 
           <div>
-            <h3 className="sp-h">Link and files</h3>
+            <Heading as="h3" size="6" className="sp-h">Link and files</Heading>
             <div className="sp-linkrow">
               <input className="sp-link" readOnly value={link} aria-label="Link to this repository’s Wrapped" onFocus={(e) => e.currentTarget.select()} />
               <button type="button" className="sp-btn sp-btn--fixed" onClick={() => void onCopyLink()}>

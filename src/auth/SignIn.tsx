@@ -1,5 +1,4 @@
-import { Button } from '@primer/react-brand/esm'
-import { Icon } from '../app/components/icons.tsx'
+import { Button, Heading, Text } from '@primer/react-brand/esm'
 import { Invertocat } from '../app/components/Logo.tsx'
 import { getIncludePrivate, useHasBoostToken, useTokenLogin, useTokenSource } from '../boost/tokenStore.ts'
 import { requestUnwrap } from '../app/unwrapRequest.ts'
@@ -16,17 +15,18 @@ export function SignInPanel({ onDemo, returnHash, compact = false }: { onDemo?: 
       <div className="wr-signin__actions">
         <Button
           type="button"
-          variant="primary"
+          className="wr-signin__button"
           size="medium"
+          variant="primary"
+          leadingVisual={<Invertocat size={20} />}
           onClick={() => void beginSignIn(returnHash)}
           disabled={busy}
           aria-describedby="wr-signin-status"
-          leadingVisual={<Invertocat size={20} />}
         >
           {status.kind === 'working' ? 'Signing you in…' : status.kind === 'redirecting' ? 'Opening GitHub…' : 'Sign in with GitHub'}
         </Button>
         {onDemo && (
-          <Button type="button" variant="secondary" size="medium" onClick={onDemo} leadingVisual={<Icon name="play" size={18} />}>
+          <Button type="button" size="medium" variant="secondary" onClick={onDemo}>
             See a demo
           </Button>
         )}
@@ -76,13 +76,13 @@ export function AccountControl() {
   return (
     <Button
       type="button"
-      variant="secondary"
-      size="small"
       className="wr-account__in"
+      size="small"
+      variant="secondary"
+      leadingVisual={<Invertocat size={16} />}
       aria-label={status.kind === 'working' ? 'Signing in' : 'Sign in with GitHub'}
       onClick={() => void beginSignIn()}
       disabled={status.kind === 'working' || status.kind === 'redirecting'}
-      leadingVisual={<Invertocat size={16} />}
     >
       <span className="wr-account__label">{status.kind === 'working' ? 'Signing in…' : 'Sign in'}</span>
     </Button>
@@ -94,14 +94,13 @@ export function SignInGate({ title, onDemo }: { title: string; onDemo: () => voi
   return (
     <section className="wr-section wr-signin-gate" aria-labelledby="signin-gate-title">
       <div className="wr-container wr-signin-gate__inner">
-        <p className="wr-eyebrow">One quick step</p>
-        <h1 id="signin-gate-title" className="wr-h2">
+        <Heading as="h1" size="2" id="signin-gate-title">
           {title}
-        </h1>
-        <p className="wr-lead">
+        </Heading>
+        <Text as="p" size="200" variant="muted">
           Sign in with GitHub so Wrapped can read your stats with your own rate limit and the extra details public data
           cannot show. It only asks for read access, and you can still wrap anyone once you are in.
-        </p>
+        </Text>
         <SignInPanel onDemo={onDemo} />
       </div>
     </section>

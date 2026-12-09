@@ -50,8 +50,7 @@ describe('YearsSection', () => {
     await mount(sampleStats('heavy'))
     const section = host.querySelector('section')
     expect(section?.id).toBe('section-years')
-    expect(section?.textContent).toContain('Your years on GitHub')
-    expect(section?.querySelector('h2')?.textContent).toBe('Look how far you’ve come.')
+    expect(section?.querySelector('h2')?.textContent).toBe('Look how far you’ve come')
   })
 
   it('describes the chart as an image, in words', async () => {

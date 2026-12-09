@@ -1,5 +1,5 @@
+import { Heading, Button } from '@primer/react-brand/esm'
 import { useEffect, useState } from 'react'
-import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { yearOptions } from '../app/years.ts'
 import { getAuthConfig } from '../auth/config.ts'
@@ -14,7 +14,7 @@ interface Found {
 
 type Load = { kind: 'loading' } | { kind: 'error' } | { kind: 'done'; links: Found[] }
 
-/** Lists the signed-in owner's published Wrapped links (recent years) so they can unpublish them from About. */
+/** Lists the signed-in owner's published Wrapped links (recent years) for the footer privacy disclosure. */
 export function PublicLinksManager() {
   const login = getTokenLogin()
   const owner = login !== null && canPublishPublicShare(login) ? login : null
@@ -60,7 +60,7 @@ export function PublicLinksManager() {
     <div className="wr-card wr-publinks" data-testid="public-links">
       <div className="wr-publinks__head">
         <div>
-          <h3 className="wr-privacy__title">Your public links</h3>
+          <Heading as="h3" size="6" className="wr-privacy__title">Your public links</Heading>
           <p className="wr-muted">
             {owner
               ? `Public Wrapped pages published by @${owner}. Unpublishing deletes the stored snapshot and the link stops working right away.`
@@ -68,8 +68,8 @@ export function PublicLinksManager() {
           </p>
         </div>
         {!owner && (
-          <Button type="button" variant="secondary" size="medium" onClick={() => void beginSignIn()} leadingVisual={<Icon name="user" size={16} />}>
-            Sign in with GitHub
+          <Button variant="secondary" size="medium" type="button"  onClick={() => void beginSignIn()}>
+            <Icon name="user" size={16} /> Sign in with GitHub
           </Button>
         )}
       </div>
@@ -86,10 +86,8 @@ export function PublicLinksManager() {
                 {link.url.replace(/^https?:\/\//, '')}
                 <span className="wr-sr-only"> (opens in a new tab)</span>
               </a>
-              <Button
+              <Button variant="secondary" size="medium"
                 type="button"
-                variant="secondary"
-                size="medium"
                 disabled={busy !== null}
                 aria-busy={busy === link.year || undefined}
                 onClick={() => void unpublish(link.year)}

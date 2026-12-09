@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import type { FormEvent, KeyboardEvent } from 'react'
-import { Button, FormControl, TextInput } from '@primer/react-brand/esm'
+import { Button, FormControl, TextInput, Heading } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import type { Navigate } from '../app/router.ts'
 import { parseUsernameInput } from '../app/username.ts'
@@ -75,9 +75,9 @@ export function CompareChallenger({ id, a, b, year, navigate, onClose }: Compare
   return (
     <form id={id} className="wr-cmp-challenger" onSubmit={submit} onKeyDown={onKeyDown} noValidate aria-labelledby={`${uid}-title`}>
       <div className="wr-cmp-challenger__head">
-        <h2 id={`${uid}-title`} className="wr-cmp-challenger__title">
+        <Heading as="h2" size="3" id={`${uid}-title`} className="wr-cmp-challenger__title">
           <Icon name="users" size={18} /> Bring in a new challenger
-        </h2>
+        </Heading>
         <button type="button" className="wr-cmp-challenger__close" onClick={onClose} aria-label="Close new challenger">
           <Icon name="x" size={16} />
         </button>
@@ -130,7 +130,7 @@ export function CompareChallenger({ id, a, b, year, navigate, onClose }: Compare
             aria-invalid={error ? true : undefined}
           />
         </FormControl>
-        <Button type="submit" variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />}>
+        <Button type="submit" variant="primary" size="medium" >
           Compare
         </Button>
       </div>

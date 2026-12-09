@@ -11,16 +11,15 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 12px;
-  color: var(--brand-color-text-default);
-  background: radial-gradient(120% 80% at 50% 0%, var(--base-color-scale-green-9) 0%, var(--base-color-scale-gray-9) 60%);
+  color: var(--text-strong);
+  background: var(--surface-page, #0f1511);
   overflow: hidden;
 }
 .vt::backdrop {
-  /* Fallback: older engines don't inherit custom properties into ::backdrop. */
-  background: var(--base-color-scale-gray-9, #060907);
+  background: #05070a;
 }
 .vt :focus-visible {
-  outline: 3px solid var(--brand-color-focus);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 .vt-top {
@@ -32,68 +31,8 @@
 }
 .vt-badge {
   margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
   font-size: 14px;
-  color: var(--gh-green-1);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
-}
-.vt-skip,
-.vt-btn,
-.vt-play {
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  border-radius: 999px;
-  min-height: 44px;
-  transition: background 0.15s, border-color 0.15s, transform 0.1s;
-}
-.vt-skip,
-.vt-btn {
-  font-size: 15px;
-  padding: 8px 18px;
-  color: var(--brand-color-text-default);
-  background: color-mix(in srgb, var(--base-color-scale-white-0) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--base-color-scale-white-0) 25%, transparent);
-}
-.vt-skip {
-  font-size: 16px;
-  background: var(--brand-color-text-default);
-  color: var(--brand-color-canvas-default);
-  border-color: var(--brand-color-text-default);
-}
-.vt-skip:hover,
-.vt-btn:hover:not(:disabled) {
-  border-color: var(--accent);
-}
-.vt-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-.vt-play {
-  font-size: clamp(18px, 2.4vw, 24px);
-  padding: 14px 32px;
-  color: var(--base-color-scale-white-0);
-  background: var(--base-color-scale-green-5);
-  border: 0;
-  box-shadow: 0 10px 40px color-mix(in srgb, var(--base-color-scale-green-5) 45%, transparent);
-}
-a.vt-play {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4em;
-  text-decoration: none;
-}
-.vt-play:hover {
-  background: color-mix(in srgb, var(--base-color-scale-green-5) 70%, var(--base-color-scale-green-4));
-}
-.vt-play:active,
-.vt-btn:active:not(:disabled) {
-  transform: scale(0.97);
+  color: var(--text-muted);
 }
 .vt-stage {
   position: relative;
@@ -110,10 +49,9 @@ a.vt-play {
   max-height: 100%;
   width: auto;
   height: auto;
-  border-radius: 16px;
-  background: var(--brand-color-canvas-default);
-  box-shadow: 0 20px 80px color-mix(in srgb, var(--base-color-scale-black-0) 60%, transparent);
-  cursor: pointer;
+  border-radius: 0;
+  background: #0d1117;
+  outline: 1px solid var(--border-default);
 }
 .vt-overlay {
   position: absolute;
@@ -123,11 +61,11 @@ a.vt-play {
   align-content: center;
   gap: 18px;
   font-weight: 600;
-  color: var(--text-subtle);
-  background: color-mix(in srgb, var(--base-color-scale-gray-9) 35%, transparent);
+  color: var(--text-muted);
+  background: rgb(5 7 10 / 0.35);
 }
 .vt-overlay--end {
-  background: color-mix(in srgb, var(--base-color-scale-gray-9) 84%, transparent);
+  background: rgb(5 7 10 / 0.84);
   padding: 16px;
   overflow-y: auto;
   align-content: safe center;
@@ -140,7 +78,7 @@ a.vt-play {
 .vt-end-title {
   margin: 0;
   font-size: clamp(24px, 4vw, 40px);
-  color: var(--brand-color-text-default);
+  color: var(--text-strong);
   text-align: center;
 }
 .vt-end-actions {
@@ -182,67 +120,34 @@ a.vt-play {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.vt-share-networks .vt-btn {
-  justify-content: center;
-}
 .vt-save-progress {
   width: 100%;
   height: 4px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--base-color-scale-white-0) 15%, transparent);
+  border-radius: var(--brand-borderRadius-full);
+  background: var(--progress-inactive);
   overflow: hidden;
 }
 .vt-save-progress span {
   display: block;
+  width: 100%;
   height: 100%;
-  background: var(--accent);
-  transition: width 0.2s;
+  background: var(--progress-active);
+  transform-origin: left center;
+  transition: transform 0.2s;
 }
 .vt-save-status {
   margin: 0;
   min-height: 1.4em;
   font-size: 14px;
-  color: var(--base-color-scale-gray-1);
+  color: var(--text-muted);
   text-align: center;
 }
 .vt-progress {
   flex: 1;
-  display: flex;
-  gap: 4px;
-  align-items: center;
   min-width: 0;
-}
-.vt-seg {
-  flex: 1 1 0;
-  min-width: 4px;
-  height: 18px;
-  padding: 6px 0;
-  border: 0;
-  background: none;
+  min-height: 44px;
+  accent-color: var(--brand-color-text-default);
   cursor: pointer;
-  position: relative;
-}
-.vt-seg::before,
-.vt-seg span {
-  content: '';
-  position: absolute;
-  inset: 6px 0;
-  border-radius: 999px;
-}
-.vt-seg::before {
-  background: color-mix(in srgb, var(--base-color-scale-white-0) 18%, transparent);
-}
-.vt-seg span {
-  background: var(--accent);
-  transform-origin: left center;
-}
-.vt-seg:hover::before {
-  background: color-mix(in srgb, var(--base-color-scale-white-0) 32%, transparent);
-}
-.vt-btn--icon {
-  min-width: 2.5rem;
-  font-size: 1.25rem;
-  line-height: 1;
 }
 .vt-canvas {
   touch-action: manipulation;
@@ -250,32 +155,6 @@ a.vt-play {
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.vt-hint {
-  position: absolute;
-  bottom: 10px;
-  left: 50%;
-  translate: -50% 0;
-  margin: 0;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--base-color-scale-black-0) 55%, transparent);
-  color: color-mix(in srgb, var(--base-color-scale-white-0) 85%, transparent);
-  font-size: 0.8rem;
-  pointer-events: none;
-  animation: vt-hint-fade 4s ease forwards;
-}
-@keyframes vt-hint-fade {
-  0%, 70% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .vt-play,
-  .vt-btn,
-  .vt-skip {
-    transition: none;
-  }
-}
-
 .vt-upsell {
   display: grid;
   justify-items: center;
@@ -283,9 +162,9 @@ a.vt-play {
   max-width: 520px;
   margin: 0 auto 12px;
   padding: 16px 18px;
-  border: 1px solid var(--accent-line);
-  border-radius: 16px;
-  background: var(--accent-soft);
+  border: 1px solid var(--border-default);
+  border-radius: 0;
+  background: var(--surface-raised);
   text-align: center;
 }
 .vt-upsell-title {
@@ -294,16 +173,16 @@ a.vt-play {
   gap: 8px;
   margin: 0;
   font-weight: 700;
-  color: var(--base-color-scale-white-0);
+  color: var(--text-strong);
 }
 .vt-upsell-copy {
   margin: 0;
-  color: var(--base-color-scale-gray-1);
+  color: var(--text-muted);
   font-size: 14px;
   line-height: 1.45;
 }
 .vt-upsell-progress .pub-progress__row {
-  color: var(--base-color-scale-gray-1);
+  color: var(--text-muted);
   font-size: 13px;
 }
 .vt-upsell-btn {
@@ -313,4 +192,10 @@ a.vt-play {
 .vt-upsell-btn:disabled {
   opacity: 0.7;
   cursor: progress;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vt-save-progress span {
+    transition: none;
+  }
 }

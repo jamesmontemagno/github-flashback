@@ -7,9 +7,26 @@
   min-width: 0;
 }
 
+.wr-cli-intake,
+.wr-cli-paste-content {
+  display: grid;
+  justify-items: stretch;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.wr-cli-intake.is-dragging {
+  outline: var(--brand-borderWidth-thin) dashed var(--brand-color-border-default);
+  outline-offset: var(--space-3);
+}
+
+.wr-cli-paste-content > button {
+  justify-self: start;
+}
+
 .wr-cli code {
   padding: 0.1em 0.4em;
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--surface-sunken);
   color: var(--text-default);
   font-family: var(--font-mono);
@@ -23,9 +40,7 @@
   padding: clamp(var(--space-4), 3vw, var(--space-6));
   border-style: dashed;
   border-color: var(--border-strong);
-  background:
-    radial-gradient(60% 130% at 100% 0%, color-mix(in srgb, var(--gh-green-4) 11%, transparent), transparent 65%),
-    var(--surface-raised);
+  background: var(--surface-raised);
 }
 
 .wr-cli-card.is-dragging {
@@ -77,7 +92,7 @@
 
 .wr-cli-pledges svg {
   flex: none;
-  color: var(--text-accent);
+  color: inherit;
 }
 
 .wr-cli-errors {
@@ -184,8 +199,8 @@
   gap: var(--space-3);
   margin: 0;
   color: var(--text-strong);
-  font-size: 1.0625rem;
-  font-weight: 650;
+
+
 }
 
 .wr-cli-step__title span {
@@ -195,17 +210,22 @@
   width: 26px;
   height: 26px;
   border: 1px solid var(--accent-line);
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--accent-soft);
   color: var(--gh-green-2);
-  font-size: 0.8125rem;
-  font-weight: 700;
+
+
+
 }
 
 .wr-cli-note {
+  max-width: 68ch;
   margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
+}
+
+.wr-cli-method {
+  width: 100%;
+  max-width: 24rem;
 }
 
 .wr-cli-instructions,
@@ -214,6 +234,7 @@
   display: grid;
   gap: var(--space-3);
   min-width: 0;
+  width: 100%;
 }
 
 .wr-cli-prompt__steps {
@@ -238,7 +259,7 @@
 }
 
 .wr-cli-prompt__actions a {
-  color: var(--text-accent);
+  color: inherit;
   font-size: var(--fs-small);
   text-underline-offset: 0.2em;
 }
@@ -411,8 +432,19 @@
   outline-offset: 2px;
 }
 
-.wr-cli-paste > button {
+.wr-cli-paste .wr-button {
   justify-self: start;
+}
+
+.wr-cli-btn--sm {
+  min-height: 36px;
+  padding: 0.4rem 0.95rem;
+  font-size: var(--fs-small);
+}
+
+.wr-cli .wr-button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .wr-cli-dropveil {
@@ -423,8 +455,7 @@
   place-items: center;
   border: 2px dashed var(--accent);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--surface-page) 82%, transparent);
-  backdrop-filter: blur(3px);
+  background: color-mix(in srgb, var(--surface-page) 92%, transparent);
   pointer-events: none;
 }
 
@@ -517,10 +548,8 @@
   gap: var(--space-3);
   justify-items: start;
   padding: clamp(var(--space-5), 3vw, var(--space-6));
-  border-color: var(--accent-line);
-  background:
-    radial-gradient(70% 140% at 100% 0%, color-mix(in srgb, var(--gh-green-4) 20%, transparent), transparent 62%),
-    var(--surface-raised);
+  border-color: var(--border-default);
+  background: var(--surface-raised);
 }
 
 .wr-cli-headline .wr-h2,
@@ -535,10 +564,68 @@
 .wr-cli-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: var(--space-4);
+  gap: 1px;
   margin: 0;
   padding: 0;
+  border: 1px solid var(--brand-color-border-muted);
+  background: var(--brand-color-border-muted);
   list-style: none;
+}
+
+.wr-cli .wr-tiles {
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--brand-color-border-muted);
+  background: var(--brand-color-border-muted);
+  list-style: none;
+}
+
+.wr-cli .wr-tiles .wr-tile,
+.wr-cli .wr-tiles .wr-tile:hover,
+.wr-cli-facts .wr-tile,
+.wr-cli-facts .wr-tile:hover {
+  justify-content: space-between;
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  transform: none;
+}
+
+.wr-cli .wr-tiles .wr-tile {
+  min-height: 12rem;
+}
+
+.wr-cli .wr-tiles .wr-tile__label,
+.wr-cli-facts .wr-tile__label {
+  min-width: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.wr-cli .wr-tiles .wr-tile__label svg,
+.wr-cli-facts .wr-tile__label svg {
+  color: currentColor;
+}
+
+.wr-cli .wr-tiles .wr-tile__value,
+.wr-cli-facts .wr-tile__value {
+  color: var(--text-strong);
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-cli .wr-tiles .wr-tile__sub,
+.wr-cli-facts .wr-tile__sub {
+  color: var(--text-muted);
 }
 
 .wr-cli-fact .wr-tile__value {
@@ -835,7 +922,7 @@
 
 .wr-cli-cell {
   display: block;
-  border-radius: 3px;
+  border-radius: 0;
 }
 
 .wr-cli-legend {
@@ -981,8 +1068,14 @@
 .wr-cli-trio {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: 1px;
   align-items: stretch;
+  border: 1px solid var(--border-subtle);
+  background: var(--border-subtle);
+}
+
+.wr-cli-trio > .wr-cli-panel {
+  border: 0;
 }
 
 .wr-cli-bars {
@@ -1084,7 +1177,7 @@
   flex: none;
   width: 12px;
   height: 12px;
-  border-radius: 4px;
+  border-radius: 0;
 }
 
 .wr-cli-foot {
@@ -1098,7 +1191,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-
 @media (max-width: 860px) {
   .wr-cli-card__top,
   .wr-cli-steps {
@@ -1123,13 +1215,16 @@
 }
 
 @media (max-width: 560px) {
-  .wr-cli-card__actions > button {
+  .wr-cli-card__actions > :is(button, a) {
     flex: 1 1 auto;
   }
 
   .wr-cli .wr-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
+  }
+
+  .wr-cli .wr-tiles .wr-tile {
+    min-height: 9rem;
   }
 
   .wr-cli .wr-tile {
@@ -1154,7 +1249,6 @@
 
   .wr-cli-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
   }
 
   .wr-cli-fact {
@@ -1196,13 +1290,4 @@
     transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
   }
 
-  .wr-dash-section:not(.is-seen) .wr-cli-cal__cell {
-    opacity: 0;
-  }
-
-  .wr-dash-section.is-seen .wr-cli-cal__cell {
-    animation: wr-pop 0.5s var(--ease-out) both;
-    animation-delay: calc(var(--c, 0) * 12ms + 150ms);
-  }
 }
-

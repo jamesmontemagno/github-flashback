@@ -8,19 +8,19 @@ interface StepDef {
 
 /** In the order the loading screen should narrate them (also the rough order they finish in). */
 const STEPS: readonly StepDef[] = [
-  { id: 'profile', label: 'Finding your profile...' },
-  { id: 'history', label: 'Looking back over your years...' },
-  { id: 'repos', label: 'Browsing your repositories...' },
-  { id: 'commits', label: 'Counting your commits...' },
-  { id: 'prs', label: 'Tallying pull requests...' },
-  { id: 'issues', label: 'Sorting through your issues...' },
-  { id: 'reviews', label: 'Counting reviews...' },
-  { id: 'stars', label: 'Counting the stars you handed out...' },
-  { id: 'copilot', label: 'Checking in on Copilot...' },
-  { id: 'boost', label: 'Adding up the exact numbers...' },
-  { id: 'community', label: 'Eavesdropping on your conversations...' },
-  { id: 'languages', label: 'Checking your language mix...' },
-  { id: 'wrap', label: 'Wrapping it all up...' },
+  { id: 'profile', label: 'Finding your profile' },
+  { id: 'history', label: 'Looking back over your years' },
+  { id: 'repos', label: 'Browsing your repositories' },
+  { id: 'commits', label: 'Counting your commits' },
+  { id: 'prs', label: 'Tallying pull requests' },
+  { id: 'issues', label: 'Sorting through your issues' },
+  { id: 'reviews', label: 'Counting reviews' },
+  { id: 'stars', label: 'Counting the stars you handed out' },
+  { id: 'copilot', label: 'Checking in on Copilot' },
+  { id: 'boost', label: 'Adding up the exact numbers' },
+  { id: 'community', label: 'Eavesdropping on your conversations' },
+  { id: 'languages', label: 'Checking your language mix' },
+  { id: 'wrap', label: 'Wrapping it all up' },
 ]
 
 /** Steps that only exist for some runs; everything else always runs. */

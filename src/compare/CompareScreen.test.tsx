@@ -213,15 +213,14 @@ describe('CompareScreen new challenger', () => {
 })
 
 describe('CompareScreen form', () => {
-  it('offers the demo and validates before navigating', async () => {
+  it('validates before navigating without a demo CTA', async () => {
     const navigate = vi.fn<(route: Route) => void>()
     await render(<CompareScreen year={2024} navigate={navigate} />)
 
-    expect(host.querySelector('h1')?.textContent).toMatch(/Two developers/)
+    expect(host.querySelector('h1')?.textContent).toBe('Compare two developers')
     expect(document.title).toBe('Compare two developers · GitHub Wrapped')
     expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
-    const demo = [...host.querySelectorAll('a')].find((a) => /try the demo/i.test(a.textContent ?? ''))
-    expect(demo?.getAttribute('href')).toBe('#/compare/octocat/hubot?year=2024&demo=1')
+    expect([...host.querySelectorAll('a')].some((a) => /try the demo/i.test(a.textContent ?? ''))).toBe(false)
 
     const [first, second] = [...host.querySelectorAll<HTMLInputElement>('input[type="text"], input:not([type])')]
     const form = host.querySelector('form') as HTMLFormElement
@@ -244,7 +243,7 @@ describe('CompareScreen form', () => {
 
   it('asks for two different people when the route repeats one', async () => {
     await render(<CompareScreen a="mona" b="Mona" year={2025} navigate={vi.fn()} />)
-    expect(host.querySelector('h1')?.textContent).toMatch(/Two developers/)
+    expect(host.querySelector('h1')?.textContent).toBe('Compare two developers')
     expect(host.textContent).toContain('Pick two different people')
   })
 

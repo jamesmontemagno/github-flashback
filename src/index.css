@@ -1,22 +1,22 @@
 /*
- * GitHub Wrapped: design tokens + base styles.
- * Palette values are the official GitHub brand colours (see src/brand/colors.ts). Component styles live in
- * src/app/styles/*.css and only consume the variables declared here.
+ * GitHub Wrapped: Primer Brand tokens + base styles.
+ * App'd colors are reserved for share artwork; site UI uses Primer's semantic palette.
  */
 
 /* Fonts live in public/fonts so the UI and the canvas renderers share one cached download (preloaded in index.html). */
 @font-face {
-  font-family: 'Mona Sans';
-  src: url('/fonts/MonaSansVF-wdth-wght-opsz.woff2') format('woff2');
+  font-family: "Mona Sans";
+  src: url("/fonts/MonaSansVF-wdth-wght-opsz.woff2") format("woff2");
   font-weight: 200 900;
+  font-stretch: 75% 125%;
   font-display: swap;
   font-synthesis: none;
-  font-feature-settings: 'liga' 0;
+  font-feature-settings: "liga" 0;
 }
 
 @font-face {
-  font-family: 'Mona Sans Mono';
-  src: url('/fonts/MonaSansMonoVF-wght.woff2') format('woff2');
+  font-family: "Mona Sans Mono";
+  src: url("/fonts/MonaSansMonoVF-wght.woff2") format("woff2");
   font-weight: 200 900;
   font-display: swap;
   font-synthesis: none;
@@ -24,14 +24,14 @@
 
 /* Metric-matched fallbacks keep the layout from shifting when Mona Sans swaps in. */
 @font-face {
-  font-family: 'MonaSansFallback';
+  font-family: "MonaSansFallback";
   size-adjust: 104.5%;
   ascent-override: 71%;
   src: local(Arial);
 }
 
 @font-face {
-  font-family: 'MonaSansHeaderFallback';
+  font-family: "MonaSansHeaderFallback";
   size-adjust: 103.1%;
   ascent-override: 70%;
   src: local(Arial Bold);
@@ -40,8 +40,23 @@
 :root {
   color-scheme: dark;
 
-  /* Brand palette: Gray + GitHub Green. These primitives (and the surface/heat/danger values below) are the
-     source tokens, mirrored in src/brand/colors.ts for the canvas renderers and in src/brand/contrast.test.ts. */
+  /* Fixed App'd campaign colors used by share artwork only. */
+  --appd-canvas: #0f1511;
+  --appd-canvas-light: #f2f5f3;
+  --appd-divider: #353d37;
+  --appd-panel: #191f1b;
+  --appd-pink: #ff4ac0;
+  --appd-blue: #3094ff;
+  --appd-indigo: #6a7df0;
+  --appd-green: #23ea57;
+  --appd-orange: #fe4c25;
+  --appd-purple: #b870ff;
+  --appd-ink: #000;
+  --appd-muted: #a4aea6;
+  --appd-eyebrow: #d2d9d4;
+  --appd-grid: rgb(255 255 255 / 0.05);
+
+  /* Brand palette: Gray + GitHub Green */
   --gh-gray-1: #f2f5f3;
   --gh-gray-2: #e4ebe6;
   --gh-gray-3: #b6bfb8;
@@ -71,75 +86,79 @@
   --gh-red: #fa4549;
   --pearl-base: #0b1020;
 
-  /* Contribution heat ramp: brand greens, with level 1 lifted a little so low-activity days stay visible on Gray 6. */
-  --heat-0: #1b221d;
-  --heat-1: color-mix(in srgb, var(--gh-green-5) 48%, var(--gh-green-6));
-  --heat-2: var(--gh-green-5);
-  --heat-3: var(--gh-green-4);
-  --heat-4: var(--gh-green-3);
+  /* Contribution calendar ramp: neutral base through Primer's green scale. */
+  --heat-0: var(--brand-color-canvas-subtle);
+  --heat-1: var(--base-color-scale-green-1);
+  --heat-2: var(--base-color-scale-green-2);
+  --heat-3: var(--base-color-scale-green-3);
+  --heat-4: var(--base-color-scale-green-5);
 
   /* Surfaces */
-  --surface-page: var(--gh-gray-6);
-  --surface-sunken: #0b0f0c;
-  --surface-raised: #151a17;
-  --surface-hover: #1b221e;
-  --surface-overlay: #1f2622;
+  --surface-page: var(--brand-color-canvas-default);
+  --surface-sunken: var(--brand-color-canvas-inset);
+  --surface-raised: var(--brand-color-canvas-subtle);
+  --surface-hover: var(--brand-color-canvas-muted);
+  --surface-overlay: var(--brand-color-canvas-overlay);
 
-  /* Lines */
-  --border-subtle: color-mix(in srgb, var(--gh-gray-3) 13%, transparent);
-  --border-default: color-mix(in srgb, var(--gh-gray-3) 24%, transparent);
-  --border-strong: color-mix(in srgb, var(--gh-gray-3) 44%, transparent);
+  /* Continuous page gridlines */
+  --border-subtle: var(--brand-color-border-muted);
+  --border-default: var(--brand-color-border-default);
+  --border-strong: var(--brand-color-border-default);
+  --gridline: var(--border-subtle);
 
-  /* Text. All pairings below clear WCAG AA (4.5:1) on --surface-page and --surface-raised. */
-  --text-strong: var(--gh-gray-1);
-  --text-default: var(--gh-gray-2);
-  --text-muted: var(--gh-gray-3);
-  --text-subtle: var(--gh-gray-4);
-  --text-accent: var(--gh-green-3);
-  --text-on-green: var(--gh-gray-6);
+  /* Semantic text and states */
+  --text-strong: var(--brand-color-text-default);
+  --text-default: var(--brand-color-text-default);
+  --text-muted: var(--brand-color-text-muted);
+  --text-subtle: var(--brand-color-text-subtle);
+  --text-accent: var(--brand-color-success-fg);
+  --text-on-green: var(--brand-color-text-default);
 
-  --accent: var(--gh-green-4);
-  --accent-soft: color-mix(in srgb, var(--gh-green-4) 16%, transparent);
-  --accent-line: color-mix(in srgb, var(--gh-green-4) 42%, transparent);
-  --focus: var(--gh-blue-1);
-  --danger: #ff8d8a;
+  --accent: var(--brand-color-success-emphasis);
+  --accent-soft: var(--brand-color-success-muted);
+  --accent-line: color-mix(in srgb, var(--accent) 34%, transparent);
+  --focus: var(--brand-color-focus);
+  --danger: var(--brand-color-danger-fg);
+
+  /* Shared progress indicator colors. */
+  --progress-active: var(--text-accent);
+  --progress-inactive: color-mix(in srgb, var(--text-muted) 55%, var(--surface-page));
 
   /* Type */
-  --font-sans: 'Mona Sans', 'MonaSansFallback', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
-  --font-mono: 'Mona Sans Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  --fs-display: clamp(2.9rem, 1.3rem + 7.2vw, 6.25rem);
-  --fs-h1: clamp(2.25rem, 1.3rem + 4vw, 4rem);
-  --fs-h2: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
-  --fs-h3: clamp(1.25rem, 1.05rem + 0.9vw, 1.625rem);
-  --fs-lead: clamp(1.0625rem, 0.98rem + 0.45vw, 1.3125rem);
-  --fs-body: 1rem;
-  --fs-small: 0.875rem;
+  --font-sans: var(--brand-fontStack-sansSerif, "Mona Sans", sans-serif);
+  --font-mono: var(--brand-fontStack-monospace, "Mona Sans Mono", monospace);
+  --fs-display: var(--brand-text-size-900, 3rem);
+  --fs-h1: var(--brand-text-size-800, 2.5rem);
+  --fs-h2: var(--brand-text-size-600, 2rem);
+  --fs-h3: var(--brand-text-size-500, 1.5rem);
+  --fs-lead: var(--brand-text-size-300, 1.125rem);
+  --fs-body: var(--brand-text-size-200, 1rem);
+  --fs-small: var(--brand-text-size-100, 0.875rem);
   --fs-micro: 0.75rem;
 
   /* Space (4px grid), radii, layout */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
-  --space-8: 4rem;
-  --space-9: 6rem;
-  --space-10: 8rem;
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
-  --radius-xl: 32px;
-  --radius-pill: 999px;
+  --space-1: var(--base-size-4, 0.25rem);
+  --space-2: var(--base-size-8, 0.5rem);
+  --space-3: var(--base-size-12, 0.75rem);
+  --space-4: var(--base-size-16, 1rem);
+  --space-5: var(--base-size-24, 1.5rem);
+  --space-6: var(--base-size-32, 2rem);
+  --space-7: var(--base-size-48, 3rem);
+  --space-8: var(--base-size-64, 4rem);
+  --space-9: var(--base-size-96, 6rem);
+  --space-10: var(--base-size-128, 8rem);
+  --radius-sm: 0px;
+  --radius-md: var(--brand-borderRadius-small);
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-pill: var(--brand-borderRadius-full);
   --container: 1240px;
   --gutter: clamp(1rem, 4vw, 2.5rem);
-  /* Matches the sticky SubdomainNavBar: compact under 48rem, single row to 63.25rem, then title row plus links row. */
-  --header-h: 56px;
+  /* SubdomainNavBar: 64px title row, plus a 48px link row from 63.25rem up. */
+  --header-h: 64px;
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --dur-fast: 150ms;
   --dur: 300ms;
   --dur-slow: 700ms;
@@ -153,31 +172,7 @@
   text-size-adjust: 100%;
 }
 
-@media screen and (min-width: 48rem) {
-  :root {
-    --header-h: 64px;
-  }
-}
-
-@media screen and (min-width: 63.25rem) {
-  :root {
-    --header-h: 112px;
-  }
-}
-
-/* Primer Brand token overrides so its components sit on the official Gray 6 surface. */
-.wrapped-theme[data-color-mode='dark'] {
-  --brand-color-canvas-default: var(--surface-page);
-  --brand-color-canvas-subtle: var(--surface-raised);
-  --brand-color-canvas-inset: var(--surface-sunken);
-  --brand-color-canvas-overlay: var(--surface-overlay);
-  --brand-color-border-default: var(--border-strong);
-  --brand-color-border-muted: var(--border-default);
-  --brand-color-border-subtle: var(--border-subtle);
-  --brand-color-text-default: var(--text-strong);
-  --brand-color-text-muted: var(--text-muted);
-  --brand-color-focus: var(--focus);
-
+.wrapped-theme {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
@@ -193,7 +188,7 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   scroll-padding-top: calc(var(--header-h) + 64px);
   background: var(--surface-page);
 }
@@ -245,12 +240,8 @@ select {
 }
 
 a {
-  color: var(--text-accent);
+  color: inherit;
   text-underline-offset: 0.2em;
-}
-
-a:hover {
-  color: var(--gh-green-2);
 }
 
 code,
@@ -258,20 +249,19 @@ kbd {
   font-family: var(--font-mono);
   font-size: 0.9em;
   padding: 0.1em 0.4em;
-  border-radius: 6px;
+  border-radius: 0;
   background: color-mix(in srgb, var(--gh-gray-3) 12%, transparent);
   color: var(--text-strong);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--gh-green-4) 45%, transparent);
-  color: var(--base-color-scale-white-0);
+  background: var(--brand-color-text-default);
+  color: var(--surface-page);
 }
 
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
-  border-radius: 4px;
 }
 
 main:focus {
@@ -302,7 +292,6 @@ main:focus {
     transform: none;
   }
 }
-
 @keyframes wr-fade {
   from {
     opacity: 0;

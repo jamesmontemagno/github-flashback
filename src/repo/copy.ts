@@ -82,9 +82,7 @@ export function repoShareText(stats: RepoStats): string {
 
 /** "11 hours" / "n/a" for the speed tiles. */
 export function hoursText(stat: RepoStat<number | null>): string {
-  if (stat.provenance === 'unavailable' || stat.value === null) return 'n/a'
-  const text = formatHours(stat.value)
-  return stat.provenance === 'sampled' || stat.provenance === 'estimated' ? `≈${text}` : text
+  return stat.value === null ? 'n/a' : statText({ ...stat, value: stat.value }, formatHours)
 }
 
 export const weekdayName = (weekday: number): string => WEEKDAY_NAMES[((weekday % 7) + 7) % 7] ?? ''

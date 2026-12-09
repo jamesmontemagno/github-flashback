@@ -1,6 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { Button } from '@primer/react-brand/esm'
-import { Icon } from '../app/components/icons.tsx'
+import { Button, Heading } from '@primer/react-brand/esm'
 import type { PublicWrappedSnapshot, PublicWrappedSnapshotV1 } from './publicSnapshot.ts'
 import { fetchPublicShare } from './publicShareApi.ts'
 import { formatDateWithYear, formatNumber, monthName } from '../stats/format.ts'
@@ -67,7 +66,7 @@ function PublicWrappedPlayer({ snapshot }: { snapshot: PublicWrappedSnapshotV1 }
         <div className="public-wrap-meter" aria-hidden="true">
           <span
             style={{
-              width: `${((scene + (playing ? 0.1 : 0)) / scenes.length) * 100}%`,
+              transform: `scaleX(${(scene + (playing ? 0.1 : 0)) / scenes.length})`,
             }}
           />
         </div>
@@ -75,7 +74,7 @@ function PublicWrappedPlayer({ snapshot }: { snapshot: PublicWrappedSnapshotV1 }
       <Button
         type="button"
         variant="primary"
-        size="large"
+        size="medium"
         className="public-wrap-play"
         onClick={() => {
           setScene(0)
@@ -144,9 +143,9 @@ function PublicShareLoading({ username, year }: { username: string; year: number
         )}
         @{username} · {year}
       </span>
-      <h1 id="public-loading-title" className="wr-h1 wr-loading__title">
+      <Heading as="h1" size="1" id="public-loading-title" className="wr-h1 wr-loading__title">
         Unwrapping their year…
-      </h1>
+      </Heading>
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">
         {cells.map((i) => (
           <i
@@ -196,7 +195,7 @@ export default function PublicShareScreen({ username, year }: { username: string
       <section className="wr-section public-wrap-message">
         <div className="wr-container">
           <p className="wr-eyebrow">Link unavailable</p>
-          <h1 className="wr-h2">This Wrapped is not public right now.</h1>
+          <Heading as="h1" size="1" className="wr-h2">This Wrapped is not public right now</Heading>
           <p className="wr-lead">The owner may not have published it, or may have unpublished it.</p>
           <p className="wr-muted">Meanwhile, see your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
           <div className="public-wrap-cta-row" data-testid="public-wrap-missing-cta">
@@ -213,7 +212,7 @@ export default function PublicShareScreen({ username, year }: { username: string
       <section className="wr-section public-wrap-message" role="alert">
         <div className="wr-container">
           <p className="wr-eyebrow">Could not load this Wrapped</p>
-          <h1 className="wr-h2">The share service is temporarily unavailable.</h1>
+          <Heading as="h1" size="1" className="wr-h2">The share service is temporarily unavailable</Heading>
           <p className="wr-lead">Please try again in a moment.</p>
           <div className="public-wrap-cta-row" data-testid="public-wrap-error-cta">
             <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
@@ -231,9 +230,9 @@ export default function PublicShareScreen({ username, year }: { username: string
     <section className="wr-section public-wrap" aria-labelledby="public-wrap-title">
       <div className="wr-container public-wrap-inner">
         <p className="wr-eyebrow">A year on GitHub</p>
-        <h1 id="public-wrap-title" className="wr-h2">
+        <Heading as="h1" size="1" id="public-wrap-title" className="wr-h2">
           {snapshot.displayName || `@${snapshot.username}`}’s {snapshot.year} Wrapped
-        </h1>
+        </Heading>
         <PublicWrappedPlayer snapshot={snapshot} />
         <div className="public-wrap-stats" aria-label="Public highlights">
           <Stat label="Contributions" value={snapshot.totals.contributions} />
@@ -243,9 +242,9 @@ export default function PublicShareScreen({ username, year }: { username: string
         </div>
         {snapshot.languages.length > 0 && (
           <section className="public-wrap-languages" aria-labelledby="public-wrap-languages-title">
-            <h2 id="public-wrap-languages-title" className="wr-h3">
+            <Heading as="h2" size="3" id="public-wrap-languages-title" className="wr-h3">
               Top languages
-            </h2>
+            </Heading>
             <ul>
               {snapshot.languages.map((language) => (
                 <li key={language.name}>
@@ -269,7 +268,7 @@ export default function PublicShareScreen({ username, year }: { username: string
 function YourTurn() {
   return (
     <div className="public-wrap-cta" data-testid="public-wrap-cta">
-      <h2 className="wr-h3">Your turn</h2>
+      <Heading as="h2" size="3" className="wr-h3">Your turn</Heading>
       <p className="wr-muted">See your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
       <div className="public-wrap-cta-row">
         <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
@@ -301,14 +300,14 @@ function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string 
       <div className="wr-container public-wrap-inner">
         <img className="public-wrap-avatar" src={stats.profile.avatarUrl} alt="" width={96} height={96} />
         <p className="wr-eyebrow">A year on GitHub</p>
-        <h1 id="public-wrap-title" className="wr-h2">
+        <Heading as="h1" size="1" id="public-wrap-title" className="wr-h2">
           {name}’s {stats.year} Wrapped
-        </h1>
+        </Heading>
         <p className="public-wrap-archetype">
           <strong>{stats.archetype.title}</strong>
           <span>{stats.archetype.tagline}</span>
         </p>
-        <Button type="button" variant="primary" size="large" className="public-wrap-play" onClick={() => setTheater(true)} data-testid="public-wrap-watch" leadingVisual={<Icon name="play" size={18} />}>
+        <Button type="button" variant="primary" size="medium" className="public-wrap-play"  onClick={() => setTheater(true)} data-testid="public-wrap-watch">
           Play the video
         </Button>
         <div className="public-wrap-stats" aria-label="Public highlights">
@@ -330,9 +329,9 @@ function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string 
         </div>
         {languages.length > 0 && (
           <section className="public-wrap-languages" aria-labelledby="public-wrap-languages-title">
-            <h2 id="public-wrap-languages-title" className="wr-h3">
+            <Heading as="h2" size="3" id="public-wrap-languages-title" className="wr-h3">
               Top languages
-            </h2>
+            </Heading>
             <ul>
               {languages.map((language) => (
                 <li key={language.name}>
@@ -346,9 +345,9 @@ function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string 
         )}
         {repos.length > 0 && (
           <section className="public-wrap-languages" aria-labelledby="public-wrap-repos-title">
-            <h2 id="public-wrap-repos-title" className="wr-h3">
+            <Heading as="h2" size="3" id="public-wrap-repos-title" className="wr-h3">
               Top repositories
-            </h2>
+            </Heading>
             <ul>
               {repos.map((repo) => (
                 <li key={repo.fullName}>
@@ -391,10 +390,8 @@ function Stat({ label, value }: { label: string; value: number }) {
 function CopyLinkButton() {
   const [copied, setCopied] = useState(false)
   return (
-    <Button
+    <Button variant="secondary" size="medium"
       type="button"
-      variant="secondary"
-      size="medium"
       onClick={() => {
         void copyPlainText(window.location.href).then((ok) => setCopied(ok))
       }}

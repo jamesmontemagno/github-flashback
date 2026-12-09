@@ -588,7 +588,7 @@ export function buildViewerHtml(options: ViewerOptions): string {
     .join('')
 
   const footerSite = siteUrl
-    ? `<p>Want the full interactive version? Open <a href="${esc(siteUrl)}" rel="noopener noreferrer">GitHub Wrapped</a> and choose “Open a saved Wrapped” on the About page.</p>`
+    ? `<p>Want the full interactive version? Open <a href="${esc(siteUrl)}" rel="noopener noreferrer">GitHub Wrapped</a> and choose “Open a saved Wrapped”.</p>`
     : ''
 
   return `<!doctype html>

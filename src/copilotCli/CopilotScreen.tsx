@@ -1,13 +1,12 @@
 /** AI Wrapped: `#/copilot?year=`. The visitor's own local usage export is read in this tab, without GitHub sign-in. */
-import { Button, FormControl, Select } from '@primer/react-brand/esm'
+import { Button, EyebrowText, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
-import { ToolHero } from '../app/components/ToolHero.tsx'
 import type { Navigate } from '../app/router.ts'
 import { yearOptions } from '../app/years.ts'
 import { CopilotCliSection } from './CopilotCliSection.tsx'
-import { loadCopilotCliExample, useCopilotCliUsage } from './store.ts'
+import { useCopilotCliUsage } from './store.ts'
 import { usageBrand } from './blend.ts'
 import '../app/styles/landing.css'
 import '../app/styles/dashboard.css'
@@ -42,15 +41,22 @@ export default function CopilotScreen({ year, navigate }: { year: number; naviga
   useDocumentTitle(`${brand} Wrapped ${reportYear} · GitHub Wrapped`)
   return (
     <>
-      <ToolHero
-        headingId="copilot-hero-title"
-        label={`${brand} Wrapped · ${reportYear}`}
-        heading={`Your year with ${brand}, wrapped.`}
-        description="Explore sessions, prompts and models from the local history kept by Copilot, Claude Code, Codex and other agents. No sign-in, and your export is read in this tab."
-        start={
-          <>
+      <section className="wr-hero rp-hero cp-hero" aria-labelledby="copilot-hero-title">
+        <div className="wr-hero__bg" aria-hidden="true" />
+        <div className="wr-container wr-hero__inner">
+          <div className="wr-hero__copy">
+            <EyebrowText className="wr-rise" style={{ ['--i' as string]: 0 }}>
+              {brand} Wrapped · {reportYear}
+            </EyebrowText>
+            <Heading as="h1" size="1" id="copilot-hero-title" className="wr-hero__heading wr-rise" style={{ ['--i' as string]: 1 }}>
+              Your year with {brand}, wrapped
+            </Heading>
+            <Text as="p" size="300" variant="muted" className="wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
+              Explore sessions, prompts and models from the local history kept by Copilot, Claude Code, Codex and other
+              agents. No sign-in, and your export is read in this tab.
+            </Text>
             {!loaded && (
-              <div className="wr-form__year">
+              <div className="wr-form__year wr-rise" style={{ ['--i' as string]: 3 }}>
                 <FormControl id="ai-usage-year" size="large">
                   <FormControl.Label>Year</FormControl.Label>
                   <Select
@@ -64,30 +70,41 @@ export default function CopilotScreen({ year, navigate }: { year: number; naviga
                 </FormControl>
               </div>
             )}
-            <div className="wr-form__actions">
-              <Button variant="primary" size="large" onClick={scrollToImport} leadingVisual={<Icon name={loaded ? 'arrow-right' : 'sparkle'} />}>
+            <div className="wr-form__actions wr-rise" style={{ ['--i' as string]: 4 }}>
+              <Button type="button" variant="primary" size="medium" leadingVisual={<Icon name={loaded ? 'arrow-right' : 'sparkle'} />} onClick={scrollToImport}>
                 {loaded ? `See my ${brand} year` : 'Add my AI usage'}
               </Button>
-              {!loaded && (
-                <Button
-                  size="large"
-                  leadingVisual={<Icon name="play" />}
-                  onClick={() => {
-                    loadCopilotCliExample(year)
-                    scrollToImport()
-                  }}
-                >
-                  Try an example
-                </Button>
-              )}
             </div>
-          </>
-        }
-        trust={trust}
-        getsHeading="Your AI year, counted"
-        gets={loaded ? [] : gets}
-        note="Counts and totals only: no prompts, replies or file names."
-      />
+            <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
+              {trust.map((t) => (
+                <li key={t.text}>
+                  <Icon name={t.icon} size={18} />
+                  {t.text}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="wr-hero__visual rp-hero__visual">
+            <div className="wr-card rp-gets">
+              <Heading as="h2" size="6">What you'll get</Heading>
+              <ul className="rp-gets__list">
+                {gets.map((g) => (
+                  <li key={g.title}>
+                    <span className="rp-gets__icon" aria-hidden="true">
+                      <Icon name={g.icon} size={18} />
+                    </span>
+                    <span className="rp-gets__text">
+                      <strong>{g.title}</strong>
+                      <span className="wr-muted">{g.body}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="wr-muted rp-gets__budget">Counts and totals only: no prompts, replies or file names.</p>
+            </div>
+          </div>
+        </div>
+      </section>
       <CopilotCliSection year={reportYear} standalone />
     </>
   )

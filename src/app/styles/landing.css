@@ -1,74 +1,119 @@
-/* Shared hero, form and trust styles (also used by the Copilot, Repo and Compare screens), the contribution wall, and the
-   layout glue for the Primer Brand landing page. */
 
-.wr-rise {
-  animation: wr-rise 0.85s var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 90ms + 60ms);
-}
+/* Landing and lookup forms. */
 
 /* ───────── Hero ───────── */
 .wr-hero {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  padding-block: clamp(2.5rem, 6vw, 5rem) clamp(3.5rem, 7vw, 6.5rem);
+  padding-block: var(--space-7);
+  background-color: var(--surface-page);
+  border-block-end: var(--brand-borderWidth-thin) solid var(--gridline);
+}
+
+.wr-hero::before,
+.wr-hero::after {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  width: var(--brand-borderWidth-thin);
+  background: var(--gridline);
+  content: "";
+  pointer-events: none;
+}
+
+.wr-hero::before {
+  inset-inline-start: max(0px, calc((100% - var(--container)) / 2));
+}
+
+.wr-hero::after {
+  inset-inline-end: max(0px, calc((100% - var(--container)) / 2));
+}
+
+.wr-hero .wr-hero__heading {
+  max-width: 18ch;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-strong);
+  text-wrap: balance;
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+  font-weight: 550;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
 }
 
 .wr-hero__bg {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(52% 55% at 80% 42%, color-mix(in srgb, var(--gh-green-4) 24%, transparent), transparent 72%),
-    radial-gradient(40% 40% at 6% 0%, color-mix(in srgb, var(--gh-green-3) 12%, transparent), transparent 70%);
-}
-
-.wr-hero__bg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--gh-gray-3) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--gh-gray-3) 7%, transparent) 1px, transparent 1px);
-  background-size: 56px 56px;
-  mask-image: radial-gradient(70% 70% at 60% 40%, #000, transparent 75%);
-  -webkit-mask-image: radial-gradient(70% 70% at 60% 40%, #000, transparent 75%);
+  background: var(--surface-sunken);
 }
 
 .wr-hero__inner {
+  position: relative;
+  z-index: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  gap: clamp(2rem, 4vw, 4rem);
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: calc(44rem + 2 * var(--gutter));
 }
 
 .wr-hero__copy {
   display: grid;
-  gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
   justify-items: start;
   min-width: 0;
+}
+
+.wr-hero--lookup {
+  padding-block: var(--space-7);
+}
+
+.wr-hero--lookup .wr-hero__inner {
+  max-width: calc(44rem + 2 * var(--gutter));
+}
+
+.wr-hero--lookup .wr-hero__heading {
+  max-width: 18ch;
+}
+
+.wr-lookup {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.wr-lookup__selectors {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.wr-hero--lookup .wr-hero__copy {
+  justify-items: stretch;
+}
+
+.wr-hero--lookup .wr-form {
+  max-width: none;
 }
 
 /* The optional invitations under the form share one width instead of each fitting its own text. */
 .wr-hero__invite {
   justify-self: stretch;
-  max-width: 640px;
   min-width: 0;
 }
 
-.wr-hero__title {
-  font-size: clamp(2.7rem, 1rem + 4.2vw, 4.6rem);
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.032em;
-  word-spacing: 0.06em;
-  color: var(--text-strong);
-  text-wrap: balance;
+.wr-hero__saved {
+  justify-self: stretch;
+  min-width: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--gridline);
 }
 
-.wr-hero__accent {
-  color: var(--gh-green-3);
-  white-space: nowrap;
+.wr-hero__saved .of-open__hint {
+  max-width: 46ch;
 }
 
 .wr-hero__lead {
@@ -89,10 +134,6 @@
   align-items: flex-start;
 }
 
-.wr-hero--unwrap .wr-form__row {
-  flex-wrap: wrap;
-}
-
 .wr-form__user {
   flex: 1 1 14rem;
   min-width: 0;
@@ -109,15 +150,37 @@
   gap: var(--space-3);
 }
 
-.wr-form__error {
+.wr-form > .wr-form__actions,
+.wr-form > .wr-cmp-form__actions {
+  margin-block-start: var(--space-3);
+}
+
+.wr-form__error,
+.wr-form--username .wr-form__validation {
   min-height: 1.5rem;
   color: var(--danger);
   font-weight: 550;
   font-size: var(--fs-small);
 }
 
-.wr-form__error:empty {
+.wr-form__error:not(.wr-form__validation):empty {
   display: none;
+}
+
+.wr-form--username .wr-form__validation {
+  min-height: 0;
+}
+
+.wr-form__validation:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 @media (max-width: 640px) {
@@ -135,7 +198,7 @@
   }
 
   .wr-form__year section,
-  .wr-form__year [class*='Select-wrapper'] {
+  .wr-form__year [class*="Select-wrapper"] {
     width: 100%;
   }
 
@@ -144,281 +207,15 @@
   }
 }
 
-/* Primer inputs on the dark surface */
-.wr-form input,
-.wr-form select {
-  color: var(--text-strong);
-}
-
-/* Keep the username field and year picker the same height */
-.wr-form [class*='TextInput-wrapper'],
-.wr-form [class*='Select-wrapper'] {
-  height: 3.25rem;
-  box-sizing: border-box;
-}
-
-.wr-form [class*='TextInput-leading-text'] {
-  display: inline-flex;
-  align-items: center;
-}
-
-.wr-form [class*='TextInput-wrapper'] > input,
-.wr-form [class*='TextInput-leading-text'],
-.wr-form [class*='Select-wrapper'] > select {
-  height: 100%;
-  box-sizing: border-box;
-}
-
-.wr-form input::placeholder {
-  color: var(--text-subtle);
-}
-
-/* ───────── Trust strip ───────── */
-.wr-trust {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  font-weight: 550;
-}
-
-.wr-trust li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.wr-trust svg {
-  color: var(--gh-green-3);
-}
-
-/* ───────── Contribution wall ───────── */
-.wr-hero__visual {
+.wr-wall {
+  width: 100%;
   min-width: 0;
-  padding: var(--space-5) 0;
-}
-
-@media (min-width: 1024px) {
-  .wr-hero__visual {
-    align-self: start;
-    margin-block-start: clamp(3rem, 6vw, 5.5rem);
-  }
-}
-
-.wr-wall__card {
-  padding: var(--base-size-24);
-  border-radius: var(--brand-borderRadius-large);
-  border: var(--brand-borderWidth-thin) solid var(--brand-color-border-muted);
-  background: var(--brand-color-canvas-default);
-}
-
-.wr-wall__head {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-4);
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.wr-wall__title {
-  display: block;
-  color: var(--text-default);
-  font-weight: 600;
-  font-size: var(--brand-text-size-200);
-}
-
-.wr-wall__who {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--base-size-12);
-}
-
-.wr-wall__avatar {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  color: var(--brand-color-text-onEmphasis);
-  background: linear-gradient(135deg, var(--heat-2), var(--heat-4));
-}
-
-.wr-wall__sub {
-  display: block;
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-}
-
-.wr-wall__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--base-size-4);
-  padding: var(--base-size-4) var(--base-size-12);
-  border-radius: 999px;
-  border: var(--brand-borderWidth-thin) solid var(--brand-color-border-muted);
-  color: var(--brand-color-text-default);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-}
-
-.wr-wall__stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.9fr) minmax(0, 1.3fr);
-  gap: var(--base-size-8);
-  margin: 0 0 var(--base-size-20);
-}
-
-.wr-wall__stat {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: var(--base-size-4);
-  min-width: 0;
-  padding: var(--base-size-12);
-  border-radius: var(--brand-borderRadius-medium);
-  background: var(--brand-color-canvas-subtle);
-  animation: wr-fade 0.6s var(--ease-out) both;
-  animation-delay: var(--d, 0ms);
-}
-
-.wr-wall__stat dt {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--base-size-4);
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-  white-space: nowrap;
-}
-
-.wr-wall__stat dd {
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--brand-color-text-default);
-  font-size: clamp(1.05rem, 1.6vw, 1.4rem);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
-.wr-wall__stat:first-child dd {
-  color: var(--heat-4);
-}
-
-@media (max-width: 640px) {
-  .wr-wall__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.wr-wall__legend {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-}
-
-.wr-wall__legend .wr-heat {
-  width: 11px;
-  height: 11px;
-  animation: none;
-}
-
-.wr-wall__legend .wr-heat:first-of-type {
-  margin-left: 6px;
-}
-
-.wr-wall__legend .wr-heat:last-of-type {
-  margin-right: 6px;
-}
-
-.wr-wall__split {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: var(--space-5);
-  margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
-}
-
-.wr-wall__mini {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.wr-wall__minilabel {
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.wr-wall__hours {
-  display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr));
-  align-items: end;
-  gap: 3px;
-  height: 52px;
-}
-
-.wr-wall__hours i {
-  display: block;
-  height: calc(10% + var(--h, 0) * 90%);
-  border-radius: 2px;
-  background: var(--gh-green-4);
-  transform-origin: bottom;
-  animation: wr-grow 0.7s var(--ease-out) both;
-  animation-delay: var(--d, 0ms);
-}
-
-.wr-wall__hours i:nth-child(n + 22),
-.wr-wall__hours i:nth-child(-n + 5) {
-  background: var(--gh-indigo-2);
-}
-
-.wr-wall__langs {
-  display: flex;
-  gap: 3px;
-  align-self: end;
-  height: 14px;
-}
-
-.wr-wall__langs i {
-  display: block;
-  min-width: 6px;
-  border-radius: 4px;
-  animation: wr-fade 0.8s var(--ease-out) 0.9s both;
-}
-
-@keyframes wr-grow {
-  from {
-    transform: scaleY(0);
-  }
-  to {
-    transform: scaleY(1);
-  }
-}
-
-.wr-wall__grid {
-  display: grid;
-  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
-  grid-template-rows: repeat(7, auto);
-  gap: clamp(2px, 0.28vw, 4px);
 }
 
 .wr-heat {
   display: block;
   aspect-ratio: 1;
-  border-radius: 2.5px;
+  border-radius: 0;
   background: var(--heat-0);
 }
 
@@ -438,125 +235,8 @@
   background: var(--heat-4);
 }
 
-.wr-wall__grid .wr-heat {
-  animation: wr-pop 0.6s var(--ease-spring) both;
-  animation-delay: calc(var(--d, 0ms) + 250ms);
-}
-
-@media (max-width: 1023px) {
-  .wr-hero__inner {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 520px) {
-  .wr-hero__title,
   .wr-hero__lead {
     max-width: 100%;
   }
-
-  .wr-hero__accent {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
 }
-
-/* ───────── Primer landing glue ───────── */
-/* Primer's Hero sets its own spacing; the shared `.wr-hero` padding is for the other screens' custom heroes. */
-.wr-landing-hero .wr-hero {
-  padding-block: 0;
-  overflow: visible;
-}
-
-@media (max-width: 21rem) {
-  .wr-landing-hero h1 {
-    font-size: 2rem;
-  }
-}
-
-/* The live start form sits in the Hero's trailing slot, under the description. */
-.wr-landing-start {
-  display: grid;
-  gap: var(--base-size-24);
-  justify-items: start;
-  margin-block-start: var(--base-size-24);
-  min-width: 0;
-}
-
-.wr-landing-start > * {
-  max-width: 100%;
-}
-
-/* Connected gridlines: 1px gaps over a border-coloured background draw the shared lines between cells. */
-.wr-gridlines {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--brand-borderWidth-thin);
-  margin: var(--base-size-40) 0 0;
-  padding: 0;
-  list-style: none;
-  border: var(--brand-borderWidth-thin) solid var(--brand-color-border-muted);
-  background: var(--brand-color-border-muted);
-}
-
-.wr-gridlines__cell {
-  display: flex;
-  min-width: 0;
-  background: var(--brand-color-canvas-default);
-}
-
-.wr-gridlines__cell > * {
-  flex: 1 1 auto;
-}
-
-.wr-gridlines--padded .wr-gridlines__cell {
-  padding: var(--base-size-24);
-}
-
-@media screen and (min-width: 48rem) {
-  .wr-gridlines {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media screen and (min-width: 63.25rem) {
-  /* Primer bottom-aligns this column; keep the primary action up beside the heading. */
-  .wr-hero--unwrap [class*='Hero-expressive-body-column'] {
-    justify-content: flex-start;
-  }
-
-  /* The heading column stretches to the row's height and Primer centres the heading inside it, so it slid down whenever the start panel grew (e.g. Add Local AI Usage). */
-  .wr-hero--unwrap [class*='Hero-expressive-header-column'] {
-    align-items: flex-start;
-  }
-
-  .wr-gridlines {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.wr-landing-steps {
-  display: grid;
-  gap: var(--base-size-40);
-  padding-block-end: var(--base-size-64);
-}
-
-/* The decorative sample graph: under the heading on wide screens, under the form on narrow ones. */
-.wr-landing-sample {
-  display: grid;
-  gap: var(--base-size-16);
-  justify-items: start;
-  width: 100%;
-  max-width: 560px;
-  margin-block-start: var(--base-size-40);
-}
-
-.wr-landing-start .wr-landing-sample {
-  margin-block-start: var(--base-size-8);
-}
-
-/* Tool start pages (Repo, Compare, AI Usage): the footnote under the What you'll get pillars. */
-.wr-tool-gets__note {
-  margin-block-start: var(--base-size-16);
-}
-
