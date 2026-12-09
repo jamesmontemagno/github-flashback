@@ -12,7 +12,7 @@ export const progressChapters = [
   { label: 'Activity' },
   { label: 'Work' },
   { label: 'AI' },
-  { label: 'You' },
+  { label: 'Persona' },
   { label: 'Video' },
   { label: 'Share' },
 ] as const
