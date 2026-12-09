@@ -92,7 +92,10 @@ const dataUrl = await page.evaluate(
       if (repoIdentity) {
         const text = paintedText.join('')
         if (scene.kind === 'intro' && !text.includes(repoIdentity.name)) throw new Error('Truncated repository name')
-        if (scene.kind === 'outro' && !text.includes(repoIdentity.fullName)) throw new Error('Truncated repository identity')
+        if (scene.kind === 'outro') {
+          const signoff = `THANK YOU${scene.total ?? 'Built together.'}${repoIdentity.fullName}`
+          if (!text.includes(signoff)) throw new Error('Missing or truncated repository finale text')
+        }
         const before = frame.toDataURL()
         project.renderFrame(fctx, 0)
         project.renderFrame(fctx, t)
