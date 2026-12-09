@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
+import { Heading } from '@primer/react-brand/esm'
 import { formatDate, formatInt, MONTH_NAMES, plural } from '../app/fmt.ts'
-import type { WeekBucket } from './types.ts'
+import type { ReleaseEntry, WeekBucket } from './types.ts'
 
 const BAR = 14
 const GAP = 4
@@ -95,6 +96,62 @@ export function WeeklyChart({ weeks, year }: { weeks: WeekBucket[]; year: number
           </tbody>
         </table>
       </div>
+    </figure>
+  )
+}
+
+export function ReleaseChart({ releases, through, partial }: {
+  releases: readonly ReleaseEntry[]
+  through: string
+  partial: boolean
+}) {
+  const months = MONTH_NAMES.slice(0, Number(through.slice(5, 7))).map((name) => ({ name, stable: 0, prereleases: 0 }))
+  for (const release of releases) {
+    const month = months[Number(release.date.slice(5, 7)) - 1]
+    if (month) month[release.prerelease ? 'prereleases' : 'stable']++
+  }
+  const max = Math.max(1, ...months.map(({ stable, prereleases }) => stable + prereleases))
+  return (
+    <figure className="wr-card rp-release-chart" aria-labelledby="rp-release-chart-title">
+      <figcaption className="rp-release-chart__head">
+        <div>
+          <Heading as="h3" size="6" className="rp-h3" id="rp-release-chart-title">Releases by month</Heading>
+          <p className="wr-muted">
+            {partial ? 'Counts reflect the partial list GitHub returned.' : 'Releases grouped by publication month (UTC).'}
+          </p>
+        </div>
+        <ul className="rp-release-chart__legend" aria-label="Release types">
+          <li><span className="rp-release-chart__stable" aria-hidden="true" /> Stable releases</li>
+          <li><span className="rp-release-chart__preview" aria-hidden="true" /> Pre-releases</li>
+        </ul>
+      </figcaption>
+      <ol className="rp-release-chart__months" role="list" aria-label="Monthly release counts">
+        {months.map(({ name, stable, prereleases }) => {
+          const total = stable + prereleases
+          return (
+            <li key={name}>
+              <span className="wr-sr-only">
+                {name}: {partial && total === 0 ? 'no releases found in the partial list'
+                  : `${stable} ${plural(stable, 'stable release')}, ${prereleases} ${plural(prereleases, 'pre-release')}${partial ? ' found' : ''}`}.
+              </span>
+              <div className="rp-release-chart__plot" aria-hidden="true">
+                <div className="rp-release-chart__stack" style={{ ['--release-extent' as string]: `${(total / max) * 100}%` }}>
+                  <span className="rp-release-chart__count">
+                    {partial ? (total > 0 ? `${formatInt(total)}+` : '—') : formatInt(total)}
+                  </span>
+                  {total > 0 && (
+                    <>
+                      <span className="rp-release-chart__stable" style={{ flexGrow: stable }} />
+                      <span className="rp-release-chart__preview" style={{ flexGrow: prereleases }} />
+                    </>
+                  )}
+                </div>
+              </div>
+              <span className="rp-release-chart__month" aria-hidden="true">{name.slice(0, 3)}</span>
+            </li>
+          )
+        })}
+      </ol>
     </figure>
   )
 }

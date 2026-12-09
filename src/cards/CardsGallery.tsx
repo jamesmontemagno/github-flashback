@@ -1,5 +1,5 @@
 import { CarouselPagination, Heading } from '@primer/react-brand/esm'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { imageSizes } from '../render/index.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
@@ -9,6 +9,7 @@ import { buildZip, copyCardImage, downloadBlob, fileNameFor } from './export.ts'
 import { usageBrand } from '../copilotCli/blend.ts'
 import { CardShareBar } from '../share/CardShareBar.tsx'
 import { Icon } from '../app/components/icons.tsx'
+import { CardOptionChips } from './CardOptionChips.tsx'
 import './CardsGallery.css'
 
 const sizeIds = Object.keys(imageSizes) as ImageSizeId[]
@@ -18,36 +19,7 @@ const themeLabels: Partial<Record<ThemeId, string>> = {
   'high-contrast': 'High contrast',
 }
 
-function Choice<T extends string>(props: {
-  legend: string
-  name: string
-  value: T
-  options: { value: T; label: string; title?: string }[]
-  onChange: (value: T) => void
-}) {
-  return (
-    <fieldset className="cg-field">
-      <legend className="cg-field__label">{props.legend}</legend>
-      <div className="cg-seg">
-        {props.options.map((option) => (
-          <label key={option.value} className="cg-chip" title={option.title}>
-            <input
-              type="radio"
-              name={props.name}
-              value={option.value}
-              checked={props.value === option.value}
-              onChange={() => props.onChange(option.value)}
-            />
-            <span>{option.label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
-
 export default function CardsGallery({ stats }: { stats: WrappedStats }) {
-  const uid = useId()
   const [theme, setTheme] = useState<ThemeId>('dark')
   const [size, setSize] = useState<ImageSizeId>('landscape')
   const [index, setIndex] = useState(0)
@@ -197,16 +169,14 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
           />
           <div className="cg-controls" aria-label="Card options" role="group">
             <CardShareBar stats={stats} blob={blobForCurrent} onStatus={setStatus} />
-            <Choice
+            <CardOptionChips
               legend="Theme"
-              name={`${uid}-theme`}
               value={theme}
               options={selectableThemeIds.map((id) => ({ value: id, label: themeLabels[id] ?? id }))}
               onChange={setTheme}
             />
-            <Choice
+            <CardOptionChips
               legend="Size"
-              name={`${uid}-size`}
               value={size}
               options={sizeIds.map((id) => ({
                 value: id,

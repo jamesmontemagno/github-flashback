@@ -1,9 +1,9 @@
-import { Button, FormControl, Heading, Select } from '@primer/react-brand/esm'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Button, Heading } from '@primer/react-brand/esm'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
-import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { imageSizes } from '../render/types.ts'
 import { themes } from '../render/themes.ts'
+import { CardOptionChips } from '../cards/CardOptionChips.tsx'
 import { downloadBlob } from '../cards/export.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
 import { buildNetworkIntent, networks } from '../share/intents.ts'
@@ -17,13 +17,18 @@ import { repoDesignCopy, repoDesigns, repoHighlight, type RepoDesign } from './h
 import type { RepoStats } from './types.ts'
 
 const NETWORKS: NetworkId[] = ['x', 'linkedin', 'bluesky', 'threads']
+const themeOptions = repoCardThemes.map((value) => ({ value, label: themes[value].label }))
+const sizeOptions = repoCardSizes.map((value) => ({
+  value,
+  label: repoCardSizeLabels[value],
+  title: `${imageSizes[value].width} × ${imageSizes[value].height}`,
+}))
 const probeFile = (): File => new File([new Blob(['x'], { type: 'image/png' })], 'probe.png', { type: 'image/png' })
 const openComposer = (href: string): void => {
   window.open(href, '_blank', 'noopener,noreferrer')
 }
 
 export default function RepoShare({ stats }: { stats: RepoStats }) {
-  const settingsId = useId()
   const [size, setSize] = useState<RepoCardSize>('landscape')
   const [theme, setTheme] = useState<RepoCardTheme>('dark')
   const [picked, setPicked] = useState<RepoDesign>('yearbook')
@@ -162,15 +167,12 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     <div className="sp rp-share" data-testid="repo-share">
       <div className="sp-grid">
         <div className="sp-card sp-preview">
-          <div className="sp-field">
-            <span id="rp-design-label">Card design</span>
-            <div className="sp-seg" role="radiogroup" aria-labelledby="rp-design-label" onKeyDown={onRadioGroupKeyDown}>
-              {available.map((d) => (
-                <button type="button" role="radio" key={d.id} className="sp-chip" aria-checked={design === d.id}
-                  tabIndex={radioTabIndex(design === d.id)} onClick={() => setPicked(d.id)}>{d.name}</button>
-              ))}
-            </div>
-          </div>
+          <CardOptionChips
+            legend="Card design"
+            value={design}
+            options={available.map((d) => ({ value: d.id, label: d.name }))}
+            onChange={setPicked}
+          />
           <div className="sp-frame" style={{ aspectRatio: `${dims.width} / ${dims.height}` }} data-size={size}>
             {previewState === 'loading' && <span className="sp-skeleton" aria-hidden="true" />}
             <div ref={host} className="sp-canvas-host" style={{ visibility: previewState === 'ready' ? 'visible' : 'hidden' }} />
@@ -183,23 +185,10 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
             <p className="sp-meta" aria-live="polite"><strong>{name}</strong> · {index + 1} of {available.length}<br />{dims.width}×{dims.height} PNG</p>
             <Button type="button" variant="secondary" size="medium" aria-label="Next card design" disabled={available.length < 2} onClick={() => step(1)}>→</Button>
           </div>
-          <details className="rp-card-options">
-            <summary>More options</summary>
-            <div className="rp-card-options__fields">
-              <FormControl id={`${settingsId}-theme`} fullWidth>
-                <FormControl.Label>Color theme</FormControl.Label>
-                <Select size="medium" fullWidth value={theme} onChange={(e) => setTheme(e.target.value as RepoCardTheme)}>
-                  {repoCardThemes.map((id) => <Select.Option key={id} value={id}>{themes[id].label}</Select.Option>)}
-                </Select>
-              </FormControl>
-              <FormControl id={`${settingsId}-size`} fullWidth>
-                <FormControl.Label>Image size</FormControl.Label>
-                <Select size="medium" fullWidth value={size} onChange={(e) => setSize(e.target.value as RepoCardSize)}>
-                  {repoCardSizes.map((id) => <Select.Option key={id} value={id}>{repoCardSizeLabels[id]}</Select.Option>)}
-                </Select>
-              </FormControl>
-            </div>
-          </details>
+          <div className="rp-card-options">
+            <CardOptionChips legend="Color theme" value={theme} options={themeOptions} onChange={setTheme} />
+            <CardOptionChips legend="Image size" value={size} options={sizeOptions} onChange={setSize} />
+          </div>
           <p className="wr-sr-only">{alt}</p>
         </div>
 
