@@ -8,6 +8,7 @@ import {
 import type { Navigate } from "../router.ts";
 import { UsernameForm } from "../components/UsernameForm.tsx";
 import { MoreStatsDialog } from "../components/MoreStatsDialog.tsx";
+import { FeaturedWraps } from "../components/FeaturedWraps.tsx";
 import {
   getBoostToken,
   getIncludePrivate,
@@ -185,6 +186,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear, initia
           </div>
         </div>
       </section>
+      <FeaturedWraps />
       {pending && (
         <MoreStatsDialog
           year={pending.year}
