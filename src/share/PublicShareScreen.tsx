@@ -294,7 +294,7 @@ function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string 
     <section className="wr-section public-wrap" aria-labelledby="public-wrap-title">
       {theater && (
         <Suspense fallback={null}>
-          <VideoTheater stats={stats} onClose={closeTheater} viewer={{ name, ctaHref: routeHref({ name: 'landing' }) }} />
+          <VideoTheater stats={stats} onClose={closeTheater} viewer={{ name }} />
         </Suspense>
       )}
       <div className="wr-container public-wrap-inner">

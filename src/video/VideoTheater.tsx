@@ -6,7 +6,7 @@ import { soundtrackInputFor, type VideoProject } from "./types.ts";
 import { theaterAspect } from "./theaterPrefs.ts";
 import { buildVideoProject } from "./timeline/index.ts";
 import { nextPlayhead, type AudioClock } from "./clock.ts";
-import TheaterSave from "./TheaterSave.tsx";
+import { Icon } from "../app/components/icons.tsx";
 import "./VideoTheater.css";
 
 type Playback = AudioClock & { stop(): void; setMuted(m: boolean): void };
@@ -27,24 +27,23 @@ export default function VideoTheater({
 }: {
   stats: WrappedStats;
   onClose: () => void;
-  /** Set on a public share page: the video belongs to `viewer.name`, and the end screen invites the visitor to make their own. */
-  viewer?: { name: string; ctaHref: string };
+  /** Set on a public share page: the video belongs to `viewer.name`. */
+  viewer?: { name: string };
 }) {
   const aspect = useMemo(() => theaterAspect(), []);
   const project = useMemo(
     () => buildVideoProject(stats, { aspect, kind: "main" }),
     [stats, aspect],
   );
-  return <ProjectTheater project={project} year={stats.year} viewer={viewer} onClose={onClose} saveStats={viewer ? undefined : stats} />;
+  return <ProjectTheater project={project} year={stats.year} viewer={viewer} onClose={onClose} />;
 }
 
-export function ProjectTheater({ project, year, viewer, repo, onClose, saveStats }: {
+export function ProjectTheater({ project, year, viewer, repo, onClose }: {
   project: VideoProject;
   year: number;
-  viewer?: { name: string; ctaHref: string };
+  viewer?: { name: string };
   repo?: string;
   onClose: () => void;
-  saveStats?: WrappedStats;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -297,9 +296,9 @@ export function ProjectTheater({ project, year, viewer, repo, onClose, saveStats
         <p className="vt-badge">
           Rendered locally in your browser
         </p>
-        <Button variant="secondary" size="medium" type="button" className="vt-skip" onClick={close}>
+        {phase !== "ended" && <Button variant="secondary" size="medium" type="button" className="vt-skip" onClick={close}>
           {repo ? "Skip to repo stats" : viewer ? "Close" : "Back to my stats"}
-        </Button>
+        </Button>}
       </div>
 
       <div className="vt-stage">
@@ -317,8 +316,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose, saveStats
         )}
         {ready && phase === "start" && (
           <div className={`vt-overlay${repo ? " vt-overlay--repo-start" : ""}`}>
-            <Button variant="primary" size="medium" type="button" className="vt-play" onClick={play} autoFocus>
-              <span aria-hidden="true">▶</span>{" "}
+            <Button variant="primary" size="medium" type="button" className="vt-play" leadingVisual={<Icon name="play" />} onClick={play} autoFocus>
               {repo ? "Play recap" : viewer
                 ? `Play ${viewer.name}'s ${year}`
                 : `Play my ${year}`}
@@ -332,57 +330,22 @@ export function ProjectTheater({ project, year, viewer, repo, onClose, saveStats
                 ? `That was ${viewer.name}'s ${year}.`
                 : `That was your ${year}.`}
             </p>
-            {viewer ? (
-              <div className="vt-end-actions">
-                <Button as="a" variant="primary" size="medium" className="vt-play" href={viewer.ctaHref} autoFocus>
-                  Unwrap my year <span aria-hidden="true">→</span>
-                </Button>
-                <Button variant="secondary" size="medium" type="button" className="vt-btn" onClick={play}>
-                  Replay
-                </Button>
-                <Button variant="secondary" size="medium" type="button" className="vt-btn" onClick={close}>
-                  See the highlights
-                </Button>
-              </div>
-            ) : (
-              <>
-                <div className="vt-end-actions">
-                  <Button variant="primary" size="medium"
-                    type="button"
-                    className="vt-play"
-                    onClick={close}
-                    autoFocus
-                  >
-                    {repo ? "See repo stats" : "See my stats"} <span aria-hidden="true">↓</span>
-                  </Button>
-                  <Button variant="secondary" size="medium" type="button" className="vt-btn" onClick={play}>
-                    Replay
-                  </Button>
-                </div>
-                {saveStats && <TheaterSave
-                  stats={saveStats}
-                  project={project}
-                  aspect={project.aspect}
-                  audio={loadAudio}
-                />}
-              </>
-            )}
+            <Button variant="primary" size="medium" type="button" className="vt-play"
+              trailingVisual={<Icon name="arrow-right" />} onClick={close} autoFocus>
+              Go to stats
+            </Button>
           </div>
         )}
       </div>
 
-      <div className="vt-controls">
+      {phase !== "ended" && <div className="vt-controls">
         <Button variant="secondary" size="medium"
           type="button"
           className="vt-btn"
           onClick={phase === "playing" ? pause : play}
           disabled={!ready}
         >
-          {phase === "playing"
-            ? "Pause"
-            : phase === "ended"
-              ? "Replay"
-              : "Play"}
+          {phase === "playing" ? "Pause" : "Play"}
         </Button>
         <Button variant="secondary" size="medium"
           type="button"
@@ -403,7 +366,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose, saveStats
           onChange={(event) => seek(Number(event.target.value))}
           disabled={!ready}
         />
-      </div>
+      </div>}
     </dialog>
   );
 }

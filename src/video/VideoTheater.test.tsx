@@ -1,8 +1,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import VideoTheater from "./VideoTheater.tsx";
+import VideoTheater, { ProjectTheater } from "./VideoTheater.tsx";
 import { sampleStats } from "../stats/sample.ts";
+import { buildVideoProject } from "./timeline/index.ts";
 
 const renderFrame = vi.fn();
 vi.mock("./timeline/index.ts", () => ({
@@ -68,6 +69,9 @@ describe("video theater", () => {
     );
     await vi.waitFor(() => expect(host.textContent).toContain("Play my 2025"));
     expect(host.querySelector('[data-testid="video-theater"]')).not.toBeNull();
+    const play = host.querySelector(".vt-play")!;
+    expect(play.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(play.textContent).not.toContain("▶");
     expect(host.textContent).toContain("Rendered locally in your browser");
     expect(document.documentElement.style.overflow).toBe("hidden");
 
@@ -86,29 +90,30 @@ describe("video theater", () => {
     expect(document.documentElement.style.overflow).toBe("");
   });
 
-  it("ends playback and offers sharing without preparing a downloadable file", async () => {
+  it.each(["profile", "repository", "shared"])("ends a %s video with only Go to stats and no sharing or downloads", async (kind) => {
     vi.spyOn(performance, "now").mockReturnValue(0);
-    await act(async () =>
-      root.render(<VideoTheater stats={stats} onClose={() => {}} />),
+    const onClose = vi.fn();
+    await act(async () => root.render(
+      kind === "repository"
+        ? <ProjectTheater project={buildVideoProject(stats, { aspect: "landscape" })} year={2025} repo="octocat/Hello-World" onClose={onClose} />
+        : <VideoTheater stats={stats} onClose={onClose} viewer={kind === "shared" ? { name: "Mona" } : undefined} />,
+    ),
     );
-    const play = [...host.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Play my 2025"),
-    )!;
+    const play = host.querySelector<HTMLButtonElement>(".vt-play")!;
     await act(async () => play.click());
     const frame = vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0];
     await act(async () => {
       for (let i = 1; i <= 25; i++) frame(i * 100);
       await vi.dynamicImportSettled();
     });
-    expect(host.textContent).toContain("That was your 2025.");
-    expect(host.textContent).toContain("Download video");
+    const end = host.querySelector(".vt-overlay--end")!;
+    expect(end).not.toBeNull();
+    expect(host.textContent).not.toMatch(/share|download|publish|replay|unwrap my year/i);
+    expect([...host.querySelectorAll("button")].map((button) => button.textContent?.trim())).toEqual(["Go to stats"]);
+    expect(host.querySelector("a")).toBeNull();
     expect(detectExportSupport).not.toHaveBeenCalled();
-    const share = [...host.querySelectorAll("button")].find((b) =>
-      b.textContent?.includes("Share video"),
-    )!;
-    await act(async () => share.click());
-    expect(host.querySelectorAll(".vt-share-networks a")).toHaveLength(4);
-    expect(detectExportSupport).not.toHaveBeenCalled();
+    await act(async () => end.querySelector<HTMLButtonElement>("button")!.click());
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("uses the keyboard to seek between scenes and replays from the end", async () => {
@@ -137,7 +142,7 @@ describe("video theater", () => {
     expect(host.textContent).toContain("That was your 2025.");
 
     await press("ArrowLeft");
-    expect(progress.value).toBe("1");
+    expect(host.querySelector<HTMLInputElement>(".vt-progress")?.value).toBe("1");
     expect(host.textContent).not.toContain("That was your 2025.");
   });
 });
