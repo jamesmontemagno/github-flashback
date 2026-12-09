@@ -576,6 +576,36 @@
   gap: var(--space-3) var(--space-5);
 }
 
+.wr-cli-mix-highlight {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+}
+
+.wr-cli-mix-highlight__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-accent);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.wr-cli-mix-highlight__value {
+  color: var(--text-strong);
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  line-height: 1.1;
+}
+
+.wr-cli-mix-highlight__sub {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
 .wr-cli-strong {
   color: var(--text-strong);
 }

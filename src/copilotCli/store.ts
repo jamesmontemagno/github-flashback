@@ -50,6 +50,12 @@ function bodyShape(body: CopilotUsageBody): Record<string, unknown> {
     initiators: body.initiators,
     longestSession: body.longestSession,
     premiumTracked: body.premiumTracked,
+    ...(body.hydraFusion
+      ? { hydraFusion: { prompts: body.hydraFusion.prompts, modelCalls: body.hydraFusion.modelCalls, tiers: Object.fromEntries(body.hydraFusion.tiers.map((t) => [t.name, t.count])) } }
+      : {}),
+    ...(body.autoRouting
+      ? { autoRouting: { auto: body.autoRouting.auto, fusion: body.autoRouting.fusion, fusionTiers: Object.fromEntries(body.autoRouting.fusionTiers.map((t) => [t.name, t.count])) } }
+      : {}),
   }
 }
 

@@ -11,6 +11,7 @@ import {
   describeDay,
   formatMinutes,
   friendlyToolName,
+  fusionAutoPrompts,
   headline,
   heatLevels,
   hoursSummary,
@@ -241,6 +242,7 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
     [...byLabel].map(([name, value]) => ({ name, value })),
     6,
   )
+  const fusionAuto = fusionAutoPrompts(usage)
   return (
     <div className="wr-card wr-cli-panel">
       <h3 className="wr-h3">Your model mix</h3>
@@ -254,6 +256,18 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
           label="Model mix"
           rows={rows.map((r) => ({ name: r.name, fraction: r.fraction, value: formatPercent(r.fraction), sub: `${formatCompact(r.value)} calls` }))}
         />
+      )}
+      {fusionAuto > 0 && (
+        <div className="wr-cli-mix-highlight" data-testid="copilot-fusion-auto-mix">
+          <span className="wr-cli-mix-highlight__label">
+            <Icon name="sparkle" size={16} />
+            Copilot Fusion &amp; Auto
+          </span>
+          <strong className="wr-cli-mix-highlight__value">
+            {formatInt(fusionAuto)} {plural(fusionAuto, 'prompt')}
+          </strong>
+          <span className="wr-cli-mix-highlight__sub">where Copilot chose the models for you</span>
+        </div>
       )}
     </div>
   )
@@ -499,6 +513,14 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
             label="Longest session"
             value={formatMinutes(usage.longestSession.minutes)}
             sub={`${formatInt(usage.longestSession.turns)} ${plural(usage.longestSession.turns, 'prompt')}${usage.longestSession.date ? ` · ${formatDate(usage.longestSession.date, 'monthDay')}` : ''}`}
+          />
+        )}
+        {fusionAutoPrompts(usage) > 0 && (
+          <Fact
+            icon="sparkle"
+            label="Copilot Fusion & Auto"
+            value={`${formatInt(fusionAutoPrompts(usage))} ${plural(fusionAutoPrompts(usage), 'prompt')}`}
+            sub="Copilot chose the models for you"
           />
         )}
         {totals.reasoningTokens > 0 && (

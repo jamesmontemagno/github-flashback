@@ -217,3 +217,8 @@ export function hoursSummary(hours: readonly (readonly number[])[]): string {
 export function describeDay(day: { date: string; turns: number; sessions: number }): string {
   return `${formatDate(day.date, 'short')}: ${formatInt(day.turns)} ${day.turns === 1 ? 'prompt' : 'prompts'} in ${formatInt(day.sessions)} ${day.sessions === 1 ? 'session' : 'sessions'}`
 }
+
+/** Prompts where Copilot chose the models: HydraFusion multi-model runs plus Copilot Fusion and Auto picks. */
+export function fusionAutoPrompts(usage: Pick<CopilotCliUsage, 'hydraFusion' | 'autoRouting'>): number {
+  return (usage.hydraFusion?.prompts ?? 0) + (usage.autoRouting?.fusion ?? 0) + (usage.autoRouting?.auto ?? 0)
+}

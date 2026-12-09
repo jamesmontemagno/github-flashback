@@ -82,6 +82,7 @@ export const COPILOT_CLI_LIMITS = {
   maxModels: 200,
   maxTools: 100,
   maxRepos: 100,
+  maxFusionTiers: 20,
   maxNameLength: 64,
   minYear: 2020,
   maxYear: 2100,
@@ -131,6 +132,25 @@ export interface CopilotCliInitiators {
   other: number
 }
 
+/** HydraFusion runs: several models draft, critique and revise one prompt. Their calls are already counted in `models`. */
+export interface CopilotFusionUsage {
+  prompts: number
+  /** Model calls HydraFusion made for those prompts, when the session log recorded them. */
+  modelCalls: number
+  /** Prompts per Fusion tier, sorted by count, descending. */
+  tiers: CopilotCliCount[]
+}
+
+/** Prompts where Auto picked a single model. The picked models are already counted in `models`. */
+export interface CopilotAutoRouting {
+  /** Picks made by plain Auto (no Fusion tier). */
+  auto: number
+  /** Picks made under a Copilot Fusion tier. */
+  fusion: number
+  /** Copilot Fusion picks per tier, sorted by count, descending. */
+  fusionTiers: CopilotCliCount[]
+}
+
 /** Everything measured for one slice of Copilot usage: a single surface, or all surfaces merged. */
 export interface CopilotUsageBody {
   totals: CopilotCliTotals
@@ -148,6 +168,10 @@ export interface CopilotUsageBody {
   busiestDay: { date: string; turns: number; sessions: number } | null
   /** False when the source does not record premium requests (VS Code chat logs do not), so 0 means "unknown". */
   premiumTracked: boolean
+  /** Null when no prompt in this slice went through HydraFusion. */
+  hydraFusion: CopilotFusionUsage | null
+  /** Null when Auto never picked a model in this slice. */
+  autoRouting: CopilotAutoRouting | null
 }
 
 export interface CopilotSurfaceUsage extends CopilotUsageBody {

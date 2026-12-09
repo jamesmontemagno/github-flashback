@@ -51,6 +51,10 @@ export interface ExportedSurface {
   longestStreak: { days: number; start: string; end: string } | null
   busiestDay: { date: string; turns: number; sessions: number } | null
   premiumTracked: boolean
+  /** Only present when HydraFusion ran at least one prompt. Tier id -> prompts. */
+  hydraFusion?: { prompts: number; modelCalls: number; tiers: Record<string, number> }
+  /** Only present when Auto picked a model at least once. `fusion` counts picks made under a Copilot Fusion tier. */
+  autoRouting?: { auto: number; fusion: number; fusionTiers: Record<string, number> }
 }
 
 export interface ExportedUsage {
@@ -121,6 +125,11 @@ export declare function collectFromDatabase(
 ): Map<string, number> | null
 export declare function parseChatLog(text: string, options?: { json?: boolean }): { sessionId: string | null; creation: number | null; requests: ChatRequest[] }
 export declare function findChatFiles(userDirs: string[]): string[]
+export declare function collectRouting(
+  stateDir: string,
+  options: { year: number; timeZone?: string | null; surfaceOf?: (sessionId: string) => SurfaceId },
+  accs: Accumulators,
+): Promise<{ skipped: number }>
 export declare function collectFromVsCode(
   files: string[],
   options: { year: number; timeZone?: string | null },

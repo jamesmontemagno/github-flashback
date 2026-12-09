@@ -603,6 +603,52 @@ describe.skipIf(!Database)('main() with a database file', () => {
     fs.rmSync(stateDir, { recursive: true, force: true })
   })
 
+  it('counts HydraFusion runs and Copilot Fusion / Auto picks per surface from session event logs, reading nothing else', async () => {
+    const stateDir = path.join(dir, 'session-state')
+    const ev = (type: string, timestamp: string, data: Record<string, unknown>) => JSON.stringify({ type, data, id: 'x', timestamp })
+    const make = (name: string, client: string, lines: string[]) => {
+      fs.mkdirSync(path.join(stateDir, name), { recursive: true })
+      fs.writeFileSync(path.join(stateDir, name, 'workspace.yaml'), `id: ${name}\nclient_name: ${client}\n`)
+      fs.writeFileSync(path.join(stateDir, name, 'events.jsonl'), `${lines.join('\n')}\n`)
+    }
+    make('s1', 'github/autopilot', [
+      ev('user.message', '2025-05-05T14:00:00Z', { content: 'SECRET_PROMPT_TEXT', syntheticModel: 'hydrafusion' }),
+      ev('session.fusion_resolved', '2025-05-05T14:00:01Z', { syntheticModel: 'hydrafusion', primaryModel: 'SECRET_MODEL_NAME' }),
+      ev('session.fusion_completed', '2025-05-05T14:02:00Z', { syntheticModel: 'hydrafusion', requestCount: 12 }),
+      ev('session.fusion_resolved', '2025-05-06T14:00:01Z', { syntheticModel: 'hydrafusion-max' }),
+      ev('session.fusion_resolved', '2024-12-31T12:00:00Z', { syntheticModel: 'hydrafusion' }),
+      ev('session.auto_mode_resolved', '2025-05-05T15:00:00Z', { chosenModel: 'SECRET_MODEL_NAME', autoTier: 'hydrafusion', selectionReason: 'SECRET_RESPONSE_TEXT' }),
+      ev('session.auto_mode_resolved', '2025-05-05T15:05:00Z', { chosenModel: 'gpt-5', autoTier: 'hydrafusion-max' }),
+      ev('session.auto_mode_resolved', '2025-05-05T15:10:00Z', { chosenModel: 'gpt-5', autoTier: 'balance' }),
+      ev('session.auto_mode_resolved', '2025-05-05T15:15:00Z', { chosenModel: 'gpt-5' }),
+      ev('session.auto_mode_resolved', '2024-05-05T15:15:00Z', { chosenModel: 'gpt-5' }),
+      '{"type":"session.fusion_resolved", broken',
+    ])
+    make('s2', 'github/cli', [ev('session.fusion_resolved', '2025-06-01T09:00:00Z', { syntheticModel: 'hydrafusion' })])
+    make('s3', 'vscode-agent-host', [ev('assistant.message', '2025-05-05T14:00:00Z', { content: 'SECRET_RESPONSE_TEXT' })])
+
+    const file = path.join(dir, 'fusion.json')
+    const { code, out } = await run(['--year', '2025', '--tz', 'UTC', '--db', dbFile, '--out', file])
+    expect(code).toBe(EXIT.ok)
+    const text = fs.readFileSync(file, 'utf8')
+    assertNoSentinels(text)
+    expect(text).not.toContain('SECRET_MODEL_NAME')
+    const doc = JSON.parse(text)
+    expect(doc.surfaces.app.hydraFusion).toEqual({ prompts: 2, modelCalls: 12, tiers: { hydrafusion: 1, 'hydrafusion-max': 1 } })
+    expect(doc.surfaces.app.autoRouting).toEqual({ auto: 2, fusion: 2, fusionTiers: { hydrafusion: 1, 'hydrafusion-max': 1 } })
+    expect(doc.surfaces.cli.autoRouting).toBeUndefined()
+    expect(doc.surfaces.cli.hydraFusion).toEqual({ prompts: 1, modelCalls: 0, tiers: { hydrafusion: 1 } })
+    expect(doc.surfaces.vscode.hydraFusion).toBeUndefined()
+    expect(out).toMatch(/HydraFusion\s+3 multi-model runs \(12 model calls\)/)
+    expect(out).toMatch(/Copilot Fusion\s+2 prompts routed to a model/)
+    expect(out).toMatch(/Auto\s+2 prompts routed to a model/)
+
+    const result = parseCopilotCliUsage(text)
+    expect(result.ok && result.usage.autoRouting).toEqual({ auto: 2, fusion: 2, fusionTiers: [{ name: 'hydrafusion', count: 1 }, { name: 'hydrafusion-max', count: 1 }] })
+    expect(result.ok && result.usage.hydraFusion).toEqual({ prompts: 3, modelCalls: 12, tiers: [{ name: 'hydrafusion', count: 2 }, { name: 'hydrafusion-max', count: 1 }] })
+    fs.rmSync(stateDir, { recursive: true, force: true })
+  })
+
   it('--no-vscode leaves the chat logs alone', async () => {
     const chat = path.join(dir, 'ignored.jsonl')
     fs.writeFileSync(chat, JSON.stringify({ kind: 0, v: { sessionId: 'ignored', requests: [{ timestamp: Date.parse('2025-05-05T14:00:00Z'), modelId: 'copilot/auto' }] } }))
