@@ -150,7 +150,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
   const def = getCard(kind)
   const dims = imageSizes[size]
   const validInstance = normalizeInstance(instance)
-  const title = `GitHub Wrapped ${stats.year}`
+  const title = `GitHub Unwrapped ${stats.year}`
   const strategy = pickStrategy(caps)
   const previewReady = readyKey === `${kind}:${size}`
 
@@ -369,7 +369,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
     } else if (job.error) setStatus(job.error)
   }, [job])
   const onUnpublish = async () => {
-    if (!window.confirm(`Unpublish your ${stats.year} Wrapped? The public link will stop working.`)) return
+    if (!window.confirm(`Unpublish your ${stats.year} Unwrapped? The public link will stop working.`)) return
     setPublicBusy('unpublish')
     try {
       await unpublishPublicShare(stats.username, stats.year)
@@ -378,7 +378,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
       setPublicLink('')
       setStatus('Your public link has been unpublished.')
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Wrapped.')
+      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Unwrapped.')
     } finally {
       setPublicBusy(null)
     }
@@ -417,7 +417,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
         },
         { onProgress: (done, total) => setZip({ done, total }) },
       )
-      downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-${size}.zip`)
+      downloadBlob(blob, `github-unwrapped-${stats.year}-${stats.username}-${size}.zip`)
       setStatus('ZIP download started.')
     } catch {
       setStatus('Could not build the ZIP.')
@@ -427,7 +427,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
   }
 
   return (
-    <section className="sp" data-testid="share-panel" aria-label="Share your Wrapped">
+    <section className="sp" data-testid="share-panel" aria-label="Share your Unwrapped">
       {publicMode && (
         <PublicLinkCard
           mode={publicMode}
@@ -494,7 +494,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
           <div className="sp-primary">
             <Btn primary busy={busy === 'primary'} onClick={() => void onPrimary()} className="sp-btn--big">
               <Icon name="share" size={20} />
-              {busy === 'primary' ? 'Getting your card ready…' : 'Share my Wrapped'}
+              {busy === 'primary' ? 'Getting your card ready…' : 'Share my Unwrapped'}
             </Btn>
             <p className="sp-hint">
               {strategy === 'native-files'
@@ -594,7 +594,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
                   className="sp-link"
                   readOnly
                   value={visibleLink}
-                  aria-label="Link to your Wrapped"
+                  aria-label="Link to your Unwrapped"
                   onFocus={(e) => e.currentTarget.select()}
                   data-testid={publicMode ? undefined : 'share-link'}
                 />
@@ -908,7 +908,7 @@ function VideoShare({
               controls
               playsInline
               preload="metadata"
-              aria-label={`Your Wrapped video, ${aspectShort[prepared.aspect]}`}
+              aria-label={`Your Unwrapped video, ${aspectShort[prepared.aspect]}`}
             />
           )}
           <div className="sp-ready-actions">

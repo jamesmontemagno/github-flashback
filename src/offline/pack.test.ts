@@ -16,8 +16,8 @@ const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 describe('offlineFileName', () => {
   it('names the file after the year and the user', () => {
-    expect(offlineFileName({ year: 2025, username: 'Octo-Cat' })).toBe('github-wrapped-2025-octo-cat-offline.zip')
-    expect(offlineFileName({ year: 2024, username: 'a_b.c' })).toBe('github-wrapped-2024-a-b-c-offline.zip')
+    expect(offlineFileName({ year: 2025, username: 'Octo-Cat' })).toBe('github-unwrapped-2025-octo-cat-offline.zip')
+    expect(offlineFileName({ year: 2024, username: 'a_b.c' })).toBe('github-unwrapped-2024-a-b-c-offline.zip')
   })
 })
 
@@ -27,9 +27,9 @@ describe('packOffline', () => {
     expect(stats.localCopilot).toBeDefined()
     const result = await packOffline({ stats, savedAt, deps, video: null, sizes: ['square'] })
     const files = unzipSync(result.bytes)
-    expect(text(files['wrapped.json']!)).not.toContain('localCopilot')
+    expect(text(files['unwrapped.json']!)).not.toContain('localCopilot')
     expect(text(files['index.html']!)).not.toContain('localCopilot')
-    expect(JSON.parse(text(files['wrapped.json']!)).stats.localCopilot).toBeUndefined()
+    expect(JSON.parse(text(files['unwrapped.json']!)).stats.localCopilot).toBeUndefined()
   })
   it('builds a ZIP with the page, the data, every card and a readme', async () => {
     const stats = sampleStats('heavy', 2025)
@@ -37,11 +37,11 @@ describe('packOffline', () => {
     const result = await packOffline({ stats, savedAt, deps, video: null, onProgress: (done, total) => progress.push([done, total]) })
     const files = unzipSync(result.bytes)
 
-    expect(result.fileName).toBe('github-wrapped-2025-octocat-offline.zip')
+    expect(result.fileName).toBe('github-unwrapped-2025-octocat-offline.zip')
     expect(result.hasVideo).toBe(false)
     expect(Object.keys(files).sort()).toEqual([...result.entries].sort())
     expect(files['index.html']).toBeDefined()
-    expect(files['wrapped.json']).toBeDefined()
+    expect(files['unwrapped.json']).toBeDefined()
     expect(files['README.txt']).toBeDefined()
     expect(Object.keys(files).some((name) => name.startsWith('video.'))).toBe(false)
 
@@ -64,10 +64,10 @@ describe('packOffline', () => {
     const files = unzipSync(result.bytes)
     const html = text(files['index.html']!)
     for (const name of result.entries.filter((entry) => entry.startsWith('images/'))) expect(html).toContain(`src="${name}"`)
-    expect(html).toContain('Saved on March 14, 2026 from GitHub Wrapped')
+    expect(html).toContain('Saved on March 14, 2026 from GitHub Unwrapped')
     const readme = text(files['README.txt']!)
     expect(readme).toContain('index.html')
-    expect(readme).toContain('Open a saved Wrapped')
+    expect(readme).toContain('Open a saved Unwrapped')
     expect(readme).not.toMatch(/\u2014/)
   })
 
@@ -83,7 +83,7 @@ describe('packOffline', () => {
 
   it('stores PNGs and video without recompressing them', async () => {
     const stats = sampleStats('heavy', 2025)
-    const video = { blob: new Blob([strToU8('not really a video')], { type: 'video/mp4' }), fileName: 'github-wrapped-2025-octocat.mp4' }
+    const video = { blob: new Blob([strToU8('not really a video')], { type: 'video/mp4' }), fileName: 'github-unwrapped-2025-octocat.mp4' }
     const result = await packOffline({ stats, savedAt, deps, video, sizes: ['square'] })
     expect(result.hasVideo).toBe(true)
     expect(result.entries).toContain('video.mp4')
@@ -107,7 +107,7 @@ describe('packOffline', () => {
     const stats = sampleStats('boost', 2025)
     const result = await packOffline({ stats, savedAt, deps, video: null, sizes: ['square'] })
     const files = unzipSync(result.bytes)
-    const envelope = JSON.parse(text(files['wrapped.json']!)) as Record<string, unknown>
+    const envelope = JSON.parse(text(files['unwrapped.json']!)) as Record<string, unknown>
     expect(Object.keys(envelope).sort()).toEqual(['app', 'format', 'savedAt', 'siteUrl', 'stats'])
     expect(envelope.app).toBe('github-wrapped')
     expect(envelope.format).toBe(1)

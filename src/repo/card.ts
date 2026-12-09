@@ -1,5 +1,5 @@
 /**
- * The Repository Wrapped share card (landscape 1200x630 and square 1080x1080), drawn with the shared render
+ * The Repository Unwrapped share card (landscape 1200x630 and square 1080x1080), drawn with the shared render
  * primitives and themes. The card is a celebration of the project: the headline number, a few friendly totals, the
  * year's rhythm, the repository's personality and its languages. It never ranks people.
  */
@@ -307,7 +307,7 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
   // Header
   drawLockup(env, safe.x, safe.y, m.logoH)
   const chipY = safe.y + (m.logoH - m.chip * 1.8) / 2
-  const chipLabel = stats.demo ? `Sample · ${stats.year}` : `Repo Wrapped ${stats.year}`
+  const chipLabel = stats.demo ? `Sample · ${stats.year}` : `Repo Unwrapped ${stats.year}`
   const yearChip = drawChip(env, chipLabel, safe.x + safe.w, chipY, { size: m.chip, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
   if (stats.isPartialYear) {
     drawChip(env, `Through ${formatDate(stats.through, 'short')}`, yearChip.x - m.gap * 0.5, chipY, { size: m.chip, align: 'right', dot: theme.accent, fill: null, border: theme.cardBorder, maxWidth: safe.w * 0.35 })

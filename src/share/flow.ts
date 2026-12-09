@@ -114,7 +114,7 @@ export interface PrimaryResult {
   message: string
 }
 
-/** The one-click "Share my Wrapped" behaviour for every capability combination. */
+/** The one-click "Share my Unwrapped" behaviour for every capability combination. */
 export async function runPrimaryShare(deps: PrimaryDeps): Promise<PrimaryResult> {
   const nav = deps.nav ?? browserNav()
   const clipboardItem = deps.clipboardItem ?? browserClipboardItem()

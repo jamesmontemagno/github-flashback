@@ -285,8 +285,8 @@ export function buildShareText(stats: WrappedStats, url: string): string {
 
   const render = (parts: readonly { text: string }[]): string =>
     parts.length > 0
-      ? `My #GitHubWrapped ${stats.year}: ${parts.map((p) => p.text).join(', ')}.${tail}`
-      : `My #GitHubWrapped ${stats.year}.${tail}`
+      ? `My #GitHubUnwrapped ${stats.year}: ${parts.map((p) => p.text).join(', ')}.${tail}`
+      : `My #GitHubUnwrapped ${stats.year}.${tail}`
 
   const dropOrder: readonly ('day' | 'prs' | 'commits')[] = ['day', 'prs', 'commits']
   let parts = optional
@@ -310,7 +310,7 @@ function topLanguagesText(stats: WrappedStats): string {
 export function altTextSummary(stats: WrappedStats, cardKind = 'summary'): string {
   const kind = cardKind.toLowerCase()
   const who = `@${stats.username}`
-  const lead = `GitHub Wrapped ${stats.year} for ${who}`
+  const lead = `GitHub Unwrapped ${stats.year} for ${who}`
   const { calendar, totals } = stats
 
   if (kind.includes('copilot')) {

@@ -84,7 +84,7 @@ it('keeps the home entry focused on report selection', () => {
 
 it.each([
   ['compare', 'Compare two GitHub users', 'Compare'],
-  ['repo', null, 'Wrap this repo'],
+  ['repo', null, 'Unwrap this repo'],
 ])('switches the home form to %s without navigating', (kind, formName, action) => {
   setAuthConfigForTests(null)
   const navigate = vi.fn()

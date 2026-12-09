@@ -1,4 +1,4 @@
-/** Pure planning for the Wrapped video: which scenes play, when, and which audio cues fire. No drawing here. */
+/** Pure planning for the Unwrapped video: which scenes play, when, and which audio cues fire. No drawing here. */
 import type { WrappedStats } from '../../stats/types.ts'
 import { hasBoost, hasYears } from '../../cards/mediaModel.ts'
 import { hourTotals } from '../../copilotCli/derive.ts'

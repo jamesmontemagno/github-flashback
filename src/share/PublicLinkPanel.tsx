@@ -18,7 +18,7 @@ import { isSignInEnabled } from '../auth/config.ts'
 import { getTokenLogin } from '../boost/tokenStore.ts'
 import './SharePanel.css'
 
-/** Publish, copy, update or unpublish the public Wrapped page. Renders nothing when there is nothing to offer. */
+/** Publish, copy, update or unpublish the public Unwrapped page. Renders nothing when there is nothing to offer. */
 export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
   const [publicLink, setPublicLink] = useState(() => knownPublicShareLink(stats.username, stats.year) ?? '')
   const [published, setPublished] = useState(() => knownPublicShareLink(stats.username, stats.year) !== null)
@@ -81,7 +81,7 @@ export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
   }
 
   const onUnpublish = async () => {
-    if (!window.confirm(`Unpublish your ${stats.year} Wrapped? The public link will stop working.`)) return
+    if (!window.confirm(`Unpublish your ${stats.year} Unwrapped? The public link will stop working.`)) return
     setBusy('unpublish')
     try {
       await unpublishPublicShare(stats.username, stats.year)
@@ -90,7 +90,7 @@ export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
       setPublicLink('')
       setStatus('Your public link has been unpublished.')
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Wrapped.')
+      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Unwrapped.')
     } finally {
       setBusy(null)
     }

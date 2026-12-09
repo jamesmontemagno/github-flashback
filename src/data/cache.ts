@@ -4,7 +4,7 @@
  *  - `results`: the final `CollectedData` per `username:year` (+ mode). Public results are shared by every visitor
  *    of this browser; Boost (token) results are keyed and stamped with the token owner's login and only ever handed
  *    back to that same account, once it holds a token again.
- *  - `repos`: finished Repository Wrapped reports per `owner/name:year` (public repository data only).
+ *  - `repos`: finished Repository Unwrapped reports per `owner/name:year` (public repository data only).
  *
  * Every entry carries `storedAt`; `freshness.ts` decides whether it is shown as is or fetched again.
  * Uses IndexedDB when present and silently falls back to an in-memory Map (jsdom, private modes, quota errors).

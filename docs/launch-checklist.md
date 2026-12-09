@@ -27,7 +27,7 @@
 - [ ] Copilot usage: `GET /users/{u}/settings/billing/ai_credit/usage` is documented but empty for enterprise-managed seats; the non-empty response shape is unverified. The *Copilot Requests* PAT permission adds no stats and is deliberately never requested; the one Copilot-related permission to suggest is **Plan: read**.
 - [ ] Rate limits: unauthenticated is ~60 requests/hour/IP and 10 searches/minute; shared networks (offices, events) will hit it. Mitigations: result cache, cheaper search budget, and the optional token ("Boost"). Token runs also batch issue/PR/repository searches, profile, repositories, stars and languages into a few aliased GraphQL queries (REST stays the fallback), so only commit searches (no GraphQL equivalent) use the paced Search API. Anonymous runs stay on REST: GraphQL needs a token, and REST GETs keep ETag caching. Compare takes a couple of minutes for two users because of search pacing.
 - [ ] Browser matrix: MP4 export is tested in Chromium (Edge) only; Firefox and Safari are untested.
-- [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Wrapped "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
+- [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Unwrapped "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
 - [ ] Boost: the non-empty Copilot premium-billing response shape is unverified (the test account has none); SAML-hidden activity is detected heuristically. Verified with a real token only for the author's own account.
 - [ ] Copilot export (app, CLI, VS Code): the one-liner in `docs/copilot-export.md` points at `scripts/export-copilot-usage.mjs` on `main`; update it if the repo moves.
 
@@ -57,7 +57,7 @@ Automated parts: `POLISH_BASE=<site url> node e2e/live-smoke.mjs` (demo routes, 
 - [ ] `#/demo`, `#/demo?variant=boost`, `#/compare/octocat/hubot?demo=1`, `#/repo/octocat/Hello-World?demo=1` and `#/about/privacy` load; "Clear cached data" works.
 - [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage or IndexedDB, and reloading drops it. With "Include private contributions" off (the default) no private counts appear anywhere; turn it on and they do.
 - [ ] Anonymous run: the Network tab shows requests to `api.github.com` only, and the calendar is labelled as an estimate. With a token, the exact calendar and the Years chapter appear.
-- [ ] Offline: on a result, Share → "Save for offline" and download the ZIP. Double-click `index.html` inside with the network off (it renders and makes no requests). Below the landing page FAQ, "Open a saved Wrapped" with the ZIP shows the "Saved copy" banner and no token UI; a reload asks for the file again.
+- [ ] Offline: on a result, Share → "Save for offline" and download the ZIP. Double-click `index.html` inside with the network off (it renders and makes no requests). Below the landing page FAQ, "Open a saved Unwrapped" with the ZIP shows the "Saved copy" banner and no token UI; a reload asks for the file again.
 - [ ] Play the video preview; export an MP4 in Chrome/Edge.
 - [ ] Download a PNG card; check the DevTools console for CSP violations.
 - [ ] Share a link in Slack/Teams and confirm the preview image.

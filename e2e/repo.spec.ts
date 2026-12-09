@@ -56,7 +56,7 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   const filter = page.getByRole('checkbox', { name: 'Hide bots/agents from contributors' })
   await filter.click()
   await expect(filter).toBeChecked()
-  await page.getByRole('button', { name: 'Wrap this repo' }).click()
+  await page.getByRole('button', { name: 'Unwrap this repo' }).click()
   const contributors = page.locator('.wr-tile').filter({ has: page.locator('.wr-tile__label', { hasText: /^Contributors$/ }) })
   const waitForContributors = async (count: string) => {
     await expect(contributors.locator('.rp-count .wr-sr-only')).toHaveText(count, { timeout: 90_000 })
@@ -104,7 +104,7 @@ test('repository videos offer both cuts and every format, with accessible reduce
   await expect(panel.getByRole('button', { name: 'Next slide' })).toBeVisible()
   await expect(panel.getByRole('radio', { name: 'Repo recap' })).toHaveAttribute('aria-checked', 'true')
   await panel.getByRole('radio', { name: 'Contributor thanks' }).click()
-  await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene octocat\/Hello-World · 2024 Wrapped/)
+  await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene octocat\/Hello-World · 2024 Unwrapped/)
   await panel.getByRole('button', { name: 'Next slide' }).click()
   await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene Contributors by commits · 1 of 2/)
   await panel.getByRole('button', { name: 'Next slide' }).click()
@@ -139,7 +139,7 @@ test('only an explicit wrap opens the recap, with a skip and replay path', async
   await page.goto('./#/repo/acme/limited?year=2024')
   // The design keeps the demo as a recovery action, not a second submit button.
   await page.getByRole('button', { name: 'Try the demo' }).click()
-  const dialog = page.getByRole('dialog', { name: /Repo Wrapped recap/ })
+  const dialog = page.getByRole('dialog', { name: /Repo Unwrapped recap/ })
   await expect(dialog.getByRole('button', { name: 'Play recap' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Skip to repo stats' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()

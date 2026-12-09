@@ -48,7 +48,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose, saveStats
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const label = repo ? `${repo}'s ${year} Repo Wrapped recap` : viewer ? `${viewer.name}'s ${year} GitHub Wrapped video` : `Your ${year} GitHub Wrapped video`;
+  const label = repo ? `${repo}'s ${year} Repo Unwrapped recap` : viewer ? `${viewer.name}'s ${year} GitHub Unwrapped video` : `Your ${year} GitHub Unwrapped video`;
   const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<"start" | "playing" | "paused" | "ended">(
@@ -335,7 +335,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose, saveStats
             {viewer ? (
               <div className="vt-end-actions">
                 <Button as="a" variant="primary" size="medium" className="vt-play" href={viewer.ctaHref} autoFocus>
-                  Wrap up my year <span aria-hidden="true">→</span>
+                  Unwrap my year <span aria-hidden="true">→</span>
                 </Button>
                 <Button variant="secondary" size="medium" type="button" className="vt-btn" onClick={play}>
                   Replay

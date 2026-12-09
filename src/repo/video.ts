@@ -89,7 +89,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
       { color: theme.accentSoft, size: s(30), maxWidth: wide ? textW : textW * 0.62 })
     drawTextBlock(env, stats.repo.name, { x: body.x, y: body.y + body.h * 0.23, w: textW, h: body.h * 0.26 },
       { size: s(154), weight: 850 }, { minSize: s(36), maxLines: 2, lineHeight: 1.02, valign: 'middle' })
-    drawText(env, `${stats.year} Wrapped`, body.x, body.y + body.h * 0.59,
+    drawText(env, `${stats.year} Unwrapped`, body.x, body.y + body.h * 0.59,
       { size: s(140), weight: 800, baseline: 'middle', color: theme.accentSoft }, { maxWidth: textW })
     const kicker = thanks ? 'For everyone who contributed.' : hero ? `${statText(hero.stat)} ${hero.label.toUpperCase()}` : 'A year built together.'
     drawText(env, kicker, body.x, body.y + body.h * 0.83,
@@ -177,7 +177,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
         drawBackground(surfaceEnv(background, theme), { dots: 0.17, grain: 0, seed })
       }
       ctx.drawImage(background.canvas as CanvasImageSource, 0, 0, width, height)
-      drawBrandHeader(env, layout, { label: `Repo Wrapped  /  ${stats.year}` })
+      drawBrandHeader(env, layout, { label: `Repo Unwrapped  /  ${stats.year}` })
       withState(ctx, () => {
         // Fade through the stock, never through the next headline.
         ctx.globalAlpha *= Math.min(scene.start ? reveal(local, 0, 0.14) : 1, scene.end < duration ? Math.min(1, (scene.end - tt) / 0.12) : 1)

@@ -54,7 +54,7 @@ it('loops two drifting lanes with hidden duplicates and a pause control', () => 
   mockReducedMotion(false)
   act(() => root.render(<FeaturedWraps />))
   const section = host.querySelector('[data-testid="featured-wraps"]')!
-  expect(section.querySelector('h2')?.textContent).toBe('Featured wraps')
+  expect(section.querySelector('h2')?.textContent).toBe('Featured Unwrapped')
   const lanes = section.querySelectorAll('.wr-featured__lane')
   expect(lanes).toHaveLength(2)
   for (const lane of lanes) {
@@ -65,10 +65,10 @@ it('loops two drifting lanes with hidden duplicates and a pause control', () => 
   expect(section.querySelectorAll('.wr-featured__set:not([aria-hidden]) img[alt]:not([alt=""])')).toHaveLength(FEATURED_WRAPS.length)
 
   const toggle = section.querySelector<HTMLButtonElement>('.wr-featured__toggle')!
-  expect(toggle.textContent).toBe('Pause featured wraps')
+  expect(toggle.textContent).toBe('Pause featured stories')
   act(() => toggle.click())
   expect(section.classList).toContain('is-paused')
-  expect(toggle.textContent).toBe('Play featured wraps')
+  expect(toggle.textContent).toBe('Play featured stories')
 })
 
 it('shows still, keyboard-scrollable lanes when motion is reduced', () => {

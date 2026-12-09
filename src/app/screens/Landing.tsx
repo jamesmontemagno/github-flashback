@@ -35,10 +35,10 @@ import "../styles/landing.css";
 const CopilotCliSection = lazy(() => import("../../copilotCli/CopilotCliSection.tsx").then((module) => ({ default: module.CopilotCliSection })));
 type WrapKind = "profile" | "compare" | "repo" | "ai";
 const headings: Record<WrapKind, string> = {
-  profile: "Your year, wrapped",
+  profile: "Your year, unwrapped",
   compare: "Compare two developers",
-  repo: "Wrap a public repository",
-  ai: "Your Copilot usage, wrapped",
+  repo: "Unwrap a public repository",
+  ai: "Your Copilot usage, unwrapped",
 };
 
 interface PendingWrapped {
@@ -51,7 +51,7 @@ interface PendingWrapped {
 }
 
 export function Landing({ navigate, initialKind = "profile", initialYear, initialHideBots = false }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number; initialHideBots?: boolean }) {
-  useDocumentTitle("GitHub Wrapped");
+  useDocumentTitle("GitHub Unwrapped");
   const year = currentYear();
   const cli = useCopilotCliUsage();
   const kindId = useId();
@@ -129,7 +129,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear, initia
             <div className="wr-lookup">
               <div className="wr-lookup__selectors">
               <FormControl id={kindId} fullWidth>
-                <FormControl.Label>What do you want wrapped?</FormControl.Label>
+                <FormControl.Label>What do you want unwrapped?</FormControl.Label>
                 <Select fullWidth value={kind} onChange={(event) => {
                   const value = event.target.value;
                   if (value === "profile" || value === "compare" || value === "repo" || value === "ai") setKind(value);

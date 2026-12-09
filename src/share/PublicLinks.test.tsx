@@ -66,7 +66,7 @@ describe('PublicLinkCard', () => {
     expect(button('Unpublish')).toBeUndefined()
   })
 
-  it('shows how many Wrappeds are already public', async () => {
+  it('shows how many Unwrapped reports are already public', async () => {
     setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
     resetActivityCountsForTests()
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ wrapped: 900, compare: 0, repo: 0, shared: 1234 }), { status: 200 })))
@@ -143,6 +143,6 @@ describe('PublicShareScreen', () => {
   it('invites visitors to create their own when a link is unpublished', async () => {
     await act(async () => root.render(<PublicShareScreen username="octocat" year={2026} />))
     expect(host.textContent).toContain('not public right now')
-    expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.textContent).toContain('Create your own Wrapped')
+    expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.textContent).toContain('Create your own Unwrapped')
   })
 })

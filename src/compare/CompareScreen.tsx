@@ -63,10 +63,10 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
 
   useDocumentTitle(
     stage === 'form'
-      ? 'Compare two developers · GitHub Wrapped'
+      ? 'Compare two developers · GitHub Unwrapped'
       : stage === 'loading'
-        ? `Comparing @${target?.a} and @${target?.b}… · GitHub Wrapped`
-        : `@${target?.a} vs @${target?.b} · ${year} · GitHub Wrapped`,
+        ? `Comparing @${target?.a} and @${target?.b}… · GitHub Unwrapped`
+        : `@${target?.a} vs @${target?.b} · ${year} · GitHub Unwrapped`,
   )
 
   // The router focuses <main> on navigation; this moves focus on once the comparison appears or the form opens.

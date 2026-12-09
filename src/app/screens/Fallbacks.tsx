@@ -38,7 +38,7 @@ export function CrashScreen({ onReset, error, navigate }: { onReset: () => void;
     >
       <p>
         {staleBuild
-          ? 'Wrapped was updated while this tab was open. Reload to get the latest version.'
+          ? 'Unwrapped was updated while this tab was open. Reload to get the latest version.'
           : 'Part of the page hit an unexpected error.'}{' '}
         {isSignInEnabled() ? 'Your GitHub sign-in stays in this tab. ' : ''}Stats stay in your browser unless you choose to publish a public share snapshot.
       </p>

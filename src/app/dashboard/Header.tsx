@@ -47,7 +47,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
     <header className="wr-dash-head wr-container">
       <div className="wr-dash-head__names">
         <Heading as="h1" size="2" weight="medium" textWrap="balance" className="wr-h1 wr-dash-title">
-          {display}, <span className="wr-dash-title__year">{stats.year} Wrapped</span>
+          {display}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
         </Heading>
         <div className="wr-dash-handle">
           <Face src={profile.avatarUrl} label={display} size={24} />
@@ -97,7 +97,7 @@ export function ChapterProgress({ current, onChange }: { current: number; onChan
   }
 
   return (
-    <nav className="wr-chapter-progress" aria-label="Your Wrapped chapters">
+    <nav className="wr-chapter-progress" aria-label="Your Unwrapped chapters">
       <div className="wr-chapter-progress__track" ref={trackRef} role="group" onKeyDown={handleKeyDown}>
         {progressChapters.map(({ label }, index) => (
           <button

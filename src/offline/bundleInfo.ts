@@ -7,7 +7,7 @@ import type { WrappedStats } from '../stats/types.ts'
 const videoOrder: VideoAspectId[] = ['vertical', 'square', 'landscape']
 
 export const offlineFileName = (stats: Pick<WrappedStats, 'year' | 'username'>): string =>
-  `github-wrapped-${stats.year}-${stats.username.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}-offline.zip`
+  `github-unwrapped-${stats.year}-${stats.username.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}-offline.zip`
 
 /** A video rendered earlier in this session, if any. Never starts a render. */
 export function findRenderedVideo(stats: Pick<WrappedStats, 'year' | 'username'>): PreparedVideo | undefined {

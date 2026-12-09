@@ -1,5 +1,5 @@
 /**
- * GitHub Wrapped render core: one deterministic Canvas 2D toolkit used by the image cards AND the video frames.
+ * GitHub Unwrapped render core: one deterministic Canvas 2D toolkit used by the image cards AND the video frames.
  *
  * Conventions (every primitive):
  *   drawX(env, ...geometry, opts?)   env = { ctx, theme } (a `RenderEnv` works)

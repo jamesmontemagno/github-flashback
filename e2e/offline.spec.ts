@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { showChapter } from './qa-mock.mjs'
 
-// "Save for offline" and "Open a saved Wrapped". Everything runs from the demo profile, so no request leaves the machine.
+// "Save for offline" and "Open a saved Unwrapped". Everything runs from the demo profile, so no request leaves the machine.
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
@@ -15,7 +15,7 @@ interface Saved {
   entries: Record<string, Uint8Array>
 }
 
-test.describe('save for offline and open a saved Wrapped', () => {
+test.describe('save for offline and open a saved Unwrapped', () => {
   test.describe.configure({ mode: 'serial', timeout: 240_000 })
 
   let saved: Saved
@@ -31,8 +31,8 @@ test.describe('save for offline and open a saved Wrapped', () => {
     await expect(page.getByTestId('offline-save')).toContainText('Render the video first')
 
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), button.click()])
-    expect(download.suggestedFilename()).toMatch(/^github-wrapped-\d{4}-[a-z0-9-]+-offline\.zip$/i)
-    await expect(page.getByTestId('offline-status')).toContainText('Saved github-wrapped-')
+    expect(download.suggestedFilename()).toMatch(/^github-unwrapped-\d{4}-[a-z0-9-]+-offline\.zip$/i)
+    await expect(page.getByTestId('offline-status')).toContainText('Saved github-unwrapped-')
     await expect(page.getByTestId('offline-error')).toHaveCount(0)
 
     const zipPath = testInfo.outputPath('bundle', download.suggestedFilename())
@@ -41,7 +41,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     const entries = unzipSync(new Uint8Array(readFileSync(zipPath)))
     const names = Object.keys(entries)
 
-    expect(names).toEqual(expect.arrayContaining(['index.html', 'wrapped.json', 'README.txt']))
+    expect(names).toEqual(expect.arrayContaining(['index.html', 'unwrapped.json', 'README.txt']))
     expect(names.some((n) => n.startsWith('video.'))).toBe(false)
     for (const size of ['landscape', 'square', 'portrait', 'story']) {
       expect(names.filter((n) => new RegExp(`^images/${size}-\\d{2}-[a-z-]+\\.png$`).test(n)).length).toBeGreaterThan(3)
@@ -51,7 +51,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
       expect(Array.from(entries[name]!.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47])
     }
 
-    const envelope = JSON.parse(text(entries['wrapped.json']!)) as {
+    const envelope = JSON.parse(text(entries['unwrapped.json']!)) as {
       app: string
       format: number
       savedAt: string
@@ -79,12 +79,12 @@ test.describe('save for offline and open a saved Wrapped', () => {
       api.push(route.request().url())
       return route.abort()
     })
-    const envelope = JSON.parse(text(saved.entries['wrapped.json']!)) as { stats: { username: string; year: number } }
+    const envelope = JSON.parse(text(saved.entries['unwrapped.json']!)) as { stats: { username: string; year: number } }
 
     await page.goto('./')
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Open a saved Wrapped' }).click(),
+      page.getByRole('button', { name: 'Open a saved Unwrapped' }).click(),
     ])
     await chooser.setFiles(saved.zipPath)
 
@@ -104,7 +104,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     await showChapter(page, 'Overview')
     await expect(page.getByTestId('offline-save-button')).toBeVisible({ timeout: 30_000 })
 
-    // Nothing was written to the shared Wrapped cache for the imported copy.
+    // Nothing was written to the shared Unwrapped cache for the imported copy.
     const cached = await page.evaluate(() => {
       const keys: string[] = []
       for (let i = 0; i < localStorage.length; i += 1) keys.push(localStorage.key(i) ?? '')
@@ -122,16 +122,16 @@ test.describe('save for offline and open a saved Wrapped', () => {
     expect(api).toEqual([])
   })
 
-  test('a wrapped.json on its own opens too, and a file that is not a Wrapped is refused kindly', async ({ page }, testInfo) => {
-    const jsonPath = testInfo.outputPath('wrapped.json')
-    writeFileSync(jsonPath, saved.entries['wrapped.json']!)
-    const wrongPath = testInfo.outputPath('not-wrapped.json')
+  test('an unwrapped.json on its own opens too, and a file that is not an Unwrapped report is refused kindly', async ({ page }, testInfo) => {
+    const jsonPath = testInfo.outputPath('unwrapped.json')
+    writeFileSync(jsonPath, saved.entries['unwrapped.json']!)
+    const wrongPath = testInfo.outputPath('not-unwrapped.json')
     writeFileSync(wrongPath, JSON.stringify({ hello: 'world' }))
 
     await page.goto('./')
     const input = page.getByTestId('open-saved-input')
     await input.setInputFiles(wrongPath)
-    await expect(page.getByTestId('open-saved-error')).toContainText('does not look like a GitHub Wrapped')
+    await expect(page.getByTestId('open-saved-error')).toContainText('does not look like a GitHub Unwrapped')
     await expect(page).not.toHaveURL(/#\/saved/)
 
     await input.setInputFiles(jsonPath)
@@ -148,7 +148,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     })
     page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
 
-    const envelope = JSON.parse(text(saved.entries['wrapped.json']!)) as {
+    const envelope = JSON.parse(text(saved.entries['unwrapped.json']!)) as {
       stats: { username: string; year: number; profile: { name: string | null; login: string } }
     }
     const url = pathToFileURL(join(saved.siteDir, 'index.html')).href
@@ -161,7 +161,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
       await expect(page.getByRole(landmark as 'banner')).toHaveCount(1)
     }
     await expect(page.locator('svg#heatmap rect')).not.toHaveCount(0)
-    await expect(page.getByText(/GitHub Wrapped/).last()).toBeVisible()
+    await expect(page.getByText(/GitHub Unwrapped/).last()).toBeVisible()
 
     // Card images load from the relative images/ folder. The gallery groups are collapsible and the
     // images are lazy, so open every group and scroll each image into view before checking it.

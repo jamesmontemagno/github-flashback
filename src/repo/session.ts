@@ -1,8 +1,8 @@
 /**
- * Finished Repository Wrapped reports, remembered so revisiting one costs no requests.
+ * Finished Repository Unwrapped reports, remembered so revisiting one costs no requests.
  *
  *  - Complete reports are kept in memory for this tab and saved in the browser (IndexedDB via `data/cache.ts`). They
- *    hold public repository data only (Repository Wrapped never reads private repositories, even with a token), so
+ *    hold public repository data only (Repository Unwrapped never reads private repositories, even with a token), so
  *    they are shared by every visitor of this browser and served while `data/freshness.ts` says they are usable.
  *  - Incomplete snapshots (warnings, contributor numbers GitHub was still computing) stay in memory for a minute and
  *    only for the same kind of visit (with or without a token), so nobody is trapped on unavailable numbers.

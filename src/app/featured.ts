@@ -19,15 +19,15 @@ export interface FeaturedWrap {
 
 type FeaturedDesign = Omit<FeaturedWrap, 'id'>
 
-// Placeholder cards. Swap these (and the files in src/assets/featured) for real featured wraps; keep images ~480px tall WebP.
+// Octocat demo cards, rendered with `node harness/polish-assets.mjs featured`; keep replacement images ~480px tall WebP.
 const PLACEHOLDERS: FeaturedDesign[] = [
-  { kind: 'profile', label: '@jamesmontemagno', src: profileCardPortrait, width: 384, height: 480, alt: 'Developer card for James Montemagno: The Daily Driver, legendary class, since 2012.' },
-  { kind: 'repo', label: 'github/awesome-copilot', src: repoCardGreen, width: 480, height: 480, alt: 'Repo Wrapped card for github/awesome-copilot: 2,393 commits, 1,468 pull requests merged, The Welcoming Garden.' },
-  { kind: 'profile', label: '@jamesmontemagno', src: profileDailyDriverWide, width: 914, height: 480, alt: 'The Daily Driver developer card: 5,202 commits, 1,545 pull requests, 155 reviews, 151-day longest streak.' },
-  { kind: 'repo', label: 'github/awesome-copilot', src: repoCommitPulse, width: 914, height: 480, alt: 'Commit pulse for github/awesome-copilot: 166 commits in the busiest week.' },
-  { kind: 'profile', label: '@jamesmontemagno', src: profileContributionsLight, width: 480, height: 480, alt: 'Contribution calendar card: 9,230 contributions, 330 active days, 151-day best streak.' },
-  { kind: 'repo', label: 'github/awesome-copilot', src: repoCardPurple, width: 480, height: 480, alt: 'Repo Wrapped card for github/awesome-copilot in purple: 2,393 commits in 2026.' },
-  { kind: 'profile', label: '@jamesmontemagno', src: profileCardSquare, width: 480, height: 480, alt: 'Square developer card for James Montemagno with commits, pull requests, reviews and streak bars.' },
+  { kind: 'profile', label: '@octocat', src: profileCardPortrait, width: 384, height: 480, alt: 'Sample developer card for The Octocat: The Daily Driver, with commits, pull requests, reviews and streak bars.' },
+  { kind: 'repo', label: 'octocat/Hello-World', src: repoCardGreen, width: 480, height: 480, alt: 'Sample Repo Unwrapped yearbook for octocat/Hello-World, with yearly activity and a language breakdown.' },
+  { kind: 'profile', label: '@octocat', src: profileDailyDriverWide, width: 914, height: 480, alt: 'Landscape sample developer card for The Octocat: The Daily Driver.' },
+  { kind: 'repo', label: 'octocat/Hello-World', src: repoCommitPulse, width: 914, height: 480, alt: 'Sample commit pulse for octocat/Hello-World, showing weekly commits and the busiest week.' },
+  { kind: 'profile', label: '@octocat', src: profileContributionsLight, width: 480, height: 480, alt: 'Sample contribution calendar for The Octocat, showing contributions and streaks throughout 2025.' },
+  { kind: 'repo', label: 'octocat/Hello-World', src: repoCardPurple, width: 480, height: 480, alt: 'Sample Repo Unwrapped yearbook for octocat/Hello-World in purple.' },
+  { kind: 'profile', label: '@octocat', src: profileCardSquare, width: 480, height: 480, alt: 'Square sample developer card for The Octocat with commits, pull requests, reviews and streak bars.' },
 ]
 
 const FEATURED_COUNT = 20
@@ -74,7 +74,7 @@ function spreadRow(row: FeaturedWrap[]): FeaturedWrap[] {
   return out
 }
 
-/** Shuffles the featured wraps into `rows` looping rows. */
+/** Shuffles the featured stories into `rows` looping rows. */
 export function arrangeFeatured(items: readonly FeaturedWrap[], rows: number, random: () => number = Math.random): FeaturedWrap[][] {
   const shuffled = shuffle(items, random)
   const out: FeaturedWrap[][] = Array.from({ length: rows }, () => [])

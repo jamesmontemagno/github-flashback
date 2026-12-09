@@ -7,14 +7,14 @@ test('one entry point switches report types without overflow', async ({ page }) 
   await mockNetwork(page)
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('./#/')
-  const type = page.getByRole('combobox', { name: 'What do you want wrapped?' })
+  const type = page.getByRole('combobox', { name: 'What do you want unwrapped?' })
   await expect(type).toBeInViewport({ ratio: 1 })
   await type.selectOption('compare')
   await expect(page.getByRole('heading', { name: 'Compare two developers' })).toBeVisible()
   await type.selectOption('repo')
-  await expect(page.getByRole('heading', { name: 'Wrap a public repository' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Unwrap a public repository' })).toBeVisible()
   await type.selectOption('ai')
-  await expect(page.getByRole('heading', { name: 'Your Copilot usage, wrapped' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your Copilot usage, unwrapped' })).toBeVisible()
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
@@ -54,9 +54,9 @@ test.describe('lookup flows (mocked)', () => {
     await page.clock.install()
     await page.goto('./')
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
-    await page.getByRole('button', { name: /wrap up my year/i }).first().click()
+    await page.getByRole('button', { name: /unwrap my year/i }).first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Continue without AI usage' }).click()
-    await expect(page.getByRole('heading', { name: /^wrapping your year/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^unwrapping your year/i })).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Loading progress' })).toBeVisible()
     await expect(page).toHaveURL(/#\/u\/monalisa/)
 
@@ -68,7 +68,7 @@ test.describe('lookup flows (mocked)', () => {
       ['Activity', ['calendar', 'rhythm']],
       ['Work', ['work', 'voice', 'boost']],
       ['AI', ['copilot', 'copilot-cli']],
-      ['You', ['you']],
+      ['Persona', ['you']],
       ['Video', ['video']],
       ['Share', ['cards', 'badge']],
     ] as const
@@ -97,7 +97,7 @@ test.describe('lookup flows (mocked)', () => {
     await expect(page.locator('#dash-year')).toHaveCount(0)
     await showChapter(page, 'Activity')
     await expect(page.locator('#section-years a[href*="year="]')).toHaveCount(0)
-    await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'GitHub Wrapped' }).click()
+    await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'GitHub Unwrapped' }).click()
     await expect(page).toHaveURL(/#\/$/)
     await expect(page.getByRole('textbox', { name: 'GitHub username' }).first()).toBeVisible()
   })

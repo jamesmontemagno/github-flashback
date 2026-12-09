@@ -53,8 +53,8 @@ export function AccountControl() {
         <a
           className="wr-account__who"
           href={`#/u/${encodeURIComponent(login)}`}
-          aria-label={`Wrap @${login}`}
-          title={`Wrap @${login}`}
+          aria-label={`Unwrap @${login}`}
+          title={`Unwrap @${login}`}
           onClick={(event) => {
             if (getIncludePrivate() || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
             // Private data is off: go through the landing page so the power-ups can offer it first.
@@ -98,8 +98,8 @@ export function SignInGate({ title, onDemo }: { title: string; onDemo: () => voi
           {title}
         </Heading>
         <Text as="p" size="200" variant="muted">
-          Sign in with GitHub so Wrapped can read your stats with your own rate limit and the extra details public data
-          cannot show. It only asks for read access, and you can still wrap anyone once you are in.
+          Sign in with GitHub so Unwrapped can read your stats with your own rate limit and the extra details public data
+          cannot show. It only asks for read access, and you can still unwrap anyone once you are in.
         </Text>
         <SignInPanel onDemo={onDemo} />
       </div>

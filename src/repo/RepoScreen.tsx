@@ -1,5 +1,5 @@
 /**
- * Repository Wrapped: `#/repo[/owner/name]?year=&demo=1`.
+ * Repository Unwrapped: `#/repo[/owner/name]?year=&demo=1`.
  *
  * - no owner/name: the repository form,
  * - `demo=1`: a bundled sample, zero network,
@@ -48,14 +48,14 @@ type Load =
   | { key: string; status: 'error'; error: RepoErrorInfo }
 
 function RepoIntro({ year, navigate, ...filter }: { year: number; navigate: Navigate } & ContributorFilterProps) {
-  useDocumentTitle('Repository Wrapped · GitHub Wrapped')
+  useDocumentTitle('Repository Unwrapped · GitHub Unwrapped')
   return (
     <section className="wr-hero rp-hero" aria-labelledby="repo-hero-title">
       <div className="wr-hero__bg" aria-hidden="true" />
       <div className="wr-container wr-hero__inner">
         <div className="wr-hero__copy">
           <Heading as="h1" size="1" id="repo-hero-title" className="wr-hero__heading">
-            Wrap a public repository
+            Unwrap a public repository
           </Heading>
           <RepoForm {...filter} initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} />
         </div>
@@ -76,7 +76,7 @@ function ResultsFallback() {
 function Report({ stats, navigate, onRefresh, reveal, onArrive, hideBots, onHideBotsChange }: {
   stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
 } & ContributorFilterProps) {
-  useDocumentTitle(`${stats.repo.fullName} ${stats.year} Wrapped · GitHub Wrapped`)
+  useDocumentTitle(`${stats.repo.fullName} ${stats.year} Unwrapped · GitHub Unwrapped`)
   const visible = useMemo(() => hideBots ? withoutBotContributors(stats) : stats, [hideBots, stats])
   return (
     <Suspense fallback={<ResultsFallback />}>

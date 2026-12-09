@@ -74,7 +74,7 @@ export async function waitForMockedReport(page) {
 
 export async function showChapter(page, label) {
   const chapter = page
-    .getByRole('navigation', { name: 'Your Wrapped chapters' })
+    .getByRole('navigation', { name: 'Your Unwrapped chapters' })
     .getByRole('button', { name: `Show ${label} chapter` })
   if ((await chapter.getAttribute('aria-current')) !== 'step') await chapter.click()
 }

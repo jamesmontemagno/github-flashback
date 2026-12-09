@@ -21,13 +21,13 @@ export function FeaturedWraps({ items = FEATURED_WRAPS }: { items?: readonly Fea
     <section ref={ref} className={classes} aria-labelledby="featured-title" data-testid="featured-wraps">
       <div className="wr-container wr-featured__head">
         <div className="wr-featured__intro">
-          <Heading as="h2" size="5" id="featured-title" className="wr-featured__title">Featured wraps</Heading>
-          <Text as="p" size="200" variant="muted" className="wr-featured__lead">Profiles and repositories from around GitHub, wrapped.</Text>
+          <Heading as="h2" size="5" id="featured-title" className="wr-featured__title">Featured Unwrapped</Heading>
+          <Text as="p" size="200" variant="muted" className="wr-featured__lead">Sample profile and repository stories, unwrapped.</Text>
         </div>
         {moving && (
           <Button type="button" variant="secondary" size="small" className="wr-featured__toggle"
             leadingVisual={<Icon name={paused ? 'play' : 'pause'} size={14} />} onClick={() => setPaused((p) => !p)}>
-            {paused ? 'Play' : 'Pause'}<span className="wr-sr-only"> featured wraps</span>
+            {paused ? 'Play' : 'Pause'}<span className="wr-sr-only"> featured stories</span>
           </Button>
         )}
       </div>
@@ -44,7 +44,7 @@ function FeaturedLane({ items, row, moving }: { items: FeaturedWrap[]; row: numb
   const copies = moving ? 2 : 1
   const style = { ['--wr-featured-duration' as string]: `${items.length * SECONDS_PER_CARD[row % SECONDS_PER_CARD.length]}s` } as CSSProperties
   // Without motion the lane becomes a plain horizontal scroller, so it needs to be reachable from the keyboard.
-  const scroller = moving ? {} : { tabIndex: 0, role: 'region', 'aria-label': `Featured wraps, row ${row + 1}` }
+  const scroller = moving ? {} : { tabIndex: 0, role: 'region', 'aria-label': `Featured Unwrapped, row ${row + 1}` }
   return (
     <div className={`wr-featured__lane${row % 2 ? ' wr-featured__lane--reverse' : ''}`} {...scroller}>
       <div className="wr-featured__track" style={style}>

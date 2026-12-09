@@ -142,7 +142,7 @@ const STEP_LABELS: Record<string, string> = {
   copilot: 'Checking in on Copilot',
   boost: 'Adding up exact numbers',
   community: 'Counting conversations joined',
-  wrap: 'Wrapping it up',
+  wrap: 'Finishing your comparison',
 }
 
 export function compareProgressLabel(progress: Pick<CollectProgress, 'step'> | null): string {

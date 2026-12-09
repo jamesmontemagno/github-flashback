@@ -1,4 +1,4 @@
-/** AI Wrapped: `#/copilot?year=`. The visitor's own local usage export is read in this tab, without GitHub sign-in. */
+/** AI Unwrapped: `#/copilot?year=`. The visitor's own local usage export is read in this tab, without GitHub sign-in. */
 import { Button, EyebrowText, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { Icon } from '../app/components/icons.tsx'
@@ -38,7 +38,7 @@ export default function CopilotScreen({ year, navigate }: { year: number; naviga
   const reportYear = cli.usage?.year ?? year
   const years = yearOptions()
   const yearList = years.includes(year) ? years : [year, ...years]
-  useDocumentTitle(`${brand} Wrapped ${reportYear} · GitHub Wrapped`)
+  useDocumentTitle(`${brand} Unwrapped ${reportYear} · GitHub Unwrapped`)
   return (
     <>
       <section className="wr-hero rp-hero cp-hero" aria-labelledby="copilot-hero-title">
@@ -46,10 +46,10 @@ export default function CopilotScreen({ year, navigate }: { year: number; naviga
         <div className="wr-container wr-hero__inner">
           <div className="wr-hero__copy">
             <EyebrowText className="wr-rise" style={{ ['--i' as string]: 0 }}>
-              {brand} Wrapped · {reportYear}
+              {brand} Unwrapped · {reportYear}
             </EyebrowText>
             <Heading as="h1" size="1" id="copilot-hero-title" className="wr-hero__heading wr-rise" style={{ ['--i' as string]: 1 }}>
-              Your year with {brand}, wrapped
+              Your year with {brand}, unwrapped
             </Heading>
             <Text as="p" size="300" variant="muted" className="wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
               Explore sessions, prompts and models from the local history kept by Copilot, Claude Code, Codex and other

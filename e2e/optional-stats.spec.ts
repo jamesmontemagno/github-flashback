@@ -4,8 +4,8 @@ import type { Page } from '@playwright/test'
 import { buildExampleExport } from '../src/copilotCli/fixture.ts'
 import { mockNetwork } from './qa-mock.mjs'
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: /Add AI usage\?|Add more to your Wrapped\?|Include private contributions\?/ })
-const submit = (page: Page) => page.locator('.wr-form').getByRole('button', { name: 'Wrap up my year' }).click()
+const dialog = (page: Page) => page.getByRole('dialog', { name: /Add AI usage\?|Add more to your Unwrapped\?|Include private contributions\?/ })
+const submit = (page: Page) => page.locator('.wr-form').getByRole('button', { name: 'Unwrap my year' }).click()
 const exportFile = (year: number) => ({
   name: 'copilot-usage.json',
   mimeType: 'application/json',
@@ -36,7 +36,7 @@ test('validates before offering local AI usage and waits to look up until contin
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.getByRole('textbox', { name: 'GitHub username' })).toHaveValue('https://github.com/monalisa')
   await expect(page.getByRole('combobox', { name: 'Year', exact: true })).toHaveValue('2024')
-  await expect(page.locator('.wr-form').getByRole('button', { name: 'Wrap up my year' })).toBeFocused()
+  await expect(page.locator('.wr-form').getByRole('button', { name: 'Unwrap my year' })).toBeFocused()
   expect(calls).toEqual([])
   expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
 
@@ -154,7 +154,7 @@ for (const valid of [true, false]) {
 test('demo AI stats are not mistaken for a personal AI usage file', async ({ page }) => {
   await mockNetwork(page, 'ok')
   await page.goto('./#/demo')
-  await page.getByRole('navigation', { name: 'Your Wrapped chapters' }).getByRole('button', { name: 'Show AI chapter' }).click()
+  await page.getByRole('navigation', { name: 'Your Unwrapped chapters' }).getByRole('button', { name: 'Show AI chapter' }).click()
   await expect(dialog(page)).toHaveCount(0)
   const cli = page.locator('#section-copilot-cli')
   await expect(cli.getByRole('button', { name: 'Choose usage files' })).toBeVisible()
@@ -210,7 +210,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(modal.getByRole('button', { name: 'Continue without AI usage' })).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(modal).toHaveCount(0)
-    await expect(page.locator('.wr-form').getByRole('button', { name: 'Wrap up my year' })).toBeFocused()
+    await expect(page.locator('.wr-form').getByRole('button', { name: 'Unwrap my year' })).toBeFocused()
     await expect(page.getByRole('textbox', { name: 'GitHub username' })).toHaveValue('monalisa')
     expect(await page.evaluate(() => document.body.style.overflow)).toBe('')
   })

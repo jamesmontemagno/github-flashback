@@ -115,7 +115,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
         fileName,
         text,
         url: link,
-        title: `${stats.repo.fullName} · GitHub Wrapped ${stats.year}`,
+        title: `${stats.repo.fullName} · GitHub Unwrapped ${stats.year}`,
         composeLabel: 'X',
         compose: () => {
           if (x.href) openComposer(x.href)
@@ -243,7 +243,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
           <div>
             <Heading as="h3" size="6" className="sp-h">Link and files</Heading>
             <div className="sp-linkrow">
-              <input className="sp-link" readOnly value={link} aria-label="Link to this repository’s Wrapped" onFocus={(e) => e.currentTarget.select()} />
+              <input className="sp-link" readOnly value={link} aria-label="Link to this repository’s Unwrapped" onFocus={(e) => e.currentTarget.select()} />
               <Button type="button" variant="secondary" size="medium" className="sp-btn--fixed" leadingVisual={<Icon name={copiedLink ? 'check' : 'globe'} size={18} />} onClick={() => void onCopyLink()}>
                 {copiedLink ? 'Copied' : 'Copy link'}
               </Button>

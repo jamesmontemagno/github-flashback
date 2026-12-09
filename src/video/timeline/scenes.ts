@@ -1,5 +1,5 @@
 /**
- * Scene painters for the Wrapped video. Each is a pure function of local time `lt` (seconds since the scene started),
+ * Scene painters for the Unwrapped video. Each is a pure function of local time `lt` (seconds since the scene started),
  * drawn on the neutral campaign theme with GitHub green as the one data highlight. Reveal times line up with the cue
  * offsets in cues.ts so charts land on the sound design.
  */
@@ -424,7 +424,7 @@ function intro(c: SceneCtx): void {
   }
   const wrappedTop = yearTop + L.s(yearSize * 0.95)
   const wrappedSize = wide ? 80 : L.tall ? 96 : 72
-  reveal(c, 1.25, () => txt(c, 'Wrapped', b.x, wrappedTop, wrappedSize, { weight: 500, color: env.theme.textMuted }))
+  reveal(c, 1.25, () => txt(c, 'Unwrapped', b.x, wrappedTop, wrappedSize, { weight: 500, color: env.theme.textMuted }))
   if (stats.isPartialYear) {
     reveal(c, 1.4, () => txt(c, `Through ${formatLongDate(stats.through)}`, b.x, wrappedTop + L.s(wrappedSize * 1.15 + 16), 26, { muted: true, weight: 400 }))
   }
@@ -1210,7 +1210,7 @@ function outro(c: SceneCtx): void {
   const titleSize = square ? 100 : 120
   reveal(c, 0.5, () => {
     const w = txt(c, String(stats.year), b.x, titleTop, titleSize, { weight: 800 }).width
-    txt(c, 'Wrapped', b.x + w + L.s(28), titleTop, titleSize, { weight: 500, color: env.theme.textMuted, maxWidth: b.w - w - L.s(28) })
+    txt(c, 'Unwrapped', b.x + w + L.s(28), titleTop, titleSize, { weight: 500, color: env.theme.textMuted, maxWidth: b.w - w - L.s(28) })
   })
 
   const usage = kind === 'copilot' ? stats.localCopilot : undefined

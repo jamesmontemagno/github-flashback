@@ -129,7 +129,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
       )}
       {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
       <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
-      <div className="wr-story" role="region" aria-roledescription="carousel" aria-label="Your GitHub Wrapped story">
+      <div className="wr-story" role="region" aria-roledescription="carousel" aria-label="Your GitHub Unwrapped story">
         <ChapterProgress current={activeChapter} onChange={selectChapter} />
         <p className="wr-sr-only" aria-live="polite" aria-atomic="true">{chapterAnnouncement}</p>
         <div

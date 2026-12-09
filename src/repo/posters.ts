@@ -59,7 +59,7 @@ function ticket(env: DrawEnv, stats: RepoStats, r: Rect, accent: string, p: numb
       drawText(env, str, -w * 0.40, yy, { size, color: ink, baseline: 'middle', family: mono ? 'mono' : 'sans', weight: mono ? 650 : 850 }, { maxWidth: w * 0.8 })
     text(release ? 'RELEASE TAG' : 'SHIPPING RECEIPT', -h * 0.33, h * 0.09, true)
     text(release?.tag ?? 'SHIPPED', -h * 0.08, h * 0.27)
-    text(release ? formatDate(release.date, 'short').toUpperCase() : `REPO WRAPPED / ${stats.year}`, h * 0.33, h * 0.09, true)
+    text(release ? formatDate(release.date, 'short').toUpperCase() : `REPO UNWRAPPED / ${stats.year}`, h * 0.33, h * 0.09, true)
   })
 }
 

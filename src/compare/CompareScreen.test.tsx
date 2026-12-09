@@ -74,7 +74,7 @@ describe('CompareScreen demo', () => {
     expect(host.textContent).toContain('Conversations joined')
     expect(host.textContent).not.toMatch(/comment/i)
     expect(host.querySelector('[data-testid="share-stub"]')).not.toBeNull()
-    expect(document.title).toBe('@octocat vs @hubot · 2025 · GitHub Wrapped')
+    expect(document.title).toBe('@octocat vs @hubot · 2025 · GitHub Unwrapped')
     expect(fetchSpy).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
@@ -208,7 +208,7 @@ describe('CompareScreen new challenger', () => {
     vi.spyOn(document, 'title', 'set').mockImplementation((title) => void titles.push(title))
     await render(<CompareScreen a="mona" b="octocat" year={2025} navigate={navigate} />)
     await waitFor(() => (titles.length > 1 ? findButton(/New challenger/) : null))
-    expect(titles).toEqual(['Comparing @mona and @octocat… · GitHub Wrapped', '@mona vs @octocat · 2025 · GitHub Wrapped'])
+    expect(titles).toEqual(['Comparing @mona and @octocat… · GitHub Unwrapped', '@mona vs @octocat · 2025 · GitHub Unwrapped'])
   }, 15_000)
 })
 
@@ -218,7 +218,7 @@ describe('CompareScreen form', () => {
     await render(<CompareScreen year={2024} navigate={navigate} />)
 
     expect(host.querySelector('h1')?.textContent).toBe('Compare two developers')
-    expect(document.title).toBe('Compare two developers · GitHub Wrapped')
+    expect(document.title).toBe('Compare two developers · GitHub Unwrapped')
     expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
     expect([...host.querySelectorAll('a')].some((a) => /try the demo/i.test(a.textContent ?? ''))).toBe(false)
 

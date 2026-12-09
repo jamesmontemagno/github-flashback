@@ -72,7 +72,7 @@ export function ShareCardPreview({
         <div className="wr-sc__head">
           <span className="wr-sc__brand">
             <Invertocat size={28} />
-            GitHub Wrapped
+            GitHub Unwrapped
           </span>
           <span className="wr-sc__who">
             <span className="wr-sc__avatar">
@@ -128,7 +128,7 @@ export function ShareCardPreview({
           </ul>
         </div>
         <div className="wr-sc__foot">
-          {footer ?? <span>Make yours on GitHub Wrapped</span>}
+          {footer ?? <span>Make yours on GitHub Unwrapped</span>}
           <span className="wr-sc__url">jamesmontemagno.github.io/wrapped</span>
         </div>
       </div>

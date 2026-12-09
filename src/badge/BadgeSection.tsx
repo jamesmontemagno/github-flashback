@@ -356,7 +356,7 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
             )}
             <label className="bd-check">
               <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} />
-              <span>Link the badge to my Wrapped page</span>
+              <span>Link the badge to my Unwrapped page</span>
             </label>
             <button type="button" className="bd-btn bd-btn--primary" onClick={onCopy}>
               {copied ? <Icon name="check" size={18} /> : <CopyIcon />}

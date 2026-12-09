@@ -4,13 +4,13 @@ import type { Verdict } from './verdict.ts'
 
 /** The text always ends with the link so `buildNetworkIntent` can keep it intact when shortening for X. */
 export function compareShareText(verdict: Verdict, year: number, url: string): string {
-  return `Head to head, #GitHubWrapped ${year}: ${verdict.headline}. ${url}`
+  return `Head to head, #GitHubUnwrapped ${year}: ${verdict.headline}. ${url}`
 }
 
 export function compareAlt(verdict: Verdict, year: number, rows: readonly CompareRow[]): string {
   const { a, b } = verdict.names
   const lines = rows.map((row) => `${row.label}: ${a} ${row.a.display}, ${b} ${row.b.display}`)
-  return [`GitHub Wrapped ${year} head to head: ${a} versus ${b}.`, `${verdict.headline}.`, lines.join('. ') + (lines.length ? '.' : '')]
+  return [`GitHub Unwrapped ${year} head to head: ${a} versus ${b}.`, `${verdict.headline}.`, lines.join('. ') + (lines.length ? '.' : '')]
     .filter(Boolean)
     .join(' ')
 }

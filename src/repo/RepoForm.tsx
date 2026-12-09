@@ -78,7 +78,7 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, hideBot
       <ContributorFilter hideBots={hideBots} onHideBotsChange={onHideBotsChange} />
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="medium">
-          Wrap this repo
+          Unwrap this repo
         </Button>
       </div>
       <p className="rp-budget">Uses about 19 of GitHub's 60 free requests.</p>

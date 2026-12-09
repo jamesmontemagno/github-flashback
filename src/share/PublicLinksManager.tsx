@@ -14,7 +14,7 @@ interface Found {
 
 type Load = { kind: 'loading' } | { kind: 'error' } | { kind: 'done'; links: Found[] }
 
-/** Lists the signed-in owner's published Wrapped links (recent years) for the footer privacy disclosure. */
+/** Lists the signed-in owner's published Unwrapped links (recent years) for the footer privacy disclosure. */
 export function PublicLinksManager() {
   const login = getTokenLogin()
   const owner = login !== null && canPublishPublicShare(login) ? login : null
@@ -42,7 +42,7 @@ export function PublicLinksManager() {
 
   const unpublish = async (year: number) => {
     if (!owner) return
-    if (!window.confirm(`Unpublish your ${year} Wrapped? The public link will stop working.`)) return
+    if (!window.confirm(`Unpublish your ${year} Unwrapped? The public link will stop working.`)) return
     setBusy(year)
     setStatus('')
     try {
@@ -50,7 +50,7 @@ export function PublicLinksManager() {
       setLoad((prev) => (prev.kind === 'done' ? { kind: 'done', links: prev.links.filter((l) => l.year !== year) } : prev))
       setStatus(`Your ${year} link has been unpublished.`)
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Wrapped.')
+      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Unwrapped.')
     } finally {
       setBusy(null)
     }
@@ -63,7 +63,7 @@ export function PublicLinksManager() {
           <Heading as="h3" size="6" className="wr-privacy__title">Your public links</Heading>
           <p className="wr-muted">
             {owner
-              ? `Public Wrapped pages published by @${owner}. Unpublishing deletes the stored snapshot and the link stops working right away.`
+              ? `Public Unwrapped pages published by @${owner}. Unpublishing deletes the stored snapshot and the link stops working right away.`
               : 'Sign in with the GitHub account that published a link to see it here and unpublish it.'}
           </p>
         </div>

@@ -20,7 +20,7 @@ export const green = {
 
 export const githubGreen = green[4]
 
-/** Fixed App'd campaign colours for the Wrapped share-card canvas and metric blocks. */
+/** Fixed App'd campaign colours for the Unwrapped share-card canvas and metric blocks. */
 export const appd = {
   canvasDark: '#0f1511',
   canvasLight: '#f2f5f3',

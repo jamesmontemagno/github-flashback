@@ -177,11 +177,11 @@ export function isPrivateInclusive(stats: WrappedStats): boolean {
 }
 
 /**
- * The public copy of a Wrapped: Boost-only numbers, personal Copilot billing and the visitor's local Copilot import
+ * The public copy of an Unwrapped report: Boost-only numbers, personal Copilot billing and the visitor's local Copilot import
  * are dropped, so what's left is what anyone could see on GitHub.
  */
 export function publicStatsFor(stats: WrappedStats): WrappedStats {
-  if (isPrivateInclusive(stats)) throw new Error('Private-inclusive Wrapped data cannot be published.')
+  if (isPrivateInclusive(stats)) throw new Error('Private-inclusive Unwrapped data cannot be published.')
   const { localCopilot: _local, fetchedAt: _fetched, ...rest } = stats
   const { credits: _credits, ...copilot } = stats.copilot
   return JSON.parse(
@@ -198,9 +198,9 @@ export function publicSnapshotFor(stats: WrappedStats): PublicWrappedSnapshotV2 
     generatedAt: stats.generatedAt,
     stats: publicStatsFor(stats),
   }
-  if (!isPublicWrappedSnapshotV2(snapshot)) throw new Error('This Wrapped contains data that cannot be published.')
+  if (!isPublicWrappedSnapshotV2(snapshot)) throw new Error('This Unwrapped contains data that cannot be published.')
   if (new TextEncoder().encode(JSON.stringify(snapshot)).length > MAX_PUBLIC_SNAPSHOT_BYTES) {
-    throw new Error('This Wrapped is too large to publish.')
+    throw new Error('This Unwrapped is too large to publish.')
   }
   return snapshot
 }

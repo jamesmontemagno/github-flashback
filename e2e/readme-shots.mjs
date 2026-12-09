@@ -3,6 +3,7 @@
 import { mkdirSync } from 'node:fs'
 import { BASE, launch } from './polish-util.mjs'
 import { mockNetwork } from './polish-mock.mjs'
+import { showChapter } from './qa-mock.mjs'
 
 const OUT = 'docs/screenshots'
 mkdirSync(OUT, { recursive: true })
@@ -24,6 +25,8 @@ const scrollAll = async () => {
   await page.waitForTimeout(1200)
 }
 const section = async (id, name) => {
+  const chapter = { video: 'Video', cards: 'Share', copilot: 'AI', badge: 'Share', years: 'Activity', boost: 'Work' }[id]
+  if (chapter) await showChapter(page, chapter)
   const el = page.locator(`#section-${id}`)
   await el.scrollIntoViewIfNeeded()
   await page.waitForTimeout(1600)

@@ -369,7 +369,7 @@ export function validateCopilotCliUsage(raw: unknown, alreadyDropped = 0): Parse
 
   const schema = own(raw, 'schema')
   if (typeof schema !== 'string') {
-    return { ok: false, errors: ['This does not look like a GitHub Wrapped Copilot export (no "schema" field).'] }
+    return { ok: false, errors: ['This does not look like a GitHub Unwrapped Copilot export (no "schema" field).'] }
   }
   if (schema !== COPILOT_CLI_SCHEMA && schema !== COPILOT_USAGE_SCHEMA) {
     return {
@@ -377,7 +377,7 @@ export function validateCopilotCliUsage(raw: unknown, alreadyDropped = 0): Parse
       errors: [
         schema.startsWith('github-wrapped.copilot')
           ? 'This file was made by a newer version of the export script than this page understands. Refresh the page, or re-run the script from this repo.'
-          : 'This does not look like a GitHub Wrapped Copilot export (unknown "schema").',
+          : 'This does not look like a GitHub Unwrapped Copilot export (unknown "schema").',
       ],
     }
   }

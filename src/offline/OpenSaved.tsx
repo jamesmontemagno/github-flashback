@@ -5,7 +5,7 @@ import { setSaved } from './savedStore.ts'
 import './offline.css'
 
 interface OpenSavedProps {
-  /** Called after the file was read and checked and the saved Wrapped is ready to show. */
+  /** Called after the file was read and checked and the saved Unwrapped is ready to show. */
   onOpened: () => void
   /** Also accept a file dropped anywhere on the page. */
   acceptDrop?: boolean
@@ -17,10 +17,10 @@ interface OpenSavedProps {
 const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
 
 /**
- * "Open a saved Wrapped": a file picker (and drop target) for the ZIP or wrapped.json made by "Save for offline".
+ * "Open a saved Unwrapped": a file picker (and drop target) for the ZIP or unwrapped.json made by "Save for offline".
  * The reader is loaded on demand. The file never leaves the device and nothing is cached.
  */
-export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved Wrapped', variant = 'secondary' }: OpenSavedProps) {
+export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved Unwrapped', variant = 'secondary' }: OpenSavedProps) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -42,7 +42,7 @@ export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved W
         if (cause instanceof Error && cause.name === 'SavedFileError') setError(cause.message)
         else {
           console.error(cause)
-          setError('We could not open that file. Pick the ZIP you saved from GitHub Wrapped, or its wrapped.json.')
+          setError('We could not open that file. Pick the ZIP you saved from GitHub Unwrapped, or its unwrapped.json.')
         }
       } finally {
         busyRef.current = false
@@ -135,7 +135,7 @@ export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved W
         <div className="of-drop" aria-hidden="true">
           <div className="of-drop__box">
             <Icon name="folder" size={32} />
-            Drop your saved Wrapped to open it
+            Drop your saved Unwrapped to open it
           </div>
         </div>
       )}

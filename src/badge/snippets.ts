@@ -14,16 +14,16 @@ export const PROFILE_README_DOCS_URL =
 
 export interface SnippetOptions {
   layout: BadgeLayout
-  /** Wrap the image in a link to the live Wrapped page. */
+  /** Wrap the image in a link to the live Unwrapped page. */
   link?: boolean
   /** Mirrors the badge's Copilot toggle so the alt text matches the picture. */
   copilot?: boolean
 }
 
-/** `github-wrapped-2025-dark.svg`; wide and pill layouts get an infix so all three can live in one repo. */
+/** `github-unwrapped-2025-dark.svg`; wide and pill layouts get an infix so all three can live in one repo. */
 export function badgeFilename(year: number, layout: BadgeLayout, theme: BadgeTheme): string {
   const infix = layout === 'card' ? '' : `-${layout}`
-  return `github-wrapped-${Math.trunc(year)}${infix}-${theme}.svg`
+  return `github-unwrapped-${Math.trunc(year)}${infix}-${theme}.svg`
 }
 
 export function badgeAlt(stats: WrappedStats, copilot = true): string {
@@ -46,7 +46,7 @@ function relative(year: number, layout: BadgeLayout, theme: BadgeTheme): string 
   return `./${badgeFilename(year, layout, theme)}`
 }
 
-/** `![alt](./github-wrapped-2025-dark.svg)`, optionally wrapped in a link. */
+/** `![alt](./github-unwrapped-2025-dark.svg)`, optionally wrapped in a link. */
 export function markdownSnippet(stats: WrappedStats, theme: BadgeTheme, options: SnippetOptions): string {
   const facts = collectFacts(stats, options.copilot !== false)
   const image = `![${escapeMarkdownText(facts.alt)}](${relative(facts.year, options.layout, theme)})`

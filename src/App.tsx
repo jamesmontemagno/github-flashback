@@ -81,7 +81,7 @@ function App() {
             {route.name === 'shared' && <PublicShareScreen username={route.username} year={route.year} />}
             {route.name === 'results' &&
               (needsSignIn ? (
-                <SignInGate title={`Sign in to wrap @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
+                <SignInGate title={`Sign in to unwrap @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
               ) : (
                 <ResultsScreen username={route.username} year={route.year} navigate={navigate} />
               ))}
@@ -98,7 +98,7 @@ function App() {
                 <Landing key="repo" navigate={openRepo} initialKind="repo" initialYear={route.year} initialHideBots={route.hideBots} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate
-                  title="Sign in for Repository Wrapped"
+                  title="Sign in for Repository Unwrapped"
                   onDemo={() => openRepo({ name: 'repo', year: route.year, demo: true, hideBots: route.hideBots })}
                 />
               ) : (

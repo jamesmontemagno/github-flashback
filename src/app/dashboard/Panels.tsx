@@ -66,7 +66,7 @@ export function CardsSection({ stats, demo = false }: { stats: WrappedStats; dem
   return (
     <Section
       id="cards"
-      title="Share your Wrapped"
+      title="Share your Unwrapped"
     >
       {!demo && (
         <ErrorBoundary fallback={() => null}>

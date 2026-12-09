@@ -28,18 +28,18 @@ test.beforeEach(async ({ page }) => {
 test("landing offers all report types from one form", async ({ page }) => {
   await page.goto("./#/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle(/GitHub Wrapped/);
+  await expect(page).toHaveTitle(/GitHub Unwrapped/);
   const saved = page.getByTestId("open-saved");
   await expect(saved).toContainText("Pick the ZIP from");
   await expect(saved).not.toContainText("drop it here");
-  const type = page.getByRole("combobox", { name: "What do you want wrapped?" });
+  const type = page.getByRole("combobox", { name: "What do you want unwrapped?" });
   await expect(type.locator("option")).toHaveText(["GitHub Profile", "Compare", "Repo", "AI usage"]);
   await type.selectOption("compare");
   await expect(page.getByRole("heading", { name: "Compare two developers" })).toBeVisible();
   await type.selectOption("repo");
-  await expect(page.getByRole("heading", { name: "Wrap a public repository" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Unwrap a public repository" })).toBeVisible();
   await type.selectOption("ai");
-  await expect(page.getByRole("heading", { name: "Your Copilot usage, wrapped" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your Copilot usage, unwrapped" })).toBeVisible();
 });
 
 test("the landing preload serves Mona Sans and the primary action uses the site type", async ({ page }) => {
@@ -55,7 +55,7 @@ test("the landing preload serves Mona Sans and the primary action uses the site 
     return [...document.fonts].some((face) => face.family === "Mona Sans" && face.status === "loaded");
   })).toBe(true);
 
-  const action = page.getByRole("button", { name: "Wrap up my year" });
+  const action = page.getByRole("button", { name: "Unwrap my year" });
   await expect(action).toHaveCount(1);
   const style = await action.evaluate((button) => {
     const { backgroundColor, borderRadius, fontFamily } = getComputedStyle(button);
@@ -108,7 +108,7 @@ test("share-card preview preserves the image ratio across viewport sizes", async
 test("about sub-routes are linkable", async ({ page }) => {
   await page.goto("./#/about/privacy");
   const privacy = page.locator("#wrapped-data-details");
-  await expect(page).toHaveTitle("GitHub Wrapped");
+  await expect(page).toHaveTitle("GitHub Unwrapped");
   await expect(privacy).toHaveJSProperty("open", true);
   await expect(privacy.getByRole("button", { name: "Clear cached data" })).toBeVisible();
 });
@@ -124,7 +124,7 @@ test("invalid username shows inline validation", async ({ page }) => {
   ).not.toBe("none");
   await username.fill("not a user!!");
   await page
-    .getByRole("button", { name: /wrap up my year/i })
+    .getByRole("button", { name: /unwrap my year/i })
     .first()
     .click();
   await expect(validation).toContainText(
@@ -147,7 +147,7 @@ test("the entry forms reflow with text spacing on a narrow screen", async ({
     content:
       "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
   });
-  const kind = page.getByRole("combobox", { name: "What do you want wrapped?" });
+  const kind = page.getByRole("combobox", { name: "What do you want unwrapped?" });
   for (const option of ["profile", "compare", "repo", "ai"]) {
     await kind.selectOption(option);
     const overflow = await page.locator(".wr-hero__copy").evaluate((copy) => {
@@ -218,7 +218,7 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
   await page.setViewportSize({ width: 320, height: 256 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./#/demo");
-  const nav = page.getByRole("navigation", { name: "Your Wrapped chapters" });
+  const nav = page.getByRole("navigation", { name: "Your Unwrapped chapters" });
   const activity = nav.getByRole("button", { name: "Show Activity chapter" });
   await activity.click();
   await expect(activity).toHaveAttribute("aria-current", "step");
@@ -243,7 +243,7 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
 test("tapping a chapter tab jumps to the top of that chapter", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await page.goto("./#/demo");
-  const nav = page.getByRole("navigation", { name: "Your Wrapped chapters" });
+  const nav = page.getByRole("navigation", { name: "Your Unwrapped chapters" });
   const slide = page.locator("#wrapped-carousel-slide");
   await expect(slide).toBeVisible();
   const gapUnderBar = () =>
@@ -352,7 +352,7 @@ test("summary tile text and provenance retain contrast and forced-color focus", 
   }
 
   const focusTarget = page
-    .getByRole("navigation", { name: "Your Wrapped chapters" })
+    .getByRole("navigation", { name: "Your Unwrapped chapters" })
     .getByRole("button", { name: "Show Overview chapter" });
   await focusTarget.focus();
   const outline = await focusTarget.evaluate((element) => ({

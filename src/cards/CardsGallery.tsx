@@ -144,7 +144,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
-      downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-${size}-${theme}.zip`)
+      downloadBlob(blob, `github-unwrapped-${stats.year}-${stats.username}-${size}-${theme}.zip`)
       setStatus('ZIP download started.')
     } catch {
       setStatus('Could not build the ZIP.')
@@ -159,7 +159,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       const blob = await buildZip(stats, { sizes: sizeIds, themes: ['dark'], kinds: copilotKinds }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
-      downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-copilot.zip`)
+      downloadBlob(blob, `github-unwrapped-${stats.year}-${stats.username}-copilot.zip`)
       setStatus(`${usageBrand(stats.localCopilot)} set download started.`)
     } catch {
       setStatus(`Could not build the ${usageBrand(stats.localCopilot)} set.`)

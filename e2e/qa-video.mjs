@@ -89,7 +89,7 @@ for (const c of cases) {
     if (c.repo) {
       await page.locator('#section-video').scrollIntoViewIfNeeded()
     } else {
-      await page.getByRole('navigation', { name: 'Your Wrapped chapters' }).waitFor({ timeout: 60_000 })
+      await page.getByRole('navigation', { name: 'Your Unwrapped chapters' }).waitFor({ timeout: 60_000 })
       if (c.example) {
         await showChapter(page, 'AI')
         await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()
