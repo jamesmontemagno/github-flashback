@@ -10,13 +10,14 @@ interface SectionProps {
   id: string
   eyebrow?: string
   title: ReactNode
+  visuallyHideTitle?: boolean
   lead?: ReactNode
   children: ReactNode
   className?: string
 }
 
 /** A dashboard chapter with a consistent heading and content grid. Its content and charts animate in when scrolled to. */
-export function Section({ id, title, children, className = '' }: SectionProps) {
+export function Section({ id, title, visuallyHideTitle, children, className = '' }: SectionProps) {
   const [ref, seen] = useInView<HTMLElement>({ threshold: 0.08 })
   return (
     <section
@@ -27,7 +28,7 @@ export function Section({ id, title, children, className = '' }: SectionProps) {
       className={`wr-section wr-dash-section ${seen ? 'is-seen' : ''} ${className}`}
     >
       <div className="wr-container">
-        <header className="wr-section__head">
+        <header className={visuallyHideTitle ? 'wr-sr-only' : 'wr-section__head'}>
           <Heading as="h2" size="4" weight="medium" id={`heading-${id}`} className="wr-h2">
             {title}
           </Heading>

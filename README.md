@@ -29,7 +29,7 @@ publication; the rest of the report stays in the browser:
 - The video overlay ends with only **Go to stats**, with no download, publishing or sharing controls. Download later from the report's video studio; profile sharing remains in the Share chapter.
 - The **Video** tab renders its preview at the displayed pixel density, up to the native video resolution, rather than a fixed low-resolution thumbnail. Its maximize button enters browser fullscreen with playback, mute, and the current slide preserved; use the same button or the browser's Escape shortcut to exit. If the browser does not support fullscreen, playback stays inline with an explanation.
 - Resilient loading: rate-limit countdown, friendly 404, offline screen, a search-based calendar estimate when no exact calendar is available, and a dated browser cache ("Updated 3 hours ago · Refresh") for Unwrapped, Compare and Repo Unwrapped.
-- Small community badges near the top of live pages celebrate Unwrapped reports, friendly comparisons, repo stories and public shares. They scroll with the page and stay out of demos and offline views.
+- The profile **Share** tab shows card previews, sharing controls and downloads. The site-wide snapshot total is available from `GET /api/stats`, not displayed on individual profiles.
 - **Save for offline:** one click builds a ZIP with a self-contained `index.html`, `unwrapped.json`, every card as a PNG and your video if you already rendered it. Open it later with no network, or import it back on the landing page.
 - Accessibility: skip link, visible focus, reduced-motion support, text equivalents for charts, axe-checked.
 

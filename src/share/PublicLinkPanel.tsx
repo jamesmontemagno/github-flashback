@@ -13,14 +13,14 @@ import {
 } from './publicShareApi.ts'
 import { clearPublishJob, startPublish, usePublishJob } from './publishJobs.ts'
 import { isPrivateInclusive } from './publicSnapshot.ts'
-import { PublicLinkCard, SharedCount, type PublicLinkMode } from './PublicLinkCard.tsx'
+import { PublicLinkCard, type PublicLinkMode } from './PublicLinkCard.tsx'
 import { usePublicSharingEnabled } from './config.ts'
 import { getTokenLogin } from '../boost/tokenStore.ts'
 import './SharePanel.css'
 
 /** Publish, copy, update or unpublish the public Unwrapped page. Renders nothing when there is nothing to offer. */
 export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
-  return usePublicSharingEnabled() ? <EnabledLinkPanel stats={stats} /> : <SharedCount live={false} />
+  return usePublicSharingEnabled() ? <EnabledLinkPanel stats={stats} /> : null
 }
 
 function EnabledLinkPanel({ stats }: { stats: WrappedStats }) {
