@@ -13,7 +13,8 @@ export const progressChapters = [
   { label: 'Work' },
   { label: 'AI' },
   { label: 'You' },
-  { label: 'Downloads' },
+  { label: 'Video' },
+  { label: 'Share' },
 ] as const
 
 /** Scrolls to a chapter and moves focus there. Plain `#anchor` links would fight the hash router. */
@@ -110,7 +111,8 @@ export function ChapterProgress({ current, onChange }: { current: number; onChan
             data-chapter-index={index}
             onClick={() => onChange(index)}
           >
-            <span data-filled={index <= current} aria-hidden="true" />
+            <span className="wr-chapter-progress__bar" data-filled={index <= current} aria-hidden="true" />
+            <span className="wr-chapter-progress__label" aria-hidden="true">{label}</span>
           </button>
         ))}
       </div>

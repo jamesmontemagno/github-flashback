@@ -22,12 +22,12 @@ describe('calendar estimate', () => {
   })
 
   describe('summary content', () => {
-    it('keeps the overview focused and moves secondary numbers into a disclosure', () => {
+    it('keeps the overview focused and shows the secondary numbers without a disclosure', () => {
       const stats = sampleStats('heavy', 2025)
       const host = document.createElement('div')
       host.innerHTML = renderToStaticMarkup(<Summary stats={stats} />)
       expect(host.querySelectorAll('.wr-tiles--summary .wr-tile')).toHaveLength(4)
-      expect(host.querySelector('.wr-summary-more > summary')?.textContent).toBe('More stats')
+      expect(host.querySelector('details, summary')).toBeNull()
       expect(host.querySelectorAll('.wr-summary-more__grid > div')).toHaveLength(3)
       expect(host.querySelector('.wr-highlights')).toBeNull()
       expect(host.querySelector('.wr-mini')).toBeNull()

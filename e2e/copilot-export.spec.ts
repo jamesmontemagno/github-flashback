@@ -115,7 +115,7 @@ test.describe('copilot export', () => {
   test('the completed report highlights local video creation without AI', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Video')
     const studio = page.getByTestId('video-panel')
     await expect(studio.locator('.vp-local-badge')).toBeVisible()
     await expect(studio.locator('.vp-local-badge')).toHaveText('No AI used to create this video. Rendered locally in your browser.')
@@ -152,7 +152,7 @@ test.describe('copilot export', () => {
     await expect(section.getByTestId('copilot-surfaces')).toBeVisible()
 
     // The video offers a Copilot-only cut.
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Video')
     const video = page.locator('#section-video')
     await video.scrollIntoViewIfNeeded()
     const kinds = video.getByTestId('video-kind')
@@ -162,6 +162,7 @@ test.describe('copilot export', () => {
     await expect(kinds.getByRole('radio', { name: 'AI usage only' })).toHaveAttribute('aria-checked', 'true')
 
     // The cards add a Copilot group with its own ZIP.
+    await showChapter(page, 'Share')
     const cards = page.locator('#section-cards')
     await cards.scrollIntoViewIfNeeded()
     const gallery = cards.getByTestId('cards-gallery')
@@ -191,8 +192,7 @@ test.describe('copilot export', () => {
     await section.locator('input[type="file"]').first().setInputFiles(exportFile(2025))
     await expect(section.getByTestId('copilot-surfaces')).toBeVisible()
 
-    await showChapter(page, 'Downloads')
-    await page.locator('#section-cards').scrollIntoViewIfNeeded()
+    await showChapter(page, 'Overview')
     const button = page.getByTestId('offline-save-button')
     await expect(button).toBeVisible({ timeout: 30_000 })
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), button.click()])

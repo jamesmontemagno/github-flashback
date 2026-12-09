@@ -4,7 +4,6 @@ import { Button } from '@primer/react-brand/esm'
 import type { WrappedStats } from '../../stats/types.ts'
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
 import { useInView } from '../hooks.ts'
-import { SaveOfflineButton } from '../../offline/SaveOfflineButton.tsx'
 import { Section } from './common.tsx'
 
 const VideoPanel = lazy(() => import('../../video/VideoPanel.tsx'))
@@ -71,7 +70,6 @@ export function CardsSection({ stats }: { stats: WrappedStats }) {
       <Deferred kind="cards" label="Loading the card gallery">
         <CardsGallery stats={stats} />
       </Deferred>
-      <SaveOfflineButton stats={stats} />
     </Section>
   )
 }

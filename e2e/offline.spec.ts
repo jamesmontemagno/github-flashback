@@ -22,7 +22,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
 
   test('demo dashboard saves a ZIP with the page, data and every card', async ({ page }, testInfo) => {
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Overview')
 
     const button = page.getByTestId('offline-save-button')
     await expect(button).toBeVisible({ timeout: 30_000 })
@@ -101,7 +101,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     await page.screenshot({ path: testInfo.outputPath('saved-dashboard.png'), fullPage: false })
 
     // It can be saved again from the saved copy (the share panel loads once scrolled into view).
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Overview')
     await expect(page.getByTestId('offline-save-button')).toBeVisible({ timeout: 30_000 })
 
     // Nothing was written to the shared Wrapped cache for the imported copy.

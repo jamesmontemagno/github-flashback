@@ -81,7 +81,7 @@ test("share-card preview preserves the image ratio across viewport sizes", async
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("./#/demo");
-  await showChapter(page, "Downloads");
+  await showChapter(page, "Share");
   const gallery = page.getByRole("region", { name: "Shareable image cards" });
   const canvas = gallery.locator("canvas.cg-canvas");
   await expect(canvas).toBeVisible({ timeout: 30_000 });
@@ -222,7 +222,7 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
   const activity = nav.getByRole("button", { name: "Show Activity chapter" });
   await activity.click();
   await expect(activity).toHaveAttribute("aria-current", "step");
-  await expect(page.getByRole("group", { name: "Activity, 2 of 6" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Activity, 2 of 7" })).toBeVisible();
   await expect(page.locator("#section-calendar")).toBeAttached();
 
   const work = nav.getByRole("button", { name: "Show Work chapter" });
@@ -230,11 +230,11 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
   await expect(work).toBeFocused();
   await expect(work).toHaveAttribute("aria-current", "step");
 
-  const downloads = nav.getByRole("button", { name: "Show Downloads chapter" });
+  const share = nav.getByRole("button", { name: "Show Share chapter" });
   await work.press("End");
-  await expect(downloads).toBeFocused();
-  await expect(downloads).toHaveAttribute("aria-current", "step");
-  await expect(page.locator("#section-video")).toBeAttached();
+  await expect(share).toBeFocused();
+  await expect(share).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#section-cards")).toBeAttached();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
@@ -322,16 +322,18 @@ test("summary tile text and provenance retain contrast and forced-color focus", 
     );
   }
 
-  const disclosure = page.locator(".wr-summary-more > summary");
-  await disclosure.focus();
-  const outline = await disclosure.evaluate((element) => ({
+  const focusTarget = page
+    .getByRole("navigation", { name: "Your Wrapped chapters" })
+    .getByRole("button", { name: "Show Overview chapter" });
+  await focusTarget.focus();
+  const outline = await focusTarget.evaluate((element) => ({
     color: getComputedStyle(element).outlineColor,
     visible: element.matches(":focus-visible"),
   }));
   expect(outline.visible).toBe(true);
   expect(ratio(outline.color, colors[0]!.background)).toBeGreaterThanOrEqual(3);
   await page.emulateMedia({ forcedColors: "active" });
-  const forced = await disclosure.evaluate((element) => ({
+  const forced = await focusTarget.evaluate((element) => ({
     style: getComputedStyle(element).outlineStyle,
     width: getComputedStyle(element).outlineWidth,
   }));

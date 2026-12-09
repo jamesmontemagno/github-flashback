@@ -69,12 +69,14 @@ test.describe('lookup flows (mocked)', () => {
       ['Work', ['work', 'voice', 'boost']],
       ['AI', ['copilot', 'copilot-cli']],
       ['You', ['you']],
-      ['Downloads', ['video', 'cards', 'badge']],
+      ['Video', ['video']],
+      ['Share', ['cards', 'badge']],
     ] as const
     for (const [label, ids] of chapters) {
       await showChapter(page, label)
       for (const id of ids) await expect(page.locator(`#section-${id}`), `section ${id}`).toBeAttached()
     }
+    await showChapter(page, 'Video')
     await expect(page.getByRole('heading', { name: 'Your year as a video' })).toBeAttached()
     expect(await page.getByText(/undefined|NaN|\[object Object\]/).count()).toBe(0)
   })
@@ -132,12 +134,13 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect(copilot).toContainText('No Copilot activity showed up')
     await expect(copilot.getByRole('link', { name: /Meet Copilot/ })).toHaveAttribute('href', 'https://github.com/features/copilot')
 
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Video')
     await page.locator('#section-video').scrollIntoViewIfNeeded()
     const video = page.getByTestId('video-panel')
     await expect(video).toBeVisible({ timeout: 30_000 })
     await expect(video.getByText('Copilot', { exact: true })).toHaveCount(0)
 
+    await showChapter(page, 'Share')
     await page.locator('#section-cards').scrollIntoViewIfNeeded()
     const gallery = page.getByTestId('cards-gallery')
     await expect(gallery).toBeVisible({ timeout: 30_000 })
@@ -156,7 +159,7 @@ test.describe('dashboard interactions (demo data)', () => {
   test('cards gallery: inline preview and compact options update', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Share')
     await page.locator('#section-cards').scrollIntoViewIfNeeded()
     const gallery = page.getByTestId('cards-gallery')
     await expect(gallery).toBeVisible({ timeout: 30_000 })
@@ -172,11 +175,11 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect(gallery.getByRole('group', { name: /2 of/ })).toBeVisible()
   })
 
-  test('downloads chapter offers offline export with its privacy note', async ({ page }) => {
+  test('overview chapter ends with offline export and its privacy note', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
-    await expect(page.getByTestId('offline-save-button')).toBeVisible()
+    await showChapter(page, 'Overview')
+    await expect(page.locator('#section-numbers').getByTestId('offline-save-button')).toBeVisible()
     await expect(page.getByTestId('offline-save')).toContainText('share it carefully')
   })
 
@@ -186,7 +189,7 @@ test.describe('dashboard interactions (demo data)', () => {
     test('video panel defaults to slides and clicks through every scene', async ({ page }) => {
       await mockNetwork(page, 'ok')
       await page.goto('./#/demo')
-      await showChapter(page, 'Downloads')
+      await showChapter(page, 'Video')
       await page.locator('#section-video').scrollIntoViewIfNeeded()
       const panel = page.getByTestId('video-panel')
       await expect(panel).toBeVisible({ timeout: 30_000 })

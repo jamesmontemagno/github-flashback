@@ -33,7 +33,7 @@ test.describe('phase 2 (demo data)', () => {
   test('badge chapter offers light and dark SVG downloads', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Share')
     const badge = page.locator('#section-badge')
     await expect(badge).toBeAttached({ timeout: 30_000 })
     await badge.scrollIntoViewIfNeeded()

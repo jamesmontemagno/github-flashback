@@ -34,7 +34,7 @@ function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; 
   )
 }
 
-export function Summary({ stats }: { stats: WrappedStats }) {
+export function Summary({ stats, footer }: { stats: WrappedStats; footer?: ReactNode }) {
   const { totals, yearOverYear } = stats
   const yoy = yearOverYear?.deltaPct ?? null
   return (
@@ -71,18 +71,16 @@ export function Summary({ stats }: { stats: WrappedStats }) {
           }
         />
       </ul>
-      <details className="wr-summary-more">
-        <summary>More stats</summary>
-        <dl className="wr-summary-more__grid">
-          <MoreStat
-            label="Issues opened"
-            stat={totals.issuesOpened}
-            detail={totals.issuesClosed.provenance !== 'unavailable' ? `${formatInt(totals.issuesClosed.value)} closed` : undefined}
-          />
-          <MoreStat label="Reviews" stat={totals.reviews} />
-          <MoreStat label={commentedThreadsLabel()} stat={totals.commentedThreads} />
-        </dl>
-      </details>
+      <dl className="wr-summary-more__grid">
+        <MoreStat
+          label="Issues opened"
+          stat={totals.issuesOpened}
+          detail={totals.issuesClosed.provenance !== 'unavailable' ? `${formatInt(totals.issuesClosed.value)} closed` : undefined}
+        />
+        <MoreStat label="Reviews" stat={totals.reviews} />
+        <MoreStat label={commentedThreadsLabel()} stat={totals.commentedThreads} />
+      </dl>
+      {footer}
     </Section>
   )
 }

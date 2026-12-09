@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { sampleStatsWithLocalCopilot } from '../../copilotCli/sample.ts'
 import { sampleStats } from '../../stats/sample.ts'
-import { READ_HOLD, SCENE_LENGTH, buildCues, hasScene, planScenes } from './cues.ts'
+import { READ_HOLD, TARGET_DURATION, buildCues, hasScene, planScenes } from './cues.ts'
 import { readingTime } from '../readingTime.ts'
 
 const durationOf = (stats: ReturnType<typeof sampleStats>, id: string): number => {
   const scene = planScenes(stats).scenes.find((s) => s.id === id)!
   return scene.end - scene.start
+}
+
+/** Dropping a scene re-fits the rest to the budget: never longer than before, and still back-to-back. */
+const expectReflowed = (plan: ReturnType<typeof planScenes>, before: number): void => {
+  expect(plan.duration).toBeLessThanOrEqual(before + 0.01)
+  expect(plan.scenes.at(-1)?.end).toBeCloseTo(plan.duration, 6)
+  plan.scenes.slice(1).forEach((s, i) => expect(s.start).toBeCloseTo(plan.scenes[i]!.end, 6))
 }
 
 const kinds = ['heavy', 'light', 'no-copilot', 'boost'] as const
@@ -45,7 +52,16 @@ describe('timeline plan', () => {
     expect(plan.ids).toHaveLength(13)
     expect(plan.ids.indexOf('years')).toBe(plan.ids.indexOf('streak') + 1)
     expect(plan.ids.indexOf('boost')).toBe(plan.ids.indexOf('prs') + 1)
-    expect(plan.duration).toBeGreaterThan(planScenes(sampleStats('heavy')).duration)
+    expect(plan.duration).toBeCloseTo(TARGET_DURATION, 0)
+  })
+
+  it('fits the full video to the 75 second budget and keeps the Copilot cut short', () => {
+    for (const kind of ['heavy', 'boost'] as const) expect(Math.abs(planScenes(sampleStats(kind)).duration - TARGET_DURATION)).toBeLessThanOrEqual(0.5)
+    expect(Math.abs(planScenes(sampleStatsWithLocalCopilot()).duration - TARGET_DURATION)).toBeLessThanOrEqual(0.5)
+    expect(planScenes(sampleStats('light')).duration).toBeLessThanOrEqual(TARGET_DURATION + 0.5)
+    const cut = planScenes(sampleStatsWithLocalCopilot(), 'copilot').duration
+    expect(cut).toBeGreaterThanOrEqual(15)
+    expect(cut).toBeLessThan(TARGET_DURATION)
   })
 
   it('years scene needs at least two usable years of history', () => {
@@ -57,7 +73,7 @@ describe('timeline plan', () => {
     one.yearHistory = (one.yearHistory ?? []).slice(-1)
     expect(hasScene(one, 'years')).toBe(false)
     expect(planScenes(one).ids).not.toContain('years')
-    expect(planScenes(one).duration).toBeCloseTo(base - durationOf(full, 'years'), 3)
+    expectReflowed(planScenes(one), base)
 
     const none = structuredClone(full)
     none.yearHistory = []
@@ -112,10 +128,8 @@ describe('timeline plan', () => {
     const plan = planScenes(bare)
     expect(plan.ids).not.toContain('prs')
     expect(plan.ids).toHaveLength(11)
-    expect(plan.duration).toBeCloseTo(planScenes(full).duration - durationOf(full, 'prs'), 3)
+    expectReflowed(plan, planScenes(full).duration)
     expect(plan.duration).toBeGreaterThanOrEqual(40)
-    expect(plan.scenes.at(-1)?.end).toBeCloseTo(plan.duration, 6)
-    plan.scenes.slice(1).forEach((s, i) => expect(s.start).toBeCloseTo(plan.scenes[i].end, 6))
     const cues = buildCues(bare, plan.scenes)
     expect(cues.every((c) => c.t >= 0 && c.t <= plan.duration)).toBe(true)
   })
@@ -124,7 +138,7 @@ describe('timeline plan', () => {
     const plan = planScenes(sampleStats('no-copilot'))
     expect(plan.ids).not.toContain('copilot')
     expect(plan.ids).toHaveLength(11)
-    expect(plan.duration).toBeCloseTo(planScenes(sampleStats('heavy')).duration - durationOf(sampleStats('heavy'), 'copilot'), 3)
+    expectReflowed(plan, planScenes(sampleStats('heavy')).duration)
   })
 
   it('holds each content scene long enough to read before moving on', () => {
@@ -140,13 +154,11 @@ describe('timeline plan', () => {
   it('gives longer visible copy more time after the last reveal', () => {
     const short = sampleStats('heavy')
     const long = structuredClone(short)
+    short.archetype.title = 'Builder'
+    short.archetype.tagline = 'Ships.'
     short.archetype.evidence = ['Small change']
     long.archetype.evidence = ['A longer explanation of the work that happened across the whole year', 'A second detailed observation that needs time to read']
-    const start = durationOf(short, 'archetype')
-    const end = durationOf(long, 'archetype')
-    expect(end).toBeGreaterThan(start)
-    expect(end).toBeGreaterThanOrEqual(SCENE_LENGTH.archetype - READ_HOLD + readingTime(['You are', long.archetype.title, long.archetype.tagline, ...long.archetype.evidence]))
-    expect(durationOf(long, 'archetype')).toBeCloseTo(end, 3)
+    expect(durationOf(long, 'archetype')).toBeGreaterThan(durationOf(short, 'archetype'))
   })
 
   it('reduces estimated reading time by one second without dropping below the minimum', () => {

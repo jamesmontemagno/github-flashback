@@ -129,26 +129,36 @@
 }
 
 .wr-chapter-progress__track {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  display: flex;
   gap: var(--space-2);
   max-width: var(--container);
   margin-inline: auto;
   padding: var(--space-2) var(--gutter);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.wr-chapter-progress__track::-webkit-scrollbar {
+  display: none;
 }
 
 .wr-chapter-progress__segment {
   display: flex;
-  align-items: center;
-  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  min-width: max-content;
   min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
+  color: var(--text-muted);
   cursor: pointer;
 }
 
-.wr-chapter-progress__segment > span {
+.wr-chapter-progress__bar {
   display: block;
   width: 100%;
   height: 4px;
@@ -156,20 +166,43 @@
   background: var(--progress-inactive);
 }
 
-.wr-chapter-progress__segment > span[data-filled='true'] {
+.wr-chapter-progress__bar[data-filled='true'] {
   background: var(--progress-active);
+}
+
+.wr-chapter-progress__label {
+  font-size: var(--fs-small);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.wr-chapter-progress__segment:hover .wr-chapter-progress__label {
+  color: var(--text-strong);
+}
+
+.wr-chapter-progress__segment[aria-current='step'] .wr-chapter-progress__label {
+  color: var(--text-strong);
+  font-weight: 650;
 }
 
 .wr-chapter-progress__segment:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: var(--brand-borderRadius-full);
+  border-radius: var(--brand-borderRadius-small);
 }
 
 @media (max-width: 640px) {
   .wr-chapter-progress__track {
-    gap: var(--space-2);
+    gap: 6px;
     padding-inline: var(--gutter);
+  }
+
+  .wr-chapter-progress__label {
+    font-size: var(--fs-micro);
+    letter-spacing: -0.01em;
+    text-align: center;
   }
 }
 
@@ -460,26 +493,6 @@
 
 .wr-tiles--summary .wr-prov:hover {
   color: var(--text-strong);
-}
-
-.wr-summary-more {
-  border-top: 1px solid var(--border-subtle);
-}
-
-.wr-summary-more > summary {
-  min-height: 48px;
-  padding-block: var(--space-3);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.wr-summary-more > summary:hover {
-  color: var(--text-strong);
-}
-
-.wr-summary-more > summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 3px;
 }
 
 .wr-summary-more__grid {

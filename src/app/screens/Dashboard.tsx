@@ -19,6 +19,7 @@ import { WorkSection } from '../dashboard/Work.tsx'
 import { SavedBanner } from '../../offline/SavedBanner.tsx'
 import type { SavedInfo } from '../../offline/SavedBanner.tsx'
 import { SavedBoostSection } from '../../offline/SavedBoostSection.tsx'
+import { SaveOfflineButton } from '../../offline/SaveOfflineButton.tsx'
 import '../styles/dashboard.css'
 import '../styles/story.css'
 
@@ -73,7 +74,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
   }
 
   const chapters = [
-    <Summary key="overview" stats={stats} />,
+    <Summary key="overview" stats={stats} footer={<SaveOfflineButton stats={stats} />} />,
     <>
       {showYears && <YearsSection stats={stats} />}
       <CalendarSection stats={stats} />
@@ -92,8 +93,8 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
       <ArchetypeSection stats={stats} />
       <Accuracy stats={stats} />
     </>,
+    <VideoSection key="video" stats={stats} />,
     <>
-      <VideoSection stats={stats} />
       <CardsSection stats={stats} />
       <BadgeSection stats={stats} />
     </>,

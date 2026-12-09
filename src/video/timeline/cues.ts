@@ -38,26 +38,41 @@ export const READ_HOLD = 1.2
 
 const hold = (n: number) => n + READ_HOLD
 
-/** Seconds each scene is on screen, before skip logic. */
+/** Seconds each scene is on screen before the video is fitted to `TARGET_DURATION`. */
 export const SCENE_LENGTH: Record<SceneId, number> = {
   intro: 4,
-  totals: hold(4.6),
-  busiest: hold(4.6),
-  rhythm: hold(3.6),
-  languages: hold(4),
-  repos: hold(4),
-  streak: hold(3.6),
-  years: hold(3.5),
+  totals: hold(4.4),
+  busiest: hold(4.2),
+  rhythm: hold(3.8),
+  languages: hold(3.8),
+  repos: hold(3.8),
+  streak: hold(3.8),
+  years: hold(3.8),
   prs: hold(3.6),
-  boost: hold(3.6),
+  boost: hold(3.8),
   copilot: hold(4.2),
-  archetype: hold(4.6),
-  outro: 4,
+  archetype: hold(4.4),
+  outro: 4.4,
   copilotOpen: 3.6,
   copilotSurfaces: hold(3.6),
   copilotModels: hold(3.6),
-  copilotRhythm: hold(3.4),
+  copilotRhythm: hold(3.6),
 }
+
+/** The full video aims for this many seconds, whatever the number of scenes. */
+export const TARGET_DURATION = 75
+
+/** Bookends keep their own length; the content scenes between them stretch or shrink to fill the budget. */
+const FIXED_SCENES: ReadonlySet<SceneId> = new Set(['intro', 'outro', 'copilotOpen'])
+/** How far content scenes may be squeezed or stretched to hit the budget (short cuts stay short). */
+const MIN_SCALE = 0.7
+const MAX_SCALE = 1.15
+/** Shortest any content scene may get: its reveals plus the read hold. */
+const MIN_CONTENT = 3.4 + READ_HOLD
+/** Wordier scenes get a share of their extra reading time, capped so one scene cannot hog the budget. */
+const READING_WEIGHT = 0.4
+const READING_CAP = 1.2
+const FIXED_READING_CAP = 1
 
 const TITLES: Record<SceneId, string> = {
   intro: 'Intro',
@@ -138,22 +153,33 @@ export function hasScene(stats: WrappedStats, id: SceneId): boolean {
   }
 }
 
+/** A scene's own length before budgeting: its base length plus a capped share of the time its visible copy needs. */
 export function sceneLength(id: SceneId, stats: WrappedStats, kind: VideoKind = 'main', aspect: VideoAspectId = 'vertical'): number {
-  const revealEnd = id === 'intro' ? 1.5 : id === 'outro' ? 2 : id === 'copilotOpen' ? 2.4 : SCENE_LENGTH[id] - READ_HOLD
-  return readableDuration(SCENE_LENGTH[id], revealEnd, sceneText(stats, id, kind, aspect))
+  const base = SCENE_LENGTH[id]
+  const revealEnd = id === 'intro' ? 1.5 : id === 'outro' ? 2 : id === 'copilotOpen' ? 2.4 : base - READ_HOLD
+  const extra = Math.max(0, readableDuration(base, revealEnd, sceneText(stats, id, kind, aspect)) - base)
+  return base + (FIXED_SCENES.has(id) ? Math.min(FIXED_READING_CAP, extra * READING_WEIGHT) : Math.min(READING_CAP, extra * READING_WEIGHT))
 }
 
 export function planScenes(stats: WrappedStats, kind: VideoKind = 'main', aspect: VideoAspectId = 'vertical'): { scenes: VideoScene[]; ids: SceneId[]; duration: number } {
   const resolvedKind = resolveKind(stats, kind)
   const ids = (resolvedKind === 'copilot' ? COPILOT_ORDER : ORDER).filter((id) => hasScene(stats, id))
+  const natural = ids.map((id) => sceneLength(id, stats, resolvedKind, aspect))
+  let fixed = 0
+  let content = 0
+  ids.forEach((id, i) => {
+    if (FIXED_SCENES.has(id)) fixed += natural[i]
+    else content += natural[i]
+  })
+  const scale = content > 0 ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, (TARGET_DURATION - fixed) / content)) : 1
   const scenes: VideoScene[] = []
   let at = 0
-  for (const id of ids) {
-    const len = sceneLength(id, stats, resolvedKind, aspect)
+  ids.forEach((id, i) => {
+    const len = FIXED_SCENES.has(id) ? natural[i] : Math.max(MIN_CONTENT, natural[i] * scale)
     const end = round(at + len)
     scenes.push({ id, title: TITLES[id], start: at, end })
     at = end
-  }
+  })
   return { scenes, ids, duration: round(at) }
 }
 

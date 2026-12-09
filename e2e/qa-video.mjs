@@ -94,7 +94,7 @@ for (const c of cases) {
         await showChapter(page, 'AI')
         await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()
       }
-      await showChapter(page, 'Downloads')
+      await showChapter(page, 'Video')
       await page.locator('#section-video').scrollIntoViewIfNeeded()
     }
     const panel = page.getByTestId('video-panel')

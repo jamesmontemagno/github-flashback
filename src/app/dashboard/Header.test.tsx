@@ -28,6 +28,12 @@ it('marks the active chapter and keeps the selected segment labelled', () => {
   expect(buttons[2]?.getAttribute('aria-controls')).toBe('wrapped-carousel-slide')
 })
 
+it('shows a one-word text label on every chapter segment', () => {
+  act(() => root.render(<ChapterProgress current={0} onChange={vi.fn()} />))
+  const labels = [...host.querySelectorAll('.wr-chapter-progress__label')].map((el) => el.textContent)
+  expect(labels).toEqual(['Overview', 'Activity', 'Work', 'AI', 'You', 'Video', 'Share'])
+})
+
 it('moves selection and focus with the chapter arrow keys', () => {
   const onChange = vi.fn()
   act(() => root.render(<ChapterProgress current={1} onChange={onChange} />))
