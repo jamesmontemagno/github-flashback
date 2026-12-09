@@ -11,9 +11,8 @@ import { REPO_REQUEST_BUDGET } from './collect.ts'
 import { DEMO_OWNER, DEMO_REPO } from './demo.ts'
 import type { RepoErrorInfo } from './errors.ts'
 import { RepoForm } from './RepoForm.tsx'
-import type { ContributorFilterProps } from './ContributorFilter.tsx'
 
-interface RepoErrorProps extends ContributorFilterProps {
+interface RepoErrorProps {
   error: RepoErrorInfo
   slug: string
   year: number
@@ -48,7 +47,7 @@ export function RepoError(props: RepoErrorProps) {
   }
 }
 
-function RepoNotFound({ slug, year, navigate, hideBots, onHideBotsChange }: RepoErrorProps) {
+function RepoNotFound({ slug, year, navigate }: RepoErrorProps) {
   useDocumentTitle(`${slug} not found · GitHub Unwrapped`)
   return (
     <StatusPanel
@@ -56,7 +55,7 @@ function RepoNotFound({ slug, year, navigate, hideBots, onHideBotsChange }: Repo
       role="alert"
       eyebrow="Repository not found"
       title={`We couldn’t find ${slug}.`}
-      actions={<RepoForm hideBots={hideBots} onHideBotsChange={onHideBotsChange} initialYear={year} onSubmit={(o, r, y) => navigate(toRepo(o, r, y))} />}
+      actions={<RepoForm initialYear={year} onSubmit={(o, r, y) => navigate(toRepo(o, r, y))} />}
     >
       <p>
         Check the spelling, or paste a link to the repository. If it is <strong>private</strong>, GitHub answers exactly like it does for a repository that does not exist, and

@@ -50,13 +50,12 @@ interface PendingWrapped {
   importedYear: number | null;
 }
 
-export function Landing({ navigate, initialKind = "profile", initialYear, initialHideBots = false }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number; initialHideBots?: boolean }) {
+export function Landing({ navigate, initialKind = "profile", initialYear }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number }) {
   useDocumentTitle("GitHub Unwrapped");
   const year = currentYear();
   const cli = useCopilotCliUsage();
   const kindId = useId();
   const [kind, setKind] = useState<WrapKind>(initialKind);
-  const [hideBots, setHideBots] = useState(initialHideBots);
   const [suggestedYear, setSuggestedYear] = useState<
     { year: number } | undefined
   >();
@@ -163,8 +162,8 @@ export function Landing({ navigate, initialKind = "profile", initialYear, initia
               ) : kind === "compare" ? (
                 <CompareForm selectedYear={selectedYear} onSubmit={(a, b, selected) => navigate({ name: "compare", a, b, year: selected })} />
               ) : kind === "repo" ? (
-                <RepoForm selectedYear={selectedYear} hideBots={hideBots} onHideBotsChange={setHideBots}
-                  onSubmit={(owner, repo, selected) => navigate({ name: "repo", owner, repo, year: selected, hideBots })} />
+                <RepoForm selectedYear={selectedYear}
+                  onSubmit={(owner, repo, selected) => navigate({ name: "repo", owner, repo, year: selected })} />
               ) : (
                 <>
                   <Suspense fallback={<p role="status">Loading AI usage import…</p>}>

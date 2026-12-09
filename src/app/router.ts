@@ -21,7 +21,6 @@ export type Route =
       repo?: string
       year: number
       demo?: boolean
-      hideBots?: boolean
     }
   /** Just the visitor's own Copilot export, no GitHub data and no sign-in. */
   | { name: 'copilot'; year: number }
@@ -82,7 +81,7 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
     return { name: 'landing' }
   }
   if (head === 'repo') {
-    const options = { ...(demo ? { demo } : {}), ...(query.get('hideBots') === '1' ? { hideBots: true } : {}) }
+    const options = demo ? { demo } : {}
     if (segments.length === 1) return { name: 'repo', year, ...options }
     if (segments.length === 3) {
       const owner = decode(segments[1])
@@ -120,7 +119,7 @@ export function routeHref(route: Route): string {
     }
     case 'repo': {
       const path = route.owner && route.repo ? `#/repo/${encodeURIComponent(route.owner)}/${encodeURIComponent(route.repo)}` : '#/repo'
-      return `${path}?year=${route.year}${route.demo ? '&demo=1' : ''}${route.hideBots ? '&hideBots=1' : ''}`
+      return `${path}?year=${route.year}${route.demo ? '&demo=1' : ''}`
     }
     case 'copilot':
       return `#/copilot?year=${route.year}`

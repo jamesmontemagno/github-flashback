@@ -22,9 +22,9 @@ export const reportPeriod = (stats: RepoStats): string =>
   `${stats.year}${stats.isPartialYear ? ` through ${stats.through}` : ''}${stats.demo ? ' (sample data)' : ''}`
 
 /** The page hash for this report, appended to the site URL. */
-export function repoLink(stats: Pick<RepoStats, 'repo' | 'year' | 'people'>): string {
+export function repoLink(stats: Pick<RepoStats, 'repo' | 'year'>): string {
   const base = brandConfig.siteUrl.endsWith('/') ? brandConfig.siteUrl : `${brandConfig.siteUrl}/`
-  return `${base}${routeHref({ name: 'repo', owner: stats.repo.owner, repo: stats.repo.name, year: stats.year, hideBots: stats.people.botsHidden })}`
+  return `${base}${routeHref({ name: 'repo', owner: stats.repo.owner, repo: stats.repo.name, year: stats.year })}`
 }
 
 const safeSegment = (text: string): string => text.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
@@ -44,7 +44,7 @@ export function repoHeadline(stats: RepoStats): string {
   const people = totals.contributors
   if (isKnown(commits) && commits.value > 0) {
     const count = isKnown(people) && people.value > 0 ? `${statText(people)} ${plural(people.value, 'contributor')}` : ''
-    const crew = count ? (stats.people.botsHidden ? ` and counted ${count} excluding bots and agents` : ` from ${count}`) : ''
+    const crew = count ? ` from ${count}` : ''
     return `${repo.fullName} landed ${statText(commits)} ${plural(commits.value, 'commit')}${crew} in ${year}.`
   }
   if (isKnown(totals.pullRequestsMerged) && totals.pullRequestsMerged.value > 0) {

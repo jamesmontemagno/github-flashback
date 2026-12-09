@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { VideoAspectId } from '../render/types.ts'
 import { demoRepoStats } from './demo.ts'
-import { withoutBotContributors } from './compute.ts'
 import { collectPortraits, creditName, creditNote, rankedCredits, planRepoVideo, repoVideoCues, repoVideoMetrics, type RepoVideoKind } from './videoPlan.ts'
 import { buildRepoVideoProject } from './video.ts'
 import { atLeast, exact, sampled, unavailable } from './stat.ts'
@@ -117,22 +116,6 @@ describe('repository video cuts', () => {
     }
     expect(planRepoVideo(quiet, 'recap', 'landscape').scenes.some((s) => s.kind === 'copilot')).toBe(false)
     expect(rankedCredits(quiet).map(creditName)).not.toContain('GitHub Copilot')
-  })
-
-  it('re-ranks the filtered roster before paging both cuts and keeps automation out of the bubble finale', () => {
-    const base = { avatarUrl: null, url: '', firstTime: false }
-    const humans = Array.from({ length: 17 }, (_, i) => ({ ...base, login: `dev-${i}`, commits: 30 - i }))
-    const people = [...humans, { ...base, login: 'Copilot', kind: 'copilot' as const, commits: 50 }, { ...base, login: 'helper[bot]', commits: 1 }]
-    const filtered = withoutBotContributors({
-      ...stats, people: { ...stats.people, contributors: exact(people) }, totals: { ...stats.totals, contributors: exact(people.length) },
-    })
-    for (const kind of ['recap', 'thanks'] as const) {
-      const { scenes } = planRepoVideo(filtered, kind, 'vertical')
-      const named = scenes.filter((s) => s.kind === 'credits').flatMap((s) => s.people)
-      expect(named.map((p) => [p.login, p.rank])).toEqual(humans.slice(0, 16).map((p, i) => [p.login, i + 1]))
-      expect(scenes.at(-1)).toMatchObject({ total: '17 contributors in total', people: [humans[16]] })
-      expect(scenes.some((s) => s.kind === 'copilot')).toBe(kind === 'recap')
-    }
   })
 
   it('keeps all-time and weekly-estimated credits explicit rather than attributing them exactly to this year', () => {

@@ -8,7 +8,6 @@
  * - `unavailable` GitHub could not give it to us; the UI shows "n/a".
  */
 import { addDays, eachDay, utcDate, yearStart } from '../data/dates.ts'
-import { isBotLogin } from '../stats/compute/shared.ts'
 import type { IsoDate } from '../stats/types.ts'
 import { pickPersonality } from './personality.ts'
 import { atLeast, estimated, exact, median, sampled, unavailable } from './stat.ts'
@@ -127,9 +126,6 @@ const profileUrl = (login: string): string => `https://github.com/${login}`
 
 /** GitHub Copilot's accounts: `Copilot` (co-authored and coding agent commits) and `copilot-swe-agent[bot]`. */
 export const isCopilotLogin = (login: string): boolean => /^copilot(?:-swe-agent)?(?:\[bot\])?$/i.test(login)
-
-// These automation profiles are reported as Users. Don't infer an agent from arbitrary parts of a login.
-const AUTOMATION_PROFILES = new Set(['cursoragent', 'hubot'])
 
 export const COPILOT_NAME = 'GitHub Copilot'
 const COPILOT_URL = 'https://github.com/features/copilot'
@@ -454,39 +450,6 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   })
 }
 
-/** Filter the already-collected roster, not the repository's activity or the report in the cache. */
-export function withoutBotContributors(stats: RepoStats): RepoStats {
-  const { people, totals } = stats
-  const visible: Contributor[] = []
-  let hiddenNewcomers = 0
-  for (const p of people.contributors.value) {
-    if (p.kind === 'copilot' || isCopilotLogin(p.login) || isBotLogin(p.login) || AUTOMATION_PROFILES.has(p.login.toLowerCase())) {
-      if (p.firstTime) hiddenNewcomers++
-    } else visible.push(p)
-  }
-  const hidden = people.contributors.value.length - visible.length
-  const subtract = (stat: RepoStat<number>, n: number): RepoStat<number> => {
-    if (n === 0 || stat.provenance === 'unavailable') return stat
-    const value = Math.max(0, stat.value - n)
-    // An exhausted lower bound from a partial roster isn't evidence of zero human contributors.
-    return value === 0 && (stat.atLeast || people.truncated) ? unavailable(0, stat.note) : { ...stat, value }
-  }
-  return finishReport({
-    ...stats,
-    people: {
-      ...people,
-      botsHidden: true,
-      bots: people.bots + hidden,
-      contributors: { ...people.contributors, value: visible },
-    },
-    totals: {
-      ...totals,
-      contributors: subtract(totals.contributors, hidden),
-      newContributors: subtract(totals.newContributors, hiddenNewcomers),
-    },
-  })
-}
-
 function finishReport(facts: Omit<RepoStats, 'personality' | 'notes'>): RepoStats {
   const { activity, people, repo, speed, totals, year } = facts
   const { commits, contributors, newContributors, starsGained } = totals
@@ -503,7 +466,7 @@ function finishReport(facts: Omit<RepoStats, 'personality' | 'notes'>): RepoStat
     issuesOpened: totals.issuesOpened.provenance === 'unavailable' ? null : totals.issuesOpened.value,
     issuesClosed: totals.issuesClosed.provenance === 'unavailable' ? null : totals.issuesClosed.value,
     releases: totals.releases.value,
-    contributors: contributors.provenance === 'unavailable' || (people.botsHidden && contributors.value === 0) ? null : Math.max(0, contributors.value - copilotCounted),
+    contributors: contributors.provenance === 'unavailable' ? null : Math.max(0, contributors.value - copilotCounted),
     newContributors: newContributors.provenance === 'unavailable' ? null : newContributors.value,
     activeWeeks: activity.activeWeeks.provenance === 'unavailable' ? null : activity.activeWeeks.value,
     nightShare: night,

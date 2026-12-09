@@ -122,6 +122,12 @@ describe('parseHash', () => {
     })
   })
 
+  it.each(['#/repo?year=2024', '#/repo/octocat/Hello-World?year=2024&demo=1'])('ignores the retired bot filter in %s', (hash) => {
+    const route = parseHash(`${hash}&hideBots=1`, NOW)
+    expect(route).toEqual(parseHash(hash, NOW))
+    expect(routeHref(route)).toBe(hash)
+  })
+
   it('falls back to landing for malformed compare and repo routes', () => {
     expect(parseHash('#/compare/octocat', NOW)).toEqual({ name: 'landing' })
     expect(parseHash('#/compare/-bad/octocat', NOW)).toEqual({
@@ -163,8 +169,6 @@ describe('routeHref / routeKey', () => {
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025, demo: true },
       { name: 'repo', year: 2026 },
       { name: 'repo', owner: 'github', repo: 'docs', year: 2023, demo: true },
-      { name: 'repo', year: 2026, hideBots: true },
-      { name: 'repo', owner: 'github', repo: 'docs', year: 2023, demo: true, hideBots: true },
     ] as const
     for (const route of routes) expect(parseHash(routeHref(route), NOW)).toEqual(route)
   })

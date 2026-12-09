@@ -74,6 +74,7 @@ describe('RepoScreen without a repository', () => {
   it('shows the form and sends a pasted GitHub link to the right route', async () => {
     await mount({})
     expect(host.querySelector('h1')?.textContent).toBe('Unwrap a public repository')
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull()
     const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
     await type(input, 'https://github.com/octocat/Hello-World/pull/3')
     await click(buttonByText('Unwrap this repo'))
@@ -105,6 +106,7 @@ describe('RepoScreen demo', () => {
     await settle(() => expect(host.querySelector('h1')?.textContent).toContain('Hello-World'))
 
     expect(host.querySelector('h1')?.textContent).toContain('2024 Unwrapped')
+    expect(host.querySelector('.rp-head input[type="checkbox"]')).toBeNull()
     expect(host.querySelector('.rp-personality__name')?.textContent).toBe('The Welcoming Garden')
     await click(buttonByText('Contributors'))
     expect(host.querySelector('#section-people')).toBeTruthy()
@@ -143,7 +145,7 @@ describe('RepoScreen live', () => {
     expect(onArrive).toHaveBeenCalledOnce()
   })
 
-  it('filters an open partial report even after its cache expires, without restarting collection', async () => {
+  it('keeps an open partial report after its cache expires, without restarting collection', async () => {
     const stats = { ...demoRepoStats(2024), demo: false, warnings: ['Partial report'] }
     cacheReport(stats, false)
     const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
@@ -156,8 +158,8 @@ describe('RepoScreen live', () => {
     const later = Date.now() + 120_000
     const clock = vi.spyOn(Date, 'now').mockReturnValue(later)
     try {
-      await act(async () => root!.render(<RepoScreen {...props} navigate={navigate} hideBots />))
-      expect(host.querySelector('.rp-wall__name')?.textContent).toBe('octocat')
+      await act(async () => root!.render(<RepoScreen {...props} navigate={navigate} />))
+      expect(host.querySelector('.rp-wall__name')?.textContent).toBe('GitHub Copilot')
       expect(fetchSpy).not.toHaveBeenCalled()
     } finally {
       clock.mockRestore()

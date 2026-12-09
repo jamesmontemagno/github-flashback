@@ -126,7 +126,7 @@ test.describe('phase 2 (demo data)', () => {
     await expect(page.getByRole('button', { name: 'Try the demo', exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Personal access token (PAT)')).toHaveCount(0)
     await expect(page.getByRole('checkbox', { name: /Include private contributions/i })).toHaveCount(0)
-    await expect(page.getByRole('checkbox', { name: 'Hide bots/agents from contributors' })).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Hide bots/agents from contributors' })).toHaveCount(0)
     await settle()
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([])
   })

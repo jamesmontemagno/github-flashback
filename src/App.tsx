@@ -97,14 +97,14 @@ function App() {
               ))}
             {route.name === 'repo' &&
               (isRepoLookup ? (
-                <Landing key="repo" navigate={openReport} initialKind="repo" initialYear={route.year} initialHideBots={route.hideBots} />
+                <Landing key="repo" navigate={openReport} initialKind="repo" initialYear={route.year} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate
                   title="Sign in for Repository Unwrapped"
-                  onDemo={() => openReport({ name: 'repo', year: route.year, demo: true, hideBots: route.hideBots })}
+                  onDemo={() => openReport({ name: 'repo', year: route.year, demo: true })}
                 />
               ) : (
-                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} hideBots={route.hideBots} navigate={openReport}
+                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={openReport}
                   reveal={reportLaunch === key} onArrive={clearReportLaunch} />
               ))}
           </Suspense>
