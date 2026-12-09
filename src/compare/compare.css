@@ -1013,6 +1013,11 @@
   gap: var(--space-2);
 }
 
+.wr-cmp-share__linkrow .wr-cmp-share__btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .wr-cmp-share__link {
   flex: 1 1 auto;
   min-width: 0;
