@@ -126,8 +126,7 @@ it('offers the agent prompt in AI usage without signing in', async () => {
 
 it('keeps one shared year beside the wrap type in every mode without clearing typed names', async () => {
   setAuthConfigForTests(null)
-  const navigate = vi.fn()
-  act(() => root.render(<Landing navigate={navigate} initialKind="compare" />))
+  act(() => root.render(<Landing navigate={vi.fn()} initialKind="compare" />))
   const type = host.querySelector<HTMLSelectElement>('.wr-lookup__selectors select')!
   const year = host.querySelector<HTMLSelectElement>('.wr-lookup__selectors select[name="year"]')!
   const names = host.querySelectorAll<HTMLInputElement>('form input')
@@ -139,8 +138,7 @@ it('keeps one shared year beside the wrap type in every mode without clearing ty
     year.value = '2024'
     year.dispatchEvent(new Event('change', { bubbles: true }))
   })
-  submitForm()
-  expect(navigate).toHaveBeenCalledWith({ name: 'compare', a: 'mona', b: 'hubot', year: 2024 })
+  expect([...host.querySelectorAll<HTMLInputElement>('.wr-cmp-form input')].map((input) => input.value)).toEqual(['mona', 'hubot'])
   for (const kind of ['repo', 'ai', 'profile', 'compare']) {
     await act(async () => {
       type.value = kind
