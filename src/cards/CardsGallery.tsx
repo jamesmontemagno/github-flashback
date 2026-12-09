@@ -175,7 +175,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       {current ? (
         <div className="cg-carousel" role="group" aria-roledescription="carousel" aria-label="Shareable cards">
           <div className="cg-card-head">
-            <Heading as="h3" size="5" className="cg-card-title">{current.title}</Heading>
+            <Heading as="h3" size="5" className="cg-card-title">Shareable card: {current.title}</Heading>
           </div>
           <div className="cg-slide" role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${available.length}`}>
             <div className="cg-stage" ref={stage} />

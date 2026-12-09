@@ -64,10 +64,10 @@ export async function mockNetwork(page, mode = 'ok', opts = {}) {
 }
 
 /** Advance the browser clock through the real search pacing while network responses remain mocked. */
-export async function waitForMockedReport(page) {
+export async function waitForMockedReport(page, selector = '#section-numbers') {
   await expect.poll(async () => {
     await page.clock.runFor(7_000)
-    return page.locator('#section-numbers').count()
+    return page.locator(selector).count()
   }, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(0)
   await page.clock.resume()
 }

@@ -7,7 +7,6 @@ import { mockNetwork } from './qa-mock.mjs'
 test('a cold contributor endpoint recovers a yearly lower bound, then Refresh picks up finished statistics', async ({ page }) => {
   test.setTimeout(210_000)
   await mockNetwork(page)
-  await page.addInitScript(() => localStorage.setItem('wrapped:theater', 'on'))
   await page.clock.install({ time: new Date('2026-02-10T12:00:00Z') })
   let ready = false
   let metadataCalls = 0
@@ -57,6 +56,8 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await filter.click()
   await expect(filter).toBeChecked()
   await page.getByRole('button', { name: 'Unwrap this repo' }).click()
+  await expect(page.getByRole('heading', { name: 'Your repository is ready.' })).toBeVisible({ timeout: 90_000 })
+  await page.getByRole('button', { name: 'Unwrap', exact: true }).click()
   const contributors = page.locator('.wr-tile').filter({ has: page.locator('.wr-tile__label', { hasText: /^Contributors$/ }) })
   const waitForContributors = async (count: string) => {
     await expect(contributors.locator('.rp-count .wr-sr-only')).toHaveText(count, { timeout: 90_000 })
@@ -133,14 +134,22 @@ test('repository videos offer both cuts and every format, with accessible reduce
   expect(apiCalls).toEqual([])
 })
 
-test('only an explicit wrap opens the recap, with a skip and replay path', async ({ page }) => {
+test('only an explicit unwrap offers the reveal, with a skip and replay path', async ({ page }, testInfo) => {
   await mockNetwork(page, 'ratelimit')
-  await page.addInitScript(() => localStorage.setItem('wrapped:theater', 'on'))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/repo/acme/limited?year=2024')
   // The design keeps the demo as a recovery action, not a second submit button.
   await page.getByRole('button', { name: 'Try the demo' }).click()
+  const ready = page.getByTestId('report-ready')
+  await expect(ready.getByRole('heading', { name: 'Your repository is ready.' })).toBeFocused()
+  await expect(ready).toContainText('octocat/Hello-World')
+  await expect(page.getByTestId('video-theater')).toHaveCount(0)
+  await expect(ready.locator('.wr-ready__note')).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: testInfo.outputPath('repo-ready-desktop.png'), animations: 'disabled' })
+  await ready.getByRole('button', { name: 'Unwrap', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: /Repo Unwrapped recap/ })
   await expect(dialog.getByRole('button', { name: 'Play recap' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Skip to repo stats' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   const watch = page.locator('#section-video').getByRole('button', { name: 'Play recap full screen' })

@@ -176,7 +176,6 @@ export default function RepoScreen({ owner, repo, year, demo, hideBots = false, 
     onHideBotsChange: (hide) => navigate({ name: 'repo', owner, repo, year, demo, hideBots: hide }, { replace: true }),
   }
 
-  useEffect(() => { if (state?.status === 'error' && reveal) onArrive?.() }, [state?.status, reveal, onArrive])
   if (sample) return <Report {...filter} key={`demo:${year}`} stats={sample} navigate={navigateRepo} reveal={reveal} onArrive={onArrive} />
   if (!owner || !repo || !state) return <RepoIntro {...filter} year={year} navigate={navigateRepo} />
   if (state.status === 'ready') return <Report {...filter} key={state.key} stats={state.stats} navigate={navigateRepo} onRefresh={retry} reveal={reveal} onArrive={onArrive} />

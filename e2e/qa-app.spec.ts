@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { mockNetwork, showChapter, waitForMockedReport } from './qa-mock.mjs'
 
@@ -49,8 +50,9 @@ for (const path of ['u/monalisa', 'repo/acme/widgets']) {
 }
 
 test.describe('lookup flows (mocked)', () => {
-  test('happy path: form -> loading -> dashboard with every section', async ({ page }) => {
-    await mockNetwork(page, 'ok', { delay: 150 })
+  test('happy path: form -> loading -> ready -> video -> dashboard with every section', async ({ page }, testInfo) => {
+    const calls: string[] = []
+    await mockNetwork(page, 'ok', { delay: 150, log: calls })
     await page.clock.install()
     await page.goto('./')
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
@@ -61,7 +63,32 @@ test.describe('lookup flows (mocked)', () => {
     await expect(page).toHaveURL(/#\/u\/monalisa/)
 
     test.setTimeout(150_000)
-    await waitForMockedReport(page)
+    await waitForMockedReport(page, '[data-testid="report-ready"]')
+    const ready = page.getByTestId('report-ready')
+    await expect(ready.getByRole('heading', { name: 'Your profile is ready.' })).toBeFocused()
+    await expect(page.locator('#section-numbers')).toHaveCount(0)
+    await expect(page.getByTestId('video-theater')).toHaveCount(0)
+    await expect(ready).toContainText(/@monalisa/i)
+    await page.screenshot({ path: testInfo.outputPath('profile-ready-desktop.png'), animations: 'disabled' })
+    await expect(ready.getByRole('button', { name: 'Unwrap', exact: true })).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Tab')
+    await expect(ready.getByRole('button', { name: 'Unwrap', exact: true })).toBeFocused()
+    expect((await new AxeBuilder({ page }).include('[data-testid="report-ready"]').analyze()).violations).toEqual([])
+    await page.keyboard.press('Enter')
+    const theater = page.getByTestId('video-theater')
+    await expect(theater.getByRole('button', { name: /Play my/ })).toBeVisible()
+    await expect(theater.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('profile-reveal-video.png') })
+    await theater.getByRole('button', { name: /Play my/ }).click()
+    await expect(theater.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+    await theater.getByRole('slider', { name: 'Seek video' }).focus()
+    await page.keyboard.press('End')
+    await expect(theater.getByRole('button')).toHaveText(['Go to stats'])
+    await expect(theater.getByRole('button', { name: 'Go to stats' })).toBeFocused()
+    await page.screenshot({ path: testInfo.outputPath('profile-reveal-done.png') })
+    await theater.getByRole('button', { name: 'Go to stats' }).click()
+    await expect(theater).toHaveCount(0)
+    await expect(page.locator('#dash-title')).toBeFocused()
     await expect(page.locator('main h1').first()).toBeVisible()
     const chapters = [
       ['Overview', ['numbers']],
@@ -79,6 +106,55 @@ test.describe('lookup flows (mocked)', () => {
     await showChapter(page, 'Video')
     await expect(page.getByRole('heading', { name: 'Your year as a video' })).toBeAttached()
     expect(await page.getByText(/undefined|NaN|\[object Object\]/).count()).toBe(0)
+
+    // An explicit second lookup still gets a reveal even when the report is cached.
+    const before = calls.length
+    await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'GitHub Unwrapped' }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
+    await page.getByRole('button', { name: 'Unwrap my year' }).click()
+    await expect(ready).toBeVisible()
+    await expect(ready.getByRole('heading')).toBeFocused()
+    expect(await ready.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+    await page.screenshot({ path: testInfo.outputPath('profile-ready-mobile.png') })
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await expect(ready.getByRole('button', { name: 'View stats instead' })).toBeInViewport({ ratio: 1 })
+    }
+    expect((await new AxeBuilder({ page }).include('[data-testid="report-ready"]').analyze()).violations).toEqual([])
+    await ready.getByRole('button', { name: 'View stats instead' }).click()
+    await expect(page.locator('#dash-title')).toBeFocused()
+    await expect(theater).toHaveCount(0)
+    expect(calls.length).toBe(before)
+    await page.reload()
+    await expect(page.locator('#section-numbers')).toBeVisible()
+    await expect(ready).toHaveCount(0)
+    await expect(theater).toHaveCount(0)
+    await page.goBack()
+    await expect(page.getByRole('textbox', { name: 'GitHub username' })).toBeVisible()
+    await page.goForward()
+    await expect(page.locator('#section-numbers')).toBeVisible()
+    await expect(ready).toHaveCount(0)
+    await expect(theater).toHaveCount(0)
+  })
+
+  test('a failed explicit lookup still offers the reveal after a successful retry', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockNetwork(page, 'ratelimit')
+    await page.clock.install()
+    await page.goto('./')
+    await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
+    await page.getByRole('button', { name: 'Unwrap my year' }).click()
+    await expect(page.getByRole('heading', { name: 'GitHub needs a breather.' })).toBeVisible()
+    await expect(page.getByTestId('report-ready')).toHaveCount(0)
+    await mockNetwork(page, 'ok')
+    await page.getByRole('button', { name: 'Try again', exact: true }).click()
+    await waitForMockedReport(page, '[data-testid="report-ready"]')
+    await page.getByRole('button', { name: 'View stats instead' }).click()
+    await expect(page.locator('#section-numbers')).toBeVisible()
+    await expect(page.getByTestId('video-theater')).toHaveCount(0)
   })
 
   test('deep link and year param load the matching year without the form', async ({ page }) => {
@@ -88,6 +164,8 @@ test.describe('lookup flows (mocked)', () => {
     test.setTimeout(150_000)
     await page.goto('./#/u/monalisa?year=2024')
     await waitForMockedReport(page)
+    await expect(page.getByTestId('report-ready')).toHaveCount(0)
+    await expect(page.getByTestId('video-theater')).toHaveCount(0)
     await expect(page.locator('main h1').first()).toContainText('2024')
     // Official-first: an anonymous run never contacts the third-party calendar host unless the user opts in.
     expect(log).not.toContain('calendar')
@@ -156,8 +234,10 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect(copilot).toContainText('No Copilot activity showed up')
   })
 
-  test('cards gallery: inline preview and compact options update', async ({ page }) => {
+  test('cards gallery: inline preview and compact options update', async ({ page }, testInfo) => {
     await mockNetwork(page, 'ok')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto('./#/demo')
     await showChapter(page, 'Share')
     await page.locator('#section-cards').scrollIntoViewIfNeeded()
@@ -165,6 +245,19 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect(gallery).toBeVisible({ timeout: 30_000 })
     const canvas = gallery.locator('canvas.cg-canvas')
     await expect(canvas).toBeVisible({ timeout: 30_000 })
+    await expect(gallery.getByRole('heading', { name: 'Shareable card: Summary', exact: true })).toBeVisible()
+    const actions = gallery.locator('.cg-actions')
+    const separation = await actions.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return { border: parseFloat(style.borderTopWidth), padding: parseFloat(style.paddingTop), margin: parseFloat(style.marginTop) }
+    })
+    expect(separation.border).toBeGreaterThanOrEqual(1)
+    expect(separation.padding).toBeGreaterThanOrEqual(24)
+    expect(separation.margin).toBeGreaterThanOrEqual(8)
+    await page.locator('#section-cards').screenshot({
+      path: testInfo.outputPath('share-cards-desktop.png'),
+      style: '.wr-header, .wr-chapter-progress { visibility: hidden !important; }',
+    })
     const before = await canvas.getAttribute('aria-label')
     await expect(gallery.getByRole('button', { name: 'Copy alt text' })).toHaveCount(0)
     await expect(gallery.getByRole('group', { name: 'Share' }).locator('.cg-net')).toHaveCount(4)
@@ -174,6 +267,63 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect.poll(() => canvas.getAttribute('aria-label')).toBe(before)
     await gallery.getByRole('button', { name: 'Next card' }).click()
     await expect(gallery.getByRole('group', { name: /2 of/ })).toBeVisible()
+    await expect(gallery.getByRole('heading', { name: 'Shareable card: Busiest day', exact: true })).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('#section-cards').screenshot({
+      path: testInfo.outputPath('share-cards-mobile.png'),
+      style: '.wr-header, .wr-chapter-progress { visibility: hidden !important; }',
+    })
+    await page.setViewportSize({ width: 320, height: 780 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect((await new AxeBuilder({ page }).include('[data-testid="cards-gallery"]').analyze()).violations).toEqual([])
+  })
+
+  test('video options use wrapping pills and retain keyboard selection', async ({ page }, testInfo) => {
+    await mockNetwork(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto('./#/demo')
+    await showChapter(page, 'Video')
+    const panel = page.getByTestId('video-panel')
+    await expect(panel.getByRole('button', { name: 'Next slide' })).toBeEnabled()
+    const formats = panel.getByRole('radiogroup', { name: 'Video format' })
+    const widescreen = formats.getByRole('radio', { name: '16:9', exact: true })
+    await expect(widescreen).toHaveAttribute('aria-checked', 'true')
+    await widescreen.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(formats.getByRole('radio', { name: '1:1', exact: true })).toHaveAttribute('aria-checked', 'true')
+    await expect(panel.locator('.vp-stage')).toHaveAttribute('data-aspect', 'square')
+    await page.keyboard.press('End')
+    await expect(widescreen).toHaveAttribute('aria-checked', 'true')
+    await panel.getByRole('tab', { name: 'Slides', exact: true }).focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(panel.getByRole('tab', { name: 'Video', exact: true })).toHaveAttribute('aria-selected', 'true')
+    const play = panel.getByRole('button', { name: 'Play video', exact: true })
+    await expect(play.locator('svg')).toHaveCount(1)
+    for (const pill of await panel.locator('.vp-head .vp-chip').all()) {
+      const box = await pill.evaluate((el) => ({ radius: parseFloat(getComputedStyle(el).borderRadius), height: el.getBoundingClientRect().height }))
+      expect(box.radius).toBeGreaterThanOrEqual(22)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+    }
+    await panel.locator('.vp-local-badge').click()
+    await page.locator('#section-video').screenshot({
+      path: testInfo.outputPath('video-pills-desktop.png'),
+      style: '.wr-header, .wr-chapter-progress { visibility: hidden !important; }',
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await panel.locator('.vp-export').scrollIntoViewIfNeeded()
+    await page.locator('#section-video').screenshot({
+      path: testInfo.outputPath('video-pills-mobile.png'),
+      style: '.wr-header, .wr-chapter-progress { visibility: hidden !important; }',
+    })
+    await page.setViewportSize({ width: 320, height: 780 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    for (const pill of await panel.locator('.vp-head .vp-chip').all()) {
+      const bounds = await pill.boundingBox()
+      expect(bounds!.x).toBeGreaterThanOrEqual(0)
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320)
+    }
+    expect((await new AxeBuilder({ page }).include('[data-testid="video-panel"]').analyze()).violations).toEqual([])
   })
 
   test('overview chapter ends with offline export and its privacy note', async ({ page }) => {

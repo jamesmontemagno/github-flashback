@@ -1,5 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { shouldOpenTheater } from '../video/theaterPrefs.ts'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, FormControl, Select, Heading } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
@@ -10,6 +9,7 @@ import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
+import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
@@ -736,11 +736,19 @@ function Nothing({ stats }: { stats: RepoStats }) {
 export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive, onHideBotsChange }: {
   stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void; onHideBotsChange: (hide: boolean) => void
 }) {
+  return (
+    <ReportArrival kind="repository" subject={stats.repo.fullName} year={stats.year} reveal={reveal}
+      canPlayVideo={!stats.notYetCreated && !stats.repo.isEmpty} onArrive={onArrive}>
+      {(openVideo) => <RepoReport stats={stats} navigate={navigate} onRefresh={onRefresh} openVideo={openVideo} onHideBotsChange={onHideBotsChange} />}
+    </ReportArrival>
+  )
+}
+
+function RepoReport({ stats, navigate, onRefresh, openVideo, onHideBotsChange }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; openVideo: boolean; onHideBotsChange: (hide: boolean) => void
+}) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
-  const [theater, setTheater] = useState<'arrival' | 'studio' | null>(() => reveal && !empty && shouldOpenTheater() ? 'arrival' : null)
-  useEffect(() => {
-    if (reveal) onArrive?.()
-  }, [reveal, onArrive])
+  const [theater, setTheater] = useState<'arrival' | 'studio' | null>(() => openVideo && !empty ? 'arrival' : null)
   const close = useCallback(() => {
     setTheater(null)
     requestAnimationFrame(() => document.getElementById(theater === 'studio' ? 'rp-fullscreen' : 'rp-title')?.focus({ preventScroll: true }))
