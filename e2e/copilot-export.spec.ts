@@ -167,7 +167,6 @@ test.describe('copilot export', () => {
     await cards.scrollIntoViewIfNeeded()
     const gallery = cards.getByTestId('cards-gallery')
     await expect(gallery).toBeVisible({ timeout: 30_000 })
-    await gallery.getByText('More options', { exact: true }).click()
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), gallery.getByTestId('copilot-zip').click()])
     expect(download.suggestedFilename()).toMatch(/^github-wrapped-2024-monalisa-copilot\.zip$/i)
     const zipPath = testInfo.outputPath(download.suggestedFilename())

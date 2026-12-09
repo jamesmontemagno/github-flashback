@@ -11,11 +11,17 @@ const warm = vi.fn<(login: string, year: number) => Promise<{ url: string | null
 const unpublish = vi.fn<(login: string, year: number) => Promise<void>>()
 vi.mock('./publicShareApi.ts', () => ({
   canPublishPublicShare: () => true,
+  canPublishSnapshot: () => false,
+  knownPublicShareLink: () => null,
+  publicShareHref: () => 'https://example.com/#/share/octocat?year=2025',
+  prepareWrappedShare: async () => null,
+  publishPublicShare: async () => 'https://example.com/#/share/octocat?year=2025',
   warmPublicShare: (login: string, year: number) => warm(login, year),
   unpublishPublicShare: (login: string, year: number) => unpublish(login, year),
   fetchPublicShare: async () => null,
 }))
 import { PublicLinksManager } from './PublicLinksManager.tsx'
+import { PublicLinkPanel } from './PublicLinkPanel.tsx'
 import PublicShareScreen from './PublicShareScreen.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -106,6 +112,30 @@ describe('PublicLinksManager', () => {
     expect(unpublish).toHaveBeenCalledWith('octocat', 2025)
     expect(host.textContent).toContain('You have no published links.')
     expect(host.querySelector('[role="status"]')?.textContent).toContain('Your 2025 link has been unpublished.')
+  })
+})
+
+describe('PublicLinkPanel', () => {
+  it('shows the live public link with copy and open actions', async () => {
+    warm.mockResolvedValue({ url: link })
+    await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
+    await vi.waitFor(() => expect(host.querySelector<HTMLInputElement>('[data-testid="share-link"]')?.value).toBe(link))
+    expect(host.querySelector('[data-testid="share-public-card"]')?.getAttribute('data-mode')).toBe('live')
+    expect(button('Copy link')).toBeDefined()
+  })
+
+  it('asks signed-out visitors to sign in so they can publish', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    warm.mockResolvedValue({ url: null })
+    await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
+    expect(host.querySelector('[data-testid="share-public-card"]')?.getAttribute('data-mode')).toBe('signin')
+    expect(button('Sign in with GitHub')).toBeDefined()
+  })
+
+  it('renders nothing when public links are not available', async () => {
+    warm.mockResolvedValue({ url: null })
+    await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
+    expect(host.innerHTML).toBe('')
   })
 })
 

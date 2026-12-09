@@ -2,6 +2,7 @@ import { Heading } from '@primer/react-brand/esm'
 import type { WrappedStats } from '../../stats/types.ts'
 import { formatInt, plural } from '../fmt.ts'
 import { Icon } from '../components/icons.tsx'
+import { CountUp } from '../components/CountUp.tsx'
 import { ExternalLink, Face, Quiet, Section } from './common.tsx'
 
 const wordTones = ['green', 'blue', 'purple', 'pink', 'indigo'] as const
@@ -33,7 +34,7 @@ function CommitWords({ stats }: { stats: WrappedStats }) {
                 style={{ fontSize: `${(1 + scale(w.count) * 1.35).toFixed(2)}rem`, ['--i' as string]: i }}
               >
                 {w.word}
-                <sup aria-hidden="true">{w.count}</sup>
+                <sup aria-hidden="true"><CountUp text={String(w.count)} /></sup>
                 <span className="wr-sr-only">, {w.count} times</span>
               </li>
             ))}
@@ -53,7 +54,7 @@ function CommitWords({ stats }: { stats: WrappedStats }) {
                 {e.emoji}
               </span>
               <span className="wr-emoji__count">
-                <span className="wr-sr-only">{e.emoji} </span>×{e.count}
+                <span className="wr-sr-only">{e.emoji} </span><CountUp text={`×${e.count}`} />
               </span>
             </li>
           ))}
@@ -81,7 +82,7 @@ function Collaborators({ stats }: { stats: WrappedStats }) {
                   @{p.login}
                 </ExternalLink>
                 <span className="wr-hl__sub">
-                  {formatInt(p.interactions)} {plural(p.interactions, 'interaction')}
+                  <CountUp text={formatInt(p.interactions)} /> {plural(p.interactions, 'interaction')}
                 </span>
               </div>
               {i === 0 && (

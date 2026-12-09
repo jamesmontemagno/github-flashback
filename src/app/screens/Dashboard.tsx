@@ -95,7 +95,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
     </>,
     <VideoSection key="video" stats={stats} />,
     <>
-      <CardsSection stats={stats} />
+      <CardsSection stats={stats} demo={mode === 'demo'} />
       <BadgeSection stats={stats} />
     </>,
   ]

@@ -331,6 +331,43 @@ main:focus {
   }
 }
 
+@keyframes wr-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes wr-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Count-up numbers: the invisible final value reserves the width so nothing reflows while the live value ticks. */
+.wr-count.is-counting {
+  display: inline-grid;
+  justify-items: start;
+}
+
+.wr-count.is-counting > * {
+  grid-area: 1 / 1;
+}
+
+.wr-count__final {
+  opacity: 0;
+}
+
+.wr-count__live {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

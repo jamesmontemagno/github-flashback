@@ -431,6 +431,15 @@
 }
 
 /* Public link hero: the headline action of the Share section. */
+.pl-panel {
+  display: grid;
+  gap: var(--space-3);
+}
+.pl-status {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
 .pl {
   position: relative;
   display: grid;

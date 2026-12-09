@@ -4,6 +4,7 @@ import type { ThreadHighlight, PrHighlight } from '../../stats/types.ts'
 import { languageColor } from '../../brand/languageColors.ts'
 import { formatCompact, formatHours, formatInt, formatPercent, plural } from '../fmt.ts'
 import { Icon } from '../components/icons.tsx'
+import { CountUp } from '../components/CountUp.tsx'
 import { ExternalLink, ProvChip, Quiet, Section } from './common.tsx'
 
 function RepoName({ fullName }: { fullName: string }) {
@@ -50,11 +51,11 @@ function TopRepos({ stats }: { stats: WrappedStats }) {
                   {repo.stars > 0 && (
                     <span className="wr-lang">
                       <Icon name="star" size={13} />
-                      {formatCompact(repo.stars)}
+                      <CountUp text={formatCompact(repo.stars)} />
                     </span>
                   )}
                   <span className="wr-repo__act">
-                    {formatInt(repo.activity)} {plural(repo.activity, 'action')}
+                    <CountUp text={formatInt(repo.activity)} /> {plural(repo.activity, 'action')}
                   </span>
                 </div>
                 <div className="wr-bar" aria-hidden="true">
@@ -94,7 +95,7 @@ function Languages({ stats }: { stats: WrappedStats }) {
               <li key={l.name}>
                 <i style={{ background: l.color }} aria-hidden="true" />
                 <span className="wr-legend__name">{l.name}</span>
-                <span className="wr-legend__pct">{formatPercent(l.share, l.share < 0.1 ? 1 : 0)}</span>
+                <span className="wr-legend__pct"><CountUp text={formatPercent(l.share, l.share < 0.1 ? 1 : 0)} /></span>
                 <span className="wr-legend__sub">
                   {l.repoCount} {plural(l.repoCount, 'repo')}
                 </span>
@@ -128,7 +129,7 @@ function PrCard({
         <Icon name={icon} size={14} /> {label}
       </span>
       <strong className="wr-prc__value">
-        {value}
+        <CountUp text={value} />
         {unit && <small>{unit}</small>}
       </strong>
       <ExternalLink href={item.url} className="wr-prc__title">
@@ -190,8 +191,8 @@ function PrHighlights({ stats }: { stats: WrappedStats }) {
           <li>
             <Icon name="globe" size={14} />
             <span>
-              <strong>{formatInt(prs.ossPullRequests.value)}</strong> open source {plural(prs.ossPullRequests.value, 'PR')} to{' '}
-              <strong>{formatInt(prs.ossRepos.value)}</strong> {plural(prs.ossRepos.value, 'repo')} you do not own
+              <strong><CountUp text={formatInt(prs.ossPullRequests.value)} /></strong> open source {plural(prs.ossPullRequests.value, 'PR')} to{' '}
+              <strong><CountUp text={formatInt(prs.ossRepos.value)} /></strong> {plural(prs.ossRepos.value, 'repo')} you do not own
             </span>
             <ProvChip stat={prs.ossPullRequests} subject="Open source pull requests" />
           </li>

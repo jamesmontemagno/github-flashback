@@ -1291,3 +1291,14 @@
   }
 
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .wr-cli-cal:not(.is-seen) .wr-cli-cal__cell {
+    opacity: 0;
+  }
+
+  .wr-cli-cal.is-seen .wr-cli-cal__cell {
+    animation: wr-pop 0.5s var(--ease-out) both;
+    animation-delay: calc(var(--c, 0) * 12ms + var(--r, 0) * 20ms + 150ms);
+  }
+}
