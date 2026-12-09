@@ -18,10 +18,19 @@
       "value": "${GITHUB_CLIENT_ID}"
     },
     "allowedOrigins": {
-      "value": "${ALLOWED_ORIGINS=https://jamesmontemagno.github.io,http://localhost:5173}"
+      "value": "${ALLOWED_ORIGINS=https://jamesmontemagno.github.io}"
     },
     "allowedRedirectUris": {
-      "value": "${ALLOWED_REDIRECT_URIS=https://jamesmontemagno.github.io/wrapped/,http://localhost:5173/wrapped/}"
+      "value": "${ALLOWED_REDIRECT_URIS=https://jamesmontemagno.github.io/wrapped/}"
+    },
+    "alertEmail": {
+      "value": "${ALERT_EMAIL=}"
+    },
+    "monthlyBudget": {
+      "value": "${MONTHLY_BUDGET=0}"
+    },
+    "budgetStartDate": {
+      "value": "${BUDGET_START_DATE=}"
     }
   }
 }

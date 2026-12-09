@@ -64,6 +64,15 @@ param alwaysReadyHttpInstances int = 1
 @description('Daily Log Analytics ingestion cap in GB, so a traffic spike cannot run up an unbounded telemetry bill. -1 = no cap.')
 param logAnalyticsDailyQuotaGb int = 5
 
+@description('Email for alerts and budget notifications (ALERT_EMAIL). Empty skips alerting.')
+param alertEmail string = ''
+
+@description('Monthly resource group budget (MONTHLY_BUDGET); 0 skips the budget.')
+param monthlyBudget int = 0
+
+@description('Budget period start, yyyy-MM-01 (BUDGET_START_DATE). Set once and leave it.')
+param budgetStartDate string = ''
+
 var abbrs = loadJsonContent('./abbreviations.json')
 var resourceToken = toLower(uniqueString(subscription().id, environmentName, location))
 var tags = { 'azd-env-name': environmentName }
@@ -221,6 +230,20 @@ module monitoring 'br/public:avm/res/insights/component:0.6.0' = {
     tags: tags
     workspaceResourceId: logAnalytics.outputs.resourceId
     disableLocalAuth: true
+  }
+}
+
+module alerts 'app/alerts.bicep' = if (!empty(alertEmail)) {
+  name: 'alerts'
+  scope: rg
+  params: {
+    name: resourceToken
+    tags: tags
+    alertEmail: alertEmail
+    appInsightsName: monitoring.outputs.name
+    frontDoorProfileName: enableFrontDoor ? frontDoorProfile!.outputs.name : ''
+    monthlyBudget: monthlyBudget
+    budgetStartDate: budgetStartDate
   }
 }
 
