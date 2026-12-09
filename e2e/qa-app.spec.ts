@@ -234,8 +234,10 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect(copilot).toContainText('No Copilot activity showed up')
   })
 
-  test('cards gallery: inline preview and compact options update', async ({ page }) => {
+  test('cards gallery: inline preview and compact options update', async ({ page }, testInfo) => {
     await mockNetwork(page, 'ok')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto('./#/demo')
     await showChapter(page, 'Share')
     await page.locator('#section-cards').scrollIntoViewIfNeeded()
@@ -243,6 +245,19 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect(gallery).toBeVisible({ timeout: 30_000 })
     const canvas = gallery.locator('canvas.cg-canvas')
     await expect(canvas).toBeVisible({ timeout: 30_000 })
+    await expect(gallery.getByRole('heading', { name: 'Shareable card: Summary', exact: true })).toBeVisible()
+    const actions = gallery.locator('.cg-actions')
+    const separation = await actions.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return { border: parseFloat(style.borderTopWidth), padding: parseFloat(style.paddingTop), margin: parseFloat(style.marginTop) }
+    })
+    expect(separation.border).toBeGreaterThanOrEqual(1)
+    expect(separation.padding).toBeGreaterThanOrEqual(24)
+    expect(separation.margin).toBeGreaterThanOrEqual(8)
+    await page.locator('#section-cards').screenshot({
+      path: testInfo.outputPath('share-cards-desktop.png'),
+      style: '.wr-header, .wr-chapter-progress { visibility: hidden !important; }',
+    })
     const before = await canvas.getAttribute('aria-label')
     await expect(gallery.getByRole('button', { name: 'Copy alt text' })).toHaveCount(0)
     await expect(gallery.getByRole('group', { name: 'Share' }).locator('.cg-net')).toHaveCount(4)
@@ -252,6 +267,63 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect.poll(() => canvas.getAttribute('aria-label')).toBe(before)
     await gallery.getByRole('button', { name: 'Next card' }).click()
     await expect(gallery.getByRole('group', { name: /2 of/ })).toBeVisible()
+    await expect(gallery.getByRole('heading', { name: 'Shareable card: Busiest day', exact: true })).toBeVisible()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.locator('#section-cards').screenshot({
+      path: testInfo.outputPath('share-cards-mobile.png'),
+      style: '.wr-header, .wr-chapter-progress { visibility: hidden !important; }',
+    })
+    await page.setViewportSize({ width: 320, height: 780 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect((await new AxeBuilder({ page }).include('[data-testid="cards-gallery"]').analyze()).violations).toEqual([])
+  })
+
+  test('video options use wrapping pills and retain keyboard selection', async ({ page }, testInfo) => {
+    await mockNetwork(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto('./#/demo')
+    await showChapter(page, 'Video')
+    const panel = page.getByTestId('video-panel')
+    await expect(panel.getByRole('button', { name: 'Next slide' })).toBeEnabled()
+    const formats = panel.getByRole('radiogroup', { name: 'Video format' })
+    const widescreen = formats.getByRole('radio', { name: '16:9', exact: true })
+    await expect(widescreen).toHaveAttribute('aria-checked', 'true')
+    await widescreen.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(formats.getByRole('radio', { name: '1:1', exact: true })).toHaveAttribute('aria-checked', 'true')
+    await expect(panel.locator('.vp-stage')).toHaveAttribute('data-aspect', 'square')
+    await page.keyboard.press('End')
+    await expect(widescreen).toHaveAttribute('aria-checked', 'true')
+    await panel.getByRole('tab', { name: 'Slides', exact: true }).focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(panel.getByRole('tab', { name: 'Video', exact: true })).toHaveAttribute('aria-selected', 'true')
+    const play = panel.getByRole('button', { name: 'Play video', exact: true })
+    await expect(play.locator('svg')).toHaveCount(1)
+    for (const pill of await panel.locator('.vp-head .vp-chip').all()) {
+      const box = await pill.evaluate((el) => ({ radius: parseFloat(getComputedStyle(el).borderRadius), height: el.getBoundingClientRect().height }))
+      expect(box.radius).toBeGreaterThanOrEqual(22)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+    }
+    await panel.locator('.vp-local-badge').click()
+    await page.locator('#section-video').screenshot({
+      path: testInfo.outputPath('video-pills-desktop.png'),
+      style: '.wr-header, .wr-chapter-progress { visibility: hidden !important; }',
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await panel.locator('.vp-export').scrollIntoViewIfNeeded()
+    await page.locator('#section-video').screenshot({
+      path: testInfo.outputPath('video-pills-mobile.png'),
+      style: '.wr-header, .wr-chapter-progress { visibility: hidden !important; }',
+    })
+    await page.setViewportSize({ width: 320, height: 780 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    for (const pill of await panel.locator('.vp-head .vp-chip').all()) {
+      const bounds = await pill.boundingBox()
+      expect(bounds!.x).toBeGreaterThanOrEqual(0)
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320)
+    }
+    expect((await new AxeBuilder({ page }).include('[data-testid="video-panel"]').analyze()).violations).toEqual([])
   })
 
   test('overview chapter ends with offline export and its privacy note', async ({ page }) => {

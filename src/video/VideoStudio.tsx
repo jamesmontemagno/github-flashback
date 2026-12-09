@@ -396,40 +396,49 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
         <span><strong>No AI used to create this video.</strong> Rendered locally in your browser.</span>
       </p>
       <div className="vp-head">
-        <div className="vp-aspects" role="radiogroup" aria-label="Video format" onKeyDown={onRadioGroupKeyDown}>
-          {ASPECTS.map((a) => (
-            <button key={a.id} type="button" role="radio" aria-checked={aspect === a.id} tabIndex={radioTabIndex(aspect === a.id)} className="vp-chip" data-active={aspect === a.id} title={a.hint} onClick={() => setAspect(a.id)} disabled={exporting}>
-              {a.label}
-            </button>
-          ))}
-        </div>
-        {cuts.length > 1 && (
-          <div className="vp-aspects" role="radiogroup" aria-label="Video cut" data-testid="video-kind" onKeyDown={onRadioGroupKeyDown}>
-            {cuts.map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                role="radio"
-                aria-checked={kind === k.id}
-                tabIndex={radioTabIndex(kind === k.id)}
-                className="vp-chip"
-                data-active={kind === k.id}
-                title={k.hint}
-                disabled={exporting}
-                onClick={() => setWantedKind(k.id)}
-              >
-                {k.label}
+        <div className="vp-field">
+          <span className="vp-field__label" aria-hidden="true">Format</span>
+          <div className="vp-aspects" role="radiogroup" aria-label="Video format" onKeyDown={onRadioGroupKeyDown}>
+            {ASPECTS.map((a) => (
+              <button key={a.id} type="button" role="radio" aria-checked={aspect === a.id} tabIndex={radioTabIndex(aspect === a.id)} className="vp-chip" data-active={aspect === a.id} title={a.hint} onClick={() => setAspect(a.id)} disabled={exporting}>
+                {a.label}
               </button>
             ))}
           </div>
+        </div>
+        {cuts.length > 1 && (
+          <div className="vp-field">
+            <span className="vp-field__label" aria-hidden="true">Cut</span>
+            <div className="vp-aspects" role="radiogroup" aria-label="Video cut" data-testid="video-kind" onKeyDown={onRadioGroupKeyDown}>
+              {cuts.map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k.id}
+                  tabIndex={radioTabIndex(kind === k.id)}
+                  className="vp-chip"
+                  data-active={kind === k.id}
+                  title={k.hint}
+                  disabled={exporting}
+                  onClick={() => setWantedKind(k.id)}
+                >
+                  {k.label}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
-        <div className="vp-modes" role="tablist" aria-label="Playback style" onKeyDown={onModeKeyDown}>
-          <button id="vp-mode-video" type="button" role="tab" className="vp-chip" data-active={mode === 'video'} aria-selected={mode === 'video'} aria-controls="vp-mode-panel" tabIndex={mode === 'video' ? 0 : -1} onClick={() => switchMode('video')}>
-            Video
-          </button>
-          <button id="vp-mode-slides" type="button" role="tab" className="vp-chip" data-active={mode === 'slides'} aria-selected={mode === 'slides'} aria-controls="vp-mode-panel" tabIndex={mode === 'slides' ? 0 : -1} onClick={() => switchMode('slides')}>
-            Slides
-          </button>
+        <div className="vp-field">
+          <span className="vp-field__label" aria-hidden="true">Playback</span>
+          <div className="vp-modes" role="tablist" aria-label="Playback style" onKeyDown={onModeKeyDown}>
+            <button id="vp-mode-video" type="button" role="tab" className="vp-chip" data-active={mode === 'video'} aria-selected={mode === 'video'} aria-controls="vp-mode-panel" tabIndex={mode === 'video' ? 0 : -1} onClick={() => switchMode('video')}>
+              Video
+            </button>
+            <button id="vp-mode-slides" type="button" role="tab" className="vp-chip" data-active={mode === 'slides'} aria-selected={mode === 'slides'} aria-controls="vp-mode-panel" tabIndex={mode === 'slides' ? 0 : -1} onClick={() => switchMode('slides')}>
+              Slides
+            </button>
+          </div>
         </div>
       </div>
 
@@ -447,7 +456,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
           {!ready && <div className="vp-loading" role={loadError ? 'alert' : 'status'}>{loadError ?? 'Loading your story…'}</div>}
           {ready && mode === 'video' && !playing && time === 0 && (
             <button type="button" className="vp-bigplay" aria-label="Play video" onClick={play}>
-              <span aria-hidden="true">▶</span>
+              <Icon name="play" size={32} />
             </button>
           )}
         </div>

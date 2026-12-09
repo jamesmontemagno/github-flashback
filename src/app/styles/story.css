@@ -604,6 +604,12 @@
   gap: var(--space-4);
 }
 
+.pl-panel + .wr-deferred--cards {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border-default);
+}
+
 /* Reserve each lazy panel's real height (measured at 1440 and 390) so nothing jumps when it mounts. */
 .wr-deferred--video .wr-panel-skeleton { min-height: 880px; }
 .wr-deferred--cards .wr-panel-skeleton { min-height: 2000px; }
