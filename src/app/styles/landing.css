@@ -525,7 +525,7 @@
     justify-content: flex-start;
   }
 
-  /* Primer centres the heading column, so it slid down whenever the start panel grew (e.g. Add Local AI Usage). */
+  /* The heading column stretches to the row's height and Primer centres the heading inside it, so it slid down whenever the start panel grew (e.g. Add Local AI Usage). */
   .wr-hero--unwrap [class*='Hero-expressive-header-column'] {
     align-items: flex-start;
   }
