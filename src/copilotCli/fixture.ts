@@ -30,6 +30,8 @@ interface SurfaceSpec {
   models: readonly ModelSpec[]
   premiumTracked: boolean
   tools: Record<string, number>
+  /** Share of prompts run through HydraFusion (Copilot Fusion and Auto picks are derived from it). */
+  fusionShare?: number
 }
 
 const SURFACES: readonly SurfaceSpec[] = [
@@ -47,6 +49,7 @@ const SURFACES: readonly SurfaceSpec[] = [
     ],
     premiumTracked: true,
     tools: { edit: 0.22, create: 0.18, apply_patch: 0.15 },
+    fusionShare: 0.12,
   },
   {
     id: 'cli',
@@ -61,6 +64,7 @@ const SURFACES: readonly SurfaceSpec[] = [
     ],
     premiumTracked: true,
     tools: { edit: 0.3, create: 0.12, apply_patch: 0.1 },
+    fusionShare: 0.06,
   },
   {
     id: 'vscode',
@@ -182,6 +186,19 @@ function buildSurface(spec: SurfaceSpec, year: number, today: Date): Record<stri
     },
     longestSession: { minutes: Math.round(187 * spec.scale + 20), turns: Math.round(41 * spec.scale + 3), date: busiestDate },
     premiumTracked: spec.premiumTracked,
+    ...fusionOf(spec, turnsTotal),
+  }
+}
+
+function fusionOf(spec: SurfaceSpec, turns: number): Record<string, unknown> {
+  const prompts = Math.round(turns * (spec.fusionShare ?? 0))
+  if (prompts <= 0) return {}
+  const max = Math.round(prompts * 0.3)
+  const picks = Math.round(prompts * 0.4)
+  const auto = Math.round(prompts * 0.25)
+  return {
+    hydraFusion: { prompts, modelCalls: prompts * 14, tiers: { hydrafusion: prompts - max, 'hydrafusion-max': max } },
+    autoRouting: { auto, fusion: picks, fusionTiers: { hydrafusion: picks } },
   }
 }
 

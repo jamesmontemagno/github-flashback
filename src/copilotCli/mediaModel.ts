@@ -1,6 +1,6 @@
 /** Pure view-models for the Copilot-only cards and video scenes. No drawing, no canvas. */
 import type { WrappedStats } from '../stats/types.ts'
-import { type Chronotype, chronotype, hourTotals, modelLabel } from './derive.ts'
+import { type Chronotype, chronotype, fusionAutoPrompts, hourTotals, modelLabel } from './derive.ts'
 import { surfaceShares } from './blend.ts'
 import type { CopilotCliModel, CopilotCliUsage, SurfaceId } from './types.ts'
 
@@ -34,6 +34,8 @@ export interface ModelsModel {
   count: number
   calls: number
   tokens: number
+  /** Prompts where Copilot Fusion or Auto chose the models (HydraFusion runs included), 0 when none. */
+  fusionAutoPrompts: number
 }
 
 /** The model leaderboard across every surface, or null when the export has no model calls. */
@@ -41,7 +43,14 @@ export function modelsModel(usage: CopilotCliUsage, limit = 5): ModelsModel | nu
   const { rows, total, count } = rowsOf(usage.models, limit)
   const top = rows[0]
   if (!top) return null
-  return { rows, top, count, calls: total, tokens: usage.totals.inputTokens + usage.totals.outputTokens }
+  return {
+    rows,
+    top,
+    count,
+    calls: total,
+    tokens: usage.totals.inputTokens + usage.totals.outputTokens,
+    fusionAutoPrompts: fusionAutoPrompts(usage),
+  }
 }
 
 export interface SurfaceModel {

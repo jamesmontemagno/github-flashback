@@ -95,6 +95,35 @@ describe('card text stays inside the canvas and never prints NaN/undefined', () 
   }
 })
 
+describe('languages card', () => {
+  it('draws each language as its share of a full turn and includes it in the key', () => {
+    const stats = edgeDataset('heavy')
+    const def = getCard('languages')
+    const { ctx, texts } = recordingCtx()
+    const env: RenderEnv = { ctx, size: imageSizes.landscape, theme: themes.dark, dpr: 1 }
+    let sweep = 0
+    const sweeps = new Map<string, number>()
+    ctx.arc = (_x, _y, _r, start, end) => { sweep = end - start }
+    ctx.stroke = () => { if (typeof ctx.strokeStyle === 'string') sweeps.set(ctx.strokeStyle, sweep) }
+    def.draw(env, stats, makeLayout(env.size))
+
+    for (const language of stats.languages) {
+      expect(sweeps.get(language.color)).toBeCloseTo(language.share * 2 * Math.PI)
+      expect(texts.some((t) => t.text === language.name)).toBe(true)
+    }
+  })
+
+  it('combines overflow from a saved mix with Other without losing its share', () => {
+    const stats = edgeDataset('heavy')
+    stats.languages = Array.from({ length: 10 }, (_, i) => ({
+      name: i === 9 ? 'Other' : `Lang ${i + 1}`, share: 0.1, color: '#808080', repoCount: 1,
+    }))
+    const alt = getCard('languages').alt(stats)
+    expect(alt).toContain('Lang 6 10%, Other 40%')
+    expect(alt).not.toContain('Lang 7')
+  })
+})
+
 describe('years and boost cards', () => {
   it('clamp a very long pull request title to ellipsized lines inside the canvas', () => {
     expect(renderTexts('boost', 'landscape', 'boost-long').texts.some((t) => t.text.endsWith('…'))).toBe(true)

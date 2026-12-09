@@ -136,6 +136,14 @@ describe('modelLabel', () => {
     ['claude-3-5-sonnet', 'Claude 3.5 Sonnet'],
     ['gpt-4o', 'GPT-4o'],
     ['auto', 'Auto'],
+    ['gpt-5.3-codex', 'GPT-5.3 Codex'],
+    ['mai-code-1.1-flash', 'MAI Code 1.1 Flash'],
+    ['claude-opus-4.7-xhigh', 'Claude Opus 4.7 XHigh'],
+    ['kimi-k3', 'Kimi K3'],
+    ['qwen2.5-coder:1.5b', 'Qwen2.5 Coder 1.5B'],
+    ['gemma4:latest', 'Gemma4'],
+    ['Phi-4-mini-instruct-generic-gpu:5', 'Phi 4 Mini Instruct Generic GPU'],
+    ['bartowski/MiMo-V2.6-Distill-Qwen-9B-GGUF:Q4_K_M', 'MiMo V2.6 Distill Qwen 9B GGUF'],
   ])('%s -> %s', (id, label) => {
     expect(modelLabel(id)).toBe(label)
   })

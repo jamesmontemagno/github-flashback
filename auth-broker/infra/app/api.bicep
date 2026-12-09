@@ -10,9 +10,14 @@ param runtimeVersion string
 param serviceName string = 'api'
 param storageAccountName string
 param deploymentStorageContainerName string
-// The broker does two tiny HTTP calls per sign-in: the smallest instance and a low ceiling keep cost and abuse bounded.
-param instanceMemoryMB int = 512
-param maximumInstanceCount int = 40
+// 2 GB = 1 vCPU per instance. Each instance counts against the region's Flex Consumption core quota (250 by default),
+// so 500 × 2 GB needs a quota increase.
+param instanceMemoryMB int = 2048
+param maximumInstanceCount int = 500
+@description('Instances kept warm for HTTP so the first sign-in after idle has no cold start. Billed while idle.')
+param alwaysReadyHttpInstances int = 1
+@description('When set, only Azure Front Door requests carrying this X-Azure-FDID header reach the app.')
+param frontDoorId string = ''
 param identityId string
 param identityClientId string
 @description('Browser origins allowed to call the broker (platform CORS).')
@@ -65,6 +70,7 @@ module api 'br/public:avm/res/web/site:0.15.1' = {
       scaleAndConcurrency: {
         instanceMemoryMB: instanceMemoryMB
         maximumInstanceCount: maximumInstanceCount
+        alwaysReady: alwaysReadyHttpInstances > 0 ? [{ name: 'http', instanceCount: alwaysReadyHttpInstances }] : []
       }
       runtime: {
         name: runtimeName
@@ -80,6 +86,23 @@ module api 'br/public:avm/res/web/site:0.15.1' = {
         allowedOrigins: allowedOrigins
         supportCredentials: false
       }
+      ipSecurityRestrictionsDefaultAction: empty(frontDoorId) ? 'Allow' : 'Deny'
+      ipSecurityRestrictions: empty(frontDoorId)
+        ? []
+        : [
+            {
+              name: 'AllowFrontDoor'
+              action: 'Allow'
+              priority: 100
+              tag: 'ServiceTag'
+              ipAddress: 'AzureFrontDoor.Backend'
+              headers: {
+                'x-azure-fdid': [frontDoorId]
+              }
+            }
+          ]
+      // Deployments (azd deploy) go through the scm site, which keeps its own unrestricted rules.
+      scmIpSecurityRestrictionsUseMain: false
     }
     appSettingsKeyValuePairs: union(appSettings, baseAppSettings)
   }

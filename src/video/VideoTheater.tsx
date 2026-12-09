@@ -2,7 +2,8 @@ import { Button } from '@primer/react-brand/esm'
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { WrappedStats } from "../stats/types.ts";
-import { soundtrackInputFor } from "./types.ts";
+import { soundtrackInputFor, type VideoProject } from "./types.ts";
+import { theaterAspect } from "./theaterPrefs.ts";
 import { buildVideoProject } from "./timeline/index.ts";
 import { nextPlayhead, type AudioClock } from "./clock.ts";
 import TheaterSave from "./TheaterSave.tsx";
@@ -29,16 +30,26 @@ export default function VideoTheater({
   /** Set on a public share page: the video belongs to `viewer.name`, and the end screen invites the visitor to make their own. */
   viewer?: { name: string; ctaHref: string };
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const aspect = useMemo(
-    () => (window.innerWidth >= window.innerHeight ? "landscape" : "vertical"),
-    [],
-  );
+  const aspect = useMemo(() => theaterAspect(), []);
   const project = useMemo(
     () => buildVideoProject(stats, { aspect, kind: "main" }),
     [stats, aspect],
   );
+  return <ProjectTheater project={project} year={stats.year} viewer={viewer} onClose={onClose} saveStats={viewer ? undefined : stats} />;
+}
+
+export function ProjectTheater({ project, year, viewer, repo, onClose, saveStats }: {
+  project: VideoProject;
+  year: number;
+  viewer?: { name: string; ctaHref: string };
+  repo?: string;
+  onClose: () => void;
+  saveStats?: WrappedStats;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const label = repo ? `${repo}'s ${year} Repo Wrapped recap` : viewer ? `${viewer.name}'s ${year} GitHub Wrapped video` : `Your ${year} GitHub Wrapped video`;
+  const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<"start" | "playing" | "paused" | "ended">(
     "start",
@@ -114,13 +125,15 @@ export default function VideoTheater({
         void loadAudio();
       },
       () => {
-        if (!cancelled) onClose();
+        if (cancelled) return;
+        if (repo) setLoadError(true);
+        else onClose();
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [project, draw, loadAudio, onClose]);
+  }, [project, draw, loadAudio, onClose, repo]);
 
   useEffect(() => () => stopAudio(), [stopAudio]);
 
@@ -273,11 +286,7 @@ export default function VideoTheater({
       ref={dialogRef}
       className="vt"
       data-testid="video-theater"
-      aria-label={
-        viewer
-          ? `${viewer.name}'s ${stats.year} GitHub Wrapped video`
-          : `Your ${stats.year} GitHub Wrapped video`
-      }
+      aria-label={label}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -289,7 +298,7 @@ export default function VideoTheater({
           Rendered locally in your browser
         </p>
         <Button variant="secondary" size="medium" type="button" className="vt-skip" onClick={close}>
-          {viewer ? "Close" : "Back to my stats"}
+          {repo ? "Skip to repo stats" : viewer ? "Close" : "Back to my stats"}
         </Button>
       </div>
 
@@ -299,33 +308,29 @@ export default function VideoTheater({
           className="vt-canvas"
           style={{ aspectRatio: `${w} / ${h}` }}
           role="img"
-          aria-label={
-            viewer
-              ? `${viewer.name}'s ${stats.year} GitHub Wrapped video`
-              : `Your ${stats.year} GitHub Wrapped video`
-          }
+          aria-label={label}
         />
         {!ready && (
           <div className="vt-overlay" role="status">
-            Loading your story…
+            {loadError ? "The recap could not load. Your repo stats are still available." : "Loading your story…"}
           </div>
         )}
         {ready && phase === "start" && (
-          <div className="vt-overlay">
+          <div className={`vt-overlay${repo ? " vt-overlay--repo-start" : ""}`}>
             <Button variant="primary" size="medium" type="button" className="vt-play" onClick={play} autoFocus>
               <span aria-hidden="true">▶</span>{" "}
-              {viewer
-                ? `Play ${viewer.name}'s ${stats.year}`
-                : `Play my ${stats.year}`}
+              {repo ? "Play recap" : viewer
+                ? `Play ${viewer.name}'s ${year}`
+                : `Play my ${year}`}
             </Button>
           </div>
         )}
         {phase === "ended" && (
           <div className="vt-overlay vt-overlay--end">
             <p className="vt-end-title">
-              {viewer
-                ? `That was ${viewer.name}'s ${stats.year}.`
-                : `That was your ${stats.year}.`}
+              {repo ? project.scenes.at(-1)?.title : viewer
+                ? `That was ${viewer.name}'s ${year}.`
+                : `That was your ${year}.`}
             </p>
             {viewer ? (
               <div className="vt-end-actions">
@@ -348,18 +353,18 @@ export default function VideoTheater({
                     onClick={close}
                     autoFocus
                   >
-                    See my stats <span aria-hidden="true">↓</span>
+                    {repo ? "See repo stats" : "See my stats"} <span aria-hidden="true">↓</span>
                   </Button>
                   <Button variant="secondary" size="medium" type="button" className="vt-btn" onClick={play}>
                     Replay
                   </Button>
                 </div>
-                <TheaterSave
-                  stats={stats}
+                {saveStats && <TheaterSave
+                  stats={saveStats}
                   project={project}
-                  aspect={aspect}
+                  aspect={project.aspect}
                   audio={loadAudio}
-                />
+                />}
               </>
             )}
           </div>

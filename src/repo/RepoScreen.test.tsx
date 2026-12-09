@@ -44,6 +44,11 @@ const buttonByText = (text: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))
 
 beforeEach(() => {
+  // Primer Brand components query reduced motion on mount, which jsdom does not implement.
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (media: string) => ({ matches: false, media, addEventListener: () => {}, removeEventListener: () => {} }),
+  })
   host = document.createElement('div')
   document.body.append(host)
   navigate.mockReset()
@@ -60,6 +65,7 @@ afterEach(async () => {
   clearCachedReports()
   resetReportCache()
   clearBoostToken()
+  Reflect.deleteProperty(window, 'matchMedia')
   vi.unstubAllGlobals()
 })
 
@@ -118,6 +124,25 @@ describe('RepoScreen demo', () => {
 })
 
 describe('RepoScreen live', () => {
+  it('filters an open partial report even after its cache expires, without restarting collection', async () => {
+    const stats = { ...demoRepoStats(2024), demo: false, warnings: ['Partial report'] }
+    cacheReport(stats, false)
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchSpy)
+    const props = { owner: stats.repo.owner, repo: stats.repo.name, year: stats.year }
+    await mount(props)
+    await settle(() => expect(host.querySelector('.rp-wall__name')?.textContent).toBe('GitHub Copilot'))
+    const later = Date.now() + 120_000
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(later)
+    try {
+      await act(async () => root!.render(<RepoScreen {...props} navigate={navigate} hideBots />))
+      expect(host.querySelector('.rp-wall__name')?.textContent).toBe('octocat')
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   it('refreshes a cached partial report instead of rendering the same unavailable numbers again', async () => {
     const stats = { ...demoRepoStats(2024), demo: false, warnings: ['GitHub is still computing'] }
     cacheReport(stats, false)

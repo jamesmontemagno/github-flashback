@@ -44,11 +44,18 @@ summary and write nothing. The file is plain text: open it in any editor to chec
 
 | Surface | Where it comes from | What is read |
 | --- | --- | --- |
-| Copilot app | The session store | Per-session counts, models, tool names and token totals. One line (`client_name`) of each session's `workspace.yaml` tells the app and the CLI apart. |
-| Copilot CLI | The same session store | The same numbers, attributed to the CLI. |
+| Copilot app | The session store | Per-session counts, models, tool names and token totals. One line (`client_name`) of each session's `workspace.yaml` tells the app and the CLI apart. When that line is missing, the app's own `data.db` (next to the session store) settles it: only each session's **id and `session_type`** are read. |
+| Copilot CLI | The same session store | The same numbers, attributed to the CLI. CLI sessions the app picked up (`session_type` `cli_session`) count here too. |
 | VS Code | Chat logs in VS Code's own `User` folder | Only each request's **time, model name, token counts and elapsed time**. Prompts and replies are never read. |
-| App or CLI (unlabeled) | The same session store | Sessions with no `client_name` (older versions did not write one) or whose session folder was removed. Nothing on disk tells the app from the CLI for these, so they are not guessed. |
+| App or CLI (unlabeled) | The same session store | Sessions with no `client_name` (older versions did not write one) that the app's database does not list either, for example CLI sessions from before `client_name` existed or app sessions you deleted. They are not guessed. |
 | SDK and other | The same session store | Sessions from other clients, grouped together. |
+
+**HydraFusion, Copilot Fusion and Auto.** The session store only records the model that actually ran, so the script
+also scans each session's `session-state/<id>/events.jsonl`. Only lines that start with a `session.fusion_*` event
+(HydraFusion: several models draft, critique and revise one prompt) or a `session.auto_mode_resolved` event (Auto
+picks one model; when the pick's tier is `hydrafusion` or `hydrafusion-max` it counts as a Copilot Fusion pick) are
+parsed, and only their time, tier id and model-call count are kept. Every other line, prompts and replies included,
+is skipped without being parsed. The report adds all three into one "Copilot Fusion & Auto" stat.
 
 The database is opened read-only. The script exits with code `0` on success, `2` for a bad option, `3` for a database
 problem, `4` if there was no activity in the year and `5` if Node is too old.
@@ -172,5 +179,7 @@ Each surface body holds:
 | `initiators` | Who started model calls: `user`, `agent`, `subAgent`, `other` |
 | `longestSession`, `longestStreak`, `busiestDay` | Single records with their date |
 | `premiumTracked` | `false` for VS Code, where premium requests are not recorded |
+| `hydraFusion` | Optional. Present only when HydraFusion ran at least one prompt: `{ prompts, modelCalls, tiers: { "hydrafusion": n, "hydrafusion-max": n } }` (`hydrafusion` is the High tier, `hydrafusion-max` is Max). Its model calls are already counted under the real models in `models`. |
+| `autoRouting` | Optional. Present only when Auto picked a model at least once: `{ auto, fusion, fusionTiers: { "hydrafusion": n, ... } }`. `fusion` counts picks made under a Copilot Fusion tier, `auto` the rest. The picked models are already counted in `models`. |
 
 The browser validates every field: unknown keys are ignored, numbers are range-checked, and files over 8 MB are rejected.

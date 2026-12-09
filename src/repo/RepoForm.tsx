@@ -3,16 +3,18 @@ import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { currentYear, yearOptions } from '../app/years.ts'
 import { parseRepoInput } from './parse.ts'
+import { ContributorFilter, type ContributorFilterProps } from './ContributorFilter.tsx'
 import './repo.css'
 
-interface RepoFormProps {
+interface RepoFormProps extends ContributorFilterProps {
   initialValue?: string
   initialYear?: number
   selectedYear?: number
   onSubmit: (owner: string, repo: string, year: number) => void
+  onDemo?: (year: number) => void
 }
 
-export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmit }: RepoFormProps) {
+export function RepoForm({ initialValue = '', initialYear, selectedYear, hideBots, onHideBotsChange, onSubmit, onDemo }: RepoFormProps) {
   const uid = useId()
   const inputId = `${uid}-repo`
   const errorId = `${uid}-error`
@@ -74,10 +76,12 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
           </FormControl>
         </div>}
       </div>
+      <ContributorFilter hideBots={hideBots} onHideBotsChange={onHideBotsChange} />
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="medium">
           Wrap this repo
         </Button>
+        {onDemo && <Button type="button" variant="subtle" size="medium" onClick={() => onDemo(Number(year))}>Try the demo</Button>}
       </div>
       <p className="rp-budget">Uses about 19 of GitHub's 60 free requests.</p>
       <p id={errorId} className="wr-form__error" role="status" aria-live="polite">

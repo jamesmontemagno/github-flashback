@@ -11,13 +11,16 @@ import {
   describeDay,
   formatMinutes,
   friendlyToolName,
+  fusionAutoPrompts,
   headline,
   heatLevels,
   hoursSummary,
+  modelRows,
   shares,
   topDays,
   WEEK_ORDER,
 } from './derive.ts'
+import { ModelsDialog } from './ModelsDialog.tsx'
 import type { CopilotCliState } from './store.ts'
 import type { CopilotCliUsage } from './types.ts'
 
@@ -234,15 +237,26 @@ function Bars({ rows, label }: { rows: Array<{ name: string; fraction: number; v
 }
 
 function ModelMix({ usage }: { usage: CopilotCliUsage }) {
+  const all = useMemo(() => modelRows(usage.models), [usage.models])
   const rows = shares(
-    usage.models.map((m) => ({ name: m.name, value: m.requests })),
+    all.map((r) => ({ name: r.name, value: r.requests })),
     6,
   )
+  const fusionAuto = fusionAutoPrompts(usage)
+  const [showAll, setShowAll] = useState(false)
   return (
     <div className="wr-card wr-cli-panel">
-      <Heading as="h3" size="6" className="wr-h3">Your model mix</Heading>
+      <div className="wr-cli-panel__head">
+        <Heading as="h3" size="6" className="wr-h3">Your model mix</Heading>
+        {all.length > 0 && (
+          <button type="button" className="wr-cli-seeall" aria-haspopup="dialog" onClick={() => setShowAll(true)}>
+            See all {formatInt(all.length)} {plural(all.length, 'model')}
+            <Icon name="arrow-right" size={16} />
+          </button>
+        )}
+      </div>
       <p className="wr-muted wr-card__sub">
-        Share of model calls, including the ones {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} made on {usageBrand(usage) === 'Copilot' ? 'its' : 'their'} own. {formatInt(usage.models.length)} {plural(usage.models.length, 'model')} in the mix.
+        Share of model calls, including the ones {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} made on {usageBrand(usage) === 'Copilot' ? 'its' : 'their'} own. {formatInt(all.length)} {plural(all.length, 'model')} in the mix.
       </p>
       {rows.length === 0 ? (
         <p className="wr-muted">No model calls recorded.</p>
@@ -252,6 +266,19 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
           rows={rows.map((r) => ({ name: r.name, fraction: r.fraction, value: formatPercent(r.fraction), sub: `${formatCompact(r.value)} calls` }))}
         />
       )}
+      {fusionAuto > 0 && (
+        <div className="wr-cli-mix-highlight" data-testid="copilot-fusion-auto-mix">
+          <span className="wr-cli-mix-highlight__label">
+            <Icon name="sparkle" size={16} />
+            Copilot Fusion &amp; Auto
+          </span>
+          <strong className="wr-cli-mix-highlight__value">
+            {formatInt(fusionAuto)} {plural(fusionAuto, 'prompt')}
+          </strong>
+          <span className="wr-cli-mix-highlight__sub">where Copilot chose the models for you</span>
+        </div>
+      )}
+      {showAll && <ModelsDialog rows={all} onClose={() => setShowAll(false)} />}
     </div>
   )
 }
@@ -496,6 +523,14 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
             label="Longest session"
             value={formatMinutes(usage.longestSession.minutes)}
             sub={`${formatInt(usage.longestSession.turns)} ${plural(usage.longestSession.turns, 'prompt')}${usage.longestSession.date ? ` · ${formatDate(usage.longestSession.date, 'monthDay')}` : ''}`}
+          />
+        )}
+        {fusionAutoPrompts(usage) > 0 && (
+          <Fact
+            icon="sparkle"
+            label="Copilot Fusion & Auto"
+            value={`${formatInt(fusionAutoPrompts(usage))} ${plural(fusionAutoPrompts(usage), 'prompt')}`}
+            sub="Copilot chose the models for you"
           />
         )}
         {totals.reasoningTokens > 0 && (

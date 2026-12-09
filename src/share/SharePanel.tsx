@@ -40,10 +40,10 @@ import {
   knownPublicShareLink,
   prepareWrappedShare,
   publicShareHref,
-  publishPublicShare,
   unpublishPublicShare,
   warmPublicShare,
 } from './publicShareApi.ts'
+import { clearPublishJob, startPublish, usePublishJob } from './publishJobs.ts'
 import { isPrivateInclusive } from './publicSnapshot.ts'
 import { PublicLinkCard, type PublicLinkMode } from './PublicLinkCard.tsx'
 import { isSignInEnabled } from '../auth/config.ts'
@@ -350,30 +350,30 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
     }
   }
   const runPublish = async (kind: 'publish' | 'update') => {
-    setPublicBusy(kind)
     setStatus('')
-    try {
-      const url = await publishPublicShare(stats, false)
-      if (url) {
-        setPublicLink(url)
-        setPublished(true)
-        setStatus(
-          kind === 'publish'
-            ? 'Your public link is live. Anyone with it can watch your recap, no sign-in needed.'
-            : 'Your public link now shows your latest stats.',
-        )
-      }
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not publish your Wrapped.')
-    } finally {
-      setPublicBusy(null)
-    }
+    await startPublish(stats, kind)
   }
+  const job = usePublishJob(stats.username, stats.year)
+  const seenJob = useRef(0)
+  useEffect(() => {
+    if (!job || job.status === 'running' || seenJob.current === job.id) return
+    seenJob.current = job.id
+    if (job.status === 'done' && job.url) {
+      setPublicLink(job.url)
+      setPublished(true)
+      setStatus(
+        job.kind === 'publish'
+          ? 'Your public link is live. Anyone with it can watch your recap, no sign-in needed.'
+          : 'Your public link now shows your latest stats.',
+      )
+    } else if (job.error) setStatus(job.error)
+  }, [job])
   const onUnpublish = async () => {
     if (!window.confirm(`Unpublish your ${stats.year} Wrapped? The public link will stop working.`)) return
     setPublicBusy('unpublish')
     try {
       await unpublishPublicShare(stats.username, stats.year)
+      clearPublishJob(stats.username, stats.year)
       setPublished(false)
       setPublicLink('')
       setStatus('Your public link has been unpublished.')
@@ -435,7 +435,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
           link={visibleLink}
           previewLink={publicShareHref(stats.username, stats.year)}
           canManage={canManage}
-          busy={publicBusy}
+          busy={job?.status === 'running' ? job.kind : publicBusy}
           copied={copiedLink}
           privateRun={isPrivateInclusive(stats)}
           onPublish={() => void runPublish('publish')}

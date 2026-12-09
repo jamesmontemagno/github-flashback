@@ -3,12 +3,14 @@ import { isCalendarDate, longestStreakOf } from './calendar.ts'
 import { buildUsage, completeBody } from './merge.ts'
 import { COPILOT_CLI_LIMITS as LIMITS, COPILOT_CLI_SCHEMA, COPILOT_USAGE_SCHEMA, normalizeSurfaceId } from './types.ts'
 import type {
+  CopilotAutoRouting,
   CopilotCliCount,
   CopilotCliDay,
   CopilotCliInitiators,
   CopilotCliModel,
   CopilotCliTotals,
   CopilotCliUsage,
+  CopilotFusionUsage,
   CopilotSurfaceUsage,
   CopilotUsageBody,
 } from './types.ts'
@@ -33,7 +35,7 @@ const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]{1,100}$/
 const INVISIBLE_RE = /[\p{Cc}\p{Cf}\u2028\u2029]/gu
 
-const BODY_KEYS = ['totals', 'days', 'hours', 'models', 'tools', 'initiators', 'longestSession', 'longestStreak', 'busiestDay', 'premiumTracked'] as const
+const BODY_KEYS = ['totals', 'days', 'hours', 'models', 'tools', 'initiators', 'longestSession', 'longestStreak', 'busiestDay', 'premiumTracked', 'hydraFusion', 'autoRouting'] as const
 const TOP_LEVEL_V1 = ['schema', 'year', 'generatedAt', 'repos', ...BODY_KEYS] as const
 const TOP_LEVEL_V2 = ['schema', 'year', 'generatedAt', 'repos', 'surfaces'] as const
 const TOTAL_KEYS = [
@@ -54,6 +56,9 @@ const DAY_KEYS = ['sessions', 'turns', 'tokens'] as const
 const MODEL_KEYS = ['requests', 'tokens', 'premiumRequests'] as const
 const INITIATOR_KEYS = ['user', 'agent', 'subAgent', 'other'] as const
 const SESSION_KEYS = ['minutes', 'turns', 'date'] as const
+const FUSION_KEYS = ['prompts', 'modelCalls', 'tiers'] as const
+const AUTO_ROUTING_KEYS = ['auto', 'fusion', 'fusionTiers'] as const
+const FUSION_TIER_RE = /^[a-z0-9][a-z0-9._-]{0,39}$/
 
 function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -268,6 +273,32 @@ function readLongestSession(ctx: Ctx, value: unknown, year: number): CopilotCliU
   return { minutes: Math.round(minutes), turns, date: isCalendarDate(date) && date.slice(0, 4) === String(year) ? date : null }
 }
 
+function readFusion(ctx: Ctx, value: unknown): CopilotFusionUsage | null {
+  if (value === undefined || value === null) return null
+  if (!isRecord(value)) {
+    ctx.errors.push('"hydraFusion" should be an object or null.')
+    return null
+  }
+  ctx.dropped += countUnknown(value, FUSION_KEYS)
+  const prompts = readNumber(ctx, value, 'prompts', 'hydraFusion.prompts', { required: true })
+  const modelCalls = readNumber(ctx, value, 'modelCalls', 'hydraFusion.modelCalls')
+  const tiers = readCounts(ctx, own(value, 'tiers'), 'hydraFusion.tiers', LIMITS.maxFusionTiers, 40, FUSION_TIER_RE)
+  return prompts > 0 ? { prompts, modelCalls, tiers } : null
+}
+
+function readAutoRouting(ctx: Ctx, value: unknown): CopilotAutoRouting | null {
+  if (value === undefined || value === null) return null
+  if (!isRecord(value)) {
+    ctx.errors.push('"autoRouting" should be an object or null.')
+    return null
+  }
+  ctx.dropped += countUnknown(value, AUTO_ROUTING_KEYS)
+  const auto = readNumber(ctx, value, 'auto', 'autoRouting.auto')
+  const fusion = readNumber(ctx, value, 'fusion', 'autoRouting.fusion')
+  const fusionTiers = readCounts(ctx, own(value, 'fusionTiers'), 'autoRouting.fusionTiers', LIMITS.maxFusionTiers, 40, FUSION_TIER_RE)
+  return auto + fusion > 0 ? { auto, fusion, fusionTiers } : null
+}
+
 function readGeneratedAt(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 40) return null
   return /^\d{4}-\d{2}-\d{2}T/.test(value) && !Number.isNaN(Date.parse(value)) ? value : null
@@ -298,6 +329,8 @@ function readBody(ctx: Ctx, raw: Json, year: number): CopilotUsageBody | null {
     initiators: readInitiators(ctx, own(raw, 'initiators')),
     longestSession: readLongestSession(ctx, own(raw, 'longestSession'), year),
     premiumTracked: premium === false ? false : true,
+    hydraFusion: readFusion(ctx, own(raw, 'hydraFusion')),
+    autoRouting: readAutoRouting(ctx, own(raw, 'autoRouting')),
   })
 }
 

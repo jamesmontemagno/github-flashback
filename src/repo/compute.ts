@@ -8,6 +8,7 @@
  * - `unavailable` GitHub could not give it to us; the UI shows "n/a".
  */
 import { addDays, eachDay, utcDate, yearStart } from '../data/dates.ts'
+import { isBotLogin } from '../stats/compute/shared.ts'
 import type { IsoDate } from '../stats/types.ts'
 import { pickPersonality } from './personality.ts'
 import { atLeast, estimated, exact, median, sampled, unavailable } from './stat.ts'
@@ -127,6 +128,9 @@ const profileUrl = (login: string): string => `https://github.com/${login}`
 /** GitHub Copilot's accounts: `Copilot` (co-authored and coding agent commits) and `copilot-swe-agent[bot]`. */
 export const isCopilotLogin = (login: string): boolean => /^copilot(?:-swe-agent)?(?:\[bot\])?$/i.test(login)
 
+// These automation profiles are reported as Users. Don't infer an agent from arbitrary parts of a login.
+const AUTOMATION_PROFILES = new Set(['cursoragent', 'hubot'])
+
 export const COPILOT_NAME = 'GitHub Copilot'
 const COPILOT_URL = 'https://github.com/features/copilot'
 const COPILOT_COMMITS_NOTE =
@@ -175,14 +179,14 @@ function copilotContributor(copilot: RepoCopilot, listedCommits: number, firstTi
   return { login: 'Copilot', avatarUrl: null, url: COPILOT_URL, commits, firstTime, kind: 'copilot' }
 }
 
-const byContributorCommits = (a: Contributor, b: Contributor): number => b.commits - a.commits || a.login.localeCompare(b.login)
+export const byContributorCommits = (a: Contributor, b: Contributor): number => b.commits - a.commits || a.login.localeCompare(b.login)
 
 /** The wall in commit order, with Copilot's entry when it helped. */
 const withCopilot = (wall: Contributor[], copilot: Contributor | null): Contributor[] =>
   (copilot ? [...wall, copilot] : [...wall]).sort(byContributorCommits)
 
 /** Whether there is any GitHub Copilot activity worth a section. */
-export function hasCopilot(stats: RepoStats): boolean {
+export function hasCopilot(stats: Pick<RepoStats, 'copilot'>): boolean {
   const c = stats.copilot
   return [c.commits, c.agentPullRequests, c.reviewedPullRequests].some((stat) => stat.provenance !== 'unavailable' && stat.value > 0)
 }
@@ -425,46 +429,12 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     languages = exact(slices)
   }
 
-  const hours = activity.hours.value
-  const hourTotal = hours ? sum(hours) : 0
-  const night = hours && hourTotal > 0 ? sum([22, 23, 0, 1, 2, 3, 4].map((h) => hours[h] ?? 0)) / hourTotal : null
-  // Archetypes describe the people ("from just 2 people"), so Copilot's wall entry isn't counted as one here.
-  const copilotCounted = peopleSection.contributors.value.some((c) => c.kind === 'copilot') ? 1 : 0
-  const personality = pickPersonality({
-    year,
-    commits: commits.provenance === 'unavailable' ? null : commits.value,
-    pullRequestsMerged: totals.pullRequestsMerged.provenance === 'unavailable' ? null : totals.pullRequestsMerged.value,
-    medianMergeHours: speed.medianMergeHours.value,
-    issuesOpened: totals.issuesOpened.provenance === 'unavailable' ? null : totals.issuesOpened.value,
-    issuesClosed: totals.issuesClosed.provenance === 'unavailable' ? null : totals.issuesClosed.value,
-    releases: releaseCount.value,
-    contributors: contributors.provenance === 'unavailable' ? null : Math.max(0, contributors.value - copilotCounted),
-    newContributors: newContributors.provenance === 'unavailable' ? null : newContributors.value,
-    activeWeeks: activity.activeWeeks.provenance === 'unavailable' ? null : activity.activeWeeks.value,
-    nightShare: night,
-    starsGained: starsGained.provenance === 'unavailable' ? null : starsGained.value,
-    stars: raw.repo.stars,
-    createdYear: Number(created.slice(0, 4)),
-    archived: raw.repo.archived,
-  })
-
-  const stats: RepoStats = {
+  return finishReport({
     schemaVersion: REPO_SCHEMA_VERSION,
     repo: {
-      owner: raw.repo.owner,
-      name: raw.repo.name,
+      ...raw.repo,
       fullName: `${raw.repo.owner}/${raw.repo.name}`,
-      description: raw.repo.description,
       url: `https://github.com/${raw.repo.owner}/${raw.repo.name}`,
-      avatarUrl: raw.repo.avatarUrl,
-      stars: raw.repo.stars,
-      forks: raw.repo.forks,
-      language: raw.repo.language,
-      license: raw.repo.license,
-      createdAt: raw.repo.createdAt,
-      archived: raw.repo.archived,
-      isFork: raw.repo.isFork,
-      isEmpty: raw.repo.isEmpty,
     },
     year,
     through,
@@ -477,15 +447,72 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     speed,
     languages,
     releases,
-    personality,
-    notes: [],
     warnings: [...raw.warnings],
     budget: raw.budget,
     generatedAt: raw.collectedAt,
     demo: raw.demo ?? false,
+  })
+}
+
+/** Filter the already-collected roster, not the repository's activity or the report in the cache. */
+export function withoutBotContributors(stats: RepoStats): RepoStats {
+  const { people, totals } = stats
+  const visible: Contributor[] = []
+  let hiddenNewcomers = 0
+  for (const p of people.contributors.value) {
+    if (p.kind === 'copilot' || isCopilotLogin(p.login) || isBotLogin(p.login) || AUTOMATION_PROFILES.has(p.login.toLowerCase())) {
+      if (p.firstTime) hiddenNewcomers++
+    } else visible.push(p)
   }
-  stats.notes = collectNotes(stats)
-  return stats
+  const hidden = people.contributors.value.length - visible.length
+  const subtract = (stat: RepoStat<number>, n: number): RepoStat<number> => {
+    if (n === 0 || stat.provenance === 'unavailable') return stat
+    const value = Math.max(0, stat.value - n)
+    // An exhausted lower bound from a partial roster isn't evidence of zero human contributors.
+    return value === 0 && (stat.atLeast || people.truncated) ? unavailable(0, stat.note) : { ...stat, value }
+  }
+  return finishReport({
+    ...stats,
+    people: {
+      ...people,
+      botsHidden: true,
+      bots: people.bots + hidden,
+      contributors: { ...people.contributors, value: visible },
+    },
+    totals: {
+      ...totals,
+      contributors: subtract(totals.contributors, hidden),
+      newContributors: subtract(totals.newContributors, hiddenNewcomers),
+    },
+  })
+}
+
+function finishReport(facts: Omit<RepoStats, 'personality' | 'notes'>): RepoStats {
+  const { activity, people, repo, speed, totals, year } = facts
+  const { commits, contributors, newContributors, starsGained } = totals
+  const hours = activity.hours.value
+  const hourTotal = hours ? sum(hours) : 0
+  const night = hours && hourTotal > 0 ? sum([22, 23, 0, 1, 2, 3, 4].map((h) => hours[h] ?? 0)) / hourTotal : null
+  // Archetypes describe the people ("from just 2 people"), so Copilot's wall entry isn't counted as one here.
+  const copilotCounted = people.contributors.value.some((c) => c.kind === 'copilot') ? 1 : 0
+  const personality = pickPersonality({
+    year,
+    commits: commits.provenance === 'unavailable' ? null : commits.value,
+    pullRequestsMerged: totals.pullRequestsMerged.provenance === 'unavailable' ? null : totals.pullRequestsMerged.value,
+    medianMergeHours: speed.medianMergeHours.value,
+    issuesOpened: totals.issuesOpened.provenance === 'unavailable' ? null : totals.issuesOpened.value,
+    issuesClosed: totals.issuesClosed.provenance === 'unavailable' ? null : totals.issuesClosed.value,
+    releases: totals.releases.value,
+    contributors: contributors.provenance === 'unavailable' || (people.botsHidden && contributors.value === 0) ? null : Math.max(0, contributors.value - copilotCounted),
+    newContributors: newContributors.provenance === 'unavailable' ? null : newContributors.value,
+    activeWeeks: activity.activeWeeks.provenance === 'unavailable' ? null : activity.activeWeeks.value,
+    nightShare: night,
+    starsGained: starsGained.provenance === 'unavailable' ? null : starsGained.value,
+    stars: repo.stars,
+    createdYear: Number((utcDate(repo.createdAt) ?? yearStart(year)).slice(0, 4)),
+    archived: repo.archived,
+  })
+  return { ...facts, personality, notes: collectNotes(facts) }
 }
 
 function computeActivity(raw: RepoRaw, daily: Daily | null, weekly: RepoStat<WeekBucket[]>, quietYear: boolean): RepoActivity {
@@ -569,7 +596,7 @@ function computeActivity(raw: RepoRaw, daily: Daily | null, weekly: RepoStat<Wee
 }
 
 /** Unique footnotes for every number that is not an exact count. */
-function collectNotes(stats: RepoStats): string[] {
+function collectNotes(stats: Pick<RepoStats, 'totals' | 'activity' | 'people' | 'copilot' | 'speed'>): string[] {
   const candidates: RepoStat<unknown>[] = [
     stats.totals.commits,
     stats.totals.pullRequestsOpened,

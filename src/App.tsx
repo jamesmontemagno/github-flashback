@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorBoundary } from './app/components/ErrorBoundary.tsx'
 import { ExperienceBreadcrumbs, SiteFooter, SiteHeader } from './app/components/SiteChrome.tsx'
-import { routeKey, useHashRoute } from './app/router.ts'
+import { routeKey, useHashRoute, type Navigate } from './app/router.ts'
 import { Landing } from './app/screens/Landing.tsx'
 import { PageFallback, CrashScreen } from './app/screens/Fallbacks.tsx'
 import { EasterEggs } from './easter/EasterEggs.tsx'
@@ -24,11 +24,18 @@ function App() {
   const mainRef = useRef<HTMLElement>(null)
   const key = routeKey(route)
   const previousRouteKey = useRef(key)
+  const [repoLaunch, setRepoLaunch] = useState<string | null>(null)
+  const clearRepoLaunch = useCallback(() => setRepoLaunch(null), [])
+  const openRepo: Navigate = (target, options) => {
+    setRepoLaunch(target.name === 'repo' && !options?.replace && (target.owner || target.demo) ? routeKey(target) : null)
+    navigate(target, options)
+  }
 
   // New page: back to the top and hand focus to <main> so screen readers announce the change.
   useEffect(() => {
     if (previousRouteKey.current === key) return
     previousRouteKey.current = key
+    setRepoLaunch((launch) => launch === key ? launch : null)
     window.scrollTo({ top: 0, behavior: 'instant' })
     mainRef.current?.focus({ preventScroll: true })
   }, [key])
@@ -63,10 +70,10 @@ function App() {
         <ExperienceBreadcrumbs route={route} />
         <ErrorBoundary resetKey={key} fallback={(reset, error) => <CrashScreen onReset={reset} error={error} navigate={navigate} />}>
           <Suspense fallback={<PageFallback />}>
-            {route.name === 'landing' && <Landing navigate={navigate} />}
+            {route.name === 'landing' && <Landing navigate={openRepo} />}
             {route.name === 'about' && <Landing navigate={navigate} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
-            {route.name === 'copilot' && <Landing key="ai" navigate={navigate} initialKind="ai" initialYear={route.year} />}
+            {route.name === 'copilot' && <Landing key="ai" navigate={openRepo} initialKind="ai" initialYear={route.year} />}
             {route.name === 'saved' && <SavedScreen navigate={navigate} />}
             {route.name === 'shared' && <PublicShareScreen username={route.username} year={route.year} />}
             {route.name === 'results' &&
@@ -77,7 +84,7 @@ function App() {
               ))}
             {route.name === 'compare' &&
               (!route.a && !route.b && !route.demo ? (
-                <Landing key="compare" navigate={navigate} initialKind="compare" initialYear={route.year} />
+                <Landing key="compare" navigate={openRepo} initialKind="compare" initialYear={route.year} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate title="Sign in to compare" onDemo={() => navigate({ name: 'compare', year: route.year, demo: true })} />
               ) : (
@@ -85,14 +92,15 @@ function App() {
               ))}
             {route.name === 'repo' &&
               (!route.owner && !route.repo && !route.demo ? (
-                <Landing key="repo" navigate={navigate} initialKind="repo" initialYear={route.year} />
+                <Landing key="repo" navigate={openRepo} initialKind="repo" initialYear={route.year} initialHideBots={route.hideBots} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate
                   title="Sign in for Repository Wrapped"
-                  onDemo={() => navigate({ name: 'repo', year: route.year, demo: true })}
+                  onDemo={() => openRepo({ name: 'repo', year: route.year, demo: true, hideBots: route.hideBots })}
                 />
               ) : (
-                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={navigate} />
+                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} hideBots={route.hideBots} navigate={openRepo}
+                  reveal={repoLaunch === key} onArrive={clearRepoLaunch} />
               ))}
           </Suspense>
         </ErrorBoundary>

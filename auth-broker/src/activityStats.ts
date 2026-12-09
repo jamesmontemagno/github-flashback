@@ -1,5 +1,5 @@
 import type { BrokerConfig, BrokerRequest, BrokerResponse, Fetch } from './broker.js'
-import { admitted, authenticatedLogin } from './shares.js'
+import { admitted, authenticatedLogin, PUBLIC_CACHE_CONTROL } from './shares.js'
 
 export const ACTIVITY_KINDS = ['wrapped', 'compare', 'repo', 'shared'] as const
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
@@ -28,6 +28,8 @@ const headers = {
   Vary: 'Origin',
 }
 
+const publicCacheHeaders = { 'Content-Type': 'application/json', 'Cache-Control': PUBLIC_CACHE_CONTROL, 'X-Content-Type-Options': 'nosniff' }
+
 const json = (status: number, body: unknown): BrokerResponse => ({
   status,
   headers,
@@ -47,7 +49,7 @@ export async function readActivityStats(
   if (request.method === 'OPTIONS') return admitted(request, config, ['GET']) ?? failure(405, 'method_not_allowed')
   if (request.method !== 'GET') return failure(405, 'method_not_allowed')
   try {
-    return json(200, await store.get())
+    return { ...json(200, await store.get()), headers: publicCacheHeaders }
   } catch {
     return failure(503, 'storage_unavailable')
   }

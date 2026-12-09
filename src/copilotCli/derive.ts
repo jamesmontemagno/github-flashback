@@ -1,5 +1,5 @@
 import { formatDate, hourLabel, formatInt, WEEKDAY_NAMES } from '../app/fmt.ts'
-import type { CopilotCliDay, CopilotCliUsage } from './types.ts'
+import type { CopilotCliDay, CopilotCliModel, CopilotCliUsage } from './types.ts'
 
 export type HeatLevel = 0 | 1 | 2 | 3 | 4
 
@@ -128,6 +128,32 @@ export function shares(items: ReadonlyArray<{ name: string; value: number }>, li
   return rows.map((r) => ({ ...r, fraction: r.value / total }))
 }
 
+export interface ModelRow {
+  name: string
+  requests: number
+  tokens: number
+  premiumRequests: number
+  /** Share of all model calls. */
+  fraction: number
+}
+
+/** Every model merged by display name, busiest first. */
+export function modelRows(models: readonly CopilotCliModel[]): ModelRow[] {
+  const byLabel = new Map<string, Omit<ModelRow, 'fraction'>>()
+  for (const m of models) {
+    const name = modelLabel(m.name)
+    const row = byLabel.get(name) ?? { name, requests: 0, tokens: 0, premiumRequests: 0 }
+    row.requests += m.requests
+    row.tokens += m.tokens
+    row.premiumRequests += m.premiumRequests
+    byLabel.set(name, row)
+  }
+  const total = [...byLabel.values()].reduce((sum, r) => sum + r.requests, 0)
+  return [...byLabel.values()]
+    .sort((a, b) => b.requests - a.requests || b.tokens - a.tokens || a.name.localeCompare(b.name))
+    .map((r) => ({ ...r, fraction: total > 0 ? r.requests / total : 0 }))
+}
+
 const TOOL_NAMES: Record<string, string> = {
   edit: 'Edited existing files',
   create: 'Created new files',
@@ -138,9 +164,24 @@ export function friendlyToolName(name: string): string {
   return Object.prototype.hasOwnProperty.call(TOOL_NAMES, name) ? (TOOL_NAMES[name] as string) : name
 }
 
-/** "claude-sonnet-4.5" -> "Claude Sonnet 4.5", "gpt-5-mini" -> "GPT-5 Mini", "auto" -> "Auto". Unknown ids stay readable. */
+const MODEL_WORDS: Record<string, string> = {
+  mai: 'MAI',
+  gguf: 'GGUF',
+  gpu: 'GPU',
+  npu: 'NPU',
+  cpu: 'CPU',
+  eap: 'EAP',
+  xhigh: 'XHigh',
+}
+
+/**
+ * "claude-sonnet-4.5" -> "Claude Sonnet 4.5", "gpt-5-mini" -> "GPT-5 Mini", "qwen2.5-coder:1.5b" -> "Qwen2.5 Coder 1.5B".
+ * Local model ids lose their "owner/" prefix and non-size tags (":latest", ":Q4_K_M", ":5"). Unknown ids stay readable.
+ */
 export function modelLabel(id: string): string {
-  const parts = id.split(/[-_\s]+/).filter(Boolean)
+  const [base = '', tag = ''] = (id.split('/').pop() ?? id).split(':')
+  const size = /^\d+(\.\d+)?[bm]$/i.test(tag) ? tag.toUpperCase() : ''
+  const parts = [...base.split(/[-_\s]+/), size].filter(Boolean)
   if (parts.length === 0) return id
   const words: string[] = []
   for (const part of parts) {
@@ -154,7 +195,10 @@ export function modelLabel(id: string): string {
 }
 
 function titleWord(word: string): string {
-  if (/\d/.test(word)) return word
+  const known = MODEL_WORDS[word.toLowerCase()]
+  if (known) return known
+  if (/^\d+(\.\d+)?b$/.test(word)) return word.toUpperCase()
+  if (/^\d/.test(word)) return word
   return word.charAt(0).toUpperCase() + word.slice(1)
 }
 
@@ -198,4 +242,9 @@ export function hoursSummary(hours: readonly (readonly number[])[]): string {
 
 export function describeDay(day: { date: string; turns: number; sessions: number }): string {
   return `${formatDate(day.date, 'short')}: ${formatInt(day.turns)} ${day.turns === 1 ? 'prompt' : 'prompts'} in ${formatInt(day.sessions)} ${day.sessions === 1 ? 'session' : 'sessions'}`
+}
+
+/** Prompts where Copilot chose the models: HydraFusion multi-model runs plus Copilot Fusion and Auto picks. */
+export function fusionAutoPrompts(usage: Pick<CopilotCliUsage, 'hydraFusion' | 'autoRouting'>): number {
+  return (usage.hydraFusion?.prompts ?? 0) + (usage.autoRouting?.fusion ?? 0) + (usage.autoRouting?.auto ?? 0)
 }

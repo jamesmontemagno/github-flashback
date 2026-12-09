@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { shouldOpenTheater } from '../video/theaterPrefs.ts'
 import type { ReactNode } from 'react'
 import { Button, FormControl, Select, Heading } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
@@ -13,11 +14,13 @@ import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
+import { ContributorFilter } from './ContributorFilter.tsx'
 import { WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
 
 const RepoShare = lazy(() => import('./RepoShare.tsx'))
 const RepoVideoPanel = lazy(() => import('./RepoVideoPanel.tsx'))
+const RepoTheater = lazy(() => import('./RepoTheater.tsx'))
 
 const WALL_LIMIT = 48
 const WELCOME_LIMIT = 12
@@ -148,8 +151,11 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
+function RepoHeader({ stats, navigate, onRefresh, onWatch, onHideBotsChange }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onWatch: () => void; onHideBotsChange: (hide: boolean) => void
+}) {
   const { repo } = stats
+  const canShare = !stats.notYetCreated && !repo.isEmpty
   const years = yearOptions()
   const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
   const goto = (year: number) =>
@@ -231,10 +237,12 @@ function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate
             </Select>
           </FormControl>
         </div>
+        {canShare && <Button id="rp-watch" type="button" variant="secondary" size="medium" onClick={onWatch}>Watch recap</Button>}
         <button type="button" className="wr-link-button" onClick={() => navigate({ name: 'repo', year: stats.year })}>
           {stats.demo ? 'Use a real repo' : 'Change repository'}
         </button>
       </div>
+      {canShare && <ContributorFilter hideBots={!!stats.people.botsHidden} onHideBotsChange={onHideBotsChange} />}
     </header>
   )
 }
@@ -404,13 +412,14 @@ function People({ stats }: { stats: RepoStats }) {
   const welcome = list.filter((p) => p.firstTime).slice(0, WELCOME_LIMIT)
   const allTime = people.scope === 'all-time'
   const partial = people.contributors.provenance !== 'exact'
+  const who = people.botsHidden ? 'People who contributed' : partial ? 'Identified contributors' : 'Everyone who committed'
 
   return (
     <Section
       id="people"
       eyebrow="The people"
       title="Thank you"
-      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${partial ? 'Identified contributors' : 'Everyone who committed'} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
+      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${who} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
     >
       {known ? (
         <>
@@ -427,8 +436,9 @@ function People({ stats }: { stats: RepoStats }) {
           {people.truncated && <p className="rp-wall__note wr-muted">This is a partial contributor list. There may be more people to thank.</p>}
           {people.bots > 0 && (
             <p className="rp-wall__note wr-muted">
-              {formatInt(people.bots)} {list.some((p) => p.kind === 'copilot') ? 'other ' : ''}
-              {plural(people.bots, 'bot')} helped too and {plural(people.bots, 'was', 'were')} left off the wall.
+              {people.botsHidden
+                ? `${formatInt(people.bots)} ${plural(people.bots, 'bot or agent', 'bots or agents')} excluded from contributor counts and credits.`
+                : `${formatInt(people.bots)} ${list.some((p) => p.kind === 'copilot') ? 'other ' : ''}${plural(people.bots, 'bot')} helped too and ${plural(people.bots, 'was', 'were')} left off the wall.`}
             </p>
           )}
           {welcome.length > 0 && (
@@ -462,6 +472,8 @@ function People({ stats }: { stats: RepoStats }) {
             </div>
           )}
         </>
+      ) : people.botsHidden && isKnown(people.contributors) ? (
+        <Quiet>No identified profiles to show with bots and agents hidden.</Quiet>
       ) : people.contributors.provenance === 'exact' ? (
         <Quiet>
           No contributor profiles to show for {repo.name} in {year}. Bot accounts other than GitHub Copilot are left off this wall. Thank you to everyone who helped build it.
@@ -722,11 +734,24 @@ function Nothing({ stats }: { stats: RepoStats }) {
   )
 }
 
-export default function RepoResults({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
+export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive, onHideBotsChange }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void; onHideBotsChange: (hide: boolean) => void
+}) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
+  const [theater, setTheater] = useState(() => reveal && !empty && shouldOpenTheater())
+  useEffect(() => {
+    if (reveal) onArrive?.()
+  }, [reveal, onArrive])
+  const close = useCallback(() => {
+    setTheater(false)
+    requestAnimationFrame(() => document.getElementById('rp-watch')?.focus({ preventScroll: true }))
+  }, [])
   return (
     <div className="wr-dashboard rp-results">
-      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} />
+      {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
+        <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
+      </ErrorBoundary>}
+      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onWatch={() => setTheater(true)} onHideBotsChange={onHideBotsChange} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (
@@ -739,7 +764,7 @@ export default function RepoResults({ stats, navigate, onRefresh }: { stats: Rep
           <Stack stats={stats} />
           <PersonalityCard stats={stats} />
           <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
-            <DeferredStudio stats={stats} kind="video" />
+            {!theater && <DeferredStudio stats={stats} kind="video" />}
           </Section>
           <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">
             <DeferredStudio stats={stats} kind="cards" />

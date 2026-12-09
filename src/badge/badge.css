@@ -135,11 +135,11 @@
   border-radius: 0;
 }
 .bd-mock[data-theme='light'] {
-  --m-bg: #fff;
+  --m-bg: var(--base-color-scale-white-0);
   --m-bar: var(--gh-gray-1);
   --m-border: var(--gh-gray-2);
   --m-text: var(--gh-gray-6);
-  --m-muted: #5b625d;
+  --m-muted: #5b625d; /* matches the light badge SVG (src/badge/svg.ts) */
   --m-line: var(--gh-gray-2);
 }
 .bd-mock__bar {

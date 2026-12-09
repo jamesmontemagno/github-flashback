@@ -12,7 +12,8 @@ import type { ShareCaps } from '../share/flow.ts'
 import '../share/SharePanel.css'
 import { renderRepoCard, repoCardSizeLabels, repoCardSizes } from './card.ts'
 import type { RepoCardSize } from './card.ts'
-import { repoAlt, repoFileName, repoLink, repoShareText } from './copy.ts'
+import { repoFileName, repoLink } from './copy.ts'
+import { repoDesignCopy, repoDesigns, repoHighlight, type RepoDesign } from './highlights.ts'
 import type { RepoStats } from './types.ts'
 
 const NETWORKS: NetworkId[] = ['x', 'linkedin', 'bluesky', 'threads']
@@ -23,45 +24,52 @@ const openComposer = (href: string): void => {
 
 export default function RepoShare({ stats }: { stats: RepoStats }) {
   const [size, setSize] = useState<RepoCardSize>('landscape')
+  const [picked, setPicked] = useState<RepoDesign>('yearbook')
+  const available = useMemo(() => repoDesigns.filter((d) => d.id === 'yearbook' || repoHighlight(stats, d.id)), [stats])
+  const index = Math.max(0, available.findIndex((d) => d.id === picked))
+  const { id: design, name } = available[index]!
+  const step = (by: number) => setPicked(available[(index + by + available.length) % available.length]!.id)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
   const [preview, setPreview] = useState<{ key: object; state: 'ready' | 'failed' } | null>(null)
   const [caps] = useState<ShareCaps>(() => detectCaps(probeFile()))
   const host = useRef<HTMLDivElement>(null)
-  const blobs = useRef(new Map<RepoCardSize, Promise<Blob>>())
+  const blobs = useRef(new WeakMap<RepoStats, Map<string, Promise<Blob>>>())
 
   const link = useMemo(() => repoLink(stats), [stats])
-  const text = useMemo(() => `${repoShareText(stats)} ${link}`, [stats, link])
-  const alt = useMemo(() => repoAlt(stats), [stats])
+  const copy = useMemo(() => repoDesignCopy(stats, design), [stats, design])
+  const text = `${copy.text} ${link}`, alt = copy.alt
   const dims = imageSizes[size]
   const strategy = pickStrategy(caps)
-  // One identity per (report, size): the preview counts as loading until its own render reports back.
-  const previewKey = useMemo(() => ({ stats, size }), [stats, size])
+  // Keep the last image hidden until the render for this report, design and size finishes.
+  const previewKey = useMemo(() => ({ stats, size, design }), [stats, size, design])
   const previewState = preview?.key === previewKey ? preview.state : 'loading'
 
   const getBlob = useCallback(
     (s: RepoCardSize): Promise<Blob> => {
-      let p = blobs.current.get(s)
+      const key = `${design}:${s}`
+      let report = blobs.current.get(stats)
+      if (!report) {
+        report = new Map()
+        blobs.current.set(stats, report)
+      }
+      let p = report.get(key)
       if (!p) {
-        p = renderRepoCard({ stats, size: s }).then((r) => r.blob())
-        p.catch(() => blobs.current.delete(s))
-        blobs.current.set(s, p)
+        p = renderRepoCard({ stats, size: s, design }).then((r) => r.blob())
+        p.catch(() => report.delete(key))
+        report.set(key, p)
       }
       return p
     },
-    [stats],
+    [stats, design],
   )
-
-  useEffect(() => {
-    blobs.current.clear()
-  }, [stats])
 
   // Live preview at reduced scale; then warm the full-size PNG so the click needs no rendering.
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void renderRepoCard({ stats, size, scale: Math.min(1, 720 / imageSizes[size].width), dom: true })
+      void renderRepoCard({ stats, size, design, scale: Math.min(1, 720 / imageSizes[size].width), dom: true })
         .then((r) => {
           if (cancelled || !host.current) return
           const canvas = r.canvas as HTMLCanvasElement
@@ -82,7 +90,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [stats, size, getBlob, previewKey])
+  }, [stats, size, design, getBlob, previewKey])
 
   useEffect(() => {
     if (!copiedLink) return
@@ -90,7 +98,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     return () => window.clearTimeout(t)
   }, [copiedLink])
 
-  const fileName = repoFileName(stats, size)
+  const fileName = repoFileName(stats, size, design)
   const intentFor = (n: NetworkId) => buildNetworkIntent(n, { text, url: link })
 
   const onPrimary = async () => {
@@ -152,6 +160,15 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
         <div className="sp-card sp-preview">
           <div className="sp-pickers">
             <div className="sp-field">
+              <span id="rp-design-label">Card design</span>
+              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-design-label" onKeyDown={onRadioGroupKeyDown}>
+                {available.map((d) => (
+                  <button type="button" role="radio" key={d.id} className="sp-chip" aria-checked={design === d.id}
+                    tabIndex={radioTabIndex(design === d.id)} onClick={() => setPicked(d.id)}>{d.name}</button>
+                ))}
+              </div>
+            </div>
+            <div className="sp-field">
               <span id="rp-size-label">Size</span>
               <div className="sp-seg" role="radiogroup" aria-labelledby="rp-size-label" onKeyDown={onRadioGroupKeyDown}>
                 {repoCardSizes.map((s) => (
@@ -164,12 +181,16 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
           </div>
           <div className="sp-frame" style={{ aspectRatio: `${dims.width} / ${dims.height}` }} data-size={size}>
             {previewState === 'loading' && <span className="sp-skeleton" aria-hidden="true" />}
-            <div ref={host} className="sp-canvas-host" />
+            <div ref={host} className="sp-canvas-host" style={{ visibility: previewState === 'ready' ? 'visible' : 'hidden' }} />
             {previewState === 'failed' && <p className="sp-help rp-share__failed">The card preview isn’t available in this browser. Your numbers above are still shareable.</p>}
+            {available.length > 1 && <button type="button" className="rp-card-turn" aria-label="Turn the card to the next design"
+              title="Tap for the next design" onClick={() => step(1)} />}
           </div>
-          <p className="sp-meta">
-            Repo card · {dims.width}×{dims.height} PNG
-          </p>
+          <div className="rp-card-nav">
+            <button type="button" className="sp-btn" aria-label="Previous card design" disabled={available.length < 2} onClick={() => step(-1)}>←</button>
+            <p className="sp-meta" aria-live="polite"><strong>{name}</strong> · {index + 1} of {available.length}<br />{dims.width}×{dims.height} PNG</p>
+            <button type="button" className="sp-btn" aria-label="Next card design" disabled={available.length < 2} onClick={() => step(1)}>→</button>
+          </div>
           <p className="wr-sr-only">{alt}</p>
         </div>
 
@@ -239,7 +260,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
       <div className="sp-privacy">
         <Icon name="lock" size={18} />
         <p>
-          Nothing is uploaded. Sharing opens the network’s own composer and the card stays on your device. The link holds only the repository name and the year; whoever opens it fetches the public data in their own browser.
+          Nothing is uploaded. Sharing opens the network’s own composer and the card stays on your device. The link includes the repository, year and any contributor filter; whoever opens it fetches the public data in their own browser.
         </p>
       </div>
     </div>

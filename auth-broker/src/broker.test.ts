@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { exchangeCode, readConfig, revokeToken, type BrokerRequest, type Fetch } from './broker.js'
 import { incrementActivity, readActivityStats, type ActivityCounts, type ActivityKind, type ActivityStatsStore } from './activityStats.js'
-import { deleteShare, readShare, writeShare, type PublicSnapshot, type PublicSnapshotV1, type PublicSnapshotV2, type ShareStore } from './shares.js'
+import { ShardedActivityStatsStore, SHARD_COUNT, shardPartition, type CounterTable } from './activityStatsStore.js'
+import { deleteShare, PUBLIC_CACHE_CONTROL, readShare, writeShare, type PublicSnapshot, type PublicSnapshotV1, type PublicSnapshotV2, type ShareStore } from './shares.js'
 import { decodeSnapshot, encodeSnapshot } from './shareStore.js'
 
 const ORIGIN = 'https://jamesmontemagno.github.io'
@@ -109,6 +110,15 @@ test('activity counters are public to read, authenticated to increment, and reje
   const read = await readActivityStats({ method: 'GET', origin: ORIGIN }, config, store)
   assert.equal(read.status, 200)
   assert.deepEqual(JSON.parse(read.body!), counts)
+  assert.equal(read.headers['Cache-Control'], PUBLIC_CACHE_CONTROL)
+  const failedRead = await readActivityStats({ method: 'GET', origin: ORIGIN }, config, {
+    ...store,
+    get: async () => {
+      throw new Error('down')
+    },
+  })
+  assert.equal(failedRead.status, 503)
+  assert.equal(failedRead.headers['Cache-Control'], 'no-store')
   assert.equal((await readActivityStats({ method: 'GET', origin: null }, config, store)).status, 200)
   assert.equal((await readActivityStats({ method: 'GET', origin: 'https://other.example' }, config, store)).status, 200)
   assert.equal((await readActivityStats({ method: 'OPTIONS', origin: 'https://other.example' }, config, store)).status, 403)
@@ -119,6 +129,78 @@ test('activity counters are public to read, authenticated to increment, and reje
   assert.equal((await incrementActivity(request, config, authenticatedFetch, store)).status, 200)
   assert.equal(counts.wrapped, 1)
   assert.equal((await incrementActivity({ ...request, origin: 'https://evil.example' }, config, neverFetch, store)).status, 403)
+})
+
+function memoryCounterTable() {
+  const rows = new Map<string, { partitionKey: string; rowKey: string; count: number; etag: string }>()
+  let version = 0
+  const notFound = () => Object.assign(new Error('not found'), { statusCode: 404 })
+  const conflictsOn = new Set<string>()
+  const table: CounterTable = {
+    createTable: async () => undefined,
+    getEntity: async <T extends object>(partitionKey: string, rowKey: string) => {
+      const row = rows.get(`${partitionKey}|${rowKey}`)
+      if (!row) throw notFound()
+      return { ...row } as unknown as T & { etag: string }
+    },
+    createEntity: async (entity) => {
+      const row = entity as unknown as { partitionKey: string; rowKey: string; count: number }
+      const key = `${row.partitionKey}|${row.rowKey}`
+      if (rows.has(key)) throw Object.assign(new Error('exists'), { statusCode: 409 })
+      rows.set(key, { ...row, etag: String(++version) })
+    },
+    updateEntity: async (entity, _mode, { etag }) => {
+      const row = entity as unknown as { partitionKey: string; rowKey: string; count: number }
+      const key = `${row.partitionKey}|${row.rowKey}`
+      if (conflictsOn.delete(row.partitionKey) || rows.get(key)?.etag !== etag) {
+        throw Object.assign(new Error('precondition'), { statusCode: 412 })
+      }
+      rows.set(key, { ...row, etag: String(++version) })
+    },
+    listEntities: <T extends object>() =>
+      (async function* () {
+        for (const row of rows.values()) yield row as unknown as T
+      })(),
+  }
+  return { table, rows, conflictsOn }
+}
+
+test('sharded counters sum every shard plus legacy rows and retry conflicts on another shard', async () => {
+  const { table, rows, conflictsOn } = memoryCounterTable()
+  rows.set('counters|wrapped', { partitionKey: 'counters', rowKey: 'wrapped', count: 40, etag: 'legacy' })
+  rows.set('shard-03|wrapped', { partitionKey: 'shard-03', rowKey: 'wrapped', count: 2, etag: 'x' })
+  rows.set('shard-03|not-a-kind', { partitionKey: 'shard-03', rowKey: 'not-a-kind', count: 99, etag: 'y' })
+  const picks = [3 / SHARD_COUNT, 5 / SHARD_COUNT, 3 / SHARD_COUNT]
+  let clock = 0
+  const store = new ShardedActivityStatsStore(table, () => picks.shift() ?? 0, () => clock)
+
+  assert.deepEqual(await store.get(), { wrapped: 42, compare: 0, repo: 0, shared: 0 })
+
+  conflictsOn.add(shardPartition(3))
+  assert.equal(await store.increment('wrapped'), 43)
+  assert.equal(rows.get('shard-03|wrapped')!.count, 2)
+  assert.equal(rows.get('shard-05|wrapped')!.count, 1)
+
+  assert.equal(await store.increment('wrapped'), 44)
+  assert.equal(rows.get('shard-03|wrapped')!.count, 3)
+
+  rows.set('shard-07|compare', { partitionKey: 'shard-07', rowKey: 'compare', count: 5, etag: 'z' })
+  assert.equal((await store.get()).compare, 0, 'totals are cached per instance')
+  clock = 10_000
+  assert.deepEqual(await store.get(), { wrapped: 44, compare: 5, repo: 0, shared: 0 })
+})
+
+test('public share reads are edge-cacheable but misses are not', async () => {
+  const { store } = memoryStore()
+  const stats: ActivityStatsStore = { get: async () => ({ wrapped: 0, compare: 0, repo: 0, shared: 0 }), increment: async () => 1 }
+  const read = () => readShare({ ...shareRequest({ method: 'GET', body: '' }), authorization: null }, config, store)
+  const missing = await read()
+  assert.equal(missing.status, 404)
+  assert.equal(missing.headers['Cache-Control'], 'no-store')
+  await writeShare(shareRequest(), config, authenticatedFetch, store, stats)
+  const found = await read()
+  assert.equal(found.status, 200)
+  assert.equal(found.headers['Cache-Control'], PUBLIC_CACHE_CONTROL)
 })
 
 test('publishing increments shared only when a new account/year row is created', async () => {

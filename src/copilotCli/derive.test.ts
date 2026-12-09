@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarLayout, chronotype, formatMinutes, heatLevels, peakSlot, shares, weekendShare } from './derive.ts'
+import { calendarLayout, chronotype, formatMinutes, heatLevels, modelRows, peakSlot, shares, weekendShare } from './derive.ts'
 
 const empty = () => Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
 
@@ -98,5 +98,19 @@ describe('small formatters', () => {
     expect(rows.map((r) => r.name)).toEqual(['a', 'b', 'Other'])
     expect(rows.reduce((s, r) => s + r.fraction, 0)).toBeCloseTo(1)
     expect(shares([], 3)).toEqual([])
+  })
+})
+
+describe('modelRows', () => {
+  it('merges ids that share a display name and sorts busiest first', () => {
+    const rows = modelRows([
+      { name: 'gpt-5-mini', requests: 10, tokens: 100, premiumRequests: 0 },
+      { name: 'openai/gpt-5', requests: 20, tokens: 300, premiumRequests: 1 },
+      { name: 'gpt-5', requests: 10, tokens: 200, premiumRequests: 2 },
+    ])
+    expect(rows).toEqual([
+      { name: 'GPT-5', requests: 30, tokens: 500, premiumRequests: 3, fraction: 0.75 },
+      { name: 'GPT-5 Mini', requests: 10, tokens: 100, premiumRequests: 0, fraction: 0.25 },
+    ])
   })
 })

@@ -23,6 +23,11 @@ let host: HTMLDivElement
 let root: Root
 
 beforeEach(() => {
+  // Primer Brand components query reduced motion on mount, which jsdom does not implement.
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (media: string) => ({ matches: false, media, addEventListener: () => {}, removeEventListener: () => {} }),
+  })
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -32,6 +37,7 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   vi.restoreAllMocks()
+  Reflect.deleteProperty(window, 'matchMedia')
 })
 
 async function render(element: React.ReactNode) {

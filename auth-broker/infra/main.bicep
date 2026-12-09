@@ -52,6 +52,27 @@ param resourceGroupName string = ''
 @description('Principal that may write the GitHub client secret into Key Vault (defaults to whoever deploys).')
 param principalId string = deployer().objectId
 
+@description('Put Azure Front Door Standard (edge cache + per-IP rate limits) in front of the broker and only accept traffic from it.')
+param enableFrontDoor bool = true
+
+@description('Upper bound on Flex Consumption instances. Above ~250 at 2 GB (1 core each), request a regional core quota increase first.')
+param maximumInstanceCount int = 500
+
+@description('Warm HTTP instances kept running so sign-in never waits on a cold start.')
+param alwaysReadyHttpInstances int = 1
+
+@description('Daily Log Analytics ingestion cap in GB, so a traffic spike cannot run up an unbounded telemetry bill. -1 = no cap.')
+param logAnalyticsDailyQuotaGb int = 5
+
+@description('Email for alerts and budget notifications (ALERT_EMAIL). Empty skips alerting.')
+param alertEmail string = ''
+
+@description('Monthly resource group budget (MONTHLY_BUDGET); 0 skips the budget.')
+param monthlyBudget int = 0
+
+@description('Budget period start, yyyy-MM-01 (BUDGET_START_DATE). Set once and leave it.')
+param budgetStartDate string = ''
+
 var abbrs = loadJsonContent('./abbreviations.json')
 var resourceToken = toLower(uniqueString(subscription().id, environmentName, location))
 var tags = { 'azd-env-name': environmentName }
@@ -140,6 +161,9 @@ module api './app/api.bicep' = {
     identityId: apiUserAssignedIdentity.outputs.resourceId
     identityClientId: apiUserAssignedIdentity.outputs.clientId
     allowedOrigins: map(split(allowedOrigins, ','), o => trim(o))
+    maximumInstanceCount: maximumInstanceCount
+    alwaysReadyHttpInstances: alwaysReadyHttpInstances
+    frontDoorId: enableFrontDoor ? frontDoorProfile!.outputs.frontDoorId : ''
     appSettings: {
       GITHUB_CLIENT_ID: githubClientId
       // Key Vault reference: the secret itself is written once with `az keyvault secret set` and never passes through azd.
@@ -147,6 +171,28 @@ module api './app/api.bicep' = {
       ALLOWED_ORIGINS: allowedOrigins
       ALLOWED_REDIRECT_URIS: allowedRedirectUris
     }
+  }
+}
+
+module frontDoorProfile 'app/frontdoor-profile.bicep' = if (enableFrontDoor) {
+  name: 'frontdoor-profile'
+  scope: rg
+  params: {
+    name: '${abbrs.cdnProfiles}${resourceToken}'
+    tags: tags
+  }
+}
+
+module frontDoor 'app/frontdoor.bicep' = if (enableFrontDoor) {
+  name: 'frontdoor'
+  scope: rg
+  params: {
+    profileName: frontDoorProfile!.outputs.name
+    endpointName: '${abbrs.cdnProfilesEndpoints}${resourceToken}'
+    // WAF policy names must be alphanumeric.
+    wafPolicyName: '${abbrs.networkFirewallPoliciesWebApplication}${resourceToken}'
+    tags: tags
+    originHostName: api.outputs.defaultHostname
   }
 }
 
@@ -171,6 +217,7 @@ module logAnalytics 'br/public:avm/res/operational-insights/workspace:0.11.1' = 
     location: location
     tags: tags
     dataRetention: 30
+    dailyQuotaGb: logAnalyticsDailyQuotaGb
   }
 }
 
@@ -186,10 +233,25 @@ module monitoring 'br/public:avm/res/insights/component:0.6.0' = {
   }
 }
 
+module alerts 'app/alerts.bicep' = if (!empty(alertEmail)) {
+  name: 'alerts'
+  scope: rg
+  params: {
+    name: resourceToken
+    tags: tags
+    alertEmail: alertEmail
+    appInsightsName: monitoring.outputs.name
+    frontDoorProfileName: enableFrontDoor ? frontDoorProfile!.outputs.name : ''
+    monthlyBudget: monthlyBudget
+    budgetStartDate: budgetStartDate
+  }
+}
+
 output AZURE_LOCATION string = location
 output AZURE_TENANT_ID string = tenant().tenantId
 output AZURE_RESOURCE_GROUP string = rg.name
 output AZURE_FUNCTION_NAME string = api.outputs.SERVICE_API_NAME
 output AZURE_KEY_VAULT_NAME string = vault.outputs.name
 output GITHUB_CLIENT_SECRET_NAME string = secretName
-output AUTH_BROKER_URL string = 'https://${api.outputs.defaultHostname}'
+// With Front Door on, the function only answers Front Door, so the frontend (VITE_AUTH_BROKER_URL) must use this URL.
+output AUTH_BROKER_URL string = enableFrontDoor ? 'https://${frontDoor!.outputs.hostName}' : 'https://${api.outputs.defaultHostname}'
