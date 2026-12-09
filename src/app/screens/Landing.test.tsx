@@ -79,7 +79,7 @@ it('keeps the home entry focused on report selection', () => {
   expect(hero.querySelector('[data-testid="open-saved-button"]')).toBeNull()
   expect(hero.textContent).not.toContain('See a demo')
   expect(host.querySelector('.wr-trust, .wr-ways, .wr-wall, .wr-cta')).toBeNull()
-  expect([...host.querySelectorAll('.wr-lookup__selectors select:first-of-type option')].slice(0, 4).map((option) => option.textContent)).toEqual(['Wrapped', 'Compare', 'Repo', 'AI usage'])
+  expect([...host.querySelectorAll('.wr-lookup__selectors select:first-of-type option')].slice(0, 4).map((option) => option.textContent)).toEqual(['GitHub Profile', 'Compare', 'Repo', 'AI usage'])
 })
 
 it.each([

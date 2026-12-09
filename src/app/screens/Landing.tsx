@@ -133,7 +133,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear, initia
                   const value = event.target.value;
                   if (value === "profile" || value === "compare" || value === "repo" || value === "ai") setKind(value);
                 }}>
-                  <Select.Option value="profile">Wrapped</Select.Option>
+                  <Select.Option value="profile">GitHub Profile</Select.Option>
                   <Select.Option value="compare">Compare</Select.Option>
                   <Select.Option value="repo">Repo</Select.Option>
                   <Select.Option value="ai">AI usage</Select.Option>

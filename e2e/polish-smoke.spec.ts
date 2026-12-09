@@ -33,7 +33,7 @@ test("landing offers all report types from one form", async ({ page }) => {
   await expect(saved).toContainText("Pick the ZIP from");
   await expect(saved).not.toContainText("drop it here");
   const type = page.getByRole("combobox", { name: "What do you want wrapped?" });
-  await expect(type.locator("option")).toHaveText(["Wrapped", "Compare", "Repo", "AI usage"]);
+  await expect(type.locator("option")).toHaveText(["GitHub Profile", "Compare", "Repo", "AI usage"]);
   await type.selectOption("compare");
   await expect(page.getByRole("heading", { name: "Compare two developers" })).toBeVisible();
   await type.selectOption("repo");
