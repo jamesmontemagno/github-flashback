@@ -1,5 +1,8 @@
 import type { BrokerConfig, BrokerRequest, BrokerResponse, Fetch } from './broker.js'
 
+/** Successful public reads are identical for every caller, so browsers and the Front Door edge may cache them briefly. */
+export const PUBLIC_CACHE_CONTROL = 'public, max-age=30, s-maxage=60'
+
 export interface PublicSnapshotV1 {
   schemaVersion: 1
   username: string
@@ -259,7 +262,10 @@ export async function readShare(request: ShareRequest, config: BrokerConfig | nu
   if (year === null) return failure(400, 'invalid_share')
   try {
     const snapshot = await store.get(request.username, year)
-    return snapshot ? json(200, snapshot) : failure(404, 'not_found')
+    // Cached at the edge for up to a minute, so an unpublished share can linger that long (see README "Auth broker at scale").
+    return snapshot
+      ? { ...json(200, snapshot), headers: { 'Content-Type': 'application/json', 'Cache-Control': PUBLIC_CACHE_CONTROL, 'X-Content-Type-Options': 'nosniff' } }
+      : failure(404, 'not_found')
   } catch {
     return failure(503, 'storage_unavailable')
   }

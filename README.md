@@ -159,6 +159,17 @@ Node 20.19+, 22.12+ or 24 is required.
 
 Link previews use one generic image (`public/og-image.png`) because the site is static and cannot render per-user previews. Public share reads/writes require the Azure Functions API and Table Storage configured by `auth-broker/infra`; set `VITE_AUTH_BROKER_URL` and `VITE_GITHUB_APP_CLIENT_ID` in the Pages build variables to enable sign-in and publishing.
 
+### Auth broker at scale
+
+`auth-broker/infra` (`cd auth-broker; azd provision; azd deploy`) provisions the broker for heavy traffic:
+
+- **Azure Front Door Standard** sits in front of the function, and the function only accepts Front Door traffic (`AzureFrontDoor.Backend` + `X-Azure-FDID`). Set `VITE_AUTH_BROKER_URL` to the `AUTH_BROKER_URL` output (the `*.azurefd.net` endpoint), not the `azurewebsites.net` host. Set `enableFrontDoor=false` to skip it.
+- **Edge cache:** `GET /api/stats` and found `GET /api/shares/{user}/{year}` are `public, max-age=30, s-maxage=60`; errors, 404s and writes are `no-store`. An unpublished or replaced share can linger at the edge for up to a minute; purge it with `az afd endpoint purge` if needed.
+- **WAF rate limits** per client IP (defaults: 60/min on `/api/github/*`, 600/min on all `/api/*`), answered with 429 at the edge.
+- **Flex Consumption:** 2 GB instances, `maximumInstanceCount` 500, 1 always-ready HTTP instance. 500 × 1 vCPU exceeds the default 250-core regional quota: request an increase before relying on that ceiling.
+- **Counters** are sharded across 16 Table partitions and the totals are cached ~10 s per instance; older single-row counters are still counted.
+- **Telemetry:** requests are sampled and Log Analytics ingestion is capped (`logAnalyticsDailyQuotaGb`, default 5).
+
 ## Brand layer
 
 `src/brand/brand.config.ts` is the single place for product name, disclaimer text, `showUnofficialDisclaimer` (now `false`), `siteUrl` and asset paths. The Copilot head used on the Copilot chapter, cards, video and the optional power-ups popup (`public/brand/copilot-head.png`, a blank-faced sprite whose eyes are drawn by `src/render/copilotHead.ts`; DOM UI uses `CopilotHeadIcon`, never the raw `<img>`) is the official 3D Copilot character from [DanWahlin/agent-buddy](https://github.com/DanWahlin/agent-buddy/tree/main/characters/copilot), used with Brand approval. Mona slots (`monaDefault`, `monaPearl`) are `null` by default and render a graphic fallback; point them at approved artwork to swap it in. When the repo moves to the GitHub org, update `siteUrl` and the Pages variables (see the [launch checklist](docs/launch-checklist.md)).

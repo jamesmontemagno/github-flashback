@@ -16,6 +16,8 @@
 - [ ] Settings → Pages → Source: GitHub Actions. Custom domain: use `VITE_BASE=/`, add the domain and enforce HTTPS.
 - [ ] CSP is a `<meta>` tag only. GitHub Pages cannot send HTTP headers, so `frame-ancestors`, HSTS and `X-Content-Type-Options` are not enforced. Put a CDN/proxy in front if these are required.
 - [ ] Social preview: `og-image.png` is one generic image (static site, no per-user previews).
+- [ ] Auth broker: `azd provision` + `azd deploy` from `auth-broker/`, then point the `VITE_AUTH_BROKER_URL` repo variable at the Front Door `AUTH_BROKER_URL` output and redeploy Pages (the function rejects direct traffic).
+- [ ] Request a Flex Consumption regional core quota increase if traffic may need more than ~250 × 2 GB instances (default quota 250 cores, 1 core per 2 GB instance).
 
 ## Dependencies and limits
 
