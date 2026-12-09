@@ -258,9 +258,16 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
         />
       )}
       {fusionAuto > 0 && (
-        <p className="wr-cli-note" data-testid="copilot-fusion-auto-mix">
-          <strong>Copilot Fusion &amp; Auto</strong> chose the models for {formatInt(fusionAuto)} {plural(fusionAuto, 'prompt')} across this mix.
-        </p>
+        <div className="wr-cli-mix-highlight" data-testid="copilot-fusion-auto-mix">
+          <span className="wr-cli-mix-highlight__label">
+            <Icon name="sparkle" size={16} />
+            Copilot Fusion &amp; Auto
+          </span>
+          <strong className="wr-cli-mix-highlight__value">
+            {formatInt(fusionAuto)} {plural(fusionAuto, 'prompt')}
+          </strong>
+          <span className="wr-cli-mix-highlight__sub">where Copilot chose the models for you</span>
+        </div>
       )}
     </div>
   )
