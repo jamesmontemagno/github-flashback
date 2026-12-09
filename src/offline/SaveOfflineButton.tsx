@@ -1,3 +1,4 @@
+import { Button, Heading } from '@primer/react-brand/esm'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { downloadBlob } from '../cards/export.ts'
@@ -65,7 +66,7 @@ export function SaveOfflineButton({ stats }: { stats: WrappedStats }) {
 
   return (
     <div className="of-save" data-testid="offline-save">
-      <h4 className="of-save__head">Take it with you</h4>
+      <Heading as="h4" size="6" className="of-save__head">Take it with you</Heading>
       <p className="of-note" id="of-privacy">
         <Icon name="lock" size={16} />
         <span>
@@ -74,19 +75,20 @@ export function SaveOfflineButton({ stats }: { stats: WrappedStats }) {
             : 'This file holds every number shown on this page, so share it carefully.'}
         </span>
       </p>
-      <div className="sp-row sp-row--center">
-        <button
+      <div className="of-save__actions">
+        <Button
           type="button"
-          className="sp-btn"
+          variant="primary"
+          size="medium"
           onClick={() => void save()}
+          disabled={busy}
           aria-busy={busy || undefined}
-          aria-disabled={busy || undefined}
           aria-describedby="of-privacy"
           data-testid="offline-save-button"
         >
           <Icon name="download" size={18} />
           {busy ? (state.total > 0 ? `Building ${state.done}/${state.total}…` : 'Getting ready…') : 'Save for offline'}
-        </button>
+        </Button>
       </div>
       <p className="of-hint">
         {hasVideo
@@ -98,11 +100,11 @@ export function SaveOfflineButton({ stats }: { stats: WrappedStats }) {
           Your AI usage export is not saved in this file. The ZIP holds your public GitHub numbers only.
         </p>
       )}
-      <p className="sp-status" role="status" aria-live="polite" data-testid="offline-status">
+      <p className="of-save__status" role="status" aria-live="polite" data-testid="offline-status">
         {status}
       </p>
       {state.phase === 'error' && (
-        <p className="sp-error" role="alert" data-testid="offline-error">
+        <p className="of-save__error" role="alert" data-testid="offline-error">
           {state.message}
         </p>
       )}

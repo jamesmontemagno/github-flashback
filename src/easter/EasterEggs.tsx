@@ -15,7 +15,7 @@ import './easter.css'
 const MonaCameo = lazy(() => import('./MonaCameo.tsx'))
 
 /** The footer Invertocat in `SiteFooter`; matched by delegation so the footer needs no hook-in. */
-const FOOTER_MARK_SELECTOR = '.wr-footer img.wr-invertocat, .wr-footer img[src*="Invertocat"]'
+const FOOTER_MARK_SELECTOR = '.wr-footer img.wr-invertocat, .wr-footer img[src*="Invertocat"], .wr-footer a[aria-label="GitHub"] svg'
 
 const NEW_YEAR_DELAY_MS = 1200
 

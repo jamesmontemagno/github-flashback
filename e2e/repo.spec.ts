@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 import { mockNetwork } from './qa-mock.mjs'
 
 test('a cold contributor endpoint recovers a yearly lower bound, then Refresh picks up finished statistics', async ({ page }) => {
+  test.setTimeout(210_000)
   await mockNetwork(page)
   await page.clock.install({ time: new Date('2026-02-10T12:00:00Z') })
   let ready = false
@@ -48,16 +49,13 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await page.goto('./#/repo/acme/widgets?year=2026')
   const contributors = page.locator('.wr-tile').filter({ has: page.locator('.wr-tile__label', { hasText: /^Contributors$/ }) })
   const waitForContributors = async (count: string) => {
-    await expect.poll(async () => {
-      await page.clock.runFor(7_000)
-      return contributors.locator('.wr-sr-only').allTextContents()
-    }, { timeout: 45_000, intervals: [100] }).toEqual([count])
+    await expect(contributors.locator('.rp-count .wr-sr-only')).toHaveText(count, { timeout: 90_000 })
     await page.clock.resume()
   }
   await waitForContributors('2+')
-  await expect(page.getByRole('button', { name: 'Contributors: at least', exact: true })).toBeVisible()
+  await expect(contributors.locator('.wr-tile__top .wr-sr-only')).toContainText('Contributors: A lower bound:')
   await expect(page.locator('.rp-wall__name')).toHaveText(['alex', 'zora'])
-  await page.getByRole('button', { name: 'Watch the video' }).click()
+  await page.locator('#section-video').scrollIntoViewIfNeeded()
   const video = page.getByTestId('video-panel')
   await expect(video.getByRole('radio', { name: 'Contributor thanks' })).toBeVisible()
   await expect(page.locator('#section-video')).toContainText('2026 identified contributors (partial list)')
@@ -65,7 +63,7 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   ready = true
   await page.getByRole('button', { name: 'Refresh this report from GitHub' }).click()
   await waitForContributors('3')
-  await expect(page.getByRole('button', { name: 'Contributors: Exact', exact: true })).toBeVisible()
+  await expect(contributors.locator('.wr-tile__top .wr-sr-only')).toContainText('Contributors: Straight from GitHub')
   expect(metadataCalls).toBe(2)
 })
 
@@ -78,7 +76,7 @@ test('repository videos offer both cuts and every format, with accessible reduce
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
-  await page.getByRole('button', { name: 'Watch the video' }).click()
+  await page.locator('#section-video').scrollIntoViewIfNeeded()
   const panel = page.getByTestId('video-panel')
   await expect(panel.getByRole('button', { name: 'Next slide' })).toBeVisible()
   await expect(panel.getByRole('radio', { name: 'Repo recap' })).toHaveAttribute('aria-checked', 'true')

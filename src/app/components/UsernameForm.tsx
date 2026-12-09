@@ -4,35 +4,37 @@ import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { parseUsernameInput } from '../username.ts'
 import { setIncludePrivate, useIncludePrivate } from '../../boost/tokenStore.ts'
 import { currentYear, yearOptions } from '../years.ts'
-import { Icon } from './icons.tsx'
 import '../styles/landing.css'
+
+// Primer forwards these attributes to its validation span, but its public type omits them.
+const validationLiveProps = { role: 'status', 'aria-live': 'polite' } as const
 
 interface UsernameFormProps {
   initialUsername?: string
   initialYear?: number
+  selectedYear?: number
   /** A fresh object each time the year should jump (for example when a Copilot export for another year loads). */
   suggestedYear?: { year: number }
   /** The signed-in account: an "Include private contributions" choice appears while this username is typed. */
   privateFor?: string | null
   onYearChange?: (year: number) => void
   onSubmit: (username: string, year: number) => void
-  onDemo?: () => void
 }
 
 export function UsernameForm({
   initialUsername = '',
   initialYear,
+  selectedYear,
   suggestedYear,
   privateFor = null,
   onYearChange,
   onSubmit,
-  onDemo,
 }: UsernameFormProps) {
   const uid = useId()
   const inputId = `${uid}-user`
-  const errorId = `${uid}-error`
   const [value, setValue] = useState(initialUsername)
-  const [year, setYear] = useState(String(initialYear ?? currentYear()))
+  const [localYear, setYear] = useState(String(initialYear ?? currentYear()))
+  const year = String(selectedYear ?? Number(localYear))
   const [error, setError] = useState<string | null>(null)
   const [seenSuggestion, setSeenSuggestion] = useState(suggestedYear)
   if (suggestedYear !== seenSuggestion) {
@@ -59,17 +61,16 @@ export function UsernameForm({
   }
 
   return (
-    <form className="wr-form" onSubmit={handleSubmit} noValidate>
+    <form className="wr-form wr-form--username" onSubmit={handleSubmit} noValidate>
       <div className="wr-form__row">
         <div className="wr-form__user">
           <FormControl id={inputId} fullWidth validationStatus={error ? 'error' : undefined}>
-            <FormControl.Label visuallyHidden>GitHub username</FormControl.Label>
+            <FormControl.Label>GitHub username</FormControl.Label>
             <TextInput
               name="username"
-              size="large"
+              size="medium"
               fullWidth
-              leadingText="@"
-              placeholder="Your GitHub username"
+              placeholder="octocat"
               value={value}
               onChange={(e) => {
                 setValue(e.target.value)
@@ -80,16 +81,19 @@ export function UsernameForm({
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="go"
-              aria-describedby={error ? errorId : undefined}
               aria-invalid={error ? true : undefined}
             />
+            <FormControl.Validation className="wr-form__error wr-form__validation" {...validationLiveProps}>
+              {error ?? ''}
+            </FormControl.Validation>
           </FormControl>
         </div>
-        <div className="wr-form__year">
-          <FormControl id={`${uid}-year`} size="large">
+        {selectedYear === undefined && <div className="wr-form__year">
+          <FormControl id={`${uid}-year`} size="medium" fullWidth>
             <FormControl.Label visuallyHidden>Year</FormControl.Label>
             <Select
-              size="large"
+              size="medium"
+              fullWidth
               name="year"
               value={year}
               onChange={(e) => {
@@ -104,7 +108,7 @@ export function UsernameForm({
               ))}
             </Select>
           </FormControl>
-        </div>
+        </div>}
       </div>
       {ownAccount && (
         <label className="wr-form__private">
@@ -116,18 +120,10 @@ export function UsernameForm({
         </label>
       )}
       <div className="wr-form__actions">
-        <Button type="submit" variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />}>
+        <Button type="submit" variant="primary" size="medium">
           Wrap up my year
         </Button>
-        {onDemo && (
-          <Button type="button" variant="secondary" size="large" onClick={onDemo} leadingVisual={<Icon name="play" />}>
-            See a demo
-          </Button>
-        )}
       </div>
-      <p id={errorId} className="wr-form__error" role="status" aria-live="polite">
-        {error ?? ''}
-      </p>
     </form>
   )
 }

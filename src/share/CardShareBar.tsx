@@ -118,33 +118,36 @@ export function CardShareBar({
       >
         {busy ? 'Preparing…' : 'Share this card'}
       </button>
-      <ul className="cg-share__nets">
-        {shown.map((n) => {
-          const href = intentFor(n).href
-          if (!href) return null
-          return (
-            <li key={n}>
-              <a
-                className="cg-net"
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(event) => {
-                  event.preventDefault()
-                  const popup = window.open('about:blank', '_blank')
-                  if (popup) popup.opener = null
-                  void onNetwork(n, popup)
-                }}
-                data-testid={`card-share-${n}`}
-                aria-label={`Share on ${networks[n].label} (opens in a new tab)`}
-                title={networks[n].label}
-              >
-                <NetworkGlyph id={n} size={18} />
-              </a>
-            </li>
-          )
-        })}
-      </ul>
+      <details className="cg-share__more">
+        <summary>More ways to share</summary>
+        <ul className="cg-share__nets">
+          {shown.map((n) => {
+            const href = intentFor(n).href
+            if (!href) return null
+            return (
+              <li key={n}>
+                <a
+                  className="cg-net"
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    const popup = window.open('about:blank', '_blank')
+                    if (popup) popup.opener = null
+                    void onNetwork(n, popup)
+                  }}
+                  data-testid={`card-share-${n}`}
+                  aria-label={`Share on ${networks[n].label} (opens in a new tab)`}
+                  title={networks[n].label}
+                >
+                  <NetworkGlyph id={n} size={18} />
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      </details>
     </div>
   )
 }

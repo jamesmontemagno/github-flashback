@@ -47,7 +47,7 @@ export function YearsSection({ stats }: { stats: WrappedStats }) {
     <Section
       id="years"
       eyebrow="Your years on GitHub"
-      title="Look how far you’ve come."
+      title="Look how far you’ve come"
       lead="Every year since you first showed up, side by side. Tap a bar to see its numbers."
     >
       <div className="wr-years">
@@ -132,14 +132,6 @@ function YearsChart({ model }: { model: YearsModel }) {
           onPointerLeave={() => setHover(null)}
         >
           <defs>
-            <linearGradient id={`${uid}-bar`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--gh-green-5)' }} />
-              <stop offset="1" style={{ stopColor: 'var(--heat-1)' }} />
-            </linearGradient>
-            <linearGradient id={`${uid}-sel`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--gh-green-3)' }} />
-              <stop offset="1" style={{ stopColor: 'var(--gh-green-4)' }} />
-            </linearGradient>
             <pattern id={`${uid}-hatch`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="3" height="7" style={{ fill: 'var(--surface-raised)', opacity: 0.6 }} />
             </pattern>
@@ -160,7 +152,7 @@ function YearsChart({ model }: { model: YearsModel }) {
             if (bar.isInProgress) classes.push('is-live')
             if (bar.isPeak) classes.push('is-peak')
             if (bar.year === activeYear && !bar.isSelected) classes.push('is-active')
-            const d = barPath(bar.x, bar.y, bar.width, bar.height)
+            const d = barPath(bar.x, bar.y, bar.width, bar.height, 0)
             return (
               <g key={bar.year} className={classes.join(' ')} style={{ ['--i' as string]: bar.index } as CSSProperties}>
                 <rect
@@ -173,7 +165,7 @@ function YearsChart({ model }: { model: YearsModel }) {
                   onPointerEnter={() => setHover(bar.year)}
                   onClick={() => setPinned((current) => (current === bar.year ? null : bar.year))}
                 />
-                {d && <path className="wr-years__shape wr-years__bar" d={d} fill={`url(#${uid}-${bar.isSelected ? 'sel' : 'bar'})`} />}
+                {d && <path className="wr-years__shape wr-years__bar" d={d} />}
                 {d && bar.isInProgress && <path className="wr-years__shape wr-years__hatch" d={d} fill={`url(#${uid}-hatch)`} />}
                 {bar.showValue && <ValueLabel bar={bar} left={plot.left} width={layout.width} />}
                 {bar.label && (

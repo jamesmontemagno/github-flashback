@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { mockNetwork } from './qa-mock.mjs'
+import { mockNetwork, showChapter } from './qa-mock.mjs'
 
 // Phase 2 features. Everything runs from demo data or mocked network: no request leaves the machine.
 
@@ -9,6 +9,7 @@ test.describe('phase 2 (demo data)', () => {
   test('boost demo shows the exact-numbers chapter', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo?variant=boost')
+    await showChapter(page, 'Work')
     const boost = page.locator('#section-boost')
     await expect(boost).toBeAttached({ timeout: 30_000 })
     await boost.scrollIntoViewIfNeeded()
@@ -20,6 +21,7 @@ test.describe('phase 2 (demo data)', () => {
   test('years chapter lists every year and can be read as a table', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
+    await showChapter(page, 'Activity')
     const years = page.locator('#section-years')
     await expect(years).toBeAttached({ timeout: 30_000 })
     await years.scrollIntoViewIfNeeded()
@@ -31,6 +33,7 @@ test.describe('phase 2 (demo data)', () => {
   test('badge chapter offers light and dark SVG downloads', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
+    await showChapter(page, 'Downloads')
     const badge = page.locator('#section-badge')
     await expect(badge).toBeAttached({ timeout: 30_000 })
     await badge.scrollIntoViewIfNeeded()
@@ -41,15 +44,15 @@ test.describe('phase 2 (demo data)', () => {
     await expect(badge.getByText('<picture>').first()).toBeVisible()
   })
 
-  test('copilot CLI importer shows made-up data from the example button', async ({ page }) => {
+  test('Copilot CLI importer does not preload demo data as personal usage', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
+    await showChapter(page, 'AI')
     const cli = page.locator('#section-copilot-cli')
     await expect(cli).toBeAttached({ timeout: 30_000 })
     await cli.scrollIntoViewIfNeeded()
-    await cli.getByRole('button', { name: 'Try an example' }).click()
-    await expect(cli.getByRole('heading', { name: 'Your Copilot year' })).toBeVisible()
-    await expect(cli.getByText(/made-up example/i).first()).toBeVisible()
+    await expect(cli.getByRole('button', { name: 'Choose usage files' })).toBeVisible()
+    await expect(cli).not.toContainText('usage added')
   })
 
   test('compare demo renders both people with a verdict and makes no network calls', async ({ page }) => {
@@ -94,7 +97,7 @@ test.describe('phase 2 (demo data)', () => {
     expect(calls).toEqual([])
   })
 
-  test('compare and repo entry forms render, each with an optional PAT entry', async ({ page }) => {
+  test('compare and repo entry forms keep a single focused action and no raw-token field', async ({ page }) => {
     await mockNetwork(page, 'ok')
     const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
     // Let the panel's reveal finish so axe measures resting colours, not a half-faded frame.
@@ -109,18 +112,18 @@ test.describe('phase 2 (demo data)', () => {
       )
 
     await page.goto('./#/compare')
-    await expect(page.getByRole('button', { name: /vs: swap the two usernames/i })).toBeVisible()
-    await page.getByRole('button', { name: /Add a GitHub PAT for faster comparisons/i }).click()
-    await expect(page.getByLabel('Personal access token (PAT)')).toBeVisible()
-    await expect(page.getByRole('checkbox', { name: /Include private contributions/i })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'First username' })).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Second username' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Compare', exact: true })).toBeVisible()
+    await expect(page.getByLabel('Personal access token (PAT)')).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: /Include private contributions/i })).toHaveCount(0)
     await settle()
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([])
 
     await page.goto('./#/repo')
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    await page.getByRole('button', { name: /Add a GitHub PAT for a higher limit/i }).click()
-    await expect(page.getByLabel('Personal access token (PAT)')).toBeVisible()
-    await expect(page.getByText(/Private repositories are\s+never read/)).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Repository' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Wrap this repo', exact: true })).toBeVisible()
+    await expect(page.getByLabel('Personal access token (PAT)')).toHaveCount(0)
     await expect(page.getByRole('checkbox')).toHaveCount(0)
     await settle()
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([])
@@ -139,23 +142,14 @@ test.describe('phase 2 (demo data)', () => {
 })
 
 test.describe('boost privacy', () => {
-  test('the token field never ends up in the URL or storage', async ({ page }) => {
+  test('Boost does not ask users to paste a raw token', async ({ page }) => {
     await mockNetwork(page, 'ok')
-    await page.goto('./')
-    const token = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
-    await page.getByRole('button', { name: /Add a GitHub PAT for more stats/i }).click()
-    await expect(page.getByText(/Exact calendar and yearly totals/).first()).toBeVisible()
-    await expect(page.getByLabel('Personal access token (PAT)')).toBeVisible()
-    await expect(page.getByText(/classic repo scope can grant write access/).first()).toBeVisible()
-    const field = page.getByLabel(/token/i).first()
-    await field.fill(token)
-    expect(page.url()).not.toContain(token)
-    const stored = await page.evaluate(async () => {
-      const dump: string[] = []
-      for (const store of [localStorage, sessionStorage]) for (let i = 0; i < store.length; i++) dump.push(`${store.key(i)}=${store.getItem(store.key(i)!)}`)
-      return dump.join('\n')
-    })
-    expect(stored).not.toContain(token)
+    await page.goto('./#/demo?variant=boost')
+    await showChapter(page, 'Work')
+    const boost = page.locator('#section-boost')
+    await expect(boost).toContainText('Sample Boost')
+    await expect(boost.getByLabel('Personal access token (PAT)')).toHaveCount(0)
+    await expect(boost.getByRole('button', { name: /GitHub PAT|personal access token/i })).toHaveCount(0)
   })
 })
 

@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import type { WrappedStats } from '../stats/types.ts'
@@ -82,9 +83,9 @@ export function PublicLinkCard({
             </>
           )}
         </p>
-        <h3 id="pl-title" className="pl-title">
+        <Heading as="h3" size="6" id="pl-title" className="pl-title">
           {live ? 'Your Wrapped has its own link.' : 'Give your year a link worth sharing.'}
-        </h3>
+        </Heading>
         <p className="pl-lead">
           {live
             ? 'Anyone with this link can watch your full video and see your highlights. Every share button below uses it.'
@@ -190,9 +191,6 @@ export function PublicLinkCard({
           <img className="pl-mock__avatar" src={stats.profile.avatarUrl} alt="" loading="lazy" />
           <strong>@{stats.username}</strong>
           <span className="pl-mock__year">{stats.year}</span>
-          <span className="pl-mock__play">
-            <Icon name="play" size={16} /> Watch the video
-          </span>
         </div>
       </div>
     </section>

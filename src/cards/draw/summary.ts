@@ -1,94 +1,97 @@
-import { type Layout, type Rect, type RenderEnv, drawBigNumber, drawText, formatNumber, splitRect } from '../../render/index.ts'
-import { formatWeekdayDate, formatLongDate, plural } from '../../stats/format.ts'
-import type { WrappedStats } from '../../stats/types.ts'
-import { type Frame, beginFrame, bigStat, eyebrow, flowChips, known, panel, statLabel, tileHeader } from './kit.ts'
+import { type Layout, type Rect, type RenderEnv, drawText, formatNumber, withAlpha } from '../../render/index.ts'
+import { formatWeekdayDate } from '../../stats/format.ts'
+import type { Stat, WrappedStats } from '../../stats/types.ts'
+import { type Frame, beginFrame, bigStat } from './kit.ts'
 
-interface Tile {
+interface Metric {
   label: string
-  stat: WrappedStats['totals']['commits']
-  note?: string
+  stat: Stat<number>
 }
 
-function tilesOf(stats: WrappedStats): Tile[] {
-  const t = stats.totals
+function metricsOf(stats: WrappedStats): Metric[] {
   return [
-    { label: 'Commits', stat: t.commits },
-    { label: 'Pull requests', stat: t.pullRequests, note: known(t.pullRequestsMerged) && t.pullRequestsMerged.value > 0 ? `${formatNumber(t.pullRequestsMerged.value)} merged` : undefined },
-    { label: 'Issues opened', stat: t.issuesOpened },
-    { label: 'Reviews', stat: t.reviews },
-    { label: 'Conversations joined', stat: t.commentedThreads },
-    { label: 'Stars earned', stat: t.starsEarned, note: 'all-time' },
+    { label: 'Contributions', stat: stats.totals.contributions },
+    { label: 'Commits', stat: stats.totals.commits },
+    { label: 'Pull requests', stat: stats.totals.pullRequests },
+    { label: 'Reviews', stat: stats.totals.reviews },
   ]
 }
 
-function drawTile(fr: Frame, tile: Tile, rect: Rect, index: number): void {
-  const { theme, f } = fr
-  panel(fr, rect)
-  const pad = Math.min(f(26), rect.h * 0.16)
-  const labelSize = Math.min(f(23), rect.h * 0.12)
-  const accent = theme.chart[index % theme.chart.length] ?? theme.accent
-  const note = statLabel(tile.stat) || tile.note || ''
-  tileHeader(fr, rect, pad, labelSize, fr.landscape && tile.label === 'Conversations joined' ? 'Conversations' : tile.label, note, accent)
-  const avail = rect.h - pad * 2 - labelSize * 1.6
-  const size = Math.min(f(96), avail / 0.74)
-  bigStat(fr, tile.stat, rect.x + pad, rect.y + rect.h - pad - size * 0.04, { size, weight: 780, maxWidth: rect.w - pad * 2 })
+function drawRule(fr: Frame, x1: number, y1: number, x2: number, y2: number): void {
+  const { ctx } = fr.env
+  ctx.save()
+  ctx.strokeStyle = withAlpha(fr.theme.text, fr.theme.dark ? 0.14 : 0.18)
+  ctx.lineWidth = Math.max(1, fr.f(1))
+  ctx.beginPath()
+  ctx.moveTo(x1, y1)
+  ctx.lineTo(x2, y2)
+  ctx.stroke()
+  ctx.restore()
 }
 
-function heroBlock(fr: Frame, x: number, y: number, w: number, size: number): number {
-  const { env, stats, f } = fr
-  const cy = y + f(12)
-  eyebrow(fr, 'Your year in code', x, cy, w)
-  const top = cy + f(26)
-  const num = drawBigNumber(env, stats.calendar.total, x, top + size * 0.74, {
+function drawMetric(fr: Frame, rect: Rect, metric: Metric): void {
+  const { env, f } = fr
+  const valueY = rect.y + rect.h * 0.55
+  const size = Math.min(f(132), rect.w * 0.78, rect.h * 0.45)
+  bigStat(fr, metric.stat, rect.x + rect.w / 2, valueY, {
     size,
-    weight: 800,
-    gradient: true,
-    tabular: false,
-    maxWidth: w,
-    format: (n) => formatNumber(n),
+    weight: 740,
+    align: 'center',
+    maxWidth: rect.w * 0.86,
   })
-  drawText(env, `${plural(stats.calendar.total, 'contribution')} in ${stats.year}`,   x, num.baseline + size * 0.17 + f(36), { size: f(38), weight: 560, color: env.theme.textMuted }, { maxWidth: w, minSize: f(24) })
-    return num.baseline + size * 0.17 + f(48)
-}
-
-function chipsFor(fr: Frame): Parameters<typeof flowChips>[1] {
-  const { stats, theme } = fr
-  const chips: Parameters<typeof flowChips>[1][number][] = []
-  const day = stats.calendar.busiestDay
-  if (day && day.count > 0) chips.push({ text: `Busiest day ${formatLongDate(day.date)} · ${formatNumber(day.count)}`, dot: theme.accent })
-  chips.push({ text: stats.archetype.title, dot: theme.chart[2] ?? theme.accent })
-  if (stats.calendar.activeDays > 0) chips.push({ text: `${formatNumber(stats.calendar.activeDays)} active ${plural(stats.calendar.activeDays, 'day')}`, dot: theme.chart[1] ?? theme.accent })
-  return chips
+  drawText(env, metric.label, rect.x + rect.w / 2, rect.y + rect.h * 0.82, {
+    size: Math.min(f(30), rect.h * 0.12),
+    weight: 600,
+    color: fr.theme.textMuted,
+    align: 'center',
+  }, { maxWidth: rect.w * 0.9, minSize: f(18) })
 }
 
 export function drawSummary(env: RenderEnv, stats: WrappedStats, L: Layout): void {
   const fr = beginFrame(env, stats, L)
   const { body, f } = fr
-  const tiles = tilesOf(stats)
-  const gap = f(18)
+  const metrics = metricsOf(stats)
+
   if (fr.landscape) {
-    const [left, right] = splitRect(body, [0.36, 0.64], f(36), 'x') as [Rect, Rect]
-    const bottom = heroBlock(fr, left.x, left.y + f(8), left.w, f(190))
-    flowChips(fr, chipsFor(fr), left.x, Math.max(bottom + f(14), left.y + left.h - f(150)), left.w, f(20), f(10))
-    const cells = L.grid(3, 2, gap, right)
-    tiles.forEach((tile, i) => drawTile(fr, tile, cells[i] as Rect, i))
+    const columns = L.cols(metrics.length, f(28), body)
+    metrics.forEach((metric, index) => {
+      const rect = columns[index]
+      if (!rect) return
+      drawMetric(fr, rect, metric)
+      if (index > 0) {
+        const x = rect.x - f(14)
+        drawRule(fr, x, body.y + body.h * 0.18, x, body.y + body.h * 0.84)
+      }
+    })
     return
   }
-  const heroSize = L.orientation === 'square' ? 230 : 270
-  const heroBottom = heroBlock(fr, body.x, body.y, body.w, f(heroSize))
-  const chipSize = f(24)
-  const chipRows = L.tall ? 2 : 1
-  const chipsH = chipRows * chipSize * 1.8 + (chipRows - 1) * chipSize * 0.55
-  const chipsY = body.y + body.h - chipsH
-  const gridTop = heroBottom + f(22)
-  const grid: Rect = { x: body.x, y: gridTop, w: body.w, h: Math.max(0, chipsY - f(22) - gridTop) }
-  const cells = L.grid(2, 3, gap, grid)
-  tiles.forEach((tile, i) => drawTile(fr, tile, cells[i] as Rect, i))
-  flowChips(fr, chipsFor(fr), body.x, chipsY, body.w, chipSize)
+
+  if (fr.tall) {
+    const rows = L.rows(metrics.length, f(20), body)
+    metrics.forEach((metric, index) => {
+      const rect = rows[index]
+      if (!rect) return
+      drawMetric(fr, rect, metric)
+      if (index > 0) {
+        const y = rect.y - f(10)
+        drawRule(fr, body.x + body.w * 0.08, y, body.x + body.w * 0.92, y)
+      }
+    })
+    return
+  }
+
+  const cells = L.grid(2, 2, f(28), body)
+  metrics.forEach((metric, index) => {
+    const rect = cells[index]
+    if (!rect) return
+    drawMetric(fr, rect, metric)
+  })
+  drawRule(fr, body.x + body.w / 2, body.y + f(12), body.x + body.w / 2, body.y + body.h - f(12))
+  drawRule(fr, body.x + f(12), body.y + body.h / 2, body.x + body.w - f(12), body.y + body.h / 2)
 }
 
 export function summaryAlt(stats: WrappedStats): string {
   const day = stats.calendar.busiestDay
   const dayText = day && day.count > 0 ? ` Busiest day ${formatWeekdayDate(day.date)} with ${formatNumber(day.count)} contributions.` : ''
-  return `GitHub Wrapped ${stats.year} summary for @${stats.username}: ${formatNumber(stats.calendar.total)} contributions, ${formatNumber(stats.totals.commits.value)} commits, ${formatNumber(stats.totals.pullRequests.value)} pull requests, ${formatNumber(stats.totals.reviews.value)} reviews.${dayText} Archetype: ${stats.archetype.title}.`
+  return `GitHub Wrapped ${stats.year} summary for @${stats.username}: ${formatNumber(stats.totals.contributions.value)} contributions, ${formatNumber(stats.totals.commits.value)} commits, ${formatNumber(stats.totals.pullRequests.value)} pull requests, ${formatNumber(stats.totals.reviews.value)} reviews.${dayText} Archetype: ${stats.archetype.title}.`
 }

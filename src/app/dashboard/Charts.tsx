@@ -276,7 +276,7 @@ export function CalendarSection({ stats }: { stats: WrappedStats }) {
     <Section
       id="calendar"
       eyebrow="Your year, square by square"
-      title="The green wall."
+      title="The green wall"
       lead={
         estimated
           ? 'Every square is a day. The brighter it is, the busier you were. These squares are estimated from public GitHub search results, so quiet days may look quieter than they were.'
@@ -295,10 +295,34 @@ export function RhythmSection({ stats }: { stats: WrappedStats }) {
     <Section
       id="rhythm"
       eyebrow="Rhythm"
-      title="When the code happens."
+      title="When the code happens"
       lead="Your commit clock, hour by hour. No judgement. Okay, a little admiration."
     >
       <HourlyChart stats={stats} />
     </Section>
+  )
+}
+
+export function MiniBars({
+  values,
+  labels,
+  highlight,
+  caption,
+}: {
+  values: number[]
+  labels: string[]
+  highlight: number
+  caption: string
+}) {
+  const max = Math.max(1, ...values)
+  return (
+    <div className="wr-mini" role="img" aria-label={caption}>
+      {values.map((value, index) => (
+        <span key={index} className={`wr-mini__col ${index === highlight ? 'is-peak' : ''}`}>
+          <i style={{ height: `${Math.max(4, (value / max) * 100)}%`, ['--i' as string]: index }} />
+          <b aria-hidden="true">{labels[index]}</b>
+        </span>
+      ))}
+    </div>
   )
 }

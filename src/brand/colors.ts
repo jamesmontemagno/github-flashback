@@ -20,6 +20,26 @@ export const green = {
 
 export const githubGreen = green[4]
 
+/** Fixed App'd campaign colours for the Wrapped share-card canvas and metric blocks. */
+export const appd = {
+  canvasDark: '#0f1511',
+  canvasLight: '#f2f5f3',
+  dividerDark: '#353d37',
+  dividerLight: '#b6bfb8',
+  panelDark: '#191f1b',
+  panelLight: '#e4ebe6',
+  pink: '#ff4ac0',
+  blue: '#3094ff',
+  indigo: '#6a7df0',
+  green: '#23ea57',
+  greenLight: '#0fbf3e',
+  orange: '#fe4c25',
+  purple: '#b870ff',
+  ink: '#000000',
+  mutedDark: '#a4aea6',
+  mutedLight: '#58635b',
+} as const
+
 /** Wider spectrum, ordered light -> dark within each family. */
 export const spectrum = {
   blue: ['#8DD6FF', '#5FB9FF', '#3094FF', '#1A61FE', '#0527FC', '#0040A7', '#002F7A'],

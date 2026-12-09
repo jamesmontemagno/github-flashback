@@ -1,0 +1,313 @@
+/*
+ * HTML share card in the App'd campaign layout (reference: a 2000x1125 exported card).
+ * Proportions are expressed in container units, so 1cqi is 20px on the reference card.
+ * Fills and canvas are fixed campaign colours (see --appd-* in index.css); text on every fill is black.
+ */
+
+.wr-sc-frame {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.wr-sc {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--appd-canvas);
+  color: var(--text-strong);
+  border-block: 1px solid var(--appd-divider);
+  font-family: var(--font-sans);
+}
+
+.wr-sc__head,
+.wr-sc__foot {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  align-items: center;
+  min-height: max(2.5rem, 5.5cqi);
+  font-size: clamp(0.875rem, 1.75cqi, 1.25rem);
+  font-weight: 600;
+}
+
+.wr-sc__head {
+  border-block-end: 1px solid var(--appd-divider);
+}
+
+.wr-sc__foot {
+  border-block-start: 1px solid var(--appd-divider);
+}
+
+.wr-sc__head > *,
+.wr-sc__foot > * {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-inline: max(var(--space-4), 2.5cqi);
+}
+
+.wr-sc__who {
+  align-self: stretch;
+  border-inline-start: 1px solid var(--appd-divider);
+  overflow-wrap: anywhere;
+}
+
+.wr-sc__avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: max(1.75rem, 3.2cqi);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--appd-panel);
+  font-size: 0.875em;
+}
+
+.wr-sc__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wr-sc__url {
+  justify-content: flex-end;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: var(--appd-muted);
+  overflow-wrap: anywhere;
+}
+
+.wr-sc__body {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  min-height: 0;
+}
+
+/* Intro column: faint square grid, scattered pixel confetti, eyebrow and headline. */
+.wr-sc__intro {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: max(var(--space-2), 1.2cqi);
+  padding: max(var(--space-5), 2.5cqi);
+  overflow: hidden;
+  background-image:
+    linear-gradient(to right, var(--appd-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--appd-grid) 1px, transparent 1px);
+  background-size: 5cqi 5cqi;
+}
+
+.wr-sc__confetti {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.wr-sc__confetti i {
+  position: absolute;
+  width: max(6px, 0.65cqi);
+  aspect-ratio: 1;
+}
+
+.wr-sc .is-pink {
+  --sc-fill: var(--appd-pink);
+}
+.wr-sc .is-blue {
+  --sc-fill: var(--appd-blue);
+}
+.wr-sc .is-indigo {
+  --sc-fill: var(--appd-indigo);
+}
+.wr-sc .is-green {
+  --sc-fill: var(--appd-green);
+}
+.wr-sc .is-orange {
+  --sc-fill: var(--appd-orange);
+}
+.wr-sc .is-purple {
+  --sc-fill: var(--appd-purple);
+}
+
+.wr-sc__confetti i {
+  background: var(--sc-fill);
+}
+
+.wr-sc__eyebrow,
+.wr-sc__label {
+  font-family: var(--font-mono);
+  font-size: clamp(0.75rem, 1.5cqi, 1rem);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+
+.wr-sc__eyebrow {
+  color: var(--appd-eyebrow);
+}
+
+.wr-sc__headline {
+  max-width: 14ch;
+  font-size: clamp(1.5rem, 3.5cqi, 2.75rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.wr-sc__art {
+  margin-block-start: auto;
+  padding-block-start: var(--space-4);
+}
+
+.wr-sc__heat {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  width: 100%;
+  max-width: calc(var(--weeks) * 1.25rem);
+}
+
+.wr-sc__heat .wr-heat {
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+
+/* Bento: 12 columns so the rows split 7:5 and 4:4:4 like the reference tiles. */
+.wr-sc__bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: minmax(19cqi, auto);
+  gap: 1px;
+  background: var(--appd-divider);
+  border-inline-start: 1px solid var(--appd-divider);
+}
+
+.wr-sc__tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: max(var(--space-4), 2cqi);
+  background: var(--sc-fill, var(--appd-panel));
+  color: var(--appd-ink);
+}
+
+.wr-sc__tile:nth-child(1) {
+  grid-column: span 7;
+}
+.wr-sc__tile:nth-child(2) {
+  grid-column: span 5;
+}
+.wr-sc__tile:nth-child(n + 3) {
+  grid-column: span 4;
+}
+
+.wr-sc__num {
+  font-size: clamp(2.25rem, 8.75cqi, 11rem);
+  font-weight: 600;
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wr-sc__list {
+  justify-content: flex-start;
+  color: var(--text-strong);
+}
+
+.wr-sc__list .wr-sc__label {
+  color: var(--appd-muted);
+}
+
+.wr-sc__list ol {
+  display: grid;
+  gap: max(var(--space-2), 1cqi);
+}
+
+.wr-sc__list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.wr-sc__list-name {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(0.75rem, 1.4cqi, 1.125rem);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.wr-sc__list-value {
+  flex: none;
+  font-size: clamp(0.6875rem, 1.2cqi, 0.875rem);
+  color: var(--appd-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Narrow cards stack the intro above a two-column bento. */
+@container (max-width: 40rem) {
+  .wr-sc {
+    aspect-ratio: auto;
+  }
+
+  .wr-sc__head,
+  .wr-sc__foot,
+  .wr-sc__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wr-sc__head > *,
+  .wr-sc__foot > * {
+    padding-block: var(--space-3);
+  }
+
+  .wr-sc__who {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--appd-divider);
+  }
+
+  .wr-sc__url {
+    justify-content: flex-start;
+  }
+
+  .wr-sc__bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(8.5rem, auto);
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--appd-divider);
+  }
+
+  .wr-sc__tile:nth-child(1) {
+    grid-column: span 2;
+  }
+  .wr-sc__tile:nth-child(n + 2) {
+    grid-column: span 1;
+  }
+
+  .wr-sc__num {
+    font-size: clamp(2.25rem, 14cqi, 4.5rem);
+  }
+}
+
+@media (forced-colors: active) {
+  .wr-sc__tile {
+    border: 1px solid CanvasText;
+  }
+
+  .wr-sc__confetti {
+    display: none;
+  }
+}

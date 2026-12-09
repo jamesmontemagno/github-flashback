@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from '../app/components/icons.tsx'
@@ -111,7 +112,7 @@ function ThemeGlyph({ theme }: { theme: BadgeTheme }) {
 function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
     <li className="bd-step">
-      <h3 className="bd-step__title">{title}</h3>
+      <Heading as="h3" size="6" className="bd-step__title">{title}</Heading>
       {children}
     </li>
   )

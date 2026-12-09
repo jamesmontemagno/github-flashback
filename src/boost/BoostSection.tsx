@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Button, Heading } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { ExternalLink, ProvChip, Quiet, Section } from '../app/dashboard/common.tsx'
@@ -488,7 +489,7 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
         <span className="wr-boost__badge">
           <Icon name="bolt" size={12} /> Boost
         </span>
-        <h3 className="wr-h3">See the numbers public data cannot.</h3>
+        <Heading as="h3" size="6" className="wr-h3">See the numbers public data cannot</Heading>
         <p>
           {login
             ? 'Signed-in visitors get an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage, for their own account only.'
@@ -509,12 +510,12 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
         </ul>
         {live && own ? (
           <div className="wr-unlock__actions">
-            <button type="button" className="wr-button wr-button--primary" onClick={own.run}>
+            <Button type="button" variant="primary" size="medium" onClick={own.run}>
               {own.label}
-            </button>
-            <a className="wr-button" href={routeHref({ name: 'demo', variant: 'boost' })}>
+            </Button>
+            <Button as="a" variant="secondary" size="medium"  href={routeHref({ name: 'demo', variant: 'boost' })}>
               <Icon name="bolt" size={16} /> See Boost in the demo
-            </a>
+            </Button>
           </div>
         ) : live ? (
           <a className="wr-unlock__demo" href={routeHref({ name: 'demo', variant: 'boost' })}>
@@ -522,13 +523,13 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
           </a>
         ) : (
           <div className="wr-unlock__actions">
-            <a className="wr-button wr-button--primary" href={routeHref({ name: 'demo', variant: 'boost' })}>
-              <Icon name="bolt" size={16} /> See Boost in the demo
-            </a>
+            <Button as="a" variant="primary" size="medium" leadingVisual={<Icon name="bolt" size={16} />} href={routeHref({ name: 'demo', variant: 'boost' })}>
+              See Boost in the demo
+            </Button>
             {own && (
-              <button type="button" className="wr-button" onClick={own.run}>
+              <Button variant="secondary" size="medium" type="button"  onClick={own.run}>
                 {own.label}
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -544,7 +545,7 @@ export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
       <Section
         id="boost"
         eyebrow="Boost"
-        title="The exact numbers."
+        title="The exact numbers"
         lead={mode === 'live' ? 'Counted with your GitHub sign-in, in this tab only.' : 'A sample of what signing in adds.'}
       >
         <Numbers stats={stats} mode={mode} navigate={navigate} />

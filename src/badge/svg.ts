@@ -51,8 +51,6 @@ export const BADGE_FONT_STACK = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 
 
 interface Palette {
   bg: string
-  glow: string
-  glowOpacity: number
   border: string
   borderOpacity: number
   text: string
@@ -71,8 +69,6 @@ interface Palette {
 export const BADGE_PALETTES: Record<BadgeTheme, Palette> = {
   dark: {
     bg: gray[6],
-    glow: green[4],
-    glowOpacity: 0.24,
     border: gray[4],
     borderOpacity: 0.4,
     text: gray[1],
@@ -88,8 +84,6 @@ export const BADGE_PALETTES: Record<BadgeTheme, Palette> = {
   },
   light: {
     bg: gray[1],
-    glow: green[2],
-    glowOpacity: 0.3,
     border: gray[3],
     borderOpacity: 0.9,
     text: gray[6],
@@ -214,16 +208,11 @@ function languageChip(
   )
 }
 
-function backdrop(w: number, h: number, radius: number, p: Palette, glow: { cx: number; cy: number; r: number }): { defs: string; body: string } {
-  const defs =
-    `<radialGradient id="gw-glow" gradientUnits="userSpaceOnUse" cx="${glow.cx}" cy="${glow.cy}" r="${glow.r}">` +
-    `<stop offset="0" stop-color="${p.glow}" stop-opacity="${p.glowOpacity}"/>` +
-    `<stop offset="1" stop-color="${p.glow}" stop-opacity="0"/></radialGradient>`
+function backdrop(w: number, h: number, p: Palette): { defs: string; body: string } {
   const body =
-    `<rect width="${w}" height="${h}" rx="${radius}" fill="${p.bg}"/>` +
-    `<rect width="${w}" height="${h}" rx="${radius}" fill="url(#gw-glow)"/>` +
-    `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="${radius - 0.5}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>`
-  return { defs, body }
+    `<rect width="${w}" height="${h}" fill="${p.bg}"/>` +
+    `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>`
+  return { defs: '', body }
 }
 
 function heroText(hero: BadgeFact, x: number, baseline: number, size: number, maxWidth: number, p: Palette): string {
@@ -235,7 +224,7 @@ function heroText(hero: BadgeFact, x: number, baseline: number, size: number, ma
 function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string; body: string; animated: boolean } {
   const { width: W, height: H } = BADGE_SIZES.card
   const PAD = 24
-  const bd = backdrop(W, H, 12, p, { cx: W - 20, cy: 0, r: 300 })
+  const bd = backdrop(W, H, p)
   const parts: string[] = [bd.body]
 
   const logoH = 30
@@ -288,8 +277,7 @@ function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
 function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string; body: string; animated: boolean } {
   const { width: W, height: H } = BADGE_SIZES.wide
   const PAD = 28
-  const radius = 14
-  const bd = backdrop(W, H, radius, p, { cx: W - 40, cy: 0, r: 460 })
+  const bd = backdrop(W, H, p)
   const parts: string[] = [bd.body]
 
   const logoH = 44
@@ -350,7 +338,7 @@ function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; wi
       text(rx + valueW + 6, 25, unit, 11, p.pillRightText)
   }
   const W = leftW + rightW
-  const defs = `<clipPath id="gw-clip"><rect width="${W}" height="${H}" rx="${H / 2}"/></clipPath>`
+  const defs = `<clipPath id="gw-clip"><rect width="${W}" height="${H}"/></clipPath>`
   const body =
     `<g clip-path="url(#gw-clip)">` +
     `<rect width="${leftW}" height="${H}" fill="${p.pillLeft}"/>` +
@@ -359,7 +347,7 @@ function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; wi
     logo(14, (H - logoH) / 2, logoH, p) +
     text(textX, 25, leftLabel, 13, p.pillLeftText, { weight: 700 }) +
     right +
-    `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${H / 2 - 0.5}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>`
+    `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>`
   return { defs, body, width: W, height: H }
 }
 

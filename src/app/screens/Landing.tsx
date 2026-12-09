@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { PHONE_MEDIA_QUERY, useDocumentTitle, useMatchMedia } from '../hooks.ts'
-import type { Navigate } from '../router.ts'
-import { ContributionWall } from '../components/ContributionWall.tsx'
-import { Icon } from '../components/icons.tsx'
-import type { IconName } from '../components/icons.tsx'
-import { UsernameForm } from '../components/UsernameForm.tsx'
-import { MoreStatsDialog } from '../components/MoreStatsDialog.tsx'
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { FormControl, Heading, Select } from "@primer/react-brand/esm";
+import {
+  PHONE_MEDIA_QUERY,
+  useDocumentTitle,
+  useMatchMedia,
+} from "../hooks.ts";
+import type { Navigate } from "../router.ts";
+import { UsernameForm } from "../components/UsernameForm.tsx";
+import { MoreStatsDialog } from "../components/MoreStatsDialog.tsx";
 import {
   getBoostToken,
   getIncludePrivate,
@@ -13,121 +15,76 @@ import {
   useHasBoostToken,
   useIncludePrivate,
   useTokenLogin,
-} from '../../boost/tokenStore.ts'
-import { takeUnwrapRequest, useUnwrapRequestVersion } from '../unwrapRequest.ts'
-import { isSignInEnabled } from '../../auth/config.ts'
-import { SignInPanel } from '../../auth/SignIn.tsx'
-import { LandingImport } from '../../copilotCli/LandingImport.tsx'
-import { getCopilotCliState } from '../../copilotCli/store.ts'
-import { OpenSaved } from '../../offline/OpenSaved.tsx'
-import { currentYear } from '../years.ts'
-import '../../boost/boost.css'
-import '../styles/landing.css'
+} from "../../boost/tokenStore.ts";
+import {
+  takeUnwrapRequest,
+  useUnwrapRequestVersion,
+} from "../unwrapRequest.ts";
+import { isSignInEnabled } from "../../auth/config.ts";
+import { SignInPanel } from "../../auth/SignIn.tsx";
+import { LandingImport } from "../../copilotCli/LandingImport.tsx";
+import { getCopilotCliState, useCopilotCliUsage } from "../../copilotCli/store.ts";
+import { OpenSaved } from "../../offline/OpenSaved.tsx";
+import { currentYear, yearOptions } from "../years.ts";
+import { CompareForm } from "../../compare/CompareForm.tsx";
+import { RepoForm } from "../../repo/RepoForm.tsx";
+import "../../boost/boost.css";
+import "../../compare/compare.css";
+import "../styles/landing.css";
 
-const ways: { icon: IconName; title: string; body: string; href: string }[] = [
-  {
-    icon: 'users',
-    title: 'Compare two people',
-    body: 'Put two public profiles side by side.',
-    href: '#/compare',
-  },
-  {
-    icon: 'repo',
-    title: 'Repository Wrapped',
-    body: 'The year of any public repository.',
-    href: '#/repo',
-  },
-  {
-    icon: 'sparkle',
-    title: 'AI Wrapped',
-    body: 'Just your Copilot or agent year, from a file. No sign-in.',
-    href: '#/copilot',
-  },
-  {
-    icon: 'bolt',
-    title: 'See Boost in the demo',
-    body: 'Exact numbers, on a sample profile.',
-    href: '#/demo?variant=boost',
-  },
-]
-
-const features: { icon: IconName; title: string; body: string }[] = [
-  {
-    icon: 'calendar',
-    title: 'Stats that tell the story',
-    body: 'Busiest day, longest streak, your commit hours, top languages and the pull request you are proudest of.',
-  },
-  {
-    icon: 'play',
-    title: 'A video you can post',
-    body: 'A short, animated recap of your year, rendered right here on your device. No upload, no waiting in a queue.',
-  },
-  {
-    icon: 'image',
-    title: 'Cards for every feed',
-    body: 'Square, portrait and wide cards sized for the places you share. Download them or copy to clipboard.',
-  },
-  {
-    icon: 'sparkle',
-    title: 'Copilot, counted',
-    body: 'See how much of your year had Copilot in the loop: agent pull requests, reviews and co-authored commits. Add your local usage from Copilot, Claude Code, Codex and more to blend it in.',
-  },
-]
-
-const stepsFor = (signIn: boolean): { title: string; body: string }[] => [
-  signIn
-    ? { title: 'Sign in with GitHub', body: 'Read-only access. Your username is filled in for you, and you can still wrap anyone.' }
-    : { title: 'Type a username', body: 'Any public GitHub account. You can paste a profile link, too.' },
-  signIn
-    ? {
-        title: 'We read your year',
-        body: 'Straight from GitHub’s API to your browser. Only a small public snapshot is sent to the share API if you choose to publish a link.',
-      }
-    : {
-        title: 'We read public data',
-        body: 'Straight from GitHub’s public API to your browser. Nothing passes through our servers.',
-      },
-  {
-    title: 'Watch, download, share',
-    body: 'Explore your stats, then grab the video and cards with one click.',
-  },
-]
+const CopilotCliSection = lazy(() => import("../../copilotCli/CopilotCliSection.tsx").then((module) => ({ default: module.CopilotCliSection })));
+type WrapKind = "profile" | "compare" | "repo" | "ai";
+const headings: Record<WrapKind, string> = {
+  profile: "Your year, wrapped",
+  compare: "Compare two developers",
+  repo: "Wrap a public repository",
+  ai: "Your Copilot usage, wrapped",
+};
 
 interface PendingWrapped {
-  username: string
-  year: number
-  missingCopilot: boolean
-  offerPrivate: boolean
-  copilotOnDesktop: boolean
-  importedYear: number | null
+  username: string;
+  year: number;
+  missingCopilot: boolean;
+  offerPrivate: boolean;
+  copilotOnDesktop: boolean;
+  importedYear: number | null;
 }
 
-export function Landing({ navigate }: { navigate: Navigate }) {
-  useDocumentTitle('GitHub Wrapped: your year in code, wrapped')
-  const year = currentYear()
-  const [suggestedYear, setSuggestedYear] = useState<{ year: number } | undefined>()
+export function Landing({ navigate, initialKind = "profile", initialYear }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number }) {
+  useDocumentTitle("GitHub Wrapped");
+  const year = currentYear();
+  const cli = useCopilotCliUsage();
+  const kindId = useId();
+  const [kind, setKind] = useState<WrapKind>(initialKind);
+  const [suggestedYear, setSuggestedYear] = useState<
+    { year: number } | undefined
+  >();
   // A remembered export brings its year back with it.
   const [rememberedYear] = useState(() => {
-    const state = getCopilotCliState()
-    return state.usage && state.source === 'saved' ? state.usage.year : undefined
-  })
-  const [selectedYear, setSelectedYear] = useState(rememberedYear ?? year)
-  const [pending, setPending] = useState<PendingWrapped | null>(null)
-  const [copilotOpenRequest, setCopilotOpenRequest] = useState(0)
-  const signIn = isSignInEnabled()
-  const holding = useHasBoostToken()
-  const login = useTokenLogin()
-  const includePrivate = useIncludePrivate()
-  const phone = useMatchMedia(PHONE_MEDIA_QUERY)
-  const gated = signIn && !holding
-  const steps = stepsFor(signIn)
+    const state = getCopilotCliState();
+    return state.usage && state.source === "saved"
+      ? state.usage.year
+      : undefined;
+  });
+  const [selectedYear, setSelectedYear] = useState(initialYear ?? rememberedYear ?? year);
+  const [pending, setPending] = useState<PendingWrapped | null>(null);
+  const [copilotOpenRequest, setCopilotOpenRequest] = useState(0);
+  const heroRef = useRef<HTMLElement>(null);
+  const signIn = isSignInEnabled();
+  const holding = useHasBoostToken();
+  const login = useTokenLogin();
+  const includePrivate = useIncludePrivate();
+  const phone = useMatchMedia(PHONE_MEDIA_QUERY);
+  const gated = signIn && !holding;
   const unwrap = (username: string, selected: number) => {
-    const cli = getCopilotCliState()
-    const imported = cli.source === 'file' || cli.source === 'saved' ? cli.usage : null
-    const missingCopilot = imported?.year !== selected
-    const ownAccount = !!getBoostToken() && login?.toLowerCase() === username.toLowerCase()
+    const cli = getCopilotCliState();
+    const imported =
+      cli.source === "file" || cli.source === "saved" ? cli.usage : null;
+    const missingCopilot = imported?.year !== selected;
+    const ownAccount =
+      !!getBoostToken() && login?.toLowerCase() === username.toLowerCase();
     // Signed in and wrapping their own account without private data: ask once in the power-ups.
-    const offerPrivate = ownAccount && !getIncludePrivate()
+    const offerPrivate = ownAccount && !getIncludePrivate();
     // On phones AI usage is only a "do it on your desktop" note, so it never opens the popup by itself.
     if (offerPrivate || (missingCopilot && !phone)) {
       setPending({
@@ -137,174 +94,96 @@ export function Landing({ navigate }: { navigate: Navigate }) {
         offerPrivate,
         copilotOnDesktop: phone,
         importedYear: imported?.year ?? null,
-      })
+      });
     } else {
-      navigate({ name: 'results', username, year: selected })
+      navigate({ name: "results", username, year: selected });
     }
-  }
+  };
   // The header's account link hands its click to this page so the same power-ups can be offered.
-  const unwrapRequest = useUnwrapRequestVersion()
-  const unwrapRef = useRef(unwrap)
-  const yearRef = useRef(selectedYear)
+  const unwrapRequest = useUnwrapRequestVersion();
+  const unwrapRef = useRef(unwrap);
+  const yearRef = useRef(selectedYear);
   useEffect(() => {
-    unwrapRef.current = unwrap
-    yearRef.current = selectedYear
-  })
+    unwrapRef.current = unwrap;
+    yearRef.current = selectedYear;
+  });
   useEffect(() => {
-    const username = takeUnwrapRequest()
-    if (username) unwrapRef.current(username, yearRef.current)
-  }, [unwrapRequest])
-  const focusForm = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-    window.setTimeout(() => document.querySelector<HTMLInputElement>('.wr-form input[name="username"]')?.focus(), 350)
-  }
-
+    const username = takeUnwrapRequest();
+    if (username) unwrapRef.current(username, yearRef.current);
+  }, [unwrapRequest]);
   return (
     <>
-      <section className="wr-hero" aria-labelledby="hero-title">
-        <div className="wr-hero__bg" aria-hidden="true" />
+      <section ref={heroRef} className="wr-hero wr-hero--lookup" aria-labelledby="hero-title">
         <div className="wr-container wr-hero__inner">
           <div className="wr-hero__copy">
-            <p className="wr-eyebrow wr-rise" style={{ ['--i' as string]: 0 }}>
-              {year} edition
-            </p>
-            <h1 id="hero-title" className="wr-hero__title wr-hero__title--split wr-rise" style={{ ['--i' as string]: 1 }}>
-              <span className="wr-hero__line">Your year in code.</span> <span className="wr-hero__accent wr-hero__line">Wrapped.</span>
-            </h1>
-            <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
-              Every commit, pull request and late-night push, turned into a story you can watch, download and share. Made from public GitHub
-              data in your browser; publish a small public snapshot only when you choose.
-            </p>
-            <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
-              {gated ? (
+            <Heading
+              as="h1"
+              size="1"
+              id="hero-title"
+              tabIndex={-1}
+              className="wr-hero__heading"
+            >
+              {headings[kind]}
+            </Heading>
+            <div className="wr-lookup">
+              <div className="wr-lookup__selectors">
+              <FormControl id={kindId} fullWidth>
+                <FormControl.Label>What do you want wrapped?</FormControl.Label>
+                <Select fullWidth value={kind} onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === "profile" || value === "compare" || value === "repo" || value === "ai") setKind(value);
+                }}>
+                  <Select.Option value="profile">Wrapped</Select.Option>
+                  <Select.Option value="compare">Compare</Select.Option>
+                  <Select.Option value="repo">Repo</Select.Option>
+                  <Select.Option value="ai">AI usage</Select.Option>
+                </Select>
+              </FormControl>
+              <FormControl id={`${kindId}-year`} fullWidth>
+                <FormControl.Label>Year</FormControl.Label>
+                <Select size="medium" fullWidth name="year" value={String(selectedYear)} onChange={(event) => setSelectedYear(Number(event.target.value))}>
+                  {[...new Set([selectedYear, ...yearOptions()])].map((item) => <Select.Option key={item} value={String(item)}>{item}</Select.Option>)}
+                </Select>
+              </FormControl>
+              </div>
+              {kind !== "ai" && gated ? (
                 <SignInPanel compact />
-              ) : (
+              ) : kind === "profile" ? (
                 <UsernameForm
-                  key={login ?? 'anon'}
+                  key={login ?? "anon"}
                   initialUsername={login ?? undefined}
                   privateFor={login}
-                  initialYear={rememberedYear}
+                  initialYear={initialYear ?? rememberedYear}
+                  selectedYear={selectedYear}
                   suggestedYear={suggestedYear}
                   onYearChange={setSelectedYear}
                   onSubmit={unwrap}
                 />
+              ) : kind === "compare" ? (
+                <CompareForm selectedYear={selectedYear} onSubmit={(a, b, selected) => navigate({ name: "compare", a, b, year: selected })} />
+              ) : kind === "repo" ? (
+                <RepoForm selectedYear={selectedYear} onSubmit={(owner, repo, selected) => navigate({ name: "repo", owner, repo, year: selected })} />
+              ) : (
+                <>
+                  <Suspense fallback={<p role="status">Loading AI usage import…</p>}>
+                    <CopilotCliSection year={selectedYear} standalone embedded />
+                  </Suspense>
+                </>
               )}
             </div>
-            <div className="wr-hero__invite wr-rise" style={{ ['--i' as string]: 4 }}>
+            {kind === "profile" && (copilotOpenRequest > 0 || cli.usage) && <div className="wr-hero__invite">
               <LandingImport
                 year={selectedYear}
                 openRequest={copilotOpenRequest}
                 onYear={(y) => {
-                  setSuggestedYear({ year: y })
-                  setSelectedYear(y)
+                  setSuggestedYear({ year: y });
+                  setSelectedYear(y);
                 }}
               />
+            </div>}
+            <div className="wr-hero__saved">
+              <OpenSaved acceptDrop={false} onOpened={() => navigate({ name: "saved" })} />
             </div>
-            <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
-              <li>
-                <Icon name="lock" size={18} /> Runs entirely in your browser
-              </li>
-            </ul>
-          </div>
-          <div className="wr-hero__visual">
-            <ContributionWall />
-          </div>
-        </div>
-      </section>
-
-      <section className="wr-section wr-features" aria-labelledby="features-title">
-        <div className="wr-container">
-          <div className="wr-section__head">
-            <p className="wr-eyebrow">What you get</p>
-            <h2 id="features-title" className="wr-h2">
-              Your whole year, <span className="wr-accent">wrapped.</span>
-            </h2>
-          </div>
-          <ul className="wr-feature-grid">
-            {features.map((f) => (
-              <li key={f.title} className="wr-card wr-card--lift wr-feature">
-                <span className="wr-feature__icon">
-                  <Icon name={f.icon} size={24} />
-                </span>
-                <h3 className="wr-h3">{f.title}</h3>
-                <p className="wr-muted">{f.body}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="wr-section wr-steps" aria-labelledby="steps-title">
-        <div className="wr-container">
-          <div className="wr-section__head">
-            <p className="wr-eyebrow">How it works</p>
-            <h2 id="steps-title" className="wr-h2">
-              {signIn ? 'Three steps. Read-only access.' : 'Three steps. No account needed.'}
-            </h2>
-          </div>
-          <ol className="wr-step-list">
-            {steps.map((s, i) => (
-              <li key={s.title} className="wr-step">
-                <span className="wr-step__num" aria-hidden="true">
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <h3 className="wr-h3">{s.title}</h3>
-                <p className="wr-muted">{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="wr-section wr-cta" aria-labelledby="cta-title">
-        <div className="wr-container">
-          <div className="wr-cta__panel">
-            <div className="wr-cta__glow" aria-hidden="true" />
-            <h2 id="cta-title" className="wr-h2">
-              Ready to see your {year}?
-            </h2>
-            <p className="wr-lead">It takes about as long as a coffee refill. Or look around with a demo profile first.</p>
-            <div className="wr-cta__actions">
-              <button type="button" className="wr-button wr-button--primary" onClick={focusForm}>
-                Wrap up my year <Icon name="arrow-up-right" size={18} />
-              </button>
-              <a className="wr-button" href="#/demo">
-                <Icon name="play" size={18} /> See a demo
-              </a>
-            </div>
-            <p className="wr-cta__fine">
-              Curious how the numbers are made? Read the <a href="#/about">methodology and privacy notes</a>.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="wr-section wr-ways" aria-labelledby="ways-title">
-        <div className="wr-container">
-          <div className="wr-section__head">
-            <p className="wr-eyebrow">More ways to play</p>
-            <h2 id="ways-title" className="wr-h2">
-              Not just your own year.
-            </h2>
-          </div>
-          <ul className="wr-ways__list">
-            {ways.map((w) => (
-              <li key={w.title}>
-                <a className="wr-card wr-card--lift wr-way" href={w.href}>
-                  <span className="wr-way__icon" aria-hidden="true">
-                    <Icon name={w.icon} size={22} />
-                  </span>
-                  <span className="wr-way__body">
-                    <span className="wr-way__title">{w.title}</span>
-                    <span className="wr-way__text">{w.body}</span>
-                  </span>
-                  <Icon name="arrow-right" size={18} className="wr-way__go" />
-                </a>
-              </li>
-            ))}
-          </ul>
-          <div className="wr-hero__saved">
-            <OpenSaved onOpened={() => navigate({ name: 'saved' })} acceptDrop={false} />
           </div>
         </div>
       </section>
@@ -319,19 +198,19 @@ export function Landing({ navigate }: { navigate: Navigate }) {
           importedYear={pending.importedYear}
           onDismiss={() => setPending(null)}
           onContinue={() => {
-            setPending(null)
+            setPending(null);
             navigate({
-              name: 'results',
+              name: "results",
               username: pending.username,
               year: pending.year,
-            })
+            });
           }}
           onAdd={() => {
-            setPending(null)
-            setCopilotOpenRequest((n) => n + 1)
+            setPending(null);
+            setCopilotOpenRequest((n) => n + 1);
           }}
         />
       )}
     </>
-  )
+  );
 }

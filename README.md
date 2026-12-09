@@ -2,9 +2,9 @@
 
 Your year on GitHub, as a short video and a handful of shareable cards. Type a username, get the story.
 
-When you submit a username, a short optional-stats popup explains any missing extras: a Copilot JSON export
-for the selected year (and, only on builds without GitHub sign-in, a personal access token for richer GitHub stats). Add opens the matching setup panel without clearing your
-username or year; **Okay, continue** uses your current choices. Neither extra is required.
+On desktop, submitting a username without a matching-year local AI export offers an optional import. It opens without
+clearing your username or year; **Continue** uses your current choices. Signed-in users wrapping their own account can
+also opt into private contribution counts; that stays off by default. Neither extra is required.
 
 Stats are collected and rendered **in your browser**. The static site is hosted on GitHub Pages, with a small Azure
 Functions API for GitHub sign-in, optional public share links and anonymous aggregate totals. There are no analytics
@@ -23,8 +23,8 @@ publication; the rest of the report stays in the browser:
 
 - Stats for any username and year: commits, pull requests, issues, reviews, languages, busiest day / month / hour, streaks, top repositories.
 - Copilot signals with provenance labels (`exact`, `sampled`, `detected`, `estimated`) so you can see how each number was obtained.
-- A dashboard with story sections, a **video studio** (13 scenes with reading time adapted to their content, synthesized soundtrack styled to your archetype, mastered at -19 LUFS, 9:16 / 16:9 / 1:1, MP4 export), an **11-card gallery** in four sizes and five themes (PNG, copy, ZIP) and a **share panel**.
-- **Public Wrapped links:** the signed-in owner can publish a small snapshot for a year so anyone can watch a short animated recap and see a few public stats without signing in. The first publish asks for confirmation; later shares refresh the same link. The owner can unpublish it from Share.
+- A dashboard with a six-chapter carousel (Overview, Activity, Work, AI, You and Downloads), a **video studio** (13 scenes with reading time adapted to their content, synthesized soundtrack styled to your archetype, mastered at -19 LUFS, 9:16 / 16:9 / 1:1, MP4 export) and an **11-card gallery** in four sizes and five themes (PNG, copy, ZIP).
+- **Public Wrapped links:** the signed-in owner can publish a small snapshot for a year so anyone can watch a short animated recap and see a few public stats without signing in. The first publish asks for confirmation; later shares refresh the same link. The owner can unpublish it in the footer's **Your public links** section.
 - The video end screen renders a downloadable file only when you click **Download video**. **Share video** opens platform choices for your Wrapped link; attach the downloaded video yourself, or share the prepared file through your device's share sheet.
 - Resilient loading: rate-limit countdown, friendly 404, offline screen, a search-based calendar estimate when no exact calendar is available, and a dated browser cache ("Updated 3 hours ago · Refresh") for Wrapped, Compare and Repo Wrapped.
 - Small community badges near the top of live pages celebrate Wrappeds, friendly comparisons, repo stories and public shares. They scroll with the page and stay out of demos and offline views.
@@ -38,12 +38,12 @@ publication; the rest of the report stays in the browser:
 | **Years on GitHub** | Dashboard, with 2+ years of data | Every year since you joined, side by side, with "versus last year", longest growth streak and a table view. The year is fixed on the results page; "Start over" returns to the form to pick another. Needs a token or the opt-in exact calendar. Own video scene and card. |
 | **Boost** | Sign in with GitHub, then wrap your own account | Signing in gives a read-only GitHub App user token (kept **in memory only**, in this tab; builds without sign-in accept a pasted personal access token instead) for the official contribution calendar, discussions, reactions and Copilot premium requests, AI credits and cost where GitHub exposes them. A switch, **Include private contributions** (off by default, so a token run is still strictly public), adds private counts, lines added/deleted, biggest pull request and review outcomes. Private repo names and PR titles are never shown. |
 | **Exact calendar** | Dashboard → Years, for runs without a token | Opt-in button that fetches the full calendar and every year since you joined from a community API. It shows a disclosure first (the username is sent to a third party) and the choice is forgotten when you close the tab. |
-| **Save for offline** | Dashboard → Share → Link and files | Downloads `github-wrapped-<year>-<user>-offline.zip`: a standalone `index.html` with the data baked in, `wrapped.json`, PNGs for every card in landscape, square, portrait and story, and `video.mp4` if one was already rendered. The file holds every number on the page, so share it carefully. The token is never saved. |
-| **Open a saved Wrapped** | Landing | Pick or drop the ZIP (or its `wrapped.json`) to reopen the dashboard with no network calls. Only `wrapped.json` is read; it is size-limited and validated, never cached, and a reload asks for the file again. |
+| **Save for offline** | Dashboard → Downloads → Share your Wrapped | Downloads `github-wrapped-<year>-<user>-offline.zip`: a standalone `index.html` with the data baked in, `wrapped.json`, PNGs for every card in landscape, square, portrait and story, and `video.mp4` if one was already rendered. The file holds every number on the page, so share it carefully. The token is never saved. |
+| **Open a saved Wrapped** | Landing | Choose the ZIP (or its `wrapped.json`) to reopen the dashboard with no network calls. Only `wrapped.json` is read; it is size-limited and validated, never cached, and a reload asks for the file again. |
 | **Compare with a friend** | `#/compare/<a>/<b>?year=` | Head to head, round by round, with a playful verdict and a share card. Both profiles always use public data, even when signed in. `&demo=1` runs with no network. |
 | **Repo Wrapped** | `#/repo/<owner>/<name>?year=` | A repository's year: commits, contributors, issues, PRs, releases, stars gained (see limits), a share card, and two browser-generated videos: **Repo recap** and **Contributor thanks**. Both offer 9:16 / 1:1 / 16:9 downloads with music and alphabetical credits for every available contributor. |
 | **README badge** | Dashboard → Badge | A self-contained SVG (card, wide or pill; light and dark) to commit to your `<user>/<user>` profile repo, with copy-paste snippets and a 3-step guide. |
-| **Local AI usage** | Landing → "Add Local AI Usage", and Dashboard → Copilot | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; drop it into the page and it never leaves the browser. It is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. Using Claude Code, Codex, OpenClaw or another agent? Paste [prompts/export-agent-usage.md](prompts/export-agent-usage.md) into it: it reads only that agent's own history and writes `agent-usage.<harness>.jsonl` (counts only, one line per session per day). Run it in each agent you use, then drop the files together on the same drop zone (or have one agent merge them); each harness is shown by name. See [docs/copilot-export.md](docs/copilot-export.md). |
+| **Local AI usage** | Landing → AI usage, or Wrapped → Add AI usage; Dashboard → AI | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; import it in the browser and it never leaves your device. It is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. Using Claude Code, Codex, OpenClaw or another agent? Paste [prompts/export-agent-usage.md](prompts/export-agent-usage.md) into it: it reads only that agent's own history and writes `agent-usage.<harness>.jsonl` (counts only, one line per session per day). Run it in each agent you use, then import the JSONL files together; each harness is shown by name. See [docs/copilot-export.md](docs/copilot-export.md). |
 | **Easter eggs** | Everywhere | The Konami code, a Mona cameo and a New Year toast. Reduced-motion safe. |
 
 `#/demo?variant=heavy|light|no-copilot|boost` renders the whole dashboard from sample data with no network.
@@ -73,7 +73,7 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 - **Offline ZIP:** built in the browser, never uploaded. It contains the numbers shown on the page (including private counts if that switch was on), never the token.
 - **Copilot export:** parsed in the browser. The export script emits aggregates only (counts, models, hours, per surface), never prompts, replies, code, paths or session names; from VS Code chat logs it reads only each request's time, model and token counts. By default it is held in memory; "Remember on this device" is an opt-in that saves only the validated numbers to `localStorage`, with a **Remove** button. The offline ZIP and the main card ZIP never include it.
 - **Badge:** generated locally. Nothing is uploaded; you commit the SVG yourself.
-- Stored locally: a dated cache in IndexedDB (`github-wrapped`): public HTTP responses, finished Wrapped/Compare results and complete repository reports, each with the time it was fetched. A current-year result is reused until the UTC day it covers ends (at most 24 h) and a past year for 30 days; after that it is fetched again automatically, and the older copy is only shown if GitHub's rate limit is hit. Anything older than 90 days is deleted. Every live result shows "Updated … ago" with a **Refresh** button that skips the saved copy. Saved data is plain IndexedDB (readable by anyone using this browser profile), so the About page has a **Clear cached data** button that removes all of it.
+- Stored locally: a dated cache in IndexedDB (`github-wrapped`): public HTTP responses, finished Wrapped/Compare results and complete repository reports, each with the time it was fetched. A current-year result is reused until the UTC day it covers ends (at most 24 h) and a past year for 30 days; after that it is fetched again automatically, and the older copy is only shown if GitHub's rate limit is hit. Anything older than 90 days is deleted. Every live result shows "Updated … ago" with a **Refresh** button that skips the saved copy. Saved data is plain IndexedDB (readable by anyone using this browser profile); the footer's privacy disclosure has a **Clear cached data** button that removes all of it.
 - The production build ships a CSP `<meta>` and `referrer: no-referrer`. GitHub Pages cannot set HTTP headers, so `frame-ancestors`, HSTS etc. are not enforceable.
 
 ## Accuracy and limits
@@ -99,7 +99,7 @@ Screenshots are rendered from the demo routes (sample data). Re-render them with
 
 ```
 src/
-  app/        shell, router (hash routes), screens (landing, loading, results, about, errors), dashboard, styles
+  app/        shell, router (hash routes), screens (landing, loading, results, errors), dashboard, styles
   brand/      brand.config.ts: names, disclaimer flag, siteUrl, assets, mascot slots
   data/       GitHub + calendar clients, GraphQL (Boost + token-run batching), rate-limit handling, IndexedDB cache, fixtures
   offline/    Save for offline ZIP (page, data, cards), saved-Wrapped import and viewer
@@ -122,7 +122,7 @@ harness/    standalone dev pages (asset generation)
 docs/       launch checklist, Copilot export guide, screenshots
 ```
 
-Routes: `#/`, `#/u/<user>?year=YYYY`, `#/demo`, `#/compare[/<a>/<b>]`, `#/repo[/<owner>/<name>]`, `#/about` (+ `#/about/methodology`, `#/about/privacy`, ...).
+Routes: `#/`, `#/u/<user>?year=YYYY`, `#/demo`, `#/compare[/<a>/<b>]`, `#/repo[/<owner>/<name>]`. Legacy `#/about` routes open the privacy disclosure in the footer.
 
 Heavy code (mediabunny, fflate, video/cards/share panels, About, each Phase 2 chapter) is lazy-loaded; the landing page is about 96 KB gzip of JS.
 

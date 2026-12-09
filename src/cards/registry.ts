@@ -1,4 +1,4 @@
-import { type Theme, type ThemeId, selectableThemeIds, themeForAccent, themes } from '../render/index.ts'
+import { type Theme, type ThemeId, selectableThemeIds, themes } from '../render/index.ts'
 import { altTextSummary } from '../stats/copy.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { archetypeAlt, drawArchetype } from './draw/archetype.ts'
@@ -54,14 +54,9 @@ export function getCard(kind: CardKind): CardDefinition {
 
 export { selectableThemeIds }
 
-/** The theme a card really renders with, honouring overrides and the archetype tint. */
-const spectrumHeat: Theme['heat'] = ['rgba(255,255,255,0.08)', '#3c43a6', '#5e6ef0', '#a371f7', '#ff7ac6']
-
-export function resolveTheme(def: CardDefinition, themeId: ThemeId, stats: WrappedStats): Theme {
+/** The theme a card really renders with, honouring fixed Copilot styling. */
+export function resolveTheme(def: CardDefinition, themeId: ThemeId, _stats: WrappedStats): Theme {
   if (def.themeOverride) return themes[def.themeOverride]
-  if (def.kind === 'archetype' && themeId === 'dark') return themeForAccent(stats.archetype.accent)
-  // The stock spectrum ramp starts at a near-white indigo, so levels 1-2 read the same; use a clearly stepped one.
-  if (themeId === 'spectrum') return { ...themes.spectrum, heat: spectrumHeat }
   return themes[themeId]
 }
 

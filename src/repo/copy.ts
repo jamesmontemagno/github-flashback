@@ -6,12 +6,12 @@ import type { RepoStat, RepoStats } from './types.ts'
 
 export type CardSizeName = 'landscape' | 'square'
 
-/** "n/a", "≈1,234", "100+" or "1,234": the number as a reader should see it. */
+/** "n/a", "100+" or "1,234": the number as a reader should see it. */
 export function statText(stat: RepoStat<number>, format: (n: number) => string = formatInt): string {
   if (stat.provenance === 'unavailable') return 'n/a'
   const text = format(stat.value)
   if (stat.atLeast) return `${text}+`
-  return stat.provenance === 'sampled' || stat.provenance === 'estimated' ? `≈${text}` : text
+  return text
 }
 
 export const isKnown = (stat: RepoStat<unknown>): boolean => stat.provenance !== 'unavailable'
@@ -79,7 +79,7 @@ export function repoShareText(stats: RepoStats): string {
 export function hoursText(stat: RepoStat<number | null>): string {
   if (stat.provenance === 'unavailable' || stat.value === null) return 'n/a'
   const text = formatHours(stat.value)
-  return stat.provenance === 'sampled' || stat.provenance === 'estimated' ? `≈${text}` : text
+  return text
 }
 
 export const weekdayName = (weekday: number): string => WEEKDAY_NAMES[((weekday % 7) + 7) % 7] ?? ''

@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 import { useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { useDocumentTitle } from '../app/hooks.ts'
@@ -22,9 +23,9 @@ export default function SavedScreen({ navigate }: { navigate: Navigate }) {
     return (
       <section className="wr-container of-empty" aria-labelledby="saved-empty-title" data-testid="saved-empty">
         <span className="wr-eyebrow">Saved Wrapped</span>
-        <h1 id="saved-empty-title" className="wr-h1">
-          Open your saved file again.
-        </h1>
+        <Heading as="h1" size="1" id="saved-empty-title" className="wr-h1">
+          Open your saved file again
+        </Heading>
         <p className="wr-lead">
           A saved Wrapped is only kept in this tab while you look at it, so a reload lets go of it. Pick the ZIP you saved
           (or its wrapped.json) and it comes right back.

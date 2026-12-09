@@ -46,4 +46,26 @@ describe('UsernameForm private contributions choice', () => {
     act(() => checkbox()!.click())
     expect(getIncludePrivate()).toBe(true)
   })
+
+  it('keeps the validation message associated with the username while errors appear and clear', () => {
+    const input = host.querySelector<HTMLInputElement>('input[name="username"]')!
+    const message = host.querySelector<HTMLElement>('.wr-form__error')!
+    expect(message.getAttribute('role')).toBe('status')
+    expect(message.getAttribute('aria-live')).toBe('polite')
+    expect(input.getAttribute('aria-describedby')).toBe(message.id)
+    expect(message.textContent).toBe('')
+
+    type('not a user!!')
+    act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    expect(document.activeElement).toBe(input)
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toContain(
+      'Usernames can only contain letters, numbers and single hyphens.',
+    )
+
+    type('Octocat')
+    expect(host.querySelector('.wr-form__error')).toBe(message)
+    expect(message.textContent).toBe('')
+    expect(input.getAttribute('aria-describedby')).toBe(message.id)
+  })
 })

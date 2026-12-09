@@ -3,7 +3,6 @@ import { Button } from '@primer/react-brand/esm'
 import { type Navigate } from '../app/router.ts'
 import { formatClock, formatCountdown } from '../app/fmt.ts'
 import { useCountdown, useDocumentTitle } from '../app/hooks.ts'
-import { Icon } from '../app/components/icons.tsx'
 import { StatusPanel } from '../app/components/StatusPanel.tsx'
 import { clearBoostToken } from '../boost/tokenStore.ts'
 import { isSignInEnabled } from '../auth/config.ts'
@@ -25,7 +24,7 @@ const toRepo = (owner: string, repo: string, year: number) => ({ name: 'repo' as
 
 function DemoButton({ navigate, year }: { navigate: Navigate; year: number }) {
   return (
-    <Button variant="secondary" onClick={() => navigate({ ...toRepo(DEMO_OWNER, DEMO_REPO, year), demo: true })} leadingVisual={<Icon name="play" />}>
+    <Button variant="secondary" onClick={() => navigate({ ...toRepo(DEMO_OWNER, DEMO_REPO, year), demo: true })} >
       Try the demo
     </Button>
   )
@@ -56,7 +55,7 @@ function RepoNotFound({ slug, year, navigate }: RepoErrorProps) {
       role="alert"
       eyebrow="Repository not found"
       title={`We couldn’t find ${slug}.`}
-      actions={<RepoForm initialYear={year} onSubmit={(o, r, y) => navigate(toRepo(o, r, y))} onDemo={(y) => navigate({ ...toRepo(DEMO_OWNER, DEMO_REPO, y), demo: true })} />}
+      actions={<RepoForm initialYear={year} onSubmit={(o, r, y) => navigate(toRepo(o, r, y))} />}
     >
       <p>
         Check the spelling, or paste a link to the repository. If it is <strong>private</strong>, GitHub answers exactly like it does for a repository that does not exist, and
@@ -76,7 +75,7 @@ function RepoBlocked({ slug, navigate, year }: RepoErrorProps) {
       title={`${slug} can’t be shown.`}
       actions={
         <>
-          <Button variant="primary" onClick={() => navigate({ name: 'repo', year })} trailingVisual={<Icon name="arrow-right" />}>
+          <Button variant="primary" onClick={() => navigate({ name: 'repo', year })} >
             Try another repository
           </Button>
           <DemoButton navigate={navigate} year={year} />
@@ -102,7 +101,7 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
       title="GitHub needs a breather."
       actions={
         <>
-          <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
+          <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} >
             {ready ? 'Try again now' : 'Try again'}
           </Button>
           <DemoButton navigate={navigate} year={year} />
@@ -160,7 +159,7 @@ function RepoNetwork({ onRetry, navigate, year }: RepoErrorProps) {
       title="We can’t reach GitHub."
       actions={
         <>
-          <Button variant="primary" onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
+          <Button variant="primary" onClick={onRetry} >
             Try again
           </Button>
           <DemoButton navigate={navigate} year={year} />
@@ -211,7 +210,7 @@ function RepoGeneric({ error, onRetry, navigate, year }: RepoErrorProps) {
       title="Something went sideways."
       actions={
         <>
-          <Button variant="primary" onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
+          <Button variant="primary" onClick={onRetry} >
             Try again
           </Button>
           <Button variant="secondary" onClick={() => navigate({ name: 'repo', year })}>

@@ -30,7 +30,7 @@ describe('BoostSection', () => {
   it('shows the exact numbers for a live Boost run, with provenance and a way back to public', () => {
     const stats = sampleStats('boost')
     const html = render(stats, 'live')
-    expect(html).toContain('The exact numbers.')
+    expect(html).toContain('The exact numbers')
     expect(html).toMatch(/Signed in<\/span>/)
     expect(html).toContain('Private contributions')
     expect(html).toContain('1,840')

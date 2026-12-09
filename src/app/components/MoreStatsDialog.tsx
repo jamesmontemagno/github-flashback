@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
-import { brandConfig } from '../../brand/brand.config.ts'
+import { Button, Heading, Text } from '@primer/react-brand/esm'
 import { trapDialogTabKeyDown } from '../dialogKeys.ts'
-import { CopilotHeadIcon } from './CopilotHeadIcon.tsx'
 import { Icon } from './icons.tsx'
 import '../styles/moreStatsDialog.css'
 
@@ -40,8 +39,21 @@ export function MoreStatsDialog({
   const copilotNote = missingCopilot && copilotOnDesktop
   const count = [copilotOption, offerPrivate].filter(Boolean).length
   const both = count > 1
-  const copilotHead = brandConfig.assets.monaPearl
-
+  const title = both
+    ? 'Add more to your Wrapped?'
+    : copilotOption
+      ? 'Add AI usage?'
+      : 'Include private contributions?'
+  const intro = both
+    ? 'Your AI export stays on your device. Private contributions are off by default.'
+    : copilotOption
+      ? 'Your export is read in your browser and never uploaded.'
+      : 'Private contributions are off by default and only affect your account.'
+  const continueLabel = copilotOption && !offerPrivate
+    ? 'Continue without AI usage'
+    : offerPrivate && !copilotOption
+      ? 'Continue without private contributions'
+      : 'Continue'
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
@@ -64,7 +76,7 @@ export function MoreStatsDialog({
   return (
     <dialog
       ref={dialogRef}
-      className={`wr-extras${both ? '' : ' wr-extras--single'}`}
+      className="wr-extras"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-intro`}
       onKeyDown={trapDialogTabKeyDown}
@@ -84,88 +96,52 @@ export function MoreStatsDialog({
       </button>
       <div className="wr-extras__content">
         <div className="wr-extras__heading">
-          <p className="wr-eyebrow">Optional power-ups</p>
-          <h2 id={`${id}-title`} ref={titleRef} tabIndex={-1}>Want a fuller Wrapped?</h2>
-          <p id={`${id}-intro`}>
-            Before we wrap {year}, {both ? 'these two extras can' : 'this extra can'} bring more of your story into the picture.
-            {' '}Totally up to you.
-          </p>
+        <Heading as="h2" size="4" id={`${id}-title`} ref={titleRef} tabIndex={-1}>{title}</Heading>
+        <Text as="p" size="200" variant="muted" id={`${id}-intro`}>
+          {intro}
+        </Text>
         </div>
 
         <div className="wr-extras__options">
           {offerPrivate && (
-            <section className="wr-extras__option wr-extras__option--private" aria-labelledby={`${id}-private`}>
-              <div className="wr-extras__option-head">
-                <span className="wr-extras__icon"><Icon name="lock" size={26} /></span>
-                <div>
-                  <p className="wr-extras__label">Your whole year</p>
-                  <h3 id={`${id}-private`}>Include private contributions</h3>
-                </div>
-              </div>
-              <p>Count the work you did in private repositories, too. Without it, your Wrapped only shows public activity.</p>
-              <p className="wr-extras__privacy">
-                <Icon name="lock" size={16} />
-                <span>Off unless you turn it on. Read in your browser with your sign-in, never uploaded.</span>
-              </p>
-              <button
-                type="button"
-                className={`wr-button${includePrivate ? ' wr-extras__on' : ''}`}
+          <section className="wr-extras__option wr-extras__option--private">
+            {both && <Heading as="h3" size="6">Private contributions</Heading>}
+            <Button
+              type="button"
+              variant="secondary"
+              size="small"
                 aria-pressed={includePrivate}
                 onClick={() => onIncludePrivate?.(!includePrivate)}
               >
-                {includePrivate ? (
-                  <>
-                    <Icon name="check" size={17} /> Private included
-                  </>
-                ) : (
-                  <>
-                    Include private <Icon name="eye" size={17} />
-                  </>
-                )}
-              </button>
-            </section>
+              {includePrivate ? 'Private activity included' : 'Include private activity'}
+            </Button>
+          </section>
           )}
           {copilotOption && (
-            <section className="wr-extras__option wr-extras__option--copilot" aria-labelledby={`${id}-copilot`}>
-              <div className="wr-extras__option-head">
-                <span className="wr-extras__icon">
-                  {copilotHead ? <CopilotHeadIcon size={48} /> : <Icon name="sparkle" size={26} />}
-                </span>
-                <div>
-                  <p className="wr-extras__label">Your AI usage</p>
-                                    <h3 id={`${id}-copilot`}>Bring your Copilot or agent usage</h3>
-                </div>
-              </div>
-              <p>Add prompt counts, models and tokens from Copilot, Claude Code, Codex and other agents to your recap. Unlock AI-only videos and cards, too.</p>
-              {importedYear !== null && importedYear !== year && (
-                <p className="wr-extras__year">Your current export covers {importedYear}. Add a {year} export to include it in this Wrapped.</p>
-              )}
-              <p className="wr-extras__privacy">
-                <Icon name="lock" size={16} />
-                <span>Aggregate totals only, read in your browser. Your file is never uploaded.</span>
-              </p>
-              <button type="button" className="wr-button" onClick={() => finish(() => onAdd())}>
-                Add AI usage <Icon name="arrow-right" size={17} />
-              </button>
-            </section>
+          <section className="wr-extras__option wr-extras__option--copilot">
+            {both && <Heading as="h3" size="6">AI usage</Heading>}
+            {importedYear !== null && importedYear !== year && (
+              <Text as="p" size="100" variant="muted" className="wr-extras__year">Your export is for {importedYear}. Add a {year} export to include it.</Text>
+            )}
+          </section>
           )}
         </div>
         {copilotNote && (
-          <p className="wr-extras__desktop">
-            <Icon name="sparkle" size={18} />
-            <span>
-              <strong>Want your AI usage, too?</strong> Copilot and agent usage comes from a quick export on your computer.
-              {' '}Open GitHub Wrapped on your desktop to add it.
-            </span>
-          </p>
+        <Text as="p" size="100" variant="muted" className="wr-extras__desktop">
+          To add AI usage, open Wrapped on desktop.
+        </Text>
         )}
       </div>
 
-      <div className="wr-extras__footer">
-        <p>Your current choices work, too.</p>
-        <button type="button" className="wr-button wr-button--primary" onClick={() => finish(onContinue)}>
-          Okay, continue <Icon name="arrow-right" size={18} />
-        </button>
+      <div className={`wr-extras__footer${copilotOption ? ' wr-extras__footer--with-ai' : ''}`}>
+        {copilotOption && (
+          <Button type="button" variant="primary" size="medium" onClick={() => finish(onAdd)}>
+            Add AI usage
+          </Button>
+        )}
+        <Button type="button" variant={copilotOption ? 'secondary' : 'primary'} size="medium" onClick={() => finish(onContinue)}>
+          {continueLabel}
+        </Button>
       </div>
     </dialog>
   )

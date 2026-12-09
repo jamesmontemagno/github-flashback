@@ -1,24 +1,23 @@
 /**
  * Repository Wrapped: `#/repo[/owner/name]?year=&demo=1`.
  *
- * - no owner/name: the form (with a demo link),
+ * - no owner/name: the repository form,
  * - `demo=1`: a bundled sample, zero network,
  * - otherwise: collect the report (see `collect.ts` for the request budget), then show it.
  */
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { Heading } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
-import { Icon } from '../app/components/icons.tsx'
-import type { IconName } from '../app/components/icons.tsx'
 import { useBoostTokenVersion, useHasBoostToken } from '../boost/tokenStore.ts'
 import '../app/styles/landing.css'
 import '../app/styles/dashboard.css'
 import '../app/styles/story.css'
 import '../app/styles/status.css'
 import './repo.css'
-import { collectRepo, REPO_REQUEST_BUDGET, repoToken } from './collect.ts'
+import { collectRepo, repoToken } from './collect.ts'
 import type { RepoProgress } from './collect.ts'
-import { DEMO_OWNER, DEMO_REPO, demoRepoStats } from './demo.ts'
+import { demoRepoStats } from './demo.ts'
 import { classifyRepoError } from './errors.ts'
 import type { RepoErrorInfo } from './errors.ts'
 import { RepoError } from './RepoErrors.tsx'
@@ -26,7 +25,6 @@ import { RepoForm } from './RepoForm.tsx'
 import { RepoLoading } from './RepoLoading.tsx'
 import { cacheReport, forgetCachedReport, getCachedReport, loadSavedReport, repoKey } from './session.ts'
 import type { RepoStats } from './types.ts'
-import { isSignInEnabled } from '../auth/config.ts'
 import { recordActivity } from '../stats/activityApi.ts'
 
 const RepoResults = lazy(() => import('./RepoResults.tsx'))
@@ -44,72 +42,17 @@ type Load =
   | { key: string; status: 'ready'; stats: RepoStats }
   | { key: string; status: 'error'; error: RepoErrorInfo }
 
-const trust: { icon: IconName; text: string }[] = [
-  { icon: 'lock', text: 'Runs in your browser' },
-  isSignInEnabled() ? { icon: 'user', text: 'Read-only sign-in' } : { icon: 'user', text: 'No sign-in' },
-  { icon: 'globe', text: 'Public repositories' },
-]
-
-const gets: { icon: IconName; title: string; body: string }[] = [
-  { icon: 'commit', title: 'A year of commits', body: 'Week by week, with the busiest day, month and hour.' },
-  { icon: 'users', title: 'A thank-you wall', body: 'Every contributor, with a welcome for first-timers.' },
-  { icon: 'clock', title: 'The pace', body: 'How fast pull requests merge and issues close.' },
-  { icon: 'sparkle', title: 'A personality', body: 'The repository, described kindly, on a card you can share.' },
-]
-
 function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
   useDocumentTitle('Repository Wrapped · GitHub Wrapped')
-  const boost = useHasBoostToken()
-  const demo = (y: number) => navigate({ name: 'repo', owner: DEMO_OWNER, repo: DEMO_REPO, year: y, demo: true })
   return (
     <section className="wr-hero rp-hero" aria-labelledby="repo-hero-title">
       <div className="wr-hero__bg" aria-hidden="true" />
       <div className="wr-container wr-hero__inner">
         <div className="wr-hero__copy">
-          <p className="wr-eyebrow wr-rise" style={{ ['--i' as string]: 0 }}>
-            Repository Wrapped · {year}
-          </p>
-          <h1 id="repo-hero-title" className="wr-hero__title wr-rise" style={{ ['--i' as string]: 1 }}>
-            Your repo's year,
-            <span className="wr-hero__accent"> wrapped.</span>
-          </h1>
-          <p className="wr-lead wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
-            Paste any public GitHub repository and celebrate what its community built: commits, pull requests, new faces and releases, ready to share.
-          </p>
-          <div className="wr-rise" style={{ ['--i' as string]: 3 }}>
-            <RepoForm initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} onDemo={demo} />
-          </div>
-          <ul className="wr-trust wr-rise" style={{ ['--i' as string]: 5 }} aria-label="Privacy at a glance">
-            {trust.map((t) => (
-              <li key={t.text}>
-                <Icon name={t.icon} size={18} />
-                {t.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="wr-hero__visual rp-hero__visual">
-          <div className="wr-card rp-gets">
-            <h2 className="rp-gets__title">What you'll get</h2>
-            <ul className="rp-gets__list">
-              {gets.map((g) => (
-                <li key={g.title}>
-                  <span className="rp-gets__icon" aria-hidden="true">
-                    <Icon name={g.icon} size={18} />
-                  </span>
-                  <span className="rp-gets__text">
-                    <strong>{g.title}</strong>
-                    <span className="wr-muted">{g.body}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <p className="wr-muted rp-gets__budget">
-              {boost
-                ? `A report uses about ${REPO_REQUEST_BUDGET.authenticatedTypical} of the 5,000 requests an hour GitHub gives your account.`
-                : `A report uses about ${REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests an hour.`}
-            </p>
-          </div>
+          <Heading as="h1" size="1" id="repo-hero-title" className="wr-hero__heading">
+            Wrap a public repository
+          </Heading>
+          <RepoForm initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} />
         </div>
       </div>
     </section>

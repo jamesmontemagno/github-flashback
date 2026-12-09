@@ -36,11 +36,10 @@ export function provenanceLabel(stat: { provenance: Provenance }): string {
   }
 }
 
-/** A stat as display text: "1,234", "≈1,234" (sampled/estimated) or "n/a". */
+/** A stat as display text, with unavailable values kept distinct from zero. */
 export function formatStatNumber(stat: Stat<number>): string {
   if (stat.provenance === 'unavailable') return 'n/a'
-  const text = formatNumber(stat.value)
-  return stat.provenance === 'sampled' || stat.provenance === 'estimated' ? `≈${text}` : text
+  return `${stat.provenance === 'sampled' || stat.provenance === 'estimated' ? '≈' : ''}${formatNumber(stat.value)}`
 }
 
 /** GitHub search cannot count individual comments, so UI copy must always say this instead of "comments". */

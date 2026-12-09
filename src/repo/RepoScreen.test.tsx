@@ -66,7 +66,7 @@ afterEach(async () => {
 describe('RepoScreen without a repository', () => {
   it('shows the form and sends a pasted GitHub link to the right route', async () => {
     await mount({})
-    expect(host.querySelector('h1')?.textContent).toMatch(/year,\s*wrapped/i)
+    expect(host.querySelector('h1')?.textContent).toBe('Wrap a public repository')
     const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
     await type(input, 'https://github.com/octocat/Hello-World/pull/3')
     await click(buttonByText('Wrap this repo'))
@@ -83,11 +83,10 @@ describe('RepoScreen without a repository', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true')
   })
 
-  it('offers the demo and says what a run costs', async () => {
+  it('explains what a run costs and limits the experience to public repositories', async () => {
     await mount({})
     expect(host.textContent).toMatch(/about 19 of GitHub's 60 free requests/)
-    await click(buttonByText('Try the demo'))
-    expect(navigate).toHaveBeenCalledWith({ name: 'repo', owner: 'octocat', repo: 'Hello-World', year: 2024, demo: true })
+    expect(host.querySelector('h1')?.textContent).toContain('public repository')
   })
 })
 

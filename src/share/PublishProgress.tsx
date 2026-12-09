@@ -21,7 +21,7 @@ export function PublishProgress({ className }: { className?: string }) {
         aria-valuemax={100}
         aria-valuenow={pct}
       >
-        <span style={{ width: `${pct}%` }} />
+        <span style={{ transform: `scaleX(${pct / 100})` }} />
       </div>
     </div>
   )

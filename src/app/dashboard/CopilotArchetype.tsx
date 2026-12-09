@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { WrappedStats } from '../../stats/types.ts'
@@ -152,7 +153,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
     <Section
       id="copilot"
       eyebrow="Copilot"
-      title="You and Copilot."
+      title="You and Copilot"
       lead={
         hasLocalCopilot
           ? 'Agent pull requests and reviews from public GitHub data, plus your own Copilot history from the export you added.'
@@ -161,7 +162,6 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
       className="wr-cop-section"
     >
       <div className={`wr-cop ${copilot.detected ? '' : 'wr-cop--empty'}`}>
-        <div className="wr-cop__glow" aria-hidden="true" />
         <PearlOrb calm={!copilot.detected} />
         <div className="wr-cop__head">
           <span className={`wr-cop__badge ${copilot.detected ? '' : 'wr-cop__badge--quiet'}`}>
@@ -215,7 +215,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
               <div className="wr-cop__lists">
                 {copilot.topAgentRepos.length > 0 && (
                   <div>
-                    <h3 className="wr-cop__h">Where Copilot helped most</h3>
+                    <Heading as="h3" size="6" className="wr-cop__h">Where Copilot helped most</Heading>
                     <ul className="wr-cop__repos">
                       {copilot.topAgentRepos.slice(0, 4).map((r) => (
                         <li key={r.fullName}>
@@ -230,7 +230,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                 )}
                 {local && local.surfaces.length > 1 && (
                   <div>
-                    <h3 className="wr-cop__h">Where you use it</h3>
+                    <Heading as="h3" size="6" className="wr-cop__h">Where you use it</Heading>
                     <ul className="wr-cop__models" data-testid="copilot-surface-list">
                       {local.surfaces.map((s) => (
                         <li key={s.id}>
@@ -246,7 +246,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                 )}
                 {localModels.length > 0 && (
                   <div>
-                    <h3 className="wr-cop__h">Models you reach for</h3>
+                    <Heading as="h3" size="6" className="wr-cop__h">Models you reach for</Heading>
                     <ul className="wr-cop__models">
                       {localModels.map((m) => (
                         <li key={m.name}>
@@ -262,7 +262,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                 )}
                 {showPublicModels && premium && (
                   <div>
-                    <h3 className="wr-cop__h">Models you reach for</h3>
+                    <Heading as="h3" size="6" className="wr-cop__h">Models you reach for</Heading>
                     <ul className="wr-cop__models">
                       {premium.byModel.slice(0, 4).map((m) => (
                         <li key={m.model}>
@@ -312,7 +312,6 @@ export function ArchetypeSection({ stats }: { stats: WrappedStats }) {
   const { archetype } = stats
   const icon = archetypeIcons[archetype.id] ?? 'sparkle'
   const tone = accents[archetype.accent] ?? accents.green
-  const [ref, reveal] = useInView<HTMLElement>({ threshold: 0.45 })
   return (
     <Section
       id="you"
@@ -321,20 +320,18 @@ export function ArchetypeSection({ stats }: { stats: WrappedStats }) {
       lead="Read from your calendar, clock and collaboration patterns. Think horoscope, but with data."
     >
       <article
-        ref={ref}
-        className={`wr-arch ${reveal ? 'is-revealed' : ''}`}
+        className="wr-arch"
         style={{ ['--a-main' as string]: tone.main, ['--a-soft' as string]: tone.soft, ['--a-deep' as string]: tone.deep }}
         aria-labelledby="archetype-title"
       >
-        <div className="wr-arch__glow" aria-hidden="true" />
         <div className="wr-arch__icon" aria-hidden="true">
           <Icon name={icon} size={56} />
         </div>
         <div className="wr-arch__body">
           <span className="wr-arch__kicker">You are</span>
-          <h3 id="archetype-title" className="wr-arch__title">
+          <Heading as="h3" size="6" id="archetype-title" className="wr-arch__title">
             {archetype.title}
-          </h3>
+          </Heading>
           <p className="wr-arch__tag">{archetype.tagline}</p>
           {archetype.evidence.length > 0 && (
             <ul className="wr-arch__evidence" aria-label="Why we think so">
