@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accents, gray, green } from './colors.ts'
-import { themeForAccent, themes, type Theme } from '../render/themes.ts'
+import { seriesColors, themeForAccent, themes, type Theme } from '../render/themes.ts'
 import type { AccentKey } from '../stats/types.ts'
 
 type Rgb = [number, number, number]
@@ -77,6 +77,19 @@ describe('card + video theme contrast (WCAG)', () => {
       theme.chart.forEach((color, i) => {
         const ratio = contrast(rgb(color), s.color)
         if (ratio < 3) failures.push(`${id} chart[${i}] ${color} on ${s.name}: ${ratio.toFixed(2)}`)
+      })
+    }
+    expect(failures).toEqual([])
+  })
+
+  it.each(allThemes)('%s: series colours are all different and >= 3:1 on bg and card', (id, theme) => {
+    const series = seriesColors(theme)
+    expect(new Set(series.map((c) => c.toLowerCase())).size).toBe(series.length)
+    const failures: string[] = []
+    for (const s of surfaces(theme).filter((x) => x.name === 'bg' || x.name === 'card')) {
+      series.forEach((color, i) => {
+        const ratio = contrast(rgb(color), s.color)
+        if (ratio < 3) failures.push(`${id} series[${i}] ${color} on ${s.name}: ${ratio.toFixed(2)}`)
       })
     }
     expect(failures).toEqual([])

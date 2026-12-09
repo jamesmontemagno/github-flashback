@@ -148,6 +148,17 @@ export const themes: Record<ThemeId, Theme> = {
   },
 }
 
+const seriesDark = [green[3], spectrum.blue[1], spectrum.purple[2], spectrum.pink[1], spectrum.orange[0], spectrum.yellow[0], spectrum.indigo[1], gray[4]]
+const seriesLight = [green[5], spectrum.blue[3], spectrum.purple[3], spectrum.pink[2], spectrum.orange[1], accents.yellow.deep, spectrum.indigo[3], gray[5]]
+
+/**
+ * Eight clearly different hues for categorical slices (e.g. a language mix), where `chart` shades would blur together.
+ * Mirrors the site's `.rp-langs` palette; light themes get deeper steps for contrast.
+ */
+export function seriesColors(theme: Theme): readonly string[] {
+  return theme.dark ? seriesDark : seriesLight
+}
+
 /** User-selectable themes for image cards (pearl is auto-applied to the Copilot card). */
 export const selectableThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast']
 
