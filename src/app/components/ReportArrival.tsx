@@ -40,21 +40,17 @@ export function ReportArrival({ kind, subject, year, reveal, canPlayVideo = true
       {phase === 'ready' ? (
         <section className="wr-ready wr-container" aria-labelledby="ready-title" data-testid="report-ready">
           <div className="wr-ready__seal" aria-hidden="true"><Icon name="check" size={40} /></div>
-          <p className="wr-eyebrow">The wait is over</p>
           <Heading as="h1" size="1" id="ready-title" tabIndex={-1} className="wr-h1 wr-ready__title">
             Your {kind} is <span>ready.</span>
           </Heading>
           <p className="wr-ready__subject">{subject} <span aria-hidden="true">/</span> {year}</p>
-          <p className="wr-ready__copy">
-            {canPlayVideo ? 'A year of building, ready to reveal. Open your video recap, then explore the numbers.' : 'Your report is ready. Open it to explore the details.'}
-          </p>
+          {!canPlayVideo && <p className="wr-ready__copy">Your report is ready. Open it to explore the details.</p>}
           <div className="wr-ready__actions">
             <Button variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />} onClick={() => open(canPlayVideo)}>
               Unwrap
             </Button>
             {canPlayVideo && <Button variant="secondary" size="large" onClick={() => open(false)}>View stats instead</Button>}
           </div>
-          {canPlayVideo && <p className="wr-ready__note">You control the playback. Nothing plays until you press Play.</p>}
         </section>
       ) : children(phase === 'video')}
     </div>

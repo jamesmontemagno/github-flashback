@@ -55,12 +55,6 @@
   margin-top: var(--space-4);
 }
 
-.wr-ready__note {
-  max-width: 42ch;
-  font-size: var(--fs-small);
-  color: var(--text-subtle);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .wr-ready {
     animation: wr-rise 0.6s var(--ease-out) both;

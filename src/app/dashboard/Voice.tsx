@@ -23,7 +23,7 @@ function CommitWords({ stats }: { stats: WrappedStats }) {
           : 'The words you reach for most in commit messages.'}
       </p>
       {words.length === 0 ? (
-        <Quiet>No commit messages to read yet. Write a few and your favourite words will show up here.</Quiet>
+        <Quiet>No commit messages to read yet.</Quiet>
       ) : (
         <>
           <ul className="wr-cloud" aria-label="Most used commit words">

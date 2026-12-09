@@ -39,6 +39,8 @@ const click = (text: string) => act(() => {
 it('waits for Unwrap, then keeps the video choice when the launch intent is consumed', () => {
   render()
   expect(host.querySelector('h1')?.textContent).toBe('Your profile is ready.')
+  expect(host.querySelectorAll('p')).toHaveLength(1)
+  expect(host.querySelector('p')?.textContent).toBe('@octocat / 2025')
   expect(renderReport).not.toHaveBeenCalled()
   expect(onArrive).not.toHaveBeenCalled()
   click('Unwrap')
@@ -70,6 +72,7 @@ it('does not open a video for an empty repository report', () => {
     </ReportArrival>,
   ))
   expect(host.querySelector('h1')?.textContent).toBe('Your repository is ready.')
+  expect(host.querySelector('.wr-ready__copy')?.textContent).toBe('Your report is ready. Open it to explore the details.')
   expect(host.querySelectorAll('button')).toHaveLength(1)
   click('Unwrap')
   expect(renderReport).toHaveBeenLastCalledWith(false)

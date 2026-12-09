@@ -26,7 +26,7 @@ function TopRepos({ stats }: { stats: WrappedStats }) {
       <Heading as="h3" size="6" className="wr-h3">Where you spent your time</Heading>
       <p className="wr-muted wr-card__sub">Top repositories by commits, pull requests and issues.</p>
       {repos.length === 0 ? (
-        <Quiet>No repository activity found yet. Your first commit will put a repo on the board.</Quiet>
+        <Quiet>No repository activity found yet.</Quiet>
       ) : (
         <ol className="wr-repolist">
           {repos.map((repo, i) => (
@@ -76,9 +76,8 @@ function Languages({ stats }: { stats: WrappedStats }) {
   return (
     <div className="wr-card wr-langs">
       <Heading as="h3" size="6" className="wr-h3">Languages</Heading>
-      <p className="wr-muted wr-card__sub">What your repositories are written in, by share.</p>
       {languages.length === 0 ? (
-        <Quiet>No language data yet. Push some code and we will paint this bar.</Quiet>
+        <Quiet>No language data yet.</Quiet>
       ) : (
         <>
           <div className="wr-stack" role="img" aria-label={`Language share: ${summary}`}>

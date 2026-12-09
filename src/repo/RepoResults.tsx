@@ -257,7 +257,7 @@ function Numbers({ stats }: { stats: RepoStats }) {
   ].filter(Boolean)
 
   return (
-    <Section id="numbers" eyebrow="The numbers" title="What the community made" lead={`Everything that happened in ${repo.fullName} during ${year}, straight from GitHub.`}>
+    <Section id="numbers" eyebrow="The numbers" title="What the community made">
       <ul className="wr-tiles">
         <Tile
           big
@@ -303,7 +303,7 @@ function Numbers({ stats }: { stats: RepoStats }) {
 }
 
 function Rhythm({ stats }: { stats: RepoStats }) {
-  const { activity, year, repo } = stats
+  const { activity, year } = stats
   const weeks = activity.weekly
   const day = activity.busiestDay
   const month = activity.busiestMonth
@@ -359,7 +359,7 @@ function Rhythm({ stats }: { stats: RepoStats }) {
   }
 
   return (
-    <Section id="rhythm" eyebrow="The rhythm" title="One week at a time" lead={`How the work in ${repo.name} flowed through ${year}.`}>
+    <Section id="rhythm" eyebrow="The rhythm" title="One week at a time">
       {isKnown(weeks) && weeks.value.length > 0 ? (
         <div className="wr-card rp-chart-card">
           <div className="rp-chart-card__head">
@@ -416,7 +416,7 @@ function People({ stats }: { stats: RepoStats }) {
       id="people"
       eyebrow="The people"
       title="Thank you"
-      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${who} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
+      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${who} to ${repo.name} in ${year}.`}
     >
       {known ? (
         <>
@@ -623,7 +623,7 @@ function Releases({ stats }: { stats: RepoStats }) {
           </ol>
         </>
       ) : (
-        <p className="wr-muted">{known ? `No releases were published in ${stats.year}. Plenty of great projects ship from the main branch.` : "GitHub didn't give us the release list this time."}</p>
+        <p className="wr-muted">{known ? `No releases were published in ${stats.year}.` : "GitHub didn't give us the release list this time."}</p>
       )}
     </div>
   )
@@ -762,13 +762,13 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
             { label: 'Contributors', content: <><People stats={stats} /><CopilotSection stats={stats} /></> },
             { label: 'Releases', content: <Section id="releases" title="Shipped this year"><Releases stats={stats} /></Section> },
             { label: 'Video', content: (
-              <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
+              <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors.">
                 <Button id="rp-fullscreen" type="button" variant="secondary" size="medium" onClick={() => setTheater('studio')}>Play recap full screen</Button>
                 {!theater && <DeferredStudio stats={stats} kind="video" />}
               </Section>
             ) },
             { label: 'Share', content: (
-              <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">
+              <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post.">
                 <DeferredStudio stats={stats} kind="cards" />
               </Section>
             ) },
