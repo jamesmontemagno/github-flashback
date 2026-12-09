@@ -36,7 +36,7 @@ const CopilotCliSection = lazy(() => import("../../copilotCli/CopilotCliSection.
 type WrapKind = "profile" | "compare" | "repo" | "ai";
 const headings: Record<WrapKind, string> = {
   profile: "Your year, unwrapped",
-  compare: "Compare two developers",
+  compare: "Head to head",
   repo: "Unwrap a public repository",
   ai: "Your Copilot usage, unwrapped",
 };
