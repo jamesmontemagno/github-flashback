@@ -55,7 +55,7 @@ also scans each session's `session-state/<id>/events.jsonl`. Only lines that sta
 (HydraFusion: several models draft, critique and revise one prompt) or a `session.auto_mode_resolved` event (Auto
 picks one model; when the pick's tier is `hydrafusion` or `hydrafusion-max` it counts as a Copilot Fusion pick) are
 parsed, and only their time, tier id and model-call count are kept. Every other line, prompts and replies included,
-is skipped without being parsed.
+is skipped without being parsed. The report adds all three into one "Copilot Fusion & Auto" stat.
 
 The database is opened read-only. The script exits with code `0` on success, `2` for a bad option, `3` for a database
 problem, `4` if there was no activity in the year and `5` if Node is too old.

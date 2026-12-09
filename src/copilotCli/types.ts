@@ -132,12 +132,6 @@ export interface CopilotCliInitiators {
   other: number
 }
 
-/** Fusion tier ids (HydraFusion and Copilot Fusion share them) with a display name. Anything else is shown as its raw id. */
-export const FUSION_TIER_LABELS: Readonly<Record<string, string>> = {
-  hydrafusion: 'High',
-  'hydrafusion-max': 'Max',
-}
-
 /** HydraFusion runs: several models draft, critique and revise one prompt. Their calls are already counted in `models`. */
 export interface CopilotFusionUsage {
   prompts: number

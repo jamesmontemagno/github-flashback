@@ -1,6 +1,5 @@
 import { formatDate, hourLabel, formatInt, WEEKDAY_NAMES } from '../app/fmt.ts'
-import { FUSION_TIER_LABELS } from './types.ts'
-import type { CopilotCliCount, CopilotCliDay, CopilotCliUsage } from './types.ts'
+import type { CopilotCliDay, CopilotCliUsage } from './types.ts'
 
 export type HeatLevel = 0 | 1 | 2 | 3 | 4
 
@@ -219,7 +218,7 @@ export function describeDay(day: { date: string; turns: number; sessions: number
   return `${formatDate(day.date, 'short')}: ${formatInt(day.turns)} ${day.turns === 1 ? 'prompt' : 'prompts'} in ${formatInt(day.sessions)} ${day.sessions === 1 ? 'session' : 'sessions'}`
 }
 
-/** "12 High · 5 Max", busiest tier first, using friendly names for known Fusion tiers. */
-export function fusionTierSummary(tiers: readonly CopilotCliCount[]): string {
-  return tiers.map((t) => `${formatInt(t.count)} ${FUSION_TIER_LABELS[t.name] ?? t.name}`).join(' · ')
+/** Prompts where Copilot chose the models: HydraFusion multi-model runs plus Copilot Fusion and Auto picks. */
+export function fusionAutoPrompts(usage: Pick<CopilotCliUsage, 'hydraFusion' | 'autoRouting'>): number {
+  return (usage.hydraFusion?.prompts ?? 0) + (usage.autoRouting?.fusion ?? 0) + (usage.autoRouting?.auto ?? 0)
 }

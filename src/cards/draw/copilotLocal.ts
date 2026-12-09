@@ -175,9 +175,7 @@ function modelHero(fr: Frame, m: ModelsModel, rect: Rect, numSize: number): void
   const chips: ChipSpec[] = [{ text: `${formatCompact(m.top.calls)} model calls`, dot: fr.theme.chart[0] }]
   if (m.top.tokens > 0) chips.push({ text: `${formatCompact(m.top.tokens)} tokens`, dot: fr.theme.chart[0] })
   if (m.count > 1) chips.push({ text: `${formatNumber(m.count)} models used`, dot: fr.theme.chart[0] })
-  if (m.hydraFusionPrompts > 0) chips.push({ text: `${formatNumber(m.hydraFusionPrompts)} HydraFusion ${plural(m.hydraFusionPrompts, 'prompt')}`, dot: fr.theme.accent })
-  if (m.fusionPicks > 0) chips.push({ text: `${formatNumber(m.fusionPicks)} Copilot Fusion ${plural(m.fusionPicks, 'pick')}`, dot: fr.theme.accent })
-  if (m.autoPicks > 0) chips.push({ text: `${formatNumber(m.autoPicks)} Auto ${plural(m.autoPicks, 'pick')}`, dot: fr.theme.accent })
+  if (m.fusionAutoPrompts > 0) chips.push({ text: `${formatNumber(m.fusionAutoPrompts)} Copilot Fusion & Auto ${plural(m.fusionAutoPrompts, 'prompt')}`, dot: fr.theme.accent })
   hero(
     fr,
     { eyebrow: 'Most-used model', title: m.top.label, value: Math.max(1, Math.round(m.top.share * 100)), format: (n) => `${formatNumber(n)}%`, unit: 'of model calls', chips },
@@ -215,11 +213,8 @@ export function drawCopilotModels(env: RenderEnv, stats: WrappedStats, L: Layout
 export function copilotModelsAlt(stats: WrappedStats): string {
   const m = stats.localCopilot ? modelsModel(stats.localCopilot) : null
   if (!m) return `Models card for @${stats.username} in ${stats.year}: add your AI usage to see it.`
-  const routing = [
-    m.hydraFusionPrompts > 0 ? ` HydraFusion ran ${formatNumber(m.hydraFusionPrompts)} multi-model ${plural(m.hydraFusionPrompts, 'prompt')}.` : '',
-    m.fusionPicks > 0 ? ` Copilot Fusion picked the model ${formatNumber(m.fusionPicks)} ${plural(m.fusionPicks, 'time')}.` : '',
-    m.autoPicks > 0 ? ` Auto picked the model ${formatNumber(m.autoPicks)} ${plural(m.autoPicks, 'time')}.` : '',
-  ].join('')
+  const routing =
+    m.fusionAutoPrompts > 0 ? ` Copilot Fusion and Auto chose the models for ${formatNumber(m.fusionAutoPrompts)} ${plural(m.fusionAutoPrompts, 'prompt')}.` : ''
   return `Your ${usageBrand(stats.localCopilot)} models for @${stats.username} in ${stats.year}: ${m.rows.map((r, i) => `${i + 1}. ${r.label} (${pct(r.share)})`).join(', ')}.${routing}`
 }
 

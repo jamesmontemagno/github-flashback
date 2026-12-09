@@ -11,7 +11,7 @@ import {
   describeDay,
   formatMinutes,
   friendlyToolName,
-  fusionTierSummary,
+  fusionAutoPrompts,
   headline,
   heatLevels,
   hoursSummary,
@@ -242,6 +242,7 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
     [...byLabel].map(([name, value]) => ({ name, value })),
     6,
   )
+  const fusionAuto = fusionAutoPrompts(usage)
   return (
     <div className="wr-card wr-cli-panel">
       <h3 className="wr-h3">Your model mix</h3>
@@ -256,25 +257,9 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
           rows={rows.map((r) => ({ name: r.name, fraction: r.fraction, value: formatPercent(r.fraction), sub: `${formatCompact(r.value)} calls` }))}
         />
       )}
-      {usage.hydraFusion && (
-        <p className="wr-cli-note" data-testid="copilot-hydrafusion-mix">
-          <strong>HydraFusion</strong> ran {formatInt(usage.hydraFusion.prompts)} multi-model {plural(usage.hydraFusion.prompts, 'prompt')}
-          {usage.hydraFusion.modelCalls > 0 ? ` (${formatCompact(usage.hydraFusion.modelCalls)} model calls)` : ''} across these models.
-        </p>
-      )}
-      {usage.autoRouting && (
-        <p className="wr-cli-note" data-testid="copilot-auto-mix">
-          {usage.autoRouting.fusion > 0 && (
-            <>
-              <strong>Copilot Fusion</strong> picked the model for {formatInt(usage.autoRouting.fusion)} {plural(usage.autoRouting.fusion, 'prompt')}
-              {usage.autoRouting.auto > 0 ? '; ' : '.'}
-            </>
-          )}
-          {usage.autoRouting.auto > 0 && (
-            <>
-              <strong>Auto</strong> picked it for {formatInt(usage.autoRouting.auto)} {plural(usage.autoRouting.auto, 'prompt')}.
-            </>
-          )}
+      {fusionAuto > 0 && (
+        <p className="wr-cli-note" data-testid="copilot-fusion-auto-mix">
+          <strong>Copilot Fusion &amp; Auto</strong> chose the models for {formatInt(fusionAuto)} {plural(fusionAuto, 'prompt')} across this mix.
         </p>
       )}
     </div>
@@ -523,28 +508,12 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
             sub={`${formatInt(usage.longestSession.turns)} ${plural(usage.longestSession.turns, 'prompt')}${usage.longestSession.date ? ` · ${formatDate(usage.longestSession.date, 'monthDay')}` : ''}`}
           />
         )}
-        {usage.hydraFusion && (
+        {fusionAutoPrompts(usage) > 0 && (
           <Fact
             icon="sparkle"
-            label="HydraFusion"
-            value={`${formatInt(usage.hydraFusion.prompts)} ${plural(usage.hydraFusion.prompts, 'prompt')}`}
-            sub={fusionTierSummary(usage.hydraFusion.tiers) || 'Several models drafted, critiqued and revised'}
-          />
-        )}
-        {usage.autoRouting && usage.autoRouting.fusion > 0 && (
-          <Fact
-            icon="sparkle"
-            label="Copilot Fusion"
-            value={`${formatInt(usage.autoRouting.fusion)} ${plural(usage.autoRouting.fusion, 'prompt')}`}
-            sub={fusionTierSummary(usage.autoRouting.fusionTiers) || 'Copilot Fusion picked the model'}
-          />
-        )}
-        {usage.autoRouting && usage.autoRouting.auto > 0 && (
-          <Fact
-            icon="sparkle"
-            label="Auto"
-            value={`${formatInt(usage.autoRouting.auto)} ${plural(usage.autoRouting.auto, 'prompt')}`}
-            sub="Auto picked the model"
+            label="Copilot Fusion & Auto"
+            value={`${formatInt(fusionAutoPrompts(usage))} ${plural(fusionAutoPrompts(usage), 'prompt')}`}
+            sub="Copilot chose the models for you"
           />
         )}
         {totals.reasoningTokens > 0 && (
