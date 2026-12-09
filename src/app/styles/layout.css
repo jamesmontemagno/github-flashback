@@ -229,6 +229,10 @@
   max-width: 62ch;
 }
 
+#section-voice .wr-section__head {
+  max-width: none;
+}
+
 .wr-eyebrow {
   display: inline-flex;
   align-items: center;

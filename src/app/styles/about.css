@@ -4,6 +4,12 @@
   --brand-Accordion-border-color-default: var(--brand-color-border-subtle);
 }
 
+@media (min-width: 48rem) {
+  .wr-data-faq h3 {
+    max-width: none;
+  }
+}
+
 .wr-about__body {
   max-width: 80ch;
   margin-inline: auto;

@@ -31,7 +31,6 @@
 }
 
 .wr-hero .wr-hero__heading {
-  max-width: 18ch;
   width: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -72,10 +71,6 @@
 
 .wr-hero--lookup .wr-hero__inner {
   max-width: calc(44rem + 2 * var(--gutter));
-}
-
-.wr-hero--lookup .wr-hero__heading {
-  max-width: 18ch;
 }
 
 .wr-lookup {
