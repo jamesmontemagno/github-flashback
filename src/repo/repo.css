@@ -712,6 +712,23 @@
   height: auto;
 }
 
+.rp-card-options {
+  border-top: 1px solid var(--border-subtle);
+}
+.rp-card-options summary {
+  width: fit-content;
+  padding-block: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.rp-card-options__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-3);
+}
+
 .rp-card-turn {
   position: absolute;
   inset: 0;

@@ -130,13 +130,12 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
       const b = spots[i]!, p = reveal(t, b.delay, 0.43)
       if (p > 0.01) face(env, person, b.x, b.y + (1 - p) * b.r * 0.38, b.r * (p + 0.10 * Math.sin(Math.PI * p)))
     })
-    drawEyebrow(env, `Thank you  /  ${stats.repo.fullName}`, mid, body.y + body.h * 0.35,
-      { align: 'center', size: s(30), color: accents.pink.main, maxWidth: body.w })
-    drawText(env, scene.total ?? 'Built together.', mid, body.y + body.h * 0.49,
-      { size: s(132), align: 'center', baseline: 'middle', color: theme.text, weight: 850 }, { maxWidth: body.w, minSize: s(34) })
-    const thanks = rest.length ? `${formatInt(named.length)} named and ${formatInt(rest.length)} more here.` : 'For everyone who helped build this.'
-    drawText(env, thanks, mid, body.y + body.h * 0.63,
-      { size: s(60), weight: 700, color: theme.accentSoft, align: 'center', baseline: 'middle' }, { maxWidth: body.w })
+    drawText(env, 'THANK YOU', mid, body.y + body.h * 0.37,
+      { size: s(112), weight: 850, color: accents.pink.main, align: 'center', baseline: 'middle' }, { maxWidth: body.w })
+    drawText(env, scene.total ?? 'Built together.', mid, body.y + body.h * 0.51,
+      { size: s(96), weight: 750, color: theme.text, align: 'center', baseline: 'middle' }, { maxWidth: body.w, minSize: s(34) })
+    drawTextBlock(env, stats.repo.fullName, { x: body.x, y: body.y + body.h * 0.58, w: body.w, h: body.h * 0.12 },
+      { size: s(64), weight: 700, color: accents.pink.main, align: 'center' }, { minSize: s(20), maxLines: 4, lineHeight: 1.06, valign: 'middle' })
     footer(env, note)
   }
 

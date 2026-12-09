@@ -10,6 +10,7 @@ import {
   type ImageSource,
   type Rect,
   type RenderEnv,
+  type ThemeId,
   createSurface,
   drawAvatar,
   drawBackground,
@@ -31,16 +32,18 @@ import {
   measureText,
   surfaceEnv,
   themeForAccent,
+  themes,
   withAlpha,
   withState,
 } from '../render/index.ts'
 import { brandConfig } from '../brand/brand.config.ts'
+import { appd } from '../brand/colors.ts'
 import { loadMascot } from '../render/mascot.ts'
 import { formatDate } from '../app/fmt.ts'
 import { isKnown, statText } from './copy.ts'
 import { repoDesignCopy, repoHighlight, type RepoDesign } from './highlights.ts'
 import { drawFeature } from './posters.ts'
-import { creditPeople } from './videoPlan.ts'
+import { collectPortraits, creditPeople } from './videoPlan.ts'
 import type { Contributor, RepoStats } from './types.ts'
 
 export type RepoCardSize = Extract<ImageSizeId, 'landscape' | 'square'>
@@ -49,10 +52,21 @@ export const repoCardSizes: readonly RepoCardSize[] = ['landscape', 'square']
 
 export const repoCardSizeLabels: Record<RepoCardSize, string> = { landscape: 'Landscape', square: 'Square' }
 
+export const repoCardThemes = ['dark', 'light', 'spectrum', 'mona-purple', 'high-contrast'] as const satisfies readonly ThemeId[]
+export type RepoCardTheme = (typeof repoCardThemes)[number]
+
+const repoPalettes = {
+  light: themes.light,
+  'high-contrast': themes['high-contrast'],
+  spectrum: { ...themes.spectrum, chart: [appd.pink, appd.blue, appd.indigo, appd.green, appd.orange, appd.purple] },
+  'mona-purple': { ...themes['mona-purple'], chart: themes['mona-purple'].heat.slice(1) },
+}
+
 export interface RepoCardOptions {
   stats: RepoStats
   size: RepoCardSize
   design?: RepoDesign
+  theme?: RepoCardTheme
   /** Output scale vs the exact pixels (default 1). Use < 1 for previews. */
   scale?: number
   /** Return an HTMLCanvasElement (for display) instead of an OffscreenCanvas. */
@@ -138,9 +152,13 @@ const metricsFor = (size: RepoCardSize): Metrics =>
         pad: 30,
       }
 
-/** Painted at a quarter of the resolution and upscaled: keeps gradients smooth so exported PNGs stay small. */
+/** Keep standard backdrops flat; paint the optional gradients at quarter resolution for smaller PNGs. */
 function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }): void {
   const { ctx, size, theme } = env
+  if (theme.id !== 'spectrum' && theme.id !== 'mona-purple') {
+    drawBackground(env, { glow: 0, grain: 0 })
+    return
+  }
   const low = createSurface(size.width, size.height, { dpr: 0.25, opaque: true })
   drawBackground(surfaceEnv(low, theme), { dots: 0, glow: 1, grain: 0 })
   withState(ctx, () => {
@@ -166,7 +184,7 @@ function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }
   }
   withState(ctx, () => {
     paths.forEach((p, i) => {
-      ctx.fillStyle = withAlpha('#FFFFFF', 0.45 * ((i + 1) / buckets) * 0.6)
+      ctx.fillStyle = withAlpha('#FFFFFF', 0.27 * (i + 1) / buckets)
       ctx.fill(p)
     })
   })
@@ -365,12 +383,16 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
 }
 
 export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRepoCard> {
-  const { stats, size, design = 'yearbook' } = opts
-  const crew = design === 'crew' ? creditPeople(stats).slice(0, 12) : []
+  const { stats, size, design = 'yearbook', theme = 'dark' } = opts
+  const colors = theme === 'dark' ? themeForAccent(stats.personality.accent) : repoPalettes[theme]
+  const crew = design === 'crew' ? creditPeople(stats) : []
+  const portraits = collectPortraits([], crew)
+  const copilot = crew.find((p) => p.kind === 'copilot')
+  if (copilot) portraits.push(copilot)
   const images = new Map<string, ImageSource | null>()
   const [avatar] = await Promise.all([
     design === 'yearbook' ? loadAvatar(stats.repo.avatarUrl, { size: 384 }) : null, loadFonts(), loadLogo(),
-    ...crew.map(async (p) => {
+    ...portraits.map(async (p) => {
       images.set(p.login, p.kind === 'copilot' ? await loadMascot('pearl') : await loadAvatar(p.avatarUrl, { size: 192 }))
     }),
   ])
@@ -378,7 +400,7 @@ export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRep
   const { width, height } = imageSizes[size]
   const paint = (dpr: number, dom: boolean) => {
     const surface = createSurface(width, height, { dpr, opaque: true, dom })
-    drawRepoCard(surfaceEnv(surface, themeForAccent(stats.personality.accent)), stats, avatar, size, design, crew, images)
+    drawRepoCard(surfaceEnv(surface, colors), stats, avatar, size, design, crew, images)
     return surface.canvas
   }
   const canvas = paint(scale, opts.dom ?? false)

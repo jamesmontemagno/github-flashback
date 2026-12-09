@@ -1,8 +1,9 @@
-import { Heading } from '@primer/react-brand/esm'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Button, FormControl, Heading, Select } from '@primer/react-brand/esm'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { imageSizes } from '../render/types.ts'
+import { themes } from '../render/themes.ts'
 import { downloadBlob } from '../cards/export.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
 import { buildNetworkIntent, networks } from '../share/intents.ts'
@@ -10,8 +11,7 @@ import type { NetworkId } from '../share/intents.ts'
 import { copyImage, copyPlainText, detectCaps, pickStrategy, runPrimaryShare } from '../share/flow.ts'
 import type { ShareCaps } from '../share/flow.ts'
 import '../share/SharePanel.css'
-import { renderRepoCard, repoCardSizeLabels, repoCardSizes } from './card.ts'
-import type { RepoCardSize } from './card.ts'
+import { renderRepoCard, repoCardSizeLabels, repoCardSizes, repoCardThemes, type RepoCardSize, type RepoCardTheme } from './card.ts'
 import { repoFileName, repoLink } from './copy.ts'
 import { repoDesignCopy, repoDesigns, repoHighlight, type RepoDesign } from './highlights.ts'
 import type { RepoStats } from './types.ts'
@@ -23,7 +23,9 @@ const openComposer = (href: string): void => {
 }
 
 export default function RepoShare({ stats }: { stats: RepoStats }) {
+  const settingsId = useId()
   const [size, setSize] = useState<RepoCardSize>('landscape')
+  const [theme, setTheme] = useState<RepoCardTheme>('dark')
   const [picked, setPicked] = useState<RepoDesign>('yearbook')
   const available = useMemo(() => repoDesigns.filter((d) => d.id === 'yearbook' || repoHighlight(stats, d.id)), [stats])
   const index = Math.max(0, available.findIndex((d) => d.id === picked))
@@ -42,13 +44,13 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
   const text = `${copy.text} ${link}`, alt = copy.alt
   const dims = imageSizes[size]
   const strategy = pickStrategy(caps)
-  // Keep the last image hidden until the render for this report, design and size finishes.
-  const previewKey = useMemo(() => ({ stats, size, design }), [stats, size, design])
+  // Keep the last image hidden until the render for this selection finishes.
+  const previewKey = useMemo(() => ({ stats, size, design, theme }), [stats, size, design, theme])
   const previewState = preview?.key === previewKey ? preview.state : 'loading'
 
   const getBlob = useCallback(
     (s: RepoCardSize): Promise<Blob> => {
-      const key = `${design}:${s}`
+      const key = `${design}:${s}:${theme}`
       let report = blobs.current.get(stats)
       if (!report) {
         report = new Map()
@@ -56,20 +58,22 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
       }
       let p = report.get(key)
       if (!p) {
-        p = renderRepoCard({ stats, size: s, design }).then((r) => r.blob())
+        p = renderRepoCard({ stats, size: s, design, theme }).then((r) => r.blob())
         p.catch(() => report.delete(key))
         report.set(key, p)
       }
       return p
     },
-    [stats, design],
+    [stats, design, theme],
   )
 
-  // Live preview at reduced scale; then warm the full-size PNG so the click needs no rendering.
+  // Match the display density for the preview; warm the standard-size PNG separately.
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void renderRepoCard({ stats, size, design, scale: Math.min(1, 720 / imageSizes[size].width), dom: true })
+      const density = Math.min(3, window.devicePixelRatio || 1)
+      const pixels = Math.max(720, Math.ceil((host.current?.getBoundingClientRect().width ?? 0) * density))
+      void renderRepoCard({ stats, size, design, theme, scale: pixels / imageSizes[size].width, dom: true })
         .then((r) => {
           if (cancelled || !host.current) return
           const canvas = r.canvas as HTMLCanvasElement
@@ -90,7 +94,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [stats, size, design, getBlob, previewKey])
+  }, [stats, size, design, theme, getBlob, previewKey])
 
   useEffect(() => {
     if (!copiedLink) return
@@ -98,7 +102,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     return () => window.clearTimeout(t)
   }, [copiedLink])
 
-  const fileName = repoFileName(stats, size, design)
+  const fileName = repoFileName(stats, size, design, theme)
   const intentFor = (n: NetworkId) => buildNetworkIntent(n, { text, url: link })
 
   const onPrimary = async () => {
@@ -158,25 +162,13 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     <div className="sp rp-share" data-testid="repo-share">
       <div className="sp-grid">
         <div className="sp-card sp-preview">
-          <div className="sp-pickers">
-            <div className="sp-field">
-              <span id="rp-design-label">Card design</span>
-              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-design-label" onKeyDown={onRadioGroupKeyDown}>
-                {available.map((d) => (
-                  <button type="button" role="radio" key={d.id} className="sp-chip" aria-checked={design === d.id}
-                    tabIndex={radioTabIndex(design === d.id)} onClick={() => setPicked(d.id)}>{d.name}</button>
-                ))}
-              </div>
-            </div>
-            <div className="sp-field">
-              <span id="rp-size-label">Size</span>
-              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-size-label" onKeyDown={onRadioGroupKeyDown}>
-                {repoCardSizes.map((s) => (
-                  <button key={s} type="button" role="radio" aria-checked={size === s} tabIndex={radioTabIndex(size === s)} className="sp-chip" onClick={() => setSize(s)}>
-                    {repoCardSizeLabels[s]}
-                  </button>
-                ))}
-              </div>
+          <div className="sp-field">
+            <span id="rp-design-label">Card design</span>
+            <div className="sp-seg" role="radiogroup" aria-labelledby="rp-design-label" onKeyDown={onRadioGroupKeyDown}>
+              {available.map((d) => (
+                <button type="button" role="radio" key={d.id} className="sp-chip" aria-checked={design === d.id}
+                  tabIndex={radioTabIndex(design === d.id)} onClick={() => setPicked(d.id)}>{d.name}</button>
+              ))}
             </div>
           </div>
           <div className="sp-frame" style={{ aspectRatio: `${dims.width} / ${dims.height}` }} data-size={size}>
@@ -187,19 +179,35 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
               title="Tap for the next design" onClick={() => step(1)} />}
           </div>
           <div className="rp-card-nav">
-            <button type="button" className="sp-btn" aria-label="Previous card design" disabled={available.length < 2} onClick={() => step(-1)}>←</button>
+            <Button type="button" variant="secondary" size="medium" aria-label="Previous card design" disabled={available.length < 2} onClick={() => step(-1)}>←</Button>
             <p className="sp-meta" aria-live="polite"><strong>{name}</strong> · {index + 1} of {available.length}<br />{dims.width}×{dims.height} PNG</p>
-            <button type="button" className="sp-btn" aria-label="Next card design" disabled={available.length < 2} onClick={() => step(1)}>→</button>
+            <Button type="button" variant="secondary" size="medium" aria-label="Next card design" disabled={available.length < 2} onClick={() => step(1)}>→</Button>
           </div>
+          <details className="rp-card-options">
+            <summary>More options</summary>
+            <div className="rp-card-options__fields">
+              <FormControl id={`${settingsId}-theme`} fullWidth>
+                <FormControl.Label>Color theme</FormControl.Label>
+                <Select size="medium" fullWidth value={theme} onChange={(e) => setTheme(e.target.value as RepoCardTheme)}>
+                  {repoCardThemes.map((id) => <Select.Option key={id} value={id}>{themes[id].label}</Select.Option>)}
+                </Select>
+              </FormControl>
+              <FormControl id={`${settingsId}-size`} fullWidth>
+                <FormControl.Label>Image size</FormControl.Label>
+                <Select size="medium" fullWidth value={size} onChange={(e) => setSize(e.target.value as RepoCardSize)}>
+                  {repoCardSizes.map((id) => <Select.Option key={id} value={id}>{repoCardSizeLabels[id]}</Select.Option>)}
+                </Select>
+              </FormControl>
+            </div>
+          </details>
           <p className="wr-sr-only">{alt}</p>
         </div>
 
         <div className="sp-card sp-actions">
           <div className="sp-primary">
-            <button type="button" className="sp-btn sp-btn--primary sp-btn--big" onClick={() => void onPrimary()} aria-busy={busy || undefined}>
-              <Icon name="share" size={20} />
+            <Button type="button" variant="primary" size="medium" className="sp-btn--big" leadingVisual={<Icon name="share" size={20} />} onClick={() => void onPrimary()} aria-busy={busy || undefined}>
               {busy ? 'Getting the card ready…' : 'Share this repo’s year'}
-            </button>
+            </Button>
             <p className="sp-hint">
               {strategy === 'native-files'
                 ? 'Opens your device’s share sheet with the card attached.'
@@ -236,22 +244,20 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
             <Heading as="h3" size="6" className="sp-h">Link and files</Heading>
             <div className="sp-linkrow">
               <input className="sp-link" readOnly value={link} aria-label="Link to this repository’s Wrapped" onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className="sp-btn sp-btn--fixed" onClick={() => void onCopyLink()}>
-                <Icon name={copiedLink ? 'check' : 'globe'} size={18} />
+              <Button type="button" variant="secondary" size="medium" className="sp-btn--fixed" leadingVisual={<Icon name={copiedLink ? 'check' : 'globe'} size={18} />} onClick={() => void onCopyLink()}>
                 {copiedLink ? 'Copied' : 'Copy link'}
-              </button>
+              </Button>
             </div>
             <div className="sp-row">
-              <button type="button" className="sp-btn" onClick={() => void copyPlainText(text).then((ok) => setStatus(ok ? 'Post text copied.' : 'Could not copy the text.'))}>
+              <Button type="button" variant="secondary" size="medium" onClick={() => void copyPlainText(text).then((ok) => setStatus(ok ? 'Post text copied.' : 'Could not copy the text.'))}>
                 Copy text
-              </button>
-              <button type="button" className="sp-btn" aria-label="Copy image of the card" onClick={() => void onCopyImage()}>
+              </Button>
+              <Button type="button" variant="secondary" size="medium" aria-label="Copy image of the card" onClick={() => void onCopyImage()}>
                 Copy image
-              </button>
-              <button type="button" className="sp-btn" aria-label="Download PNG of the card" onClick={() => void onDownload()}>
-                <Icon name="arrow-down" size={18} />
+              </Button>
+              <Button type="button" variant="secondary" size="medium" aria-label="Download PNG of the card" leadingVisual={<Icon name="arrow-down" size={18} />} onClick={() => void onDownload()}>
                 Download PNG
-              </button>
+              </Button>
             </div>
           </div>
         </div>

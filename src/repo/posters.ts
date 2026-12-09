@@ -1,7 +1,7 @@
-import { accents, gray } from '../brand/colors.ts'
+import { accents } from '../brand/colors.ts'
 import { formatDate, formatPercent } from '../app/fmt.ts'
 import {
-  drawAvatar, drawEyebrow, drawText, drawTextBlock, fillRoundRect, insetRect, splitRect,
+  contrastingInk, drawAvatar, drawEyebrow, drawText, drawTextBlock, fillRoundRect, insetRect, splitRect,
   withAlpha, withState, type DrawEnv, type ImageSource, type Rect,
 } from '../render/index.ts'
 import { hashSeed } from '../util/rng.ts'
@@ -10,7 +10,6 @@ import { isKnown } from './copy.ts'
 import { latestRelease, type RepoFeature, type RepoHighlight } from './highlights.ts'
 import type { Contributor, RepoStats } from './types.ts'
 
-const ink = gray[6]
 const tau = Math.PI * 2
 const highlights = {
   ship: accents.orange.soft, pulse: accents.green.soft, crew: accents.pink.main,
@@ -35,12 +34,13 @@ export function portrait(env: DrawEnv, person: Contributor, image: ImageSource |
   } else {
     const shade = env.theme.chart[hashSeed(person.login) % env.theme.chart.length] ?? env.theme.accentSoft
     circle(env, x, y, r, shade)
-    drawText(env, person.login.slice(0, 1).toUpperCase(), x, y, { size: r, color: ink, align: 'center', baseline: 'middle', weight: 800 })
+    drawText(env, person.login.slice(0, 1).toUpperCase(), x, y, { size: r, color: contrastingInk(shade), align: 'center', baseline: 'middle', weight: 800 })
   }
 }
 
 function ticket(env: DrawEnv, stats: RepoStats, r: Rect, accent: string, p: number): void {
   const release = latestRelease(stats)
+  const ink = contrastingInk(accent)
   const { x, y } = middle(r)
   const w = r.w * 0.88, h = Math.min(r.h * 0.81, w * 0.65)
   withState(env.ctx, () => {
@@ -127,8 +127,9 @@ export function drawFeature(env: DrawEnv, stats: RepoStats, design: RepoFeature 
   p = 1, crew: readonly Contributor[] = [], images?: ReadonlyMap<string, ImageSource | null>): void {
   const wide = area.w / area.h > 1.48
   const u = Math.min(area.w / (wide ? 1.9 : 1), area.h) / 650
-  const [type, art] = splitRect(area, wide ? [1, 0.86] : [1, 0.85], 24 * u, wide ? 'x' : 'y') as [Rect, Rect]
-  const accent = highlights[design]
+  const weights = design === 'crew' && crew.length ? [0.7, 1.3] : [1, wide ? 0.86 : 0.85]
+  const [type, art] = splitRect(area, weights, 24 * u, wide ? 'x' : 'y') as [Rect, Rect]
+  const accent = env.theme.id === 'dark' ? highlights[design] : env.theme.accent
   const label = (str: string, y: number, size: number, color: string, weight: number) =>
     drawText(env, str, type.x, y, { size, color, weight, baseline: 'middle' }, { maxWidth: type.w, minSize: size * 0.43 })
   drawEyebrow(env, labels[design], type.x, type.y + type.h * 0.10, { size: 31 * u, color: accent, maxWidth: type.w })
@@ -152,17 +153,28 @@ export function drawFeature(env: DrawEnv, stats: RepoStats, design: RepoFeature 
           else ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r)
         }
         ctx.closePath(); ctx.fillStyle = accent; ctx.fill()
-        drawText(env, String(stats.year), x, y, { align: 'center', baseline: 'middle', size: size * 0.43, color: ink, weight: 850 })
+        drawText(env, String(stats.year), x, y, { align: 'center', baseline: 'middle', size: size * 0.43, color: contrastingInk(accent), weight: 850 })
       })
       break
     }
     case 'crew': {
       if (!crew.length) return
-      const cols = Math.min(4, Math.ceil(Math.sqrt(crew.length * art.w / art.h))), rows = Math.ceil(crew.length / cols)
-      const pitch = Math.min(art.w / (cols + 0.4), art.h / rows)
-      crew.forEach((person, i) => portrait(env, person, images?.get(person.login) ?? null,
-        art.x + art.w / 2 + (i % cols - (cols - 1) / 2 + (Math.floor(i / cols) % 2 ? 0.14 : -0.14)) * pitch,
-        art.y + art.h / 2 + (Math.floor(i / cols) - (rows - 1) / 2) * pitch, pitch * 0.46))
+      // Maximize portrait diameter, then balance the rows to avoid a sparse last row.
+      let pitch = 0, rows = 1
+      for (let cols = 1; cols <= crew.length && art.w / cols > pitch; cols++) {
+        const n = Math.ceil(crew.length / cols), cell = Math.min(art.w / cols, art.h / n)
+        if (cell > pitch) { pitch = cell; rows = n }
+      }
+      const { x, y } = middle(art)
+      let i = 0
+      for (let row = 0; row < rows; row++) {
+        const count = Math.floor(crew.length / rows) + (row < crew.length % rows ? 1 : 0)
+        for (let col = 0; col < count; col++) {
+          const person = crew[i++]!
+          portrait(env, person, images?.get(person.login) ?? null,
+            x + (col - (count - 1) / 2) * pitch, y + (row - (rows - 1) / 2) * pitch, pitch * 0.46)
+        }
+      }
     }
   }
 }
