@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, FAQ, FormControl, Select, Heading, Text } from '@primer/react-brand/esm'
+import { Button, FAQ, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
@@ -153,15 +153,8 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate, onRefresh }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void
-}) {
+function RepoHeader({ stats }: { stats: RepoStats }) {
   const { repo } = stats
-  const years = yearOptions()
-  const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
-  const goto = (year: number) =>
-    navigate({ name: 'repo', owner: repo.owner, repo: repo.name, year, ...(stats.demo ? { demo: true } : {}) }, { replace: true })
-
   return (
     <header className="wr-dash-head wr-container rp-head">
       <div className="wr-dash-head__names">
@@ -201,12 +194,32 @@ function RepoHeader({ stats, navigate, onRefresh }: {
         {repo.archived && <li className="wr-chip wr-chip--muted">Archived</li>}
         {repo.isFork && <li className="wr-chip wr-chip--muted">Fork</li>}
       </ul>
+    </header>
+  )
+}
 
-      <div className="wr-dash-controls rp-head__controls">
-        <div className="wr-dash-year">
-          <FormControl id="repo-year">
-            <FormControl.Label visuallyHidden>Year</FormControl.Label>
-            <Select value={String(stats.year)} onChange={(e) => goto(Number(e.target.value))}>
+function RepoControls({ stats, navigate, onRefresh }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void
+}) {
+  const { repo } = stats
+  const years = yearOptions()
+  const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
+  const goto = (year: number) =>
+    navigate({ name: 'repo', owner: repo.owner, repo: repo.name, year, ...(stats.demo ? { demo: true } : {}) }, { replace: true })
+
+  return (
+    <section className="wr-container rp-more" aria-labelledby="rp-more-title">
+      <div className="rp-more__intro">
+        <Heading as="h2" size="3" id="rp-more-title">Unwrap more</Heading>
+        <p>Keep exploring another year or another repository.</p>
+      </div>
+      <div className="rp-more__grid">
+        <article className="rp-more__card">
+          <Heading as="h3" size="6" className="rp-h3">Another year</Heading>
+          <p>See how {repo.name} changed in a different year.</p>
+          <FormControl id="repo-year" size="medium" className="rp-more__year">
+            <FormControl.Label>Choose a year</FormControl.Label>
+            <Select size="medium" value={String(stats.year)} onChange={(e) => goto(Number(e.target.value))}>
               {yearList.map((y) => (
                 <Select.Option key={y} value={String(y)}>
                   {y}
@@ -214,15 +227,29 @@ function RepoHeader({ stats, navigate, onRefresh }: {
               ))}
             </Select>
           </FormControl>
-        </div>
-        <button type="button" className="wr-link-button" onClick={() => navigate({ name: 'repo', year: stats.year })}>
-          {stats.demo ? 'Use a real repo' : 'Change repository'}
-        </button>
-        {!stats.demo && (
-          <Freshness fetchedAt={stats.generatedAt} onRefresh={onRefresh} refreshName="Refresh this report from GitHub" />
-        )}
+        </article>
+        <article className="rp-more__card">
+          <Heading as="h3" size="6" className="rp-h3">Another repository</Heading>
+          <p>Explore a different project&apos;s year in review.</p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="medium"
+            onClick={() => navigate({ name: 'repo', year: stats.year })}
+          >
+            Choose a repository
+          </Button>
+        </article>
       </div>
-    </header>
+      {!stats.demo && (
+        <Freshness
+          fetchedAt={stats.generatedAt}
+          onRefresh={onRefresh}
+          refreshName="Refresh this report from GitHub"
+          className="rp-more__freshness"
+        />
+      )}
+    </section>
   )
 }
 
@@ -739,7 +766,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
         <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
       </ErrorBoundary>}
-      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} />
+      <RepoHeader stats={stats} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (
@@ -770,6 +797,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
           </ul>
         </div>
       )}
+      <RepoControls stats={stats} navigate={navigate} onRefresh={onRefresh} />
     </div>
   )
 }

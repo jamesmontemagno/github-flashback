@@ -95,8 +95,59 @@
   font-size: var(--fs-lead);
 }
 
-.rp-head__controls {
+.rp-more {
+  padding-block: var(--space-6);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.rp-more__intro h2 {
+  margin: 0;
+}
+
+.rp-more__intro p {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+
+.rp-more__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  max-width: 860px;
   margin-top: var(--space-4);
+}
+
+.rp-more__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+}
+
+.rp-more__card .rp-h3,
+.rp-more__card > p {
+  margin: 0;
+}
+
+.rp-more__card > p {
+  color: var(--text-muted);
+}
+
+.rp-more__year {
+  width: min(100%, 14rem);
+}
+
+.rp-more__freshness {
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 560px) {
+  .rp-more__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .rp-facts {
