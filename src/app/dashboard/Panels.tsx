@@ -63,10 +63,7 @@ export function VideoSection({ stats }: { stats: WrappedStats }) {
 
 export function CardsSection({ stats, demo = false }: { stats: WrappedStats; demo?: boolean }) {
   return (
-    <Section
-      id="cards"
-      title="Share your Unwrapped"
-    >
+    <Section id="cards" title="Share cards" visuallyHideTitle>
       {!demo && (
         <ErrorBoundary fallback={() => null}>
           <Suspense fallback={null}>

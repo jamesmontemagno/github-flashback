@@ -4,8 +4,6 @@ import type { IconName } from '../app/components/icons.tsx'
 import type { WrappedStats } from '../stats/types.ts'
 import { beginSignIn } from '../auth/session.ts'
 import { PublishProgress } from './PublishProgress.tsx'
-import { useActivityCounts } from '../stats/useActivityCounts.ts'
-import { formatNumber } from '../stats/format.ts'
 
 export type PublicLinkMode = 'live' | 'ready' | 'signin'
 
@@ -18,26 +16,6 @@ const perks: { icon: IconName; text: string }[] = [
 
 /** Strips the scheme so the link reads like an address, not a URL dump. */
 const displayUrl = (url: string) => url.replace(/^https?:\/\//, '')
-
-/** Social proof from the public counter; hidden until the broker answers so it never shows a guess. */
-export function SharedCount({ live }: { live: boolean }) {
-  const counts = useActivityCounts()
-  if (!counts) return null
-  const n = counts.shared
-  // A live link counts itself, even if the cached counter hasn't caught up yet.
-  const liveCount = Math.max(n, 1)
-  const text = live
-    ? liveCount === 1
-      ? 'You’re 1 of 1 developer sharing their Unwrapped publicly. You’re the first!'
-      : `You’re one of ${formatNumber(liveCount)} developers sharing their Unwrapped publicly.`
-    : `${formatNumber(n)} public ${n === 1 ? 'snapshot' : 'snapshots'} published to date.`
-  return (
-    <p className="pl-count" data-testid="share-public-count">
-      <Icon name="heart" size={16} />
-      {text}
-    </p>
-  )
-}
 
 export function PublicLinkCard({
   mode,
@@ -92,8 +70,6 @@ export function PublicLinkCard({
               ? 'Publish once and every post, story and message links to a page where people can watch your full video, no sign-in needed.'
               : `Is this you, @${stats.username}? Sign in to publish a public page where anyone can watch your full video.`}
         </p>
-
-        <SharedCount live={live} />
 
         {!live && (
           <ul className="pl-perks">

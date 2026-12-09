@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../auth/config.ts'
 import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { sampleStats } from '../stats/sample.ts'
-import { resetActivityCountsForTests } from '../stats/activityApi.ts'
 import { PublicLinkCard } from './PublicLinkCard.tsx'
 
 const warm = vi.fn<(login: string, year: number) => Promise<{ url: string | null }>>()
@@ -71,26 +70,11 @@ describe('PublicLinkCard', () => {
     expect(button('Unpublish')).toBeUndefined()
   })
 
-  it('shows how many Unwrapped reports are already public', async () => {
+  it('does not request the community snapshot count for publish or live controls', async () => {
     setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
-    resetActivityCountsForTests()
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ wrapped: 900, compare: 0, repo: 0, shared: 1234 }), { status: 200 })))
     await act(async () => root.render(<PublicLinkCard {...cardProps} mode="ready" canManage={false} onUnpublish={noop} />))
-    await act(async () => new Promise((r) => setTimeout(r, 0)))
-    expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('1,234 public snapshots published to date')
     await act(async () => root.render(<PublicLinkCard {...cardProps} mode="live" canManage onUnpublish={noop} />))
-    expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('one of 1,234 developers')
-    resetActivityCountsForTests()
-  })
-
-  it('always shows a number on a live link, counting the owner', async () => {
-    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
-    resetActivityCountsForTests()
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ wrapped: 3, compare: 0, repo: 0, shared: 0 }), { status: 200 })))
-    await act(async () => root.render(<PublicLinkCard {...cardProps} mode="live" canManage onUnpublish={noop} />))
-    await act(async () => new Promise((r) => setTimeout(r, 0)))
-    expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('1 of 1 developer')
-    resetActivityCountsForTests()
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 
@@ -144,18 +128,13 @@ describe('PublicLinkPanel', () => {
     expect(host.innerHTML).toBe('')
   })
 
-  it('keeps the historical total but no publishing controls or lookups with sign-in configured and sharing off', async () => {
+  it('renders nothing and skips snapshot and counter lookups with sign-in configured and sharing off', async () => {
     vi.stubEnv('VITE_PUBLIC_SHARE_LINKS_ENABLED', undefined)
     setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
-    resetActivityCountsForTests()
-    const fetcher = vi.fn(async () => Response.json({ wrapped: 6, compare: 1, repo: 2, shared: 3 }))
-    vi.stubGlobal('fetch', fetcher)
     await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
-    expect(host.textContent).toContain('3 public snapshots published to date')
-    expect(host.querySelector('button, a, [data-testid="share-public-card"]')).toBeNull()
+    expect(host.innerHTML).toBe('')
     expect(warm).not.toHaveBeenCalled()
-    expect(fetcher).toHaveBeenCalledExactlyOnceWith('https://broker.example/api/stats', expect.anything())
-    resetActivityCountsForTests()
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
 
