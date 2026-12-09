@@ -20,18 +20,17 @@ const perks: { icon: IconName; text: string }[] = [
 const displayUrl = (url: string) => url.replace(/^https?:\/\//, '')
 
 /** Social proof from the public counter; hidden until the broker answers so it never shows a guess. */
-function SharedCount({ live }: { live: boolean }) {
+export function SharedCount({ live }: { live: boolean }) {
   const counts = useActivityCounts()
   if (!counts) return null
   const n = counts.shared
-  if (!live && n === 0) return null
   // A live link counts itself, even if the cached counter hasn't caught up yet.
   const liveCount = Math.max(n, 1)
   const text = live
     ? liveCount === 1
       ? 'You’re 1 of 1 developer sharing their Unwrapped publicly. You’re the first!'
       : `You’re one of ${formatNumber(liveCount)} developers sharing their Unwrapped publicly.`
-    : `${formatNumber(n)} ${n === 1 ? 'developer has' : 'developers have'} already shared theirs publicly.`
+    : `${formatNumber(n)} public ${n === 1 ? 'snapshot' : 'snapshots'} published to date.`
   return (
     <p className="pl-count" data-testid="share-public-count">
       <Icon name="heart" size={16} />

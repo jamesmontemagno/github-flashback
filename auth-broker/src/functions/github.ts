@@ -3,7 +3,7 @@ import { exchangeCode, readConfig, revokeToken, type BrokerRequest, type BrokerR
 import { incrementActivity, readActivityStats } from '../activityStats.js'
 import { AzureTableActivityStatsStore } from '../activityStatsStore.js'
 import { AzureTableShareStore } from '../shareStore.js'
-import { deleteShare, MAX_SNAPSHOT_BYTES, readShare, writeShare } from '../shares.js'
+import { admitShareRoute, deleteShare, MAX_SNAPSHOT_BYTES, readShare, writeShare } from '../shares.js'
 
 async function boundedBody(request: HttpRequest, limit: number): Promise<string> {
   const declared = Number(request.headers.get('content-length'))
@@ -95,8 +95,13 @@ app.http('wrappedShare', {
   authLevel: 'anonymous',
   handler: async (request, context) => {
     try {
-      const shareRequest = await toShareRequest(request)
       const config = readConfig(process.env)
+      const preflightOrDisabled = admitShareRoute(
+        { method: request.method.toUpperCase(), origin: request.headers.get('origin') },
+        config, process.env.PUBLIC_SHARE_LINKS_ENABLED,
+      )
+      if (preflightOrDisabled) return toResponse(preflightOrDisabled)
+      const shareRequest = await toShareRequest(request)
       const response =
         request.method.toUpperCase() === 'GET'
           ? await readShare(shareRequest, config, shareStore())

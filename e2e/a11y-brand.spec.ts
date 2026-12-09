@@ -8,6 +8,7 @@ const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const pages: Array<[name: string, path: string]> = [
   ['landing', './'],
   ['about', './#/about'],
+  ['snapshot link unavailable', './#/share/octocat?year=2025'],
   ['demo dashboard', './#/demo'],
   ['repo start', './#/repo'],
   ['compare start', './#/compare'],

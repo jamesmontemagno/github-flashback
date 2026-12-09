@@ -98,6 +98,6 @@ export default defineConfig({
     exclude: ['e2e/**', 'node_modules/**'],
     globals: false,
     // A local .env with the sign-in settings must not change what the suite sees; auth tests opt in with setAuthConfigForTests.
-    env: { VITE_GITHUB_APP_CLIENT_ID: '', VITE_AUTH_BROKER_URL: '' },
+    env: { VITE_GITHUB_APP_CLIENT_ID: '', VITE_AUTH_BROKER_URL: '', VITE_PUBLIC_SHARE_LINKS_ENABLED: '' },
   },
 })

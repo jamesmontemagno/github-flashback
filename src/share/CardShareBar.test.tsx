@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { sampleStats } from '../stats/sample.ts'
 import { CardShareBar } from './CardShareBar.tsx'
+import { setAuthConfigForTests } from '../auth/config.ts'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 let host: HTMLDivElement
@@ -18,10 +19,18 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+  setAuthConfigForTests(null)
+  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
 
 it('offers one-click network links for the open card and copies the card image before composing', async () => {
+  setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+  vi.stubEnv('VITE_PUBLIC_SHARE_LINKS_ENABLED', undefined)
+  const fetcher = vi.fn()
+  vi.stubGlobal('fetch', fetcher)
+  const popup = { location: { href: '' } }
+  vi.stubGlobal('open', vi.fn(() => popup))
   const write = vi.fn().mockResolvedValue(undefined)
   vi.stubGlobal('ClipboardItem', class { items: unknown; constructor(items: unknown) { this.items = items } })
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write, writeText: vi.fn().mockResolvedValue(undefined) } })
@@ -43,4 +52,6 @@ it('offers one-click network links for the open card and copies the card image b
   expect(blob).toHaveBeenCalled()
   expect(write).toHaveBeenCalledTimes(1)
   expect(onStatus).toHaveBeenCalledWith(expect.stringContaining('Image copied'))
+  expect(decodeURIComponent(popup.location.href)).toContain('#/u/octocat?year=2025')
+  expect(fetcher).not.toHaveBeenCalled()
 })

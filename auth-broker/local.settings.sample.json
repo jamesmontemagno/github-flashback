@@ -6,6 +6,7 @@
     "GITHUB_CLIENT_ID": "<your GitHub App client ID>",
     "GITHUB_CLIENT_SECRET": "<your GitHub App client secret>",
     "TABLE_CONNECTION_STRING": "<Azurite or Azure Storage Table connection string>",
+    "PUBLIC_SHARE_LINKS_ENABLED": "false",
     "ALLOWED_ORIGINS": "http://localhost:5173",
     "ALLOWED_REDIRECT_URIS": "http://localhost:5173/wrapped/"
   },

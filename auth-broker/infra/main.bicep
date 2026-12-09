@@ -47,6 +47,10 @@ param allowedOrigins string
 @description('Comma-separated redirect URIs the broker accepts. Each must also be a callback URL on the GitHub App.')
 param allowedRedirectUris string
 
+@description('Allow the snapshot API to read, publish and delete public shares. Does not affect activity counters.')
+@allowed(['true', 'false'])
+param publicShareLinksEnabled string = 'false'
+
 param resourceGroupName string = ''
 
 @description('Principal that may write the GitHub client secret into Key Vault (defaults to whoever deploys).')
@@ -170,6 +174,7 @@ module api './app/api.bicep' = {
       GITHUB_CLIENT_SECRET: '@Microsoft.KeyVault(SecretUri=${vault.outputs.uri}secrets/${secretName})'
       ALLOWED_ORIGINS: allowedOrigins
       ALLOWED_REDIRECT_URIS: allowedRedirectUris
+      PUBLIC_SHARE_LINKS_ENABLED: publicShareLinksEnabled
     }
   }
 }
