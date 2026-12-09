@@ -36,6 +36,7 @@ jobs:
           # "Sign in with GitHub": both must be set (repo variables) for sign-in to turn on; otherwise the PAT flow stays.
           VITE_GITHUB_APP_CLIENT_ID: ${{ vars.VITE_GITHUB_APP_CLIENT_ID }}
           VITE_AUTH_BROKER_URL: ${{ vars.VITE_AUTH_BROKER_URL }}
+          VITE_PUBLIC_SHARE_LINKS_ENABLED: ${{ vars.VITE_PUBLIC_SHARE_LINKS_ENABLED }}
       # Routing is hash based, so no SPA fallback is needed; a 404 page just brings stray paths back to the app.
       - run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5

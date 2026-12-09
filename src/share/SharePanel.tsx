@@ -46,7 +46,7 @@ import {
 import { clearPublishJob, startPublish, usePublishJob } from './publishJobs.ts'
 import { isPrivateInclusive } from './publicSnapshot.ts'
 import { PublicLinkCard, type PublicLinkMode } from './PublicLinkCard.tsx'
-import { isSignInEnabled } from '../auth/config.ts'
+import { usePublicSharingEnabled } from './config.ts'
 import { getTokenLogin } from '../boost/tokenStore.ts'
 import './SharePanel.css'
 
@@ -122,6 +122,7 @@ function Btn({
 }
 
 export default function SharePanel({ stats, demo = false }: { stats: WrappedStats; demo?: boolean }) {
+  const publicSharing = usePublicSharingEnabled()
   const [wantedKind, setKind] = useState<CardKind>('summary')
   const [size, setSize] = useState<ImageSizeId>(() => (window.matchMedia?.('(pointer: coarse)').matches ? 'portrait' : 'landscape'))
   const sizeTouched = useRef(false)
@@ -142,7 +143,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
   const statsRef = useRef(stats)
 
   const link = useMemo(() => deepLinkFor(stats), [stats])
-  const visibleLink = publicLink || link
+  const visibleLink = (publicSharing && publicLink) || link
   const defaultText = useMemo(() => buildShareText(stats, visibleLink), [stats, visibleLink])
   const availableCards = useMemo(() => cards.filter((c) => c.available(stats)), [stats])
   const kind = availableCards.some((c) => c.kind === wantedKind) ? wantedKind : 'summary'
@@ -252,7 +253,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
 
   const linkForAction = async (): Promise<string> => {
     const shared = await prepareWrappedShare(stats)
-    if (!shared) return visibleLink
+    if (!shared) return link
     setPublicLink(shared)
     setPublished(true)
     return shared
@@ -384,13 +385,13 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
     }
   }
   const canManage = published && canPublishPublicShare(stats.username)
-  const publicMode: PublicLinkMode | null = demo
+  const publicMode: PublicLinkMode | null = demo || !publicSharing
     ? null
     : published
     ? 'live'
     : canPublishSnapshot(stats)
       ? 'ready'
-      : isSignInEnabled() && getTokenLogin() === null
+      : getTokenLogin() === null
         ? 'signin'
         : null
   const onCopyImage = async () => {
@@ -630,8 +631,10 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
         <Icon name="lock" size={18} />
         <div>
           <p>
-            When you share a personal link, a small public-only snapshot is uploaded so anyone can view it without signing in. Private Boost
-            and local Copilot data are excluded. You can unpublish it above or under Privacy on the About page; image exports stay on your device.
+            {publicSharing
+              ? 'If you publish a snapshot, anyone with its link can view your public recap without signing in. Private Boost and local Copilot data are excluded. You can unpublish it under Your public links.'
+              : 'Your results link contains only your username and year. It opens the report in the viewer’s browser without uploading a snapshot.'}
+            {' '}Images and videos are generated on your device.
           </p>
           <details className="sp-more">
             <summary>Why is my link preview generic?</summary>

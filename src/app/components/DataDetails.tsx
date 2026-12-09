@@ -6,9 +6,10 @@ import { dataSources } from '../../data/sources.ts'
 import { isSignInEnabled } from '../../auth/config.ts'
 import { clearCachedData } from '../clearCache.ts'
 import { PublicLinksManager } from '../../share/PublicLinksManager.tsx'
+import { usePublicSharingEnabled } from '../../share/config.ts'
 import '../styles/about.css'
 
-function ClearCacheButton() {
+function ClearCacheButton({ publicSharing }: { publicSharing: boolean }) {
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
   const [found, setFound] = useState(false)
   return (
@@ -16,8 +17,8 @@ function ClearCacheButton() {
       <div>
         <Heading as="h3" size="6" className="wr-privacy__title">Clear my cached data</Heading>
         <p className="wr-muted">
-          Removes the results Unwrapped saved in this browser. Clearing this cache does not remove a published public link; unpublish those under
-          Your public links.
+          Removes the results Unwrapped saved in this browser.
+          {publicSharing && ' Clearing this cache does not remove a published snapshot; unpublish it under Your public links.'}
         </p>
         <p className="wr-muted" role="status">
           {state === 'done' && (found ? 'Done. Your cached data is gone.' : 'Nothing was cached in this browser.')}
@@ -114,7 +115,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'globe',
     title: 'Who sees your username',
-    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. If you publish a share link, the username and the small snapshot you approve are also sent to the Unwrapped share API. There are no analytics.',
+    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. Ordinary results links contain your username and year, not a copy of your report.',
   },
   {
     icon: 'users',
@@ -149,7 +150,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'share',
     title: 'Sharing is your call',
-    text: 'Videos, images and the profile badge are generated locally in your browser. When public sharing is configured, a public link is only uploaded after you confirm; it contains a small allow-listed snapshot, not the full report. The API checks the snapshot shape and account owner, but cannot independently verify every submitted number. You can unpublish it from Share or under Your public links below.',
+    text: 'Videos, images and the profile badge are generated locally in your browser. Sharing a regular results link does not upload a snapshot.',
   },
 ]
 
@@ -169,8 +170,8 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
     text: 'Signed in, your own Unwrapped adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Unwrapped only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your sign-in is held only in this tab’s memory and sent only to api.github.com, and the rate limit is your own account’s allowance.',
   },
   'Stats stay in your browser': {
-    title: 'A small server for sign-in and public shares',
-    text: 'Your report stats are fetched and computed inside your browser tab. The sign-in broker exchanges GitHub’s one-time code for an access token and keeps no tokens. If you publish a link, a separate API verifies your GitHub identity and stores only the allow-listed public snapshot so visitors can view it without signing in. The site also stores anonymous aggregate counters for authenticated fresh reports and newly published profiles; it does not retain who or what was looked up.',
+    title: 'A small server for sign-in and counters',
+    text: 'Your report stats are fetched and computed inside your browser tab. The sign-in broker exchanges GitHub’s one-time code for an access token and keeps no tokens. The site stores anonymous aggregate counters, not who or what was looked up.',
   },
   'Why there is no “Sign in with GitHub”': {
     title: 'How “Sign in with GitHub” works',
@@ -184,6 +185,7 @@ const privacyWithSignIn = privacy.map((item) => ({
 }))
 
 export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNode }) {
+  const publicSharing = usePublicSharingEnabled()
   return (
     <div className="wr-about">
       <div className="wr-about__body">
@@ -282,17 +284,20 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
                   <li key={item.title} className="wr-privacy__item">
                     <div>
                       <Heading as="h4" size="6" className="wr-privacy__title">{item.title}</Heading>
-                      <p className="wr-muted">{item.text}</p>
+                      <p className="wr-muted">
+                        {item.text}
+                        {publicSharing && item.icon === 'share' && ' If you publish a snapshot, the API verifies your GitHub identity and stores the public stats you approve. Anyone with the link can view them. You can unpublish it under Your public links below.'}
+                      </p>
                     </div>
                   </li>
                 ))}
-                {isSignInEnabled() && (
+                {publicSharing && (
                   <li className="wr-privacy__wide">
                     <PublicLinksManager />
                   </li>
                 )}
                 <li className="wr-privacy__wide">
-                  <ClearCacheButton />
+                  <ClearCacheButton publicSharing={publicSharing} />
                 </li>
               </ul>
             </Block>

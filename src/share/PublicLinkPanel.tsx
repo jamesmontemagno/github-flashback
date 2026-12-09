@@ -13,13 +13,17 @@ import {
 } from './publicShareApi.ts'
 import { clearPublishJob, startPublish, usePublishJob } from './publishJobs.ts'
 import { isPrivateInclusive } from './publicSnapshot.ts'
-import { PublicLinkCard, type PublicLinkMode } from './PublicLinkCard.tsx'
-import { isSignInEnabled } from '../auth/config.ts'
+import { PublicLinkCard, SharedCount, type PublicLinkMode } from './PublicLinkCard.tsx'
+import { usePublicSharingEnabled } from './config.ts'
 import { getTokenLogin } from '../boost/tokenStore.ts'
 import './SharePanel.css'
 
 /** Publish, copy, update or unpublish the public Unwrapped page. Renders nothing when there is nothing to offer. */
 export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
+  return usePublicSharingEnabled() ? <EnabledLinkPanel stats={stats} /> : <SharedCount live={false} />
+}
+
+function EnabledLinkPanel({ stats }: { stats: WrappedStats }) {
   const [publicLink, setPublicLink] = useState(() => knownPublicShareLink(stats.username, stats.year) ?? '')
   const [published, setPublished] = useState(() => knownPublicShareLink(stats.username, stats.year) !== null)
   const [busy, setBusy] = useState<'unpublish' | null>(null)
@@ -72,7 +76,7 @@ export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
         setPublicLink(shared)
         setPublished(true)
       }
-      const ok = await copyPlainText(shared ?? link)
+      const ok = await copyPlainText(shared ?? deepLinkFor(stats))
       setCopied(ok)
       setStatus(ok ? 'Link copied.' : 'Could not copy. Select the link and copy it manually.')
     } catch (error) {
@@ -100,7 +104,7 @@ export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
     ? 'live'
     : canPublishSnapshot(stats)
       ? 'ready'
-      : isSignInEnabled() && getTokenLogin() === null
+      : getTokenLogin() === null
         ? 'signin'
         : null
   if (!mode) return null

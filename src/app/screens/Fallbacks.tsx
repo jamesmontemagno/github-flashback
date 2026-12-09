@@ -3,6 +3,7 @@ import type { Navigate } from '../router.ts'
 import { StatusPanel } from '../components/StatusPanel.tsx'
 import { isChunkLoadError } from '../staleBuild.ts'
 import { isSignInEnabled } from '../../auth/config.ts'
+import { usePublicSharingEnabled } from '../../share/config.ts'
 
 export function PageFallback() {
   return (
@@ -19,6 +20,7 @@ export function PageFallback() {
 export function CrashScreen({ onReset, error, navigate }: { onReset: () => void; error?: Error; navigate: Navigate }) {
   // React caches a failed lazy import, so re-rendering can't fetch the new build; only a page reload can.
   const staleBuild = isChunkLoadError(error)
+  const publicSharing = usePublicSharingEnabled()
   return (
     <StatusPanel
       glyph="bang"
@@ -40,7 +42,8 @@ export function CrashScreen({ onReset, error, navigate }: { onReset: () => void;
         {staleBuild
           ? 'Unwrapped was updated while this tab was open. Reload to get the latest version.'
           : 'Part of the page hit an unexpected error.'}{' '}
-        {isSignInEnabled() ? 'Your GitHub sign-in stays in this tab. ' : ''}Stats stay in your browser unless you choose to publish a public share snapshot.
+        {isSignInEnabled() ? 'Your GitHub sign-in stays in this tab. ' : ''}
+        {publicSharing ? 'Stats stay in your browser unless you choose to publish a public share snapshot.' : 'Your report stays in your browser.'}
       </p>
     </StatusPanel>
   )

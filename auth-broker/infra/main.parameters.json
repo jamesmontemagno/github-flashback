@@ -23,6 +23,9 @@
     "allowedRedirectUris": {
       "value": "${ALLOWED_REDIRECT_URIS=https://jamesmontemagno.github.io/wrapped/}"
     },
+    "publicShareLinksEnabled": {
+      "value": "${PUBLIC_SHARE_LINKS_ENABLED=false}"
+    },
     "alertEmail": {
       "value": "${ALERT_EMAIL=}"
     },

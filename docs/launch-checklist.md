@@ -17,6 +17,7 @@
 - [ ] CSP is a `<meta>` tag only. GitHub Pages cannot send HTTP headers, so `frame-ancestors`, HSTS and `X-Content-Type-Options` are not enforced. Put a CDN/proxy in front if these are required.
 - [ ] Social preview: `og-image.png` is one generic image (static site, no per-user previews).
 - [ ] Auth broker: `azd provision` + `azd deploy` from `auth-broker/`, then point the `VITE_AUTH_BROKER_URL` repo variable at the Front Door `AUTH_BROKER_URL` output and redeploy Pages (the function rejects direct traffic).
+- [ ] Leave `PUBLIC_SHARE_LINKS_ENABLED` (Function App) and `VITE_PUBLIC_SHARE_LINKS_ENABLED` (Pages build) unset or `false` unless published snapshots are intended. With both off, an old `#/share/` URL should show links are disabled, snapshot requests should return 404, and `/api/stats` should still return the totals.
 - [ ] Request a Flex Consumption regional core quota increase if traffic may need more than ~250 × 2 GB instances (default quota 250 cores, 1 core per 2 GB instance).
 - [ ] Alerts: `azd env set ALERT_EMAIL <address>` (optionally `MONTHLY_BUDGET` and a fixed `BUDGET_START_DATE`, `yyyy-MM-01`), then `azd provision`.
 - [ ] Production origins: `ALLOWED_ORIGINS` / `ALLOWED_REDIRECT_URIS` list only the live site, and the GitHub App's callback URLs drop `http://localhost:5173/wrapped/`.

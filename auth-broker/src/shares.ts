@@ -220,6 +220,16 @@ export function admitted(request: Pick<ShareRequest, 'method' | 'origin'>, confi
   return null
 }
 
+/** Check the snapshot route before reading a body or opening either table. Stats use their own routes. */
+export function admitShareRoute(
+  request: Pick<ShareRequest, 'method' | 'origin'>,
+  config: BrokerConfig | null,
+  enabledSetting: string | undefined,
+): BrokerResponse | null {
+  if (request.method === 'OPTIONS') return admitted(request, config, ['GET', 'POST', 'DELETE'])
+  return enabledSetting === 'true' ? null : failure(404, 'public_sharing_disabled')
+}
+
 export async function authenticatedLogin(
   request: Pick<ShareRequest, 'authorization'>,
   fetcher: Fetch,

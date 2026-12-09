@@ -1,28 +1,83 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../auth/config.ts'
 import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { sampleStats } from '../stats/sample.ts'
 import type { WrappedStats } from '../stats/types.ts'
+import { isPublicSharingEnabled, setPublicShareBrokerDisabled } from './config.ts'
 
 type PipelineParams = { includePrivate?: boolean; boost?: boolean; onProgress?: (p: { label: string; done: number; total: number }) => void }
 const runPipeline = vi.fn<(params: PipelineParams) => Promise<WrappedStats>>()
 vi.mock('../app/pipeline.ts', () => ({ runPipeline: (params: PipelineParams) => runPipeline(params) }))
 import {
+  canPublishSnapshot,
+  fetchPublicShare,
   getPublishProgress,
+  knownPublicShareLink,
   prepareWrappedShare,
   publishPublicShare,
   resetPublicShareCacheForTests,
   subscribePublishProgress,
   unpublishPublicShare,
+  warmPublicShare,
 } from './publicShareApi.ts'
 
 describe('public share API', () => {
+  beforeEach(() => { vi.stubEnv('VITE_PUBLIC_SHARE_LINKS_ENABLED', 'true') })
   afterEach(() => {
     clearBoostToken()
     resetPublicShareCacheForTests()
     setAuthConfigForTests(null)
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    setPublicShareBrokerDisabled(false)
     runPipeline.mockReset()
+  })
+
+  it.each([undefined, 'false', '1'])('does not access snapshots even for the owner when the build flag is %s', async (flag) => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    setBoostToken('ghu_abcdefghijklmnopqrstuvwxyz', { login: 'octocat', source: 'github' })
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ ok: true }))
+    vi.stubGlobal('fetch', fetcher)
+    const stats = sampleStats('heavy')
+    await publishPublicShare(stats, false)
+    expect(knownPublicShareLink('octocat', 2025)).toContain('#/share/octocat')
+    fetcher.mockClear()
+    vi.stubEnv('VITE_PUBLIC_SHARE_LINKS_ENABLED', flag)
+    const confirm = vi.fn()
+    vi.stubGlobal('confirm', confirm)
+    expect(canPublishSnapshot(stats)).toBe(false)
+    expect(knownPublicShareLink('octocat', 2025)).toBeNull()
+    expect((await warmPublicShare('octocat', 2025)).url).toBeNull()
+    expect(await prepareWrappedShare(stats)).toBeNull()
+    expect(await publishPublicShare({ ...stats, mode: 'boost' })).toBeNull()
+    await expect(unpublishPublicShare('octocat', 2025)).rejects.toThrow('disabled')
+    await expect(fetchPublicShare('octocat', 2025)).rejects.toThrow('disabled')
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(runPipeline).not.toHaveBeenCalled()
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('falls back to ordinary sharing without offering to publish when the broker disables the route', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    setBoostToken('ghu_abcdefghijklmnopqrstuvwxyz', { login: 'octocat', source: 'github' })
+    const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ error: 'public_sharing_disabled' }, { status: 404 }))
+    const confirm = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    vi.stubGlobal('confirm', confirm)
+    expect(await prepareWrappedShare(sampleStats('heavy'))).toBeNull()
+    expect(isPublicSharingEnabled()).toBe(false)
+    expect(await prepareWrappedShare(sampleStats('heavy'))).toBeNull()
+    expect(fetcher).toHaveBeenCalledOnce()
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('does not report a successful unpublish when the broker rejects DELETE', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    setBoostToken('ghu_abcdefghijklmnopqrstuvwxyz', { login: 'octocat', source: 'github' })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ error: 'public_sharing_disabled' }, { status: 404 })))
+    await expect(unpublishPublicShare('octocat', 2025)).rejects.toThrow('disabled')
   })
 
   it('confirms the first public publish and uploads only the public snapshot', async () => {

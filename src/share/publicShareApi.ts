@@ -4,6 +4,7 @@ import type { WrappedStats } from '../stats/types.ts'
 import { routeHref } from '../app/router.ts'
 import { brandConfig } from '../brand/brand.config.ts'
 import { updateKnownActivityCount } from '../stats/activityApi.ts'
+import { isPublicSharingEnabled, setPublicShareBrokerDisabled } from './config.ts'
 import { isPrivateInclusive, isPublicWrappedSnapshot, publicSnapshotFor, type PublicWrappedSnapshot } from './publicSnapshot.ts'
 
 interface ShareState {
@@ -88,18 +89,24 @@ export function publicShareHref(username: string, year: number): string {
 }
 
 export function canPublishPublicShare(username: string): boolean {
-  return getTokenSource() === 'github' && getTokenLogin()?.toLowerCase() === username.toLowerCase() && getBoostToken() !== null
+  return isPublicSharingEnabled() && getTokenSource() === 'github' && getTokenLogin()?.toLowerCase() === username.toLowerCase() && getBoostToken() !== null
 }
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
-  const config = getAuthConfig()
-  if (!config) throw new Error('Public sharing is not configured for this site.')
+  if (!isPublicSharingEnabled()) throw new Error('Public snapshot links are disabled.')
   const response = await fetch(url, {
     ...init,
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
     headers: { Accept: 'application/json', ...init?.headers },
   })
+  if (response.status === 404) {
+    const body: unknown = await response.json().catch(() => null)
+    if (body && typeof body === 'object' && 'error' in body && body.error === 'public_sharing_disabled') {
+      setPublicShareBrokerDisabled(true)
+      throw new Error('Public snapshot links are disabled.')
+    }
+  }
   return response
 }
 
@@ -121,10 +128,10 @@ function remember(username: string, year: number, patch: Partial<ShareState>): S
 
 /** Looks up (once per visit) whether a public link already exists, so share clicks need no network round trip. */
 export function warmPublicShare(username: string, year: number): Promise<ShareState> {
+  if (!isPublicSharingEnabled()) return Promise.resolve({ url: null, fingerprint: null, declined: false })
   const key = keyOf(username, year)
   const known = states.get(key)
   if (known) return Promise.resolve(known)
-  if (!getAuthConfig()) return Promise.resolve(remember(username, year, {}))
   let pending = inflight.get(key)
   if (!pending) {
     pending = readShare(username, year)
@@ -142,6 +149,7 @@ export function warmPublicShare(username: string, year: number): Promise<ShareSt
 
 /** The public link if this visit already knows one; synchronous so share handlers keep their user gesture. */
 export function knownPublicShareLink(username: string, year: number): string | null {
+  if (!isPublicSharingEnabled()) return null
   return states.get(keyOf(username, year))?.url ?? null
 }
 
@@ -194,6 +202,7 @@ export async function publishPublicShare(stats: WrappedStats, confirmFirst = tru
 }
 
 export async function unpublishPublicShare(username: string, year: number): Promise<void> {
+  if (!isPublicSharingEnabled()) throw new Error('Public snapshot links are disabled.')
   const token = getBoostToken()
   if (!canPublishPublicShare(username) || !token) throw new Error('Sign in to the GitHub account that owns this Unwrapped.')
   const response = await request(endpoint(username, year), {
@@ -217,13 +226,14 @@ export async function fetchPublicShare(username: string, year: number): Promise<
  *   An existing link is reused without that slower refresh.
  */
 export async function prepareWrappedShare(stats: WrappedStats): Promise<string | null> {
-  if (!getAuthConfig()) return null
+  if (!isPublicSharingEnabled()) return null
   let state: ShareState
   try {
     state = await warmPublicShare(stats.username, stats.year)
   } catch {
     return null
   }
+  if (!isPublicSharingEnabled()) return null
   if (!canPublishPublicShare(stats.username)) return state.url
   if (state.url) {
     if (!isPrivateInclusive(stats)) {
@@ -252,5 +262,5 @@ export async function prepareWrappedShare(stats: WrappedStats): Promise<string |
 
 /** True when the signed-in owner may publish this result (private runs publish a public-only copy). */
 export function canPublishSnapshot(stats: WrappedStats): boolean {
-  return getAuthConfig() !== null && canPublishPublicShare(stats.username)
+  return canPublishPublicShare(stats.username)
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { exchangeCode, readConfig, revokeToken, type BrokerRequest, type Fetch } from './broker.js'
 import { incrementActivity, readActivityStats, type ActivityCounts, type ActivityKind, type ActivityStatsStore } from './activityStats.js'
 import { ShardedActivityStatsStore, SHARD_COUNT, shardPartition, type CounterTable } from './activityStatsStore.js'
-import { deleteShare, PUBLIC_CACHE_CONTROL, readShare, writeShare, type PublicSnapshot, type PublicSnapshotV1, type PublicSnapshotV2, type ShareStore } from './shares.js'
+import { admitShareRoute, deleteShare, PUBLIC_CACHE_CONTROL, readShare, writeShare, type PublicSnapshot, type PublicSnapshotV1, type PublicSnapshotV2, type ShareStore } from './shares.js'
 import { decodeSnapshot, encodeSnapshot } from './shareStore.js'
 
 const ORIGIN = 'https://jamesmontemagno.github.io'
@@ -369,6 +369,21 @@ test('revoke calls GitHub with app basic auth and treats 404 as done', async () 
 test('revoke rejects malformed tokens before calling GitHub', async () => {
   const response = await revokeToken(post({ access_token: 'not a token' }), config, neverFetch)
   assert.equal(response.status, 400)
+})
+
+test('only an explicit true opens snapshot reads and mutations; turning the route off does not disable preflight', () => {
+  for (const method of ['GET', 'POST', 'DELETE']) {
+    const request = { method, origin: ORIGIN }
+    for (const off of [undefined, 'false', '1']) {
+      const result = admitShareRoute(request, config, off)
+      assert.equal(result?.status, 404)
+      assert.equal(result.headers['Cache-Control'], 'no-store')
+      assert.deepEqual(JSON.parse(result.body!), { error: 'public_sharing_disabled' })
+    }
+    assert.equal(admitShareRoute(request, config, 'true'), null)
+  }
+  assert.equal(admitShareRoute({ method: 'OPTIONS', origin: ORIGIN }, config, undefined)?.status, 204)
+  assert.equal(admitShareRoute({ method: 'OPTIONS', origin: 'https://other.example' }, config, undefined)?.status, 403)
 })
 
 test('public shares are readable without GitHub authentication and disappear when unpublished', async () => {

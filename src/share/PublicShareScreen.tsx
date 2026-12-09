@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { Button, Heading } from '@primer/react-brand/esm'
 import type { PublicWrappedSnapshot, PublicWrappedSnapshotV1 } from './publicSnapshot.ts'
 import { fetchPublicShare } from './publicShareApi.ts'
+import { usePublicSharingEnabled } from './config.ts'
 import { formatDateWithYear, formatNumber, monthName } from '../stats/format.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { shouldOpenTheater } from '../video/theaterPrefs.ts'
@@ -166,6 +167,7 @@ function PublicShareLoading({ username, year }: { username: string; year: number
 }
 
 export default function PublicShareScreen({ username, year }: { username: string; year: number }) {
+  const publicSharing = usePublicSharingEnabled()
   const [state, setState] = useState<LoadState>('loading')
   const [snapshot, setSnapshot] = useState<PublicWrappedSnapshot | null>(null)
   useDocumentTitle(
@@ -173,6 +175,7 @@ export default function PublicShareScreen({ username, year }: { username: string
   )
 
   useEffect(() => {
+    if (!publicSharing) return
     let active = true
     void fetchPublicShare(username, year).then(
       (result) => {
@@ -187,16 +190,16 @@ export default function PublicShareScreen({ username, year }: { username: string
     return () => {
       active = false
     }
-  }, [username, year])
+  }, [username, year, publicSharing])
 
-  if (state === 'loading') return <PublicShareLoading username={username} year={year} />
-  if (state === 'missing') {
+  if (publicSharing && state === 'loading') return <PublicShareLoading username={username} year={year} />
+  if (!publicSharing || state === 'missing') {
     return (
       <section className="wr-section public-wrap-message">
         <div className="wr-container">
           <p className="wr-eyebrow">Link unavailable</p>
-          <Heading as="h1" size="1" className="wr-h2">This Unwrapped is not public right now</Heading>
-          <p className="wr-lead">The owner may not have published it, or may have unpublished it.</p>
+          <Heading as="h1" size="1" className="wr-h2">{publicSharing ? 'This Unwrapped is not public right now' : 'Public snapshot links are disabled'}</Heading>
+          {publicSharing && <p className="wr-lead">The owner may not have published it, or may have unpublished it.</p>}
           <p className="wr-muted">Meanwhile, see your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
           <div className="public-wrap-cta-row" data-testid="public-wrap-missing-cta">
             <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>

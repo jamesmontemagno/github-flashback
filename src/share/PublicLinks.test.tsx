@@ -8,6 +8,7 @@ import { resetActivityCountsForTests } from '../stats/activityApi.ts'
 import { PublicLinkCard } from './PublicLinkCard.tsx'
 
 const warm = vi.fn<(login: string, year: number) => Promise<{ url: string | null }>>()
+const fetchShare = vi.fn(async () => null)
 const unpublish = vi.fn<(login: string, year: number) => Promise<void>>()
 vi.mock('./publicShareApi.ts', () => ({
   canPublishPublicShare: () => true,
@@ -18,7 +19,7 @@ vi.mock('./publicShareApi.ts', () => ({
   publishPublicShare: async () => 'https://example.com/#/share/octocat?year=2025',
   warmPublicShare: (login: string, year: number) => warm(login, year),
   unpublishPublicShare: (login: string, year: number) => unpublish(login, year),
-  fetchPublicShare: async () => null,
+  fetchPublicShare: () => fetchShare(),
 }))
 import { PublicLinksManager } from './PublicLinksManager.tsx'
 import { PublicLinkPanel } from './PublicLinkPanel.tsx'
@@ -34,6 +35,8 @@ const buttons = () => [...host.querySelectorAll('button')]
 const button = (label: string) => buttons().find((b) => b.textContent?.includes(label))
 
 beforeEach(() => {
+  vi.stubEnv('VITE_PUBLIC_SHARE_LINKS_ENABLED', 'true')
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 503 })))
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -45,6 +48,8 @@ afterEach(async () => {
   clearBoostToken()
   setAuthConfigForTests(null)
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  fetchShare.mockClear()
   warm.mockReset()
   unpublish.mockReset()
 })
@@ -72,7 +77,7 @@ describe('PublicLinkCard', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ wrapped: 900, compare: 0, repo: 0, shared: 1234 }), { status: 200 })))
     await act(async () => root.render(<PublicLinkCard {...cardProps} mode="ready" canManage={false} onUnpublish={noop} />))
     await act(async () => new Promise((r) => setTimeout(r, 0)))
-    expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('1,234 developers have already shared')
+    expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('1,234 public snapshots published to date')
     await act(async () => root.render(<PublicLinkCard {...cardProps} mode="live" canManage onUnpublish={noop} />))
     expect(host.querySelector('[data-testid="share-public-count"]')?.textContent).toContain('one of 1,234 developers')
     resetActivityCountsForTests()
@@ -117,6 +122,7 @@ describe('PublicLinksManager', () => {
 
 describe('PublicLinkPanel', () => {
   it('shows the live public link with copy and open actions', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
     warm.mockResolvedValue({ url: link })
     await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
     await vi.waitFor(() => expect(host.querySelector<HTMLInputElement>('[data-testid="share-link"]')?.value).toBe(link))
@@ -137,12 +143,36 @@ describe('PublicLinkPanel', () => {
     await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
     expect(host.innerHTML).toBe('')
   })
+
+  it('keeps the historical total but no publishing controls or lookups with sign-in configured and sharing off', async () => {
+    vi.stubEnv('VITE_PUBLIC_SHARE_LINKS_ENABLED', undefined)
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    resetActivityCountsForTests()
+    const fetcher = vi.fn(async () => Response.json({ wrapped: 6, compare: 1, repo: 2, shared: 3 }))
+    vi.stubGlobal('fetch', fetcher)
+    await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
+    expect(host.textContent).toContain('3 public snapshots published to date')
+    expect(host.querySelector('button, a, [data-testid="share-public-card"]')).toBeNull()
+    expect(warm).not.toHaveBeenCalled()
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith('https://broker.example/api/stats', expect.anything())
+    resetActivityCountsForTests()
+  })
 })
 
 describe('PublicShareScreen', () => {
   it('invites visitors to create their own when a link is unpublished', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
     await act(async () => root.render(<PublicShareScreen username="octocat" year={2026} />))
     expect(host.textContent).toContain('not public right now')
     expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.textContent).toContain('Create your own Unwrapped')
+  })
+
+  it('explains disabled links without fetching the snapshot or blaming the owner', async () => {
+    vi.stubEnv('VITE_PUBLIC_SHARE_LINKS_ENABLED', undefined)
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    await act(async () => root.render(<PublicShareScreen username="octocat" year={2026} />))
+    expect(host.querySelector('h1')?.textContent).toBe('Public snapshot links are disabled')
+    expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.getAttribute('href')).toBe('#/')
+    expect(fetchShare).not.toHaveBeenCalled()
   })
 })
