@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { mockNetwork, showChapter, waitForMockedReport } from './qa-mock.mjs'
 
@@ -49,8 +50,9 @@ for (const path of ['u/monalisa', 'repo/acme/widgets']) {
 }
 
 test.describe('lookup flows (mocked)', () => {
-  test('happy path: form -> loading -> dashboard with every section', async ({ page }) => {
-    await mockNetwork(page, 'ok', { delay: 150 })
+  test('happy path: form -> loading -> ready -> video -> dashboard with every section', async ({ page }, testInfo) => {
+    const calls: string[] = []
+    await mockNetwork(page, 'ok', { delay: 150, log: calls })
     await page.clock.install()
     await page.goto('./')
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
@@ -61,7 +63,27 @@ test.describe('lookup flows (mocked)', () => {
     await expect(page).toHaveURL(/#\/u\/monalisa/)
 
     test.setTimeout(150_000)
-    await waitForMockedReport(page)
+    await waitForMockedReport(page, '[data-testid="report-ready"]')
+    const ready = page.getByTestId('report-ready')
+    await expect(ready.getByRole('heading', { name: 'Your profile is ready.' })).toBeFocused()
+    await expect(page.locator('#section-numbers')).toHaveCount(0)
+    await expect(page.getByTestId('video-theater')).toHaveCount(0)
+    await expect(ready).toContainText(/@monalisa/i)
+    await page.screenshot({ path: testInfo.outputPath('profile-ready-desktop.png'), animations: 'disabled' })
+    await expect(ready.getByRole('button', { name: 'Unwrap', exact: true })).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Tab')
+    await expect(ready.getByRole('button', { name: 'Unwrap', exact: true })).toBeFocused()
+    expect((await new AxeBuilder({ page }).include('[data-testid="report-ready"]').analyze()).violations).toEqual([])
+    await page.keyboard.press('Enter')
+    const theater = page.getByTestId('video-theater')
+    await expect(theater.getByRole('button', { name: /Play my/ })).toBeVisible()
+    await expect(theater.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('profile-reveal-video.png') })
+    await theater.getByRole('button', { name: /Play my/ }).click()
+    await expect(theater.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(theater).toHaveCount(0)
+    await expect(page.locator('#dash-title')).toBeFocused()
     await expect(page.locator('main h1').first()).toBeVisible()
     const chapters = [
       ['Overview', ['numbers']],
@@ -79,6 +101,55 @@ test.describe('lookup flows (mocked)', () => {
     await showChapter(page, 'Video')
     await expect(page.getByRole('heading', { name: 'Your year as a video' })).toBeAttached()
     expect(await page.getByText(/undefined|NaN|\[object Object\]/).count()).toBe(0)
+
+    // An explicit second lookup still gets a reveal even when the report is cached.
+    const before = calls.length
+    await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'GitHub Unwrapped' }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
+    await page.getByRole('button', { name: 'Unwrap my year' }).click()
+    await expect(ready).toBeVisible()
+    await expect(ready.getByRole('heading')).toBeFocused()
+    expect(await ready.evaluate((el) => getComputedStyle(el).animationName)).toBe('none')
+    await page.screenshot({ path: testInfo.outputPath('profile-ready-mobile.png') })
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await expect(ready.getByRole('button', { name: 'View stats instead' })).toBeInViewport({ ratio: 1 })
+    }
+    expect((await new AxeBuilder({ page }).include('[data-testid="report-ready"]').analyze()).violations).toEqual([])
+    await ready.getByRole('button', { name: 'View stats instead' }).click()
+    await expect(page.locator('#dash-title')).toBeFocused()
+    await expect(theater).toHaveCount(0)
+    expect(calls.length).toBe(before)
+    await page.reload()
+    await expect(page.locator('#section-numbers')).toBeVisible()
+    await expect(ready).toHaveCount(0)
+    await expect(theater).toHaveCount(0)
+    await page.goBack()
+    await expect(page.getByRole('textbox', { name: 'GitHub username' })).toBeVisible()
+    await page.goForward()
+    await expect(page.locator('#section-numbers')).toBeVisible()
+    await expect(ready).toHaveCount(0)
+    await expect(theater).toHaveCount(0)
+  })
+
+  test('a failed explicit lookup still offers the reveal after a successful retry', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockNetwork(page, 'ratelimit')
+    await page.clock.install()
+    await page.goto('./')
+    await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
+    await page.getByRole('button', { name: 'Unwrap my year' }).click()
+    await expect(page.getByRole('heading', { name: 'GitHub needs a breather.' })).toBeVisible()
+    await expect(page.getByTestId('report-ready')).toHaveCount(0)
+    await mockNetwork(page, 'ok')
+    await page.getByRole('button', { name: 'Try again', exact: true }).click()
+    await waitForMockedReport(page, '[data-testid="report-ready"]')
+    await page.getByRole('button', { name: 'View stats instead' }).click()
+    await expect(page.locator('#section-numbers')).toBeVisible()
+    await expect(page.getByTestId('video-theater')).toHaveCount(0)
   })
 
   test('deep link and year param load the matching year without the form', async ({ page }) => {
@@ -88,6 +159,8 @@ test.describe('lookup flows (mocked)', () => {
     test.setTimeout(150_000)
     await page.goto('./#/u/monalisa?year=2024')
     await waitForMockedReport(page)
+    await expect(page.getByTestId('report-ready')).toHaveCount(0)
+    await expect(page.getByTestId('video-theater')).toHaveCount(0)
     await expect(page.locator('main h1').first()).toContainText('2024')
     // Official-first: an anonymous run never contacts the third-party calendar host unless the user opts in.
     expect(log).not.toContain('calendar')

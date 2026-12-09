@@ -143,7 +143,8 @@ test.describe('copilot export', () => {
     await page.getByRole('button', { name: 'Unwrap my year' }).click()
     await expect(page).toHaveURL(/#\/u\/monalisa\?.*year=2024/, { timeout: 30_000 })
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await waitForMockedReport(page)
+    await waitForMockedReport(page, '[data-testid="report-ready"]')
+    await page.getByRole('button', { name: 'View stats instead' }).click()
 
     // The dashboard chapter shows the per-surface split from the file.
     await showChapter(page, 'AI')

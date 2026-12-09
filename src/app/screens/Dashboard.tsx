@@ -20,6 +20,7 @@ import { SavedBanner } from '../../offline/SavedBanner.tsx'
 import type { SavedInfo } from '../../offline/SavedBanner.tsx'
 import { SavedBoostSection } from '../../offline/SavedBoostSection.tsx'
 import { SaveOfflineButton } from '../../offline/SaveOfflineButton.tsx'
+import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
 import '../styles/dashboard.css'
 import '../styles/story.css'
 
@@ -34,19 +35,24 @@ interface DashboardProps {
   variant?: SampleVariant
   /** Where a saved copy came from; used with `mode="saved"`. */
   saved?: SavedInfo
+  /** Explicitly chosen from the ready screen; bypasses the legacy automatic-theater preference. */
+  openVideo?: boolean
 }
 
-export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: DashboardProps) {
+export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, openVideo }: DashboardProps) {
   const stats = useBlendedStats(baseStats, mode)
   const showYears = hasYearsSection(stats)
   const isSaved = mode === 'saved'
-  const [theater, setTheater] = useState(() => mode !== 'demo' && shouldOpenTheater())
+  const [theater, setTheater] = useState(() => openVideo ?? (mode !== 'demo' && shouldOpenTheater()))
   const [activeChapter, setActiveChapter] = useState(0)
   const [chapterAnnouncement, setChapterAnnouncement] = useState('')
   const touchStart = useRef<{ x: number; y: number } | null>(null)
   const slideRef = useRef<HTMLDivElement>(null)
   const jumpPending = useRef(false)
-  const closeTheater = useCallback(() => setTheater(false), [])
+  const closeTheater = useCallback(() => {
+    setTheater(false)
+    requestAnimationFrame(() => document.getElementById('dash-title')?.focus({ preventScroll: true }))
+  }, [])
   /** Lines the chapter's top up under the sticky chapter bar if the reader has scrolled past it. */
   const revealChapterTop = useCallback(() => {
     const slide = slideRef.current
@@ -123,9 +129,11 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
   return (
     <div className="wr-dashboard">
       {theater && (
-        <Suspense fallback={null}>
-          <VideoTheater stats={stats} onClose={closeTheater} />
-        </Suspense>
+        <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={closeTheater}>See your stats</button></p>}>
+          <Suspense fallback={null}>
+            <VideoTheater stats={stats} onClose={closeTheater} />
+          </Suspense>
+        </ErrorBoundary>
       )}
       {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
       <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />

@@ -27,10 +27,11 @@ function App() {
   const mainRef = useRef<HTMLElement>(null)
   const key = routeKey(route)
   const previousRouteKey = useRef(key)
-  const [repoLaunch, setRepoLaunch] = useState<string | null>(null)
-  const clearRepoLaunch = useCallback(() => setRepoLaunch(null), [])
-  const openRepo: Navigate = (target, options) => {
-    setRepoLaunch(target.name === 'repo' && !options?.replace && (target.owner || target.demo) ? routeKey(target) : null)
+  const [reportLaunch, setReportLaunch] = useState<string | null>(null)
+  const clearReportLaunch = useCallback(() => setReportLaunch(null), [])
+  const openReport: Navigate = (target, options) => {
+    const isReport = target.name === 'results' || (target.name === 'repo' && (target.owner || target.demo))
+    setReportLaunch(isReport && !options?.replace ? routeKey(target) : null)
     navigate(target, options)
   }
 
@@ -38,7 +39,7 @@ function App() {
   useEffect(() => {
     if (previousRouteKey.current === key) return
     previousRouteKey.current = key
-    setRepoLaunch((launch) => launch === key ? launch : null)
+    setReportLaunch((launch) => launch === key ? launch : null)
     window.scrollTo({ top: 0, behavior: 'instant' })
     mainRef.current?.focus({ preventScroll: true })
   }, [key])
@@ -73,21 +74,22 @@ function App() {
         <ExperienceBreadcrumbs route={route} />
         <ErrorBoundary resetKey={key} fallback={(reset, error) => <CrashScreen onReset={reset} error={error} navigate={navigate} />}>
           <Suspense fallback={<PageFallback />}>
-            {route.name === 'landing' && <Landing navigate={openRepo} />}
+            {route.name === 'landing' && <Landing navigate={openReport} />}
             {route.name === 'about' && <Landing navigate={navigate} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
-            {route.name === 'copilot' && <Landing key="ai" navigate={openRepo} initialKind="ai" initialYear={route.year} />}
+            {route.name === 'copilot' && <Landing key="ai" navigate={openReport} initialKind="ai" initialYear={route.year} />}
             {route.name === 'saved' && <SavedScreen navigate={navigate} />}
             {route.name === 'shared' && <PublicShareScreen username={route.username} year={route.year} />}
             {route.name === 'results' &&
               (needsSignIn ? (
                 <SignInGate title={`Sign in to unwrap @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
               ) : (
-                <ResultsScreen username={route.username} year={route.year} navigate={navigate} />
+                <ResultsScreen key={key} username={route.username} year={route.year} navigate={openReport}
+                  reveal={reportLaunch === key} onArrive={clearReportLaunch} />
               ))}
             {route.name === 'compare' &&
               (isCompareLookup ? (
-                <Landing key="compare" navigate={openRepo} initialKind="compare" initialYear={route.year} />
+                <Landing key="compare" navigate={openReport} initialKind="compare" initialYear={route.year} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate title="Sign in to compare" onDemo={() => navigate({ name: 'compare', year: route.year, demo: true })} />
               ) : (
@@ -95,20 +97,20 @@ function App() {
               ))}
             {route.name === 'repo' &&
               (isRepoLookup ? (
-                <Landing key="repo" navigate={openRepo} initialKind="repo" initialYear={route.year} initialHideBots={route.hideBots} />
+                <Landing key="repo" navigate={openReport} initialKind="repo" initialYear={route.year} initialHideBots={route.hideBots} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate
                   title="Sign in for Repository Unwrapped"
-                  onDemo={() => openRepo({ name: 'repo', year: route.year, demo: true, hideBots: route.hideBots })}
+                  onDemo={() => openReport({ name: 'repo', year: route.year, demo: true, hideBots: route.hideBots })}
                 />
               ) : (
-                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} hideBots={route.hideBots} navigate={openRepo}
-                  reveal={repoLaunch === key} onArrive={clearRepoLaunch} />
+                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} hideBots={route.hideBots} navigate={openReport}
+                  reveal={reportLaunch === key} onArrive={clearReportLaunch} />
               ))}
           </Suspense>
         </ErrorBoundary>
       </main>
-      <SiteFooter onSavedOpened={isLanding ? () => openRepo({ name: 'saved' }) : undefined} />
+      <SiteFooter onSavedOpened={isLanding ? () => openReport({ name: 'saved' }) : undefined} />
       <EasterEggs route={route} />
     </>
   )

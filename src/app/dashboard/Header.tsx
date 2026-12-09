@@ -46,7 +46,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
   return (
     <header className="wr-dash-head wr-container">
       <div className="wr-dash-head__names">
-        <Heading as="h1" size="2" weight="medium" textWrap="balance" className="wr-h1 wr-dash-title">
+        <Heading as="h1" size="2" weight="medium" textWrap="balance" id="dash-title" tabIndex={-1} className="wr-h1 wr-dash-title">
           {display}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
         </Heading>
         <div className="wr-dash-handle">

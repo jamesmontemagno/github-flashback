@@ -6,7 +6,7 @@ import { clearBoostToken } from '../boost/tokenStore.ts'
 import { createWrappedCache, type WrappedCache } from '../data/cache.ts'
 import { cacheReport, clearCachedReports, getCachedReport, resetReportCache, setReportCache } from './session.ts'
 import { demoRepoStats } from './demo.ts'
-import RepoScreen from './RepoScreen.tsx'
+import RepoScreen, { type RepoScreenProps } from './RepoScreen.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -15,7 +15,7 @@ let root: Root | null = null
 let browser: WrappedCache
 const navigate = vi.fn()
 
-const mount = async (props: { owner?: string; repo?: string; year?: number; demo?: boolean }) => {
+const mount = async (props: Partial<Omit<RepoScreenProps, 'navigate'>>) => {
   root = createRoot(host)
   await act(async () => {
     root!.render(<RepoScreen year={2024} navigate={navigate} {...props} />)
@@ -44,6 +44,7 @@ const buttonByText = (text: string): HTMLButtonElement | undefined =>
   [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(text))
 
 beforeEach(() => {
+  vi.stubGlobal('scrollTo', vi.fn())
   // Primer Brand components query reduced motion on mount, which jsdom does not implement.
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
@@ -124,6 +125,20 @@ describe('RepoScreen demo', () => {
 })
 
 describe('RepoScreen live', () => {
+  it.each(['empty', 'not-yet-created'])('unwraps an %s report without opening an unavailable video', async (kind) => {
+    const sample = demoRepoStats(2024)
+    const stats = { ...sample, demo: false, notYetCreated: kind === 'not-yet-created', repo: { ...sample.repo, isEmpty: kind === 'empty' } }
+    cacheReport(stats, false)
+    const onArrive = vi.fn()
+    await mount({ owner: stats.repo.owner, repo: stats.repo.name, reveal: true, onArrive })
+    await settle(() => expect(host.querySelector('#ready-title')?.textContent).toBe('Your repository is ready.'))
+    expect(host.querySelector('#rp-title')).toBeNull()
+    await click(buttonByText('Unwrap'))
+    expect(host.querySelector('#rp-title')?.textContent).toContain('Hello-World')
+    expect(host.querySelector('[data-testid="video-theater"]')).toBeNull()
+    expect(onArrive).toHaveBeenCalledOnce()
+  })
+
   it('filters an open partial report even after its cache expires, without restarting collection', async () => {
     const stats = { ...demoRepoStats(2024), demo: false, warnings: ['Partial report'] }
     cacheReport(stats, false)
