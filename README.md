@@ -169,6 +169,8 @@ Link previews use one generic image (`public/og-image.png`) because the site is 
 - **Flex Consumption:** 2 GB instances, `maximumInstanceCount` 500, 1 always-ready HTTP instance. 500 × 1 vCPU exceeds the default 250-core regional quota: request an increase before relying on that ceiling.
 - **Counters** are sharded across 16 Table partitions and the totals are cached ~10 s per instance; older single-row counters are still counted.
 - **Telemetry:** requests are sampled and Log Analytics ingestion is capped (`logAnalyticsDailyQuotaGb`, default 5).
+- **Alerts** (when `ALERT_EMAIL` is set with `azd env set`): email on broker 5xx and exception spikes, Front Door 5xx above 5%, and WAF blocks above 500 per 5 minutes. `MONTHLY_BUDGET` plus a fixed `BUDGET_START_DATE` (`yyyy-MM-01`) add a resource group budget that warns at 80% actual and 100% forecast spend.
+- **Origins:** production allows only the Pages origin and redirect URI. For local work run the broker with `func start` and `local.settings.json` (from `local.settings.sample.json`), which allows `http://localhost:5173`.
 
 ## Brand layer
 

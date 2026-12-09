@@ -18,6 +18,8 @@
 - [ ] Social preview: `og-image.png` is one generic image (static site, no per-user previews).
 - [ ] Auth broker: `azd provision` + `azd deploy` from `auth-broker/`, then point the `VITE_AUTH_BROKER_URL` repo variable at the Front Door `AUTH_BROKER_URL` output and redeploy Pages (the function rejects direct traffic).
 - [ ] Request a Flex Consumption regional core quota increase if traffic may need more than ~250 × 2 GB instances (default quota 250 cores, 1 core per 2 GB instance).
+- [ ] Alerts: `azd env set ALERT_EMAIL <address>` (optionally `MONTHLY_BUDGET` and a fixed `BUDGET_START_DATE`, `yyyy-MM-01`), then `azd provision`.
+- [ ] Production origins: `ALLOWED_ORIGINS` / `ALLOWED_REDIRECT_URIS` list only the live site, and the GitHub App's callback URLs drop `http://localhost:5173/wrapped/`.
 
 ## Dependencies and limits
 
