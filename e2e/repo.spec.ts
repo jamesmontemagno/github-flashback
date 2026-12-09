@@ -134,20 +134,22 @@ test('repository videos offer both cuts and every format, with accessible reduce
 })
 
 test('only an explicit wrap opens the recap, with a skip and replay path', async ({ page }) => {
-  await mockNetwork(page)
+  await mockNetwork(page, 'ratelimit')
   await page.addInitScript(() => localStorage.setItem('wrapped:theater', 'on'))
-  await page.goto('./#/repo?year=2024')
+  await page.goto('./#/repo/acme/limited?year=2024')
+  // The design keeps the demo as a recovery action, not a second submit button.
   await page.getByRole('button', { name: 'Try the demo' }).click()
   const dialog = page.getByRole('dialog', { name: /Repo Wrapped recap/ })
   await expect(dialog.getByRole('button', { name: 'Play recap' })).toBeVisible()
   await dialog.getByRole('button', { name: 'Skip to repo stats' }).click()
-  const watch = page.getByRole('button', { name: 'Watch recap' })
-  await expect(watch).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+  const watch = page.locator('#section-video').getByRole('button', { name: 'Play recap full screen' })
   await watch.click()
   await dialog.getByRole('button', { name: 'Play recap' }).click()
   await expect(dialog.getByRole('button', { name: 'Pause' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
+  await expect(watch).toBeFocused()
   await page.reload()
   await expect(watch).toBeVisible()
   await expect(dialog).toHaveCount(0)
@@ -161,23 +163,18 @@ test('only an explicit wrap opens the recap, with a skip and replay path', async
   await expect(dialog).toHaveCount(0)
 })
 
-test('opts into human credits before wrapping and can restore the original report, cards and videos', async ({ page }) => {
+test('opens a human-only demo link and can restore the original report, cards and videos', async ({ page }) => {
   await mockNetwork(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const apiCalls: string[] = []
   page.on('request', (req) => { if (req.url().startsWith('https://api.github.com/')) apiCalls.push(req.url()) })
-  await page.goto('./#/repo?year=2024')
+  await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1&hideBots=1')
   const filter = page.getByRole('checkbox', { name: 'Hide bots/agents from contributors', exact: true })
-  await expect(filter).not.toBeChecked()
-  await filter.click()
   await expect(filter).toBeChecked()
-  await page.getByRole('button', { name: 'Try the demo' }).click()
-  await expect(filter).toBeChecked()
-  await expect(page).toHaveURL(/#\/repo\?year=2024&demo=1&hideBots=1$/)
   const people = page.locator('#section-people')
   await expect(people.locator('.rp-wall__name')).toHaveCount(23)
   await expect(people.getByRole('link', { name: /GitHub Copilot|^hubot,/i })).toHaveCount(0)
-  await expect(people.locator('.rp-welcome')).toContainText('≈12 people')
+  await expect(people.locator('.rp-welcome p')).toHaveText(/^≈12 people made a first commit/)
   await expect(page.locator('.rp-trait').filter({ hasText: 'First-time contributors' }).locator('.rp-trait__value')).toHaveText('12')
   await expect(page.locator('#section-copilot')).toContainText('Copilot in Hello-World')
 

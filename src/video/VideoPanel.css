@@ -110,7 +110,7 @@
   height: auto;
   border-radius: 0;
   cursor: pointer;
-  background: var(--brand-color-canvas-default);
+  background: #0d1117;
 }
 .vp-loading {
   position: absolute;

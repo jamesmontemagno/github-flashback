@@ -16,8 +16,7 @@
   overflow: hidden;
 }
 .vt::backdrop {
-  /* Fallback: older engines don't inherit custom properties into ::backdrop. */
-  background: var(--base-color-scale-gray-9, #060907);
+  background: #05070a;
 }
 .vt :focus-visible {
   outline: 3px solid var(--focus);
@@ -66,7 +65,7 @@
   background: rgb(5 7 10 / 0.35);
 }
 .vt-overlay--end {
-  background: color-mix(in srgb, var(--base-color-scale-gray-9) 84%, transparent);
+  background: rgb(5 7 10 / 0.84);
   padding: 16px;
   overflow-y: auto;
   align-content: safe center;

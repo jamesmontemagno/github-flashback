@@ -164,8 +164,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear, initia
                 <CompareForm selectedYear={selectedYear} onSubmit={(a, b, selected) => navigate({ name: "compare", a, b, year: selected })} />
               ) : kind === "repo" ? (
                 <RepoForm selectedYear={selectedYear} hideBots={hideBots} onHideBotsChange={setHideBots}
-                  onSubmit={(owner, repo, selected) => navigate({ name: "repo", owner, repo, year: selected, hideBots })}
-                  onDemo={(selected) => navigate({ name: "repo", year: selected, demo: true, hideBots })} />
+                  onSubmit={(owner, repo, selected) => navigate({ name: "repo", owner, repo, year: selected, hideBots })} />
               ) : (
                 <>
                   <Suspense fallback={<p role="status">Loading AI usage import…</p>}>

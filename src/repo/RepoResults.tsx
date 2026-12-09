@@ -58,7 +58,7 @@ function Count({ stat }: { stat: RepoStat<number> }) {
   const [ref, seen] = useInView<HTMLSpanElement>({ threshold: 0.3 })
   const known = isKnown(stat)
   const live = useCountUp(stat.value, seen && known)
-  const shown = !known ? 'n/a' : `${formatInt(live)}${stat.atLeast ? '+' : ''}`
+  const shown = statText({ ...stat, value: live })
   return (
     <span ref={ref} className="rp-count">
       <span aria-hidden="true">{shown}</span>
@@ -151,8 +151,8 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate, onRefresh, onWatch, onHideBotsChange }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onWatch: () => void; onHideBotsChange: (hide: boolean) => void
+function RepoHeader({ stats, navigate, onRefresh, onHideBotsChange }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onHideBotsChange: (hide: boolean) => void
 }) {
   const { repo } = stats
   const canShare = !stats.notYetCreated && !repo.isEmpty
@@ -182,7 +182,7 @@ function RepoHeader({ stats, navigate, onRefresh, onWatch, onHideBotsChange }: {
           <Face src={repo.avatarUrl ?? ''} label={repo.owner} size={96} />
         </div>
         <div className="wr-dash-head__names">
-          <Heading as="h1" size="1" className="wr-h1 wr-dash-title">
+          <Heading as="h1" size="1" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
             {repo.name}, <span className="wr-dash-title__year">{stats.year} Wrapped</span>
           </Heading>
           <p className="wr-dash-handle">
@@ -237,7 +237,6 @@ function RepoHeader({ stats, navigate, onRefresh, onWatch, onHideBotsChange }: {
             </Select>
           </FormControl>
         </div>
-        {canShare && <Button id="rp-watch" type="button" variant="secondary" size="medium" onClick={onWatch}>Watch recap</Button>}
         <button type="button" className="wr-link-button" onClick={() => navigate({ name: 'repo', year: stats.year })}>
           {stats.demo ? 'Use a real repo' : 'Change repository'}
         </button>
@@ -713,7 +712,7 @@ function Footnotes({ stats }: { stats: RepoStats }) {
         </>
       )}
       <p className="wr-muted rp-notes__legend">
-        Some totals use estimates or samples. See the footnotes for details.
+        ≈ marks an estimate or sample; + means at least that many. See the footnotes for details.
       </p>
     </section>
   )
@@ -738,20 +737,20 @@ export default function RepoResults({ stats, navigate, onRefresh, reveal, onArri
   stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void; onHideBotsChange: (hide: boolean) => void
 }) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
-  const [theater, setTheater] = useState(() => reveal && !empty && shouldOpenTheater())
+  const [theater, setTheater] = useState<'arrival' | 'studio' | null>(() => reveal && !empty && shouldOpenTheater() ? 'arrival' : null)
   useEffect(() => {
     if (reveal) onArrive?.()
   }, [reveal, onArrive])
   const close = useCallback(() => {
-    setTheater(false)
-    requestAnimationFrame(() => document.getElementById('rp-watch')?.focus({ preventScroll: true }))
-  }, [])
+    setTheater(null)
+    requestAnimationFrame(() => document.getElementById(theater === 'studio' ? 'rp-fullscreen' : 'rp-title')?.focus({ preventScroll: true }))
+  }, [theater])
   return (
     <div className="wr-dashboard rp-results">
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
         <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
       </ErrorBoundary>}
-      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onWatch={() => setTheater(true)} onHideBotsChange={onHideBotsChange} />
+      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onHideBotsChange={onHideBotsChange} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (
@@ -764,6 +763,7 @@ export default function RepoResults({ stats, navigate, onRefresh, reveal, onArri
           <Stack stats={stats} />
           <PersonalityCard stats={stats} />
           <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
+            <Button id="rp-fullscreen" type="button" variant="secondary" size="medium" onClick={() => setTheater('studio')}>Play recap full screen</Button>
             {!theater && <DeferredStudio stats={stats} kind="video" />}
           </Section>
           <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">

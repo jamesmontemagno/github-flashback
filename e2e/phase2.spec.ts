@@ -123,6 +123,7 @@ test.describe('phase 2 (demo data)', () => {
     await page.goto('./#/repo')
     await expect(page.getByRole('textbox', { name: 'Repository' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Wrap this repo', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try the demo', exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Personal access token (PAT)')).toHaveCount(0)
     await expect(page.getByRole('checkbox', { name: /Include private contributions/i })).toHaveCount(0)
     await expect(page.getByRole('checkbox', { name: 'Hide bots/agents from contributors' })).not.toBeChecked()

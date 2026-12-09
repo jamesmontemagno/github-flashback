@@ -37,8 +37,8 @@ export function SavedBanner({ stats, saved, navigate }: { stats: WrappedStats; s
         <Button variant="secondary" size="medium"
           type="button"
           onClick={() => navigate({ name: 'results', username: stats.username, year: stats.year })}
-          leadingVisual={<Icon name="refresh" size={16} />}
         >
+          <Icon name="refresh" size={16} />
           Get fresh numbers
         </Button>
         <Button as="a" variant="secondary" size="medium"  href={routeHref({ name: 'landing' })}>

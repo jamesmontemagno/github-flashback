@@ -11,10 +11,9 @@ interface RepoFormProps extends ContributorFilterProps {
   initialYear?: number
   selectedYear?: number
   onSubmit: (owner: string, repo: string, year: number) => void
-  onDemo?: (year: number) => void
 }
 
-export function RepoForm({ initialValue = '', initialYear, selectedYear, hideBots, onHideBotsChange, onSubmit, onDemo }: RepoFormProps) {
+export function RepoForm({ initialValue = '', initialYear, selectedYear, hideBots, onHideBotsChange, onSubmit }: RepoFormProps) {
   const uid = useId()
   const inputId = `${uid}-repo`
   const errorId = `${uid}-error`
@@ -81,7 +80,6 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, hideBot
         <Button type="submit" variant="primary" size="medium">
           Wrap this repo
         </Button>
-        {onDemo && <Button type="button" variant="subtle" size="medium" onClick={() => onDemo(Number(year))}>Try the demo</Button>}
       </div>
       <p className="rp-budget">Uses about 19 of GitHub's 60 free requests.</p>
       <p id={errorId} className="wr-form__error" role="status" aria-live="polite">

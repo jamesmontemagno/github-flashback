@@ -432,8 +432,19 @@
   outline-offset: 2px;
 }
 
-.wr-cli-paste > button {
+.wr-cli-paste .wr-button {
   justify-self: start;
+}
+
+.wr-cli-btn--sm {
+  min-height: 36px;
+  padding: 0.4rem 0.95rem;
+  font-size: var(--fs-small);
+}
+
+.wr-cli .wr-button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .wr-cli-dropveil {
