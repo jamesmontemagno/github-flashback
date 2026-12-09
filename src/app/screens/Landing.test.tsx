@@ -72,11 +72,11 @@ const actAsPhone = () => mockMedia(true)
 
 const submitForm = () => act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
 
-it('keeps the home entry focused on report selection with a secondary saved-wrap action', () => {
+it('keeps the home entry focused on report selection', () => {
   act(() => root.render(<Landing navigate={vi.fn()} />))
   const hero = host.querySelector('.wr-hero')!
   expect(hero.textContent).not.toContain('Add AI usage (optional)')
-  expect(hero.querySelector('[data-testid="open-saved-button"]')?.textContent).toContain('Open a saved Wrapped')
+  expect(hero.querySelector('[data-testid="open-saved-button"]')).toBeNull()
   expect(hero.textContent).not.toContain('See a demo')
   expect(host.querySelector('.wr-trust, .wr-ways, .wr-wall, .wr-cta')).toBeNull()
   expect([...host.querySelectorAll('.wr-lookup__selectors select:first-of-type option')].slice(0, 4).map((option) => option.textContent)).toEqual(['Wrapped', 'Compare', 'Repo', 'AI usage'])
