@@ -15,11 +15,12 @@ import {
   headline,
   heatLevels,
   hoursSummary,
-  modelLabel,
+  modelRows,
   shares,
   topDays,
   WEEK_ORDER,
 } from './derive.ts'
+import { ModelsDialog } from './ModelsDialog.tsx'
 import type { CopilotCliState } from './store.ts'
 import type { CopilotCliUsage } from './types.ts'
 
@@ -236,18 +237,26 @@ function Bars({ rows, label }: { rows: Array<{ name: string; fraction: number; v
 }
 
 function ModelMix({ usage }: { usage: CopilotCliUsage }) {
-  const byLabel = new Map<string, number>()
-  for (const m of usage.models) byLabel.set(modelLabel(m.name), (byLabel.get(modelLabel(m.name)) ?? 0) + m.requests)
+  const all = useMemo(() => modelRows(usage.models), [usage.models])
   const rows = shares(
-    [...byLabel].map(([name, value]) => ({ name, value })),
+    all.map((r) => ({ name: r.name, value: r.requests })),
     6,
   )
   const fusionAuto = fusionAutoPrompts(usage)
+  const [showAll, setShowAll] = useState(false)
   return (
     <div className="wr-card wr-cli-panel">
-      <h3 className="wr-h3">Your model mix</h3>
+      <div className="wr-cli-panel__head">
+        <h3 className="wr-h3">Your model mix</h3>
+        {all.length > 0 && (
+          <button type="button" className="wr-cli-seeall" aria-haspopup="dialog" onClick={() => setShowAll(true)}>
+            See all {formatInt(all.length)} {plural(all.length, 'model')}
+            <Icon name="arrow-right" size={16} />
+          </button>
+        )}
+      </div>
       <p className="wr-muted wr-card__sub">
-        Share of model calls, including the ones {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} made on {usageBrand(usage) === 'Copilot' ? 'its' : 'their'} own. {formatInt(usage.models.length)} {plural(usage.models.length, 'model')} in the mix.
+        Share of model calls, including the ones {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} made on {usageBrand(usage) === 'Copilot' ? 'its' : 'their'} own. {formatInt(all.length)} {plural(all.length, 'model')} in the mix.
       </p>
       {rows.length === 0 ? (
         <p className="wr-muted">No model calls recorded.</p>
@@ -269,6 +278,7 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
           <span className="wr-cli-mix-highlight__sub">where Copilot chose the models for you</span>
         </div>
       )}
+      {showAll && <ModelsDialog rows={all} onClose={() => setShowAll(false)} />}
     </div>
   )
 }

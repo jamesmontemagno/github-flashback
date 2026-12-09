@@ -1,5 +1,5 @@
 import { formatDate, hourLabel, formatInt, WEEKDAY_NAMES } from '../app/fmt.ts'
-import type { CopilotCliDay, CopilotCliUsage } from './types.ts'
+import type { CopilotCliDay, CopilotCliModel, CopilotCliUsage } from './types.ts'
 
 export type HeatLevel = 0 | 1 | 2 | 3 | 4
 
@@ -126,6 +126,32 @@ export function shares(items: ReadonlyArray<{ name: string; value: number }>, li
   const rest = sorted.slice(limit).reduce((sum, i) => sum + i.value, 0)
   const rows = rest > 0 ? [...head, { name: 'Other', value: rest }] : head
   return rows.map((r) => ({ ...r, fraction: r.value / total }))
+}
+
+export interface ModelRow {
+  name: string
+  requests: number
+  tokens: number
+  premiumRequests: number
+  /** Share of all model calls. */
+  fraction: number
+}
+
+/** Every model merged by display name, busiest first. */
+export function modelRows(models: readonly CopilotCliModel[]): ModelRow[] {
+  const byLabel = new Map<string, Omit<ModelRow, 'fraction'>>()
+  for (const m of models) {
+    const name = modelLabel(m.name)
+    const row = byLabel.get(name) ?? { name, requests: 0, tokens: 0, premiumRequests: 0 }
+    row.requests += m.requests
+    row.tokens += m.tokens
+    row.premiumRequests += m.premiumRequests
+    byLabel.set(name, row)
+  }
+  const total = [...byLabel.values()].reduce((sum, r) => sum + r.requests, 0)
+  return [...byLabel.values()]
+    .sort((a, b) => b.requests - a.requests || b.tokens - a.tokens || a.name.localeCompare(b.name))
+    .map((r) => ({ ...r, fraction: total > 0 ? r.requests / total : 0 }))
 }
 
 const TOOL_NAMES: Record<string, string> = {
