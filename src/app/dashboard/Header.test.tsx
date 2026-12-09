@@ -23,7 +23,6 @@ it('marks the active chapter and keeps the selected segment labelled', () => {
   const buttons = host.querySelectorAll('button')
   expect(buttons).toHaveLength(progressChapters.length)
   expect(buttons[2]?.getAttribute('aria-current')).toBe('step')
-  expect(buttons[2]?.getAttribute('aria-disabled')).toBe('true')
   expect(buttons[2]?.getAttribute('aria-label')).toBe('Show Work chapter')
   expect(buttons[2]?.getAttribute('aria-controls')).toBe('wrapped-carousel-slide')
 })

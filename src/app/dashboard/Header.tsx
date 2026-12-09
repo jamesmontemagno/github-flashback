@@ -106,7 +106,6 @@ export function ChapterProgress({ current, onChange }: { current: number; onChan
             className="wr-chapter-progress__segment"
             aria-label={`Show ${label} chapter`}
             aria-current={index === current ? 'step' : undefined}
-            aria-disabled={index === current}
             aria-controls="wrapped-carousel-slide"
             data-chapter-index={index}
             onClick={() => onChange(index)}

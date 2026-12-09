@@ -240,6 +240,35 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
   ).toBe(true);
 });
 
+test("tapping a chapter tab jumps to the top of that chapter", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto("./#/demo");
+  const nav = page.getByRole("navigation", { name: "Your Wrapped chapters" });
+  const slide = page.locator("#wrapped-carousel-slide");
+  await expect(slide).toBeVisible();
+  const gapUnderBar = () =>
+    page.evaluate(() => {
+      const bar = document.querySelector(".wr-chapter-progress")!.getBoundingClientRect();
+      return document.getElementById("wrapped-carousel-slide")!.getBoundingClientRect().top - bar.bottom;
+    });
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect(await gapUnderBar()).toBeLessThan(-200);
+  await nav.getByRole("button", { name: "Show AI chapter" }).click();
+  await expect(page.getByRole("group", { name: "AI, 4 of 7" })).toBeVisible();
+  expect(Math.abs(await gapUnderBar())).toBeLessThanOrEqual(1);
+  await expect(slide).toBeInViewport();
+
+  await page.evaluate(() => window.scrollBy(0, 600));
+  expect(await gapUnderBar()).toBeLessThan(-200);
+  await nav.getByRole("button", { name: "Show AI chapter" }).click();
+  expect(Math.abs(await gapUnderBar())).toBeLessThanOrEqual(1);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await nav.getByRole("button", { name: "Show Work chapter" }).click();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test("summary tiles remain readable at a narrow viewport with enlarged text", async ({
   page,
 }) => {
