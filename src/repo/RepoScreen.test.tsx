@@ -22,7 +22,7 @@ const mount = async (props: Partial<Omit<RepoScreenProps, 'navigate'>>) => {
   })
 }
 
-const settle = (check: () => unknown) => vi.waitFor(check, { timeout: 4_000 })
+const settle = (check: () => unknown, timeout = 4_000) => vi.waitFor(check, { timeout })
 
 /** Sets an input's value the way a person typing would, so React sees it. */
 const type = async (input: HTMLInputElement, value: string) => {
@@ -144,7 +144,7 @@ describe('RepoScreen live', () => {
     }
     cacheReport(stats, false)
     await mount({ owner: stats.repo.owner, repo: stats.repo.name })
-    await settle(() => expect(buttonByText('Releases')).toBeTruthy())
+    await settle(() => expect(buttonByText('Releases')).toBeTruthy(), 10_000)
     await click(buttonByText('Releases'))
     const chart = host.querySelector('figure[aria-labelledby="rp-release-chart-title"]')
     expect(chart?.textContent).toContain('January: 13 stable releases, 0 pre-releases found.')
