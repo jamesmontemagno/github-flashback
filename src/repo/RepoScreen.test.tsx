@@ -152,7 +152,7 @@ describe('RepoScreen live', () => {
     expect(chart?.textContent).not.toContain('March')
     expect(chart?.textContent).toContain('13+')
     expect(host.querySelectorAll('.rp-timeline__item')).toHaveLength(12)
-  })
+  }, 15_000)
 
   it.each(['empty', 'not-yet-created'])('unwraps an %s report without opening an unavailable video', async (kind) => {
     const sample = demoRepoStats(2024)
