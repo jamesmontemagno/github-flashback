@@ -191,6 +191,11 @@
   max-width: calc(44rem + 2 * var(--gutter));
 }
 
+.wr-data-details__saved {
+  max-width: 80ch;
+  margin: var(--space-5) auto 0;
+}
+
 /* ───────── Sections & text patterns ───────── */
 .wr-section {
   position: relative;

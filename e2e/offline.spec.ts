@@ -82,8 +82,11 @@ test.describe('save for offline and open a saved Wrapped', () => {
     const envelope = JSON.parse(text(saved.entries['wrapped.json']!)) as { stats: { username: string; year: number } }
 
     await page.goto('./')
-    await expect(page.getByTestId('open-saved-button')).toBeVisible({ timeout: 30_000 })
-    await page.getByTestId('open-saved-input').setInputFiles(saved.zipPath)
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.getByRole('button', { name: 'Open a saved Wrapped' }).click(),
+    ])
+    await chooser.setFiles(saved.zipPath)
 
     await expect(page).toHaveURL(/#\/saved$/)
     const banner = page.getByTestId('saved-banner')

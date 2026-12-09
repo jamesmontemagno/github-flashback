@@ -2,6 +2,7 @@ import { lazy, Suspense, type MouseEvent } from 'react'
 import { Breadcrumbs, MinimalFooter, SubdomainNavBar } from '@primer/react-brand/esm'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { AccountControl } from '../../auth/SignIn.tsx'
+import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { routeHref, type Route } from '../router.ts'
 import '../styles/layout.css'
 
@@ -50,13 +51,18 @@ export function ExperienceBreadcrumbs({ route }: { route: Route }) {
   )
 }
 
-export function SiteFooter() {
+export function SiteFooter({ onSavedOpened }: { onSavedOpened?: () => void }) {
   return (
     <div className="wr-footer">
       <div className="wr-container wr-data-details">
         <Suspense fallback={<p role="status">Loading frequently asked questions…</p>}>
           <DataDetails />
         </Suspense>
+        {onSavedOpened && (
+          <div className="wr-data-details__saved">
+            <OpenSaved acceptDrop={false} variant="subtle" onOpened={onSavedOpened} />
+          </div>
+        )}
       </div>
       <MinimalFooter
         socialLinks={false}

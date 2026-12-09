@@ -11,6 +11,7 @@ interface OpenSavedProps {
   acceptDrop?: boolean
   /** Visible label of the button. */
   label?: string
+  variant?: 'secondary' | 'subtle'
 }
 
 const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
@@ -19,7 +20,7 @@ const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? [
  * "Open a saved Wrapped": a file picker (and drop target) for the ZIP or wrapped.json made by "Save for offline".
  * The reader is loaded on demand. The file never leaves the device and nothing is cached.
  */
-export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved Wrapped' }: OpenSavedProps) {
+export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved Wrapped', variant = 'secondary' }: OpenSavedProps) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -93,7 +94,7 @@ export function OpenSaved({ onOpened, acceptDrop = true, label = 'Open a saved W
   return (
     <div className="of-open" data-testid="open-saved">
       <div className="of-open__row">
-        <Button variant="secondary" size="medium"
+        <Button variant={variant} size="medium"
           type="button"
           onClick={() => input.current?.click()}
           aria-busy={busy || undefined}

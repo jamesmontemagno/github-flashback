@@ -21,6 +21,9 @@ function App() {
   const holding = useHasBoostToken()
   // With sign-in configured, live lookups need GitHub access; the demo, About and saved wraps stay open to everyone.
   const needsSignIn = isSignInEnabled() && !holding
+  const isCompareLookup = route.name === 'compare' && !route.a && !route.b && !route.demo
+  const isRepoLookup = route.name === 'repo' && !route.owner && !route.repo && !route.demo
+  const isLanding = route.name === 'landing' || route.name === 'about' || route.name === 'copilot' || isCompareLookup || isRepoLookup
   const mainRef = useRef<HTMLElement>(null)
   const key = routeKey(route)
   const previousRouteKey = useRef(key)
@@ -83,7 +86,7 @@ function App() {
                 <ResultsScreen username={route.username} year={route.year} navigate={navigate} />
               ))}
             {route.name === 'compare' &&
-              (!route.a && !route.b && !route.demo ? (
+              (isCompareLookup ? (
                 <Landing key="compare" navigate={openRepo} initialKind="compare" initialYear={route.year} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate title="Sign in to compare" onDemo={() => navigate({ name: 'compare', year: route.year, demo: true })} />
@@ -91,7 +94,7 @@ function App() {
                 <CompareScreen a={route.a} b={route.b} year={route.year} demo={route.demo} navigate={navigate} />
               ))}
             {route.name === 'repo' &&
-              (!route.owner && !route.repo && !route.demo ? (
+              (isRepoLookup ? (
                 <Landing key="repo" navigate={openRepo} initialKind="repo" initialYear={route.year} initialHideBots={route.hideBots} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate
@@ -105,7 +108,7 @@ function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <SiteFooter />
+      <SiteFooter onSavedOpened={isLanding ? () => openRepo({ name: 'saved' }) : undefined} />
       <EasterEggs route={route} />
     </>
   )

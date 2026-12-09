@@ -24,7 +24,6 @@ import { isSignInEnabled } from "../../auth/config.ts";
 import { SignInPanel } from "../../auth/SignIn.tsx";
 import { LandingImport } from "../../copilotCli/LandingImport.tsx";
 import { getCopilotCliState, useCopilotCliUsage } from "../../copilotCli/store.ts";
-import { OpenSaved } from "../../offline/OpenSaved.tsx";
 import { currentYear, yearOptions } from "../years.ts";
 import { CompareForm } from "../../compare/CompareForm.tsx";
 import { RepoForm } from "../../repo/RepoForm.tsx";
@@ -183,9 +182,6 @@ export function Landing({ navigate, initialKind = "profile", initialYear, initia
                 }}
               />
             </div>}
-            <div className="wr-hero__saved">
-              <OpenSaved acceptDrop={false} onOpened={() => navigate({ name: "saved" })} />
-            </div>
           </div>
         </div>
       </section>
