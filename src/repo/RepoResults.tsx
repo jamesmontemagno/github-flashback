@@ -164,47 +164,26 @@ function RepoHeader({ stats, navigate, onRefresh }: {
 
   return (
     <header className="wr-dash-head wr-container rp-head">
-      <div className="wr-dash-head__top">
-        <span className="wr-eyebrow">{stats.demo ? 'Demo · sample data' : `Repo Unwrapped ${stats.year}`}</span>
-        {stats.isPartialYear && (
-          <span className="wr-chip wr-chip--accent">
-            <Icon name="calendar" size={14} />
-            Through {formatDate(stats.through, 'short')}
-          </span>
-        )}
-        {stats.demo && <span className="wr-chip wr-chip--muted">Made-up numbers</span>}
-        {!stats.demo && (
-          <Freshness fetchedAt={stats.generatedAt} onRefresh={onRefresh} refreshName="Refresh this report from GitHub" />
-        )}
-      </div>
-
-      <div className="wr-dash-head__who">
-        <div className="wr-dash-avatar">
-          <Face src={repo.avatarUrl ?? ''} label={repo.owner} size={96} />
-        </div>
-        <div className="wr-dash-head__names">
-          <Heading as="h1" size="1" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-            {repo.name}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
-          </Heading>
-          <p className="wr-dash-handle">
-            <ExternalLink href={repo.url}>{repo.fullName}</ExternalLink>
-            {repo.description && <span className="wr-dash-bio"> · {repo.description}</span>}
-          </p>
-          <p className="wr-lead wr-dash-headline">{repoHeadline(stats)}</p>
-          {stats.isPartialYear && (
-            <p className="wr-dash-partial">
-              {stats.year} is still in progress, so everything below covers January 1 through {formatDate(stats.through, 'long')}.
-            </p>
-          )}
-          {stats.demo && (
-            <p className="wr-dash-partial">
-              This is a made-up sample so you can see what a Repo Unwrapped looks like. Nothing was fetched from GitHub.
-            </p>
-          )}
-        </div>
+      <div className="wr-dash-head__names">
+        <Heading as="h1" size="2" weight="medium" textWrap="balance" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
+          {repo.name}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
+        </Heading>
+        <p className="wr-dash-handle">
+          <Face src={repo.avatarUrl ?? ''} label={repo.owner} size={24} />
+          <ExternalLink href={repo.url}>{repo.fullName}</ExternalLink>
+        </p>
+        {repo.description && <p className="rp-head__bio">{repo.description}</p>}
+        <p className="rp-head__lead">{repoHeadline(stats)}</p>
       </div>
 
       <ul className="rp-facts" aria-label="Repository facts">
+        {stats.demo && <li className="wr-chip wr-chip--accent">Demo · sample data</li>}
+        {stats.isPartialYear && (
+          <li className="wr-chip">
+            <Icon name="calendar" size={14} />
+            Jan 1 – {formatDate(stats.through, 'short')}
+          </li>
+        )}
         <li className="wr-chip">
           <Icon name="star" size={14} />
           {formatCompact(repo.stars)} {plural(repo.stars, 'star')}
@@ -219,13 +198,11 @@ function RepoHeader({ stats, navigate, onRefresh }: {
             {repo.language}
           </li>
         )}
-        {repo.license && <li className="wr-chip">{repo.license}</li>}
-        <li className="wr-chip wr-chip--muted">Created {formatDate(repo.createdAt, 'short')}</li>
         {repo.archived && <li className="wr-chip wr-chip--muted">Archived</li>}
         {repo.isFork && <li className="wr-chip wr-chip--muted">Fork</li>}
       </ul>
 
-      <div className="wr-dash-controls">
+      <div className="wr-dash-controls rp-head__controls">
         <div className="wr-dash-year">
           <FormControl id="repo-year">
             <FormControl.Label visuallyHidden>Year</FormControl.Label>
@@ -241,6 +218,9 @@ function RepoHeader({ stats, navigate, onRefresh }: {
         <button type="button" className="wr-link-button" onClick={() => navigate({ name: 'repo', year: stats.year })}>
           {stats.demo ? 'Use a real repo' : 'Change repository'}
         </button>
+        {!stats.demo && (
+          <Freshness fetchedAt={stats.generatedAt} onRefresh={onRefresh} refreshName="Refresh this report from GitHub" />
+        )}
       </div>
     </header>
   )

@@ -73,14 +73,37 @@
 }
 
 /* ───────── Header ───────── */
-.rp-head .wr-dash-bio {
+.rp-head .wr-dash-head__names {
+  gap: var(--space-2);
+}
+
+.rp-head__bio {
+  display: -webkit-box;
+  max-width: 72ch;
+  margin: 0;
+  overflow: hidden;
   color: var(--text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.rp-head__lead {
+  max-width: 72ch;
+  margin: var(--space-1) 0 0;
+  color: var(--text-strong);
+  font-size: var(--fs-lead);
+}
+
+.rp-head__controls {
+  margin-top: var(--space-4);
 }
 
 .rp-facts {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  margin: var(--space-4) 0 0;
   list-style: none;
   padding: 0;
 }
