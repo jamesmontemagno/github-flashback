@@ -132,19 +132,29 @@ export interface CopilotCliInitiators {
   other: number
 }
 
-/** Copilot Fusion tier ids with a display name. Anything else is shown as its raw id. */
+/** Fusion tier ids (HydraFusion and Copilot Fusion share them) with a display name. Anything else is shown as its raw id. */
 export const FUSION_TIER_LABELS: Readonly<Record<string, string>> = {
   hydrafusion: 'High',
   'hydrafusion-max': 'Max',
 }
 
-/** Prompts Copilot Fusion routed. Its model calls are already counted under the real models in `models`. */
+/** HydraFusion runs: several models draft, critique and revise one prompt. Their calls are already counted in `models`. */
 export interface CopilotFusionUsage {
   prompts: number
-  /** Model calls Fusion made for those prompts, when the session log recorded them. */
+  /** Model calls HydraFusion made for those prompts, when the session log recorded them. */
   modelCalls: number
   /** Prompts per Fusion tier, sorted by count, descending. */
   tiers: CopilotCliCount[]
+}
+
+/** Prompts where Auto picked a single model. The picked models are already counted in `models`. */
+export interface CopilotAutoRouting {
+  /** Picks made by plain Auto (no Fusion tier). */
+  auto: number
+  /** Picks made under a Copilot Fusion tier. */
+  fusion: number
+  /** Copilot Fusion picks per tier, sorted by count, descending. */
+  fusionTiers: CopilotCliCount[]
 }
 
 /** Everything measured for one slice of Copilot usage: a single surface, or all surfaces merged. */
@@ -164,8 +174,10 @@ export interface CopilotUsageBody {
   busiestDay: { date: string; turns: number; sessions: number } | null
   /** False when the source does not record premium requests (VS Code chat logs do not), so 0 means "unknown". */
   premiumTracked: boolean
-  /** Null when no prompt in this slice went through Copilot Fusion. */
-  fusion: CopilotFusionUsage | null
+  /** Null when no prompt in this slice went through HydraFusion. */
+  hydraFusion: CopilotFusionUsage | null
+  /** Null when Auto never picked a model in this slice. */
+  autoRouting: CopilotAutoRouting | null
 }
 
 export interface CopilotSurfaceUsage extends CopilotUsageBody {

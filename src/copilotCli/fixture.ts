@@ -30,7 +30,7 @@ interface SurfaceSpec {
   models: readonly ModelSpec[]
   premiumTracked: boolean
   tools: Record<string, number>
-  /** Share of prompts routed through Copilot Fusion. */
+  /** Share of prompts run through HydraFusion (Copilot Fusion and Auto picks are derived from it). */
   fusionShare?: number
 }
 
@@ -194,7 +194,12 @@ function fusionOf(spec: SurfaceSpec, turns: number): Record<string, unknown> {
   const prompts = Math.round(turns * (spec.fusionShare ?? 0))
   if (prompts <= 0) return {}
   const max = Math.round(prompts * 0.3)
-  return { fusion: { prompts, modelCalls: prompts * 14, tiers: { hydrafusion: prompts - max, 'hydrafusion-max': max } } }
+  const picks = Math.round(prompts * 0.4)
+  const auto = Math.round(prompts * 0.25)
+  return {
+    hydraFusion: { prompts, modelCalls: prompts * 14, tiers: { hydrafusion: prompts - max, 'hydrafusion-max': max } },
+    autoRouting: { auto, fusion: picks, fusionTiers: { hydrafusion: picks } },
+  }
 }
 
 /** The raw, export-format object (exactly what `scripts/export-copilot-usage.mjs` writes), made of invented numbers. */

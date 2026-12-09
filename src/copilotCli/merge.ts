@@ -1,6 +1,7 @@
 import { longestStreakOf } from './calendar.ts'
 import { COPILOT_CLI_LIMITS } from './types.ts'
 import type {
+  CopilotAutoRouting,
   CopilotCliCount,
   CopilotCliDay,
   CopilotCliModel,
@@ -51,12 +52,22 @@ function sumCounts(lists: ReadonlyArray<readonly CopilotCliCount[]>): CopilotCli
 }
 
 function mergeFusion(bodies: readonly CopilotUsageBody[]): CopilotFusionUsage | null {
-  const parts = bodies.map((b) => b.fusion).filter((f): f is CopilotFusionUsage => f !== null && f.prompts > 0)
+  const parts = bodies.map((b) => b.hydraFusion).filter((f): f is CopilotFusionUsage => f !== null && f.prompts > 0)
   if (parts.length === 0) return null
   return {
     prompts: parts.reduce((n, f) => n + f.prompts, 0),
     modelCalls: parts.reduce((n, f) => n + f.modelCalls, 0),
     tiers: sumCounts(parts.map((f) => f.tiers)).slice(0, COPILOT_CLI_LIMITS.maxFusionTiers),
+  }
+}
+
+function mergeAutoRouting(bodies: readonly CopilotUsageBody[]): CopilotAutoRouting | null {
+  const parts = bodies.map((b) => b.autoRouting).filter((a): a is CopilotAutoRouting => a !== null && a.auto + a.fusion > 0)
+  if (parts.length === 0) return null
+  return {
+    auto: parts.reduce((n, a) => n + a.auto, 0),
+    fusion: parts.reduce((n, a) => n + a.fusion, 0),
+    fusionTiers: sumCounts(parts.map((a) => a.fusionTiers)).slice(0, COPILOT_CLI_LIMITS.maxFusionTiers),
   }
 }
 
@@ -107,7 +118,8 @@ export function mergeBodies(bodies: readonly CopilotUsageBody[]): CopilotUsageBo
     initiators,
     longestSession,
     premiumTracked: bodies.some((b) => b.premiumTracked),
-    fusion: mergeFusion(bodies),
+    hydraFusion: mergeFusion(bodies),
+    autoRouting: mergeAutoRouting(bodies),
   })
 }
 
