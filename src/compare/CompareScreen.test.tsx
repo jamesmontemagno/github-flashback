@@ -179,6 +179,7 @@ describe('CompareScreen form', () => {
     expect(host.querySelector('h1')?.textContent).toBe('Compare two developers')
     expect(document.title).toBe('Compare two developers · GitHub Unwrapped')
     expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
+    expect(host.textContent).not.toContain('We check both GitHub accounts before comparing.')
     expect([...host.querySelectorAll('a')].some((a) => /try the demo/i.test(a.textContent ?? ''))).toBe(false)
 
     const [first, second] = [...host.querySelectorAll<HTMLInputElement>('input[type="text"], input:not([type])')]

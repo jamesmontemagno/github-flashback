@@ -141,12 +141,6 @@
   font-size: var(--fs-micro);
 }
 
-.wr-cmp-form__hint {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-}
-
 .wr-cmp-swap__vs {
   font-family: var(--font-mono);
   font-size: var(--fs-small);

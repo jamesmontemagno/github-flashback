@@ -171,7 +171,6 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
           Compare
         </Button>
       </div>
-      <p className="wr-cmp-form__hint">We check both GitHub accounts before comparing.</p>
     </form>
   )
 }
