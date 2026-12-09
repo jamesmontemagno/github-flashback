@@ -209,7 +209,8 @@ test('opens a human-only demo link and can restore the original report, cards an
   expect(apiCalls).toEqual([])
 })
 
-test('browses six designs and downloads the selected theme, design and size', async ({ page }) => {
+const highDensity = test.extend({ deviceScaleFactor: 2 })
+highDensity('browses six designs and downloads the selected theme, design and size', async ({ page }) => {
   await mockNetwork(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
@@ -221,6 +222,12 @@ test('browses six designs and downloads the selected theme, design and size', as
   await expect(theme).toBeHidden()
   await share.getByRole('button', { name: 'Turn the card to the next design' }).click()
   await expect(share.getByRole('img', { name: /^Ship Log card/ })).toBeVisible()
+  await share.getByRole('button', { name: 'Previous card design' }).click()
+  await expect(share.getByRole('img', { name: /^Yearbook card/ })).toBeVisible()
+  await share.getByRole('button', { name: 'Next card design' }).click()
+  await expect(share.getByRole('img', { name: /^Ship Log card/ })).toBeVisible()
+  await expect.poll(() => share.locator('canvas').evaluate((c: HTMLCanvasElement) =>
+    c.width >= Math.floor(c.getBoundingClientRect().width * devicePixelRatio))).toBe(true)
   const checkPng = async (filename: RegExp, width: number, height: number) => {
     const pending = page.waitForEvent('download')
     await share.getByRole('button', { name: 'Download PNG of the card' }).click()

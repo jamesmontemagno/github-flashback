@@ -1,4 +1,4 @@
-import { FormControl, Heading, Select } from '@primer/react-brand/esm'
+import { Button, FormControl, Heading, Select } from '@primer/react-brand/esm'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
@@ -67,11 +67,13 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     [stats, design, theme],
   )
 
-  // Live preview at reduced scale; then warm the full-size PNG so the click needs no rendering.
+  // Match the display density for the preview; warm the standard-size PNG separately.
   useEffect(() => {
     let cancelled = false
     const timer = window.setTimeout(() => {
-      void renderRepoCard({ stats, size, design, theme, scale: Math.min(1, 720 / imageSizes[size].width), dom: true })
+      const density = Math.min(3, window.devicePixelRatio || 1)
+      const pixels = Math.max(720, Math.ceil((host.current?.getBoundingClientRect().width ?? 0) * density))
+      void renderRepoCard({ stats, size, design, theme, scale: pixels / imageSizes[size].width, dom: true })
         .then((r) => {
           if (cancelled || !host.current) return
           const canvas = r.canvas as HTMLCanvasElement
@@ -177,9 +179,9 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
               title="Tap for the next design" onClick={() => step(1)} />}
           </div>
           <div className="rp-card-nav">
-            <button type="button" className="sp-btn" aria-label="Previous card design" disabled={available.length < 2} onClick={() => step(-1)}>←</button>
+            <Button type="button" variant="secondary" size="medium" aria-label="Previous card design" disabled={available.length < 2} onClick={() => step(-1)}>←</Button>
             <p className="sp-meta" aria-live="polite"><strong>{name}</strong> · {index + 1} of {available.length}<br />{dims.width}×{dims.height} PNG</p>
-            <button type="button" className="sp-btn" aria-label="Next card design" disabled={available.length < 2} onClick={() => step(1)}>→</button>
+            <Button type="button" variant="secondary" size="medium" aria-label="Next card design" disabled={available.length < 2} onClick={() => step(1)}>→</Button>
           </div>
           <details className="rp-card-options">
             <summary>More options</summary>
@@ -203,10 +205,9 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
 
         <div className="sp-card sp-actions">
           <div className="sp-primary">
-            <button type="button" className="sp-btn sp-btn--primary sp-btn--big" onClick={() => void onPrimary()} aria-busy={busy || undefined}>
-              <Icon name="share" size={20} />
+            <Button type="button" variant="primary" size="medium" className="sp-btn--big" leadingVisual={<Icon name="share" size={20} />} onClick={() => void onPrimary()} aria-busy={busy || undefined}>
               {busy ? 'Getting the card ready…' : 'Share this repo’s year'}
-            </button>
+            </Button>
             <p className="sp-hint">
               {strategy === 'native-files'
                 ? 'Opens your device’s share sheet with the card attached.'
@@ -243,22 +244,20 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
             <Heading as="h3" size="6" className="sp-h">Link and files</Heading>
             <div className="sp-linkrow">
               <input className="sp-link" readOnly value={link} aria-label="Link to this repository’s Wrapped" onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className="sp-btn sp-btn--fixed" onClick={() => void onCopyLink()}>
-                <Icon name={copiedLink ? 'check' : 'globe'} size={18} />
+              <Button type="button" variant="secondary" size="medium" className="sp-btn--fixed" leadingVisual={<Icon name={copiedLink ? 'check' : 'globe'} size={18} />} onClick={() => void onCopyLink()}>
                 {copiedLink ? 'Copied' : 'Copy link'}
-              </button>
+              </Button>
             </div>
             <div className="sp-row">
-              <button type="button" className="sp-btn" onClick={() => void copyPlainText(text).then((ok) => setStatus(ok ? 'Post text copied.' : 'Could not copy the text.'))}>
+              <Button type="button" variant="secondary" size="medium" onClick={() => void copyPlainText(text).then((ok) => setStatus(ok ? 'Post text copied.' : 'Could not copy the text.'))}>
                 Copy text
-              </button>
-              <button type="button" className="sp-btn" aria-label="Copy image of the card" onClick={() => void onCopyImage()}>
+              </Button>
+              <Button type="button" variant="secondary" size="medium" aria-label="Copy image of the card" onClick={() => void onCopyImage()}>
                 Copy image
-              </button>
-              <button type="button" className="sp-btn" aria-label="Download PNG of the card" onClick={() => void onDownload()}>
-                <Icon name="arrow-down" size={18} />
+              </Button>
+              <Button type="button" variant="secondary" size="medium" aria-label="Download PNG of the card" leadingVisual={<Icon name="arrow-down" size={18} />} onClick={() => void onDownload()}>
                 Download PNG
-              </button>
+              </Button>
             </div>
           </div>
         </div>
