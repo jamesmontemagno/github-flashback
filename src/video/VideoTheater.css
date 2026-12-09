@@ -132,6 +132,11 @@ a.vt-play {
   overflow-y: auto;
   align-content: safe center;
 }
+.vt-overlay--repo-start {
+  align-content: end;
+  padding-bottom: 1rem;
+  background: transparent;
+}
 .vt-end-title {
   margin: 0;
   font-size: clamp(24px, 4vw, 40px);

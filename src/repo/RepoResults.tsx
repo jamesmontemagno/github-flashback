@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { shouldOpenTheater } from '../video/theaterPrefs.ts'
 import type { ReactNode } from 'react'
 import { Button, FormControl, Select, Tooltip } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
@@ -20,6 +21,7 @@ import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.
 
 const RepoShare = lazy(() => import('./RepoShare.tsx'))
 const RepoVideoPanel = lazy(() => import('./RepoVideoPanel.tsx'))
+const RepoTheater = lazy(() => import('./RepoTheater.tsx'))
 
 const WALL_LIMIT = 48
 const WELCOME_LIMIT = 12
@@ -160,7 +162,7 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
+function RepoHeader({ stats, navigate, onRefresh, onWatch }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onWatch: () => void }) {
   const { repo } = stats
   const years = yearOptions()
   const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
@@ -246,12 +248,13 @@ function RepoHeader({ stats, navigate, onRefresh }: { stats: RepoStats; navigate
         </div>
         {canShare && (
           <>
-            <Button type="button" variant="primary" size="medium" onClick={() => jumpTo('video')} leadingVisual={<Icon name="play" size={16} />}>
-              Watch the video
+            <Button id="rp-watch" type="button" variant="primary" size="medium" onClick={onWatch} leadingVisual={<Icon name="play" size={16} />}>
+              Watch recap
             </Button>
             <Button type="button" variant="secondary" size="medium" onClick={() => jumpTo('share')} leadingVisual={<Icon name="image" size={16} />}>
-              Make the card
+              Browse cards
             </Button>
+            <Button type="button" variant="secondary" size="medium" onClick={() => jumpTo('video')}>Video studio</Button>
           </>
         )}
         <Button type="button" variant="secondary" size="medium" onClick={() => navigate({ name: 'repo', year: stats.year })} leadingVisual={<Icon name="search" size={16} />}>
@@ -756,16 +759,32 @@ function Nothing({ stats }: { stats: RepoStats }) {
   )
 }
 
-export default function RepoResults({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
+export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
+}) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
+  const [theater, setTheater] = useState(() => reveal && !empty && shouldOpenTheater())
+  useEffect(() => {
+    if (reveal) onArrive?.()
+  }, [reveal, onArrive])
+  const close = useCallback(() => {
+    setTheater(false)
+    requestAnimationFrame(() => document.getElementById('rp-watch')?.focus({ preventScroll: true }))
+  }, [])
   return (
     <div className="wr-dashboard rp-results">
-      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} />
+      {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
+        <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
+      </ErrorBoundary>}
+      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onWatch={() => setTheater(true)} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (
         <>
           <Numbers stats={stats} />
+          <Section id="share" eyebrow="The card collection" title="Pick your cover." lead="Tap through the designs to find the part of the year you want to share.">
+            <DeferredStudio stats={stats} kind="cards" />
+          </Section>
           <Rhythm stats={stats} />
           <People stats={stats} />
           <CopilotSection stats={stats} />
@@ -773,10 +792,7 @@ export default function RepoResults({ stats, navigate, onRefresh }: { stats: Rep
           <Stack stats={stats} />
           <PersonalityCard stats={stats} />
           <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
-            <DeferredStudio stats={stats} kind="video" />
-          </Section>
-          <Section id="share" eyebrow="Make it shareable" title="Turn it into a card." lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">
-            <DeferredStudio stats={stats} kind="cards" />
+            {!theater && <DeferredStudio stats={stats} kind="video" />}
           </Section>
         </>
       )}

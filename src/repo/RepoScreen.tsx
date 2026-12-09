@@ -37,6 +37,8 @@ export interface RepoScreenProps {
   year: number
   demo?: boolean
   navigate: Navigate
+  reveal?: boolean
+  onArrive?: () => void
 }
 
 type Load =
@@ -89,11 +91,11 @@ function ResultsFallback() {
   )
 }
 
-function Report({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
+function Report({ stats, navigate, onRefresh, reveal, onArrive }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void }) {
   useDocumentTitle(`${stats.repo.fullName} ${stats.year} Wrapped · GitHub Wrapped`)
   return (
     <Suspense fallback={<ResultsFallback />}>
-      <RepoResults stats={stats} navigate={navigate} onRefresh={onRefresh} />
+      <RepoResults stats={stats} navigate={navigate} onRefresh={onRefresh} reveal={reveal} onArrive={onArrive} />
     </Suspense>
   )
 }
@@ -177,15 +179,16 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
   return { state, retry: refresh }
 }
 
-export default function RepoScreen({ owner, repo, year, demo, navigate }: RepoScreenProps) {
+export default function RepoScreen({ owner, repo, year, demo, navigate, reveal = false, onArrive }: RepoScreenProps) {
   const sample = useMemo(() => (demo ? demoRepoStats(year) : null), [demo, year])
   const { state, retry } = useLiveReport(owner, repo, year, !demo)
 
-  if (sample) return <Report stats={sample} navigate={navigate} />
+  useEffect(() => { if (state?.status === 'error' && reveal) onArrive?.() }, [state?.status, reveal, onArrive])
+  if (sample) return <Report key={`demo:${year}`} stats={sample} navigate={navigate} reveal={reveal} onArrive={onArrive} />
   if (!owner || !repo || !state) return <RepoIntro year={year} navigate={navigate} />
-  if (state.status === 'ready') return <Report stats={state.stats} navigate={navigate} onRefresh={retry} />
+  if (state.status === 'ready') return <Report key={state.key} stats={state.stats} navigate={navigate} onRefresh={retry} reveal={reveal} onArrive={onArrive} />
   if (state.status === 'error') {
     return <RepoError error={state.error} slug={`${owner}/${repo}`} year={year} navigate={navigate} onRetry={retry} />
   }
-  return <RepoLoading owner={owner} repo={repo} year={year} progress={state.progress} onCancel={() => navigate({ name: 'repo', year })} />
+  return <RepoLoading owner={owner} repo={repo} year={year} progress={state.progress} onCancel={() => { onArrive?.(); navigate({ name: 'repo', year }) }} />
 }

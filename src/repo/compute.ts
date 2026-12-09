@@ -175,7 +175,7 @@ function copilotContributor(copilot: RepoCopilot, listedCommits: number, firstTi
   return { login: 'Copilot', avatarUrl: null, url: COPILOT_URL, commits, firstTime, kind: 'copilot' }
 }
 
-const byContributorCommits = (a: Contributor, b: Contributor): number => b.commits - a.commits || a.login.localeCompare(b.login)
+export const byContributorCommits = (a: Contributor, b: Contributor): number => b.commits - a.commits || a.login.localeCompare(b.login)
 
 /** The wall in commit order, with Copilot's entry when it helped. */
 const withCopilot = (wall: Contributor[], copilot: Contributor | null): Contributor[] =>

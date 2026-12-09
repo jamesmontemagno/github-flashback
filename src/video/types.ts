@@ -41,7 +41,7 @@ export interface VideoScene {
 export interface VideoProject {
   aspect: VideoAspectId
   size: Size
-  /** Total seconds. Repository credits grow to include every available contributor. */
+  /** Total seconds, including credits and the finale. */
   duration: number
   fps: number
   scenes: VideoScene[]

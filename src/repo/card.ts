@@ -35,9 +35,13 @@ import {
   withState,
 } from '../render/index.ts'
 import { brandConfig } from '../brand/brand.config.ts'
+import { loadMascot } from '../render/mascot.ts'
 import { formatDate } from '../app/fmt.ts'
-import { isKnown, repoAlt, statText } from './copy.ts'
-import type { RepoStats } from './types.ts'
+import { isKnown, statText } from './copy.ts'
+import { repoDesignCopy, repoHighlight, type RepoDesign } from './highlights.ts'
+import { drawFeature } from './posters.ts'
+import { creditPeople } from './videoPlan.ts'
+import type { Contributor, RepoStats } from './types.ts'
 
 export type RepoCardSize = Extract<ImageSizeId, 'landscape' | 'square'>
 
@@ -48,6 +52,7 @@ export const repoCardSizeLabels: Record<RepoCardSize, string> = { landscape: 'La
 export interface RepoCardOptions {
   stats: RepoStats
   size: RepoCardSize
+  design?: RepoDesign
   /** Output scale vs the exact pixels (default 1). Use < 1 for previews. */
   scale?: number
   /** Return an HTMLCanvasElement (for display) instead of an OffscreenCanvas. */
@@ -273,7 +278,8 @@ function drawPersonality(env: RenderEnv, stats: RepoStats, rect: Rect, m: Metric
 }
 
 /** Synchronous drawing; every async asset (fonts, logo, avatar) must be ready before this is called. */
-export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSource | null, size: RepoCardSize): void {
+export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSource | null, size: RepoCardSize,
+  design: RepoDesign = 'yearbook', crew: Contributor[] = [], images?: ReadonlyMap<string, ImageSource | null>): void {
   const { theme } = env
   const L = makeLayout(env.size)
   const m = metricsFor(size)
@@ -294,6 +300,16 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
   const tagW = measureText(env, brandConfig.hashtag, { size: m.footer, weight: 600 })
   drawText(env, brandConfig.hashtag, safe.x + safe.w, footerY, { size: m.footer, weight: 600, color: theme.textMuted, align: 'right' })
   drawText(env, `github.com/${stats.repo.fullName}`, safe.x, footerY, { size: m.footer, weight: 650, alpha: 0.9 }, { maxWidth: Math.max(0, safe.w - tagW - m.gap), minSize: m.footer * 0.7 })
+
+  if (design !== 'yearbook') {
+    const fact = repoHighlight(stats, design)
+    if (!fact) throw new Error('This card needs data not available in the report.')
+    const top = safe.y + m.logoH + m.gap * 1.65
+    drawText(env, stats.repo.fullName, safe.x, top, { size: m.name * 0.77, weight: 730 }, { maxWidth: safe.w })
+    const y = top + m.gap
+    drawFeature(env, stats, design, fact, { x: safe.x, y, w: safe.w, h: footerY - y - m.footer * 2.4 }, 1, crew, images)
+    return
+  }
 
   // Bottom-anchored chart
   const chart = chartOf(stats)
@@ -348,30 +364,31 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
   }
 }
 
-async function loadAssets(stats: RepoStats): Promise<ImageSource | null> {
-  const [avatar] = await Promise.all([loadAvatar(stats.repo.avatarUrl, { size: 512 }).catch(() => null), loadFonts(), loadLogo().catch(() => undefined)])
-  return avatar
-}
-
-function paint(stats: RepoStats, size: RepoCardSize, avatar: ImageSource | null, scale: number, dom: boolean): HTMLCanvasElement | OffscreenCanvas {
-  const { width, height } = imageSizes[size]
-  const surface = createSurface(width, height, { dpr: scale, opaque: true, dom })
-  drawRepoCard(surfaceEnv(surface, themeForAccent(stats.personality.accent)), stats, avatar, size)
-  return surface.canvas
-}
-
 export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRepoCard> {
-  const avatar = await loadAssets(opts.stats)
+  const { stats, size, design = 'yearbook' } = opts
+  const crew = design === 'crew' ? creditPeople(stats).slice(0, 12) : []
+  const images = new Map<string, ImageSource | null>()
+  const [avatar] = await Promise.all([
+    design === 'yearbook' ? loadAvatar(stats.repo.avatarUrl, { size: 384 }) : null, loadFonts(), loadLogo(),
+    ...crew.map(async (p) => {
+      images.set(p.login, p.kind === 'copilot' ? await loadMascot('pearl') : await loadAvatar(p.avatarUrl, { size: 192 }))
+    }),
+  ])
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1
-  const canvas = paint(opts.stats, opts.size, avatar, scale, opts.dom ?? false)
-  const { width, height } = imageSizes[opts.size]
+  const { width, height } = imageSizes[size]
+  const paint = (dpr: number, dom: boolean) => {
+    const surface = createSurface(width, height, { dpr, opaque: true, dom })
+    drawRepoCard(surfaceEnv(surface, themeForAccent(stats.personality.accent)), stats, avatar, size, design, crew, images)
+    return surface.canvas
+  }
+  const canvas = paint(scale, opts.dom ?? false)
   return {
     canvas,
     width,
     height,
-    alt: repoAlt(opts.stats),
+    alt: repoDesignCopy(stats, design).alt,
     blob: async () => {
-      const full = scale === 1 ? canvas : paint(opts.stats, opts.size, avatar, 1, false)
+      const full = scale === 1 ? canvas : paint(1, false)
       denoiseSmoothRegions(full)
       return canvasToPng(full)
     },

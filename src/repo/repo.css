@@ -690,6 +690,44 @@
 }
 
 /* ───────── Share ───────── */
+.rp-video-credits {
+  columns: 16rem;
+  padding-inline-start: 2.5rem;
+  overflow-wrap: anywhere;
+}
+
+.rp-video-credits li {
+  break-inside: avoid;
+  list-style: decimal;
+}
+
+.rp-card-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+.rp-share .sp-frame[data-size='square'] {
+  width: min(100%, 420px);
+  height: auto;
+}
+
+.rp-card-turn {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rp-card-turn:focus-visible {
+  outline: 3px solid var(--gh-green-3);
+  outline-offset: -4px;
+}
+
 .rp-deferred .wr-panel-skeleton {
   min-height: 520px;
 }
