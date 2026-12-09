@@ -31,7 +31,7 @@ import { GitHubClient } from '../data/client.ts'
 import { attempt, isFatal, makeContext, type CollectContext } from '../data/collectors/context.ts'
 import { parseRepoLanguageBytes } from '../data/languages.ts'
 import { addDays, rangeQuery, throughFor, yearStart } from '../data/dates.ts'
-import { AbortedError, HttpError } from '../data/errors.ts'
+import { AbortedError, HttpError, SamlBlockedError } from '../data/errors.ts'
 import { bool, dig, expectArray, expectRecord, isRecord, num, str, strOr } from '../data/json.ts'
 import type { CollectProgress } from '../data/types.ts'
 import { isValidRepoName, isValidUsername } from '../app/username.ts'
@@ -120,6 +120,9 @@ export interface CollectRepoDeps {
 
 /** The personal token for this tab, if the visitor opted in. */
 export const repoToken = (): string | null => getBoostToken()
+
+const SAML_FALLBACK_WARNING =
+  'This organization requires SAML single sign-on for your sign-in, so this report uses public data only, as if you were signed out.'
 
 // ---------------------------------------------------------------------------------------------------------------
 // Parsers (throw on the wrong shape; the client turns that into an HttpError).
@@ -313,7 +316,6 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   if (signal?.aborted) throw new AbortedError()
 
   const token = options.token?.trim() || null
-  const cache = token ? null : deps.cache === undefined ? getSharedCache() : deps.cache
   const sleep = deps.sleep ?? defaultSleep
   const warnings: string[] = []
   const state: { rateLimitedUntil: number | null } = { rateLimitedUntil: null }
@@ -341,26 +343,36 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       return value
     })
 
-  const client =
-    options.client ??
+  const makeClient = (clientToken: string | null): GitHubClient =>
     new GitHubClient({
-      token: token ?? undefined,
+      token: clientToken ?? undefined,
       signal,
       fetch: deps.fetch,
       sleep: deps.sleep,
       now: deps.clock,
-      cache: cache?.http,
+      cache: clientToken ? null : (deps.cache === undefined ? getSharedCache() : deps.cache)?.http,
       onWait: (notice) => {
         const prefix = notice.reason === 'search-pacing' ? 'Pacing GitHub requests:' : 'Rate limit: waiting'
         waitMessage = notice.seconds > 0 ? `${prefix} ${notice.seconds}s` : undefined
         emit(notice.step ?? 'repo', waitMessage)
       },
     })
+  let client = options.client ?? makeClient(token)
 
   emit('repo')
   let meta: RawRepo
   try {
-    const answer = await client.get(`/repos/${owner}/${repo}`, parseRepoMeta, { step: 'repo' })
+    let answer: { meta: RawRepo; isPublic: boolean }
+    try {
+      answer = await client.get(`/repos/${owner}/${repo}`, parseRepoMeta, { step: 'repo' })
+    } catch (error) {
+      // The token is not SAML-authorized for this organization, but the repository may still be public: read it
+      // the way an anonymous visitor would, for the whole report.
+      if (!(error instanceof SamlBlockedError) || !client.authenticated) throw error
+      client = makeClient(null)
+      warnings.push(SAML_FALLBACK_WARNING)
+      answer = await client.get(`/repos/${owner}/${repo}`, parseRepoMeta, { step: 'repo' })
+    }
     // Treated exactly like an anonymous visitor would see it: a private repository is "not found".
     if (!answer.isPublic) throw new RepoNotFoundError(owner, repo)
     meta = answer.meta

@@ -64,6 +64,13 @@ export class HttpError extends WrappedError {
   }
 }
 
+/** HTTP 403 because the token is not authorized for an organization that enforces SAML single sign-on. */
+export class SamlBlockedError extends HttpError {
+  constructor(path: string) {
+    super(403, path, `GitHub requires SAML single sign-on authorization for this token to read ${path}.`)
+  }
+}
+
 /** The requested year is not a plausible GitHub year (before 2008 or in the future). */
 export class InvalidYearError extends WrappedError {
   readonly year: number

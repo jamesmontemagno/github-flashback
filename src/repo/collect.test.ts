@@ -666,6 +666,23 @@ describe('collectRepo: tokens', () => {
     expect(JSON.stringify(stats)).not.toContain('ghp_secret_value')
   })
 
+  it('retries a SAML-blocked repository anonymously for the whole report, with one warning', async () => {
+    const token = 'ghp_saml_blocked'
+    const saml = (call: RecordedCall): Response | undefined =>
+      call.headers.get('authorization') === null
+        ? undefined
+        : jsonResponse({ message: 'Resource protected by organization SAML enforcement. You must grant your Personal Access token access to this organization.' }, { status: 403 })
+    const env = createWorld({ respond: saml })
+    const stats = await collectRepo({ ...base, token }, deps(env))
+
+    expect(env.calls.filter((c) => c.headers.get('authorization') !== null)).toHaveLength(1)
+    expect(env.apiCalls('/graphql')).toHaveLength(0)
+    expect(stats.budget.authenticated).toBe(false)
+    expect(stats.totals).toEqual((await collectRepo(base, deps(createWorld()))).totals)
+    expect(stats.warnings.filter((w) => /SAML/.test(w))).toHaveLength(1)
+    expect(JSON.stringify(stats)).not.toContain(token)
+  })
+
   it('batches token-run issue and PR searches through GraphQL while commit searches stay on REST', async () => {
     const token = 'ghp_repo_fast_path'
     const anonymous = await collectRepo(base, deps(createWorld()))

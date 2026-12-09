@@ -13,7 +13,7 @@
  */
 import { Lane, sleep as defaultSleep } from './async.ts'
 import type { HttpCache } from './cache.ts'
-import { AbortedError, HttpError, InvalidTokenError, NetworkError, RateLimitError } from './errors.ts'
+import { AbortedError, HttpError, InvalidTokenError, NetworkError, RateLimitError, SamlBlockedError } from './errors.ts'
 import { dig, isRecord, str } from './json.ts'
 import type { CollectedData } from './types.ts'
 
@@ -264,6 +264,8 @@ export class GitHubClient {
         throw this.coordinator.invalidToken
       }
 
+      if (failure.kind === 'saml') throw new SamlBlockedError(path)
+
       if (failure.kind === 'primary') {
         const waitMs = failure.resetEpoch !== null ? failure.resetEpoch * 1000 - this.now() + RESET_MARGIN_MS : null
         if (waitMs === null || waitMs > this.maxWaitMs || ++primaryWaits > MAX_PRIMARY_WAITS) {
@@ -311,6 +313,7 @@ export class GitHubClient {
       return { kind: 'primary', resetEpoch: intHeader(headers, 'x-ratelimit-reset') }
     }
     if (status === 429) return { kind: 'secondary', retryAfter }
+    if (this.token && /\bSAML\b/i.test(message)) return { kind: 'saml' }
     return { kind: 'other' }
   }
 
@@ -461,6 +464,7 @@ function readGraphQL<T>(json: unknown, parse: (data: unknown) => T): GraphQLResu
 
 type Failure =
   | { kind: 'invalid-token' }
+  | { kind: 'saml' }
   | { kind: 'primary'; resetEpoch: number | null }
   | { kind: 'secondary'; retryAfter: number | null }
   | { kind: 'server' }
