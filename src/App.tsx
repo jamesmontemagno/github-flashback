@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ErrorBoundary } from './app/components/ErrorBoundary.tsx'
 import { ExperienceBreadcrumbs, SiteFooter, SiteHeader } from './app/components/SiteChrome.tsx'
+import { ReportFaqItemContext } from './app/components/reportFaq.ts'
 import { routeKey, useHashRoute, type Navigate } from './app/router.ts'
 import { Landing } from './app/screens/Landing.tsx'
 import { PageFallback, CrashScreen } from './app/screens/Fallbacks.tsx'
@@ -27,6 +28,10 @@ function App() {
   const mainRef = useRef<HTMLElement>(null)
   const key = routeKey(route)
   const previousRouteKey = useRef(key)
+  const [reportFaq, setReportFaq] = useState<{ key: string; item: ReactNode } | null>(null)
+  const setReportFaqItem = useCallback((item: ReactNode) => {
+    setReportFaq(item ? { key, item } : null)
+  }, [key])
   const [reportLaunch, setReportLaunch] = useState<string | null>(null)
   const clearReportLaunch = useCallback(() => setReportLaunch(null), [])
   const openReport: Navigate = (target, options) => {
@@ -104,13 +109,18 @@ function App() {
                   onDemo={() => openReport({ name: 'repo', year: route.year, demo: true })}
                 />
               ) : (
-                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={openReport}
-                  reveal={reportLaunch === key} onArrive={clearReportLaunch} />
+                <ReportFaqItemContext value={setReportFaqItem}>
+                  <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={openReport}
+                    reveal={reportLaunch === key} onArrive={clearReportLaunch} />
+                </ReportFaqItemContext>
               ))}
           </Suspense>
         </ErrorBoundary>
       </main>
-      <SiteFooter onSavedOpened={isLanding ? () => openReport({ name: 'saved' }) : undefined} />
+      <SiteFooter
+        reportFaqItem={reportFaq?.key === key ? reportFaq.item : undefined}
+        onSavedOpened={isLanding ? () => openReport({ name: 'saved' }) : undefined}
+      />
       <EasterEggs route={route} />
     </>
   )

@@ -1,6 +1,6 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, FormControl, Select, Heading } from '@primer/react-brand/esm'
+import { Button, FAQ, FormControl, Select, Heading, Text } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
@@ -10,12 +10,13 @@ import type { IconName } from '../app/components/icons.tsx'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
+import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
 import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
-import { WeeklyChart } from './RepoChart.tsx'
+import { ReleaseChart, WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
 
 const RepoShare = lazy(() => import('./RepoShare.tsx'))
@@ -596,35 +597,40 @@ function Releases({ stats }: { stats: RepoStats }) {
   const shown = all.slice(-RELEASE_LIMIT)
   const hidden = all.length - shown.length
   return (
-    <div className="wr-card rp-releases">
-      <div className="rp-chart-card__head">
-        <Heading as="h3" size="6" className="rp-h3">Releases</Heading>
-        {known && stats.releases.provenance !== 'exact' && <RepoProv stat={stats.releases} subject="Releases" />}
-      </div>
-      {known && shown.length > 0 ? (
-        <>
-          {hidden > 0 && <p className="wr-muted rp-releases__more">Showing the latest {shown.length} of {formatInt(all.length)} releases.</p>}
-          <ol className="rp-timeline">
-            {shown.map((r) => (
-              <li key={`${r.tag}-${r.date}`} className="rp-timeline__item">
-                <time className="rp-timeline__date" dateTime={r.date}>
-                  {formatDate(r.date, 'short')}
-                </time>
-                <span className="rp-timeline__dot" aria-hidden="true" />
-                <div className="rp-timeline__body">
-                  <ExternalLink className="rp-timeline__tag" href={r.url}>
-                    {r.name && r.name !== r.tag ? r.name : r.tag}
-                  </ExternalLink>
-                  {r.name && r.name !== r.tag && <span className="rp-timeline__sub">{r.tag}</span>}
-                  {r.prerelease && <span className="wr-chip wr-chip--muted">Pre-release</span>}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : (
-        <p className="wr-muted">{known ? `No releases were published in ${stats.year}.` : "GitHub didn't give us the release list this time."}</p>
+    <div className="rp-release-layout">
+      {known && all.length > 0 && (
+        <ReleaseChart releases={all} through={stats.through} partial={!!stats.releases.atLeast} />
       )}
+      <div className="wr-card rp-releases">
+        <div className="rp-chart-card__head">
+          <Heading as="h3" size="6" className="rp-h3">Release timeline</Heading>
+          {known && stats.releases.provenance !== 'exact' && <RepoProv stat={stats.releases} subject="Releases" />}
+        </div>
+        {known && shown.length > 0 ? (
+          <>
+            {hidden > 0 && <p className="wr-muted rp-releases__more">Showing the latest {shown.length} of {formatInt(all.length)} releases.</p>}
+            <ol className="rp-timeline">
+              {shown.map((r) => (
+                <li key={`${r.tag}-${r.date}`} className="rp-timeline__item">
+                  <time className="rp-timeline__date" dateTime={r.date}>
+                    {formatDate(r.date, 'short')}
+                  </time>
+                  <span className="rp-timeline__dot" aria-hidden="true" />
+                  <div className="rp-timeline__body">
+                    <ExternalLink className="rp-timeline__tag" href={r.url}>
+                      {r.name && r.name !== r.tag ? r.name : r.tag}
+                    </ExternalLink>
+                    {r.name && r.name !== r.tag && <span className="rp-timeline__sub">{r.tag}</span>}
+                    {r.prerelease && <span className="wr-chip wr-chip--muted">Pre-release</span>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <p className="wr-muted">{known ? `No releases were published in ${stats.year}.` : "GitHub didn't give us the release list this time."}</p>
+        )}
+      </div>
     </div>
   )
 }
@@ -664,49 +670,36 @@ function PersonalityCard({ stats }: { stats: RepoStats }) {
   )
 }
 
-function Footnotes({ stats }: { stats: RepoStats }) {
-  const { budget, notes, warnings } = stats
-  const [open, setOpen] = useState(false)
+function RepoMethodology({ stats }: { stats: RepoStats }) {
+  const { budget, notes } = stats
   const requests = budget.requests
   const limit = budget.authenticated ? '5,000 requests an hour while signed in' : '60 requests an hour without signing in'
   return (
-    <section className="rp-notes wr-container" aria-labelledby="heading-notes">
-      <Heading as="h2" size="3" id="heading-notes" className="rp-notes__title">
-        How these numbers were made
-      </Heading>
-      {stats.demo ? (
-        <p className="wr-muted">Sample data: no requests were made to GitHub.</p>
-      ) : (
-        <p className="wr-muted">
-          This report used {formatInt(requests)} of GitHub's API {plural(requests, 'request')} ({limit}). Collected {formatDate(stats.generatedAt.slice(0, 10), 'long')}.{' '}
-          Complete reports are saved in this browser so a revisit costs no requests; nothing goes anywhere else.
-        </p>
-      )}
-      {warnings.length > 0 && (
-        <ul className="rp-notes__list rp-notes__list--warn">
-          {warnings.map((w) => (
-            <li key={w}>{w}</li>
-          ))}
-        </ul>
-      )}
-      {notes.length > 0 && (
-        <>
-          <button type="button" className="wr-link-button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            {open ? 'Hide' : 'Show'} the {notes.length} {plural(notes.length, 'footnote')}
-          </button>
-          {open && (
+    <FAQ.Item id="repo-methodology" name="repo-methodology">
+      <FAQ.Question as="h3">How these numbers were made</FAQ.Question>
+      <FAQ.Answer>
+        <div className="rp-notes">
+          <Text as="p" size="200" variant="muted">
+            {stats.demo ? 'Sample data: no requests were made to GitHub.' : (
+              <>
+                This report used {formatInt(requests)} of GitHub's API {plural(requests, 'request')} ({limit}). Collected {formatDate(stats.generatedAt.slice(0, 10), 'long')}.{' '}
+                Complete reports are saved in this browser so a revisit costs no requests.
+              </>
+            )}
+          </Text>
+          <Text as="p" size="200" variant="muted">
+            ≈ marks an estimate or sample; + means at least that many.
+          </Text>
+          {notes.length > 0 && (
             <ul className="rp-notes__list">
               {notes.map((n) => (
                 <li key={n}>{n}</li>
               ))}
             </ul>
           )}
-        </>
-      )}
-      <p className="wr-muted rp-notes__legend">
-        ≈ marks an estimate or sample; + means at least that many. See the footnotes for details.
-      </p>
-    </section>
+        </div>
+      </FAQ.Answer>
+    </FAQ.Item>
   )
 }
 
@@ -745,6 +738,13 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
     setTheater(null)
     requestAnimationFrame(() => document.getElementById(theater === 'studio' ? 'rp-fullscreen' : 'rp-title')?.focus({ preventScroll: true }))
   }, [theater])
+  const setReportFaqItem = useContext(ReportFaqItemContext)
+  useEffect(() => {
+    if (!setReportFaqItem) return
+    setReportFaqItem(<RepoMethodology stats={stats} />)
+    return () => setReportFaqItem(null)
+  }, [setReportFaqItem, stats])
+
   return (
     <div className="wr-dashboard rp-results">
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
@@ -774,7 +774,13 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
             ) },
           ]} />
       )}
-      <Footnotes stats={stats} />
+      {stats.warnings.length > 0 && (
+        <div className="rp-warnings wr-container">
+          <ul className="rp-notes__list" aria-label="Report warnings">
+            {stats.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

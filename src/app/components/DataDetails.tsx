@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Button, FAQ, Heading, Text } from '@primer/react-brand/esm'
 import type { IconName } from '../components/icons.tsx'
 import { brandConfig } from '../../brand/brand.config.ts'
@@ -183,13 +183,14 @@ const privacyWithSignIn = privacy.map((item) => ({
   ...signInOverrides[item.title],
 }))
 
-export default function DataDetails() {
+export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNode }) {
   return (
     <div className="wr-about">
       <div className="wr-about__body">
         <FAQ className="wr-data-faq" variant="default">
           <FAQ.Heading>Frequently asked questions</FAQ.Heading>
           <>
+            {reportFaqItem}
             <Block id="about-legend" title="How to read the stats">
               <ul className="wr-legendcards">
                 {legend.map((item) => (

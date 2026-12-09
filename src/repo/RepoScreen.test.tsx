@@ -6,6 +6,7 @@ import { clearBoostToken } from '../boost/tokenStore.ts'
 import { createWrappedCache, type WrappedCache } from '../data/cache.ts'
 import { cacheReport, clearCachedReports, getCachedReport, resetReportCache, setReportCache } from './session.ts'
 import { demoRepoStats } from './demo.ts'
+import RepoResults from './RepoResults.tsx'
 import RepoScreen, { type RepoScreenProps } from './RepoScreen.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -130,6 +131,32 @@ describe('RepoScreen demo', () => {
 })
 
 describe('RepoScreen live', () => {
+  it('charts all observed releases in the covered months, even when the timeline shows fewer', async () => {
+    const sample = demoRepoStats(2024)
+    const january = Array.from({ length: 13 }, (_, i) => ({
+      ...sample.releases.value[0]!,
+      tag: `v1.0.${i}`,
+    }))
+    const stats = {
+      ...sample,
+      demo: false,
+      through: '2024-02-10',
+      releases: { ...sample.releases, value: january, atLeast: true },
+    }
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(<RepoResults stats={stats} navigate={navigate} reveal={false} />)
+    })
+    await settle(() => expect(buttonByText('Releases')).toBeTruthy())
+    await click(buttonByText('Releases'))
+    const chart = host.querySelector('figure[aria-labelledby="rp-release-chart-title"]')
+    expect(chart?.textContent).toContain('January: 13 stable releases, 0 pre-releases found.')
+    expect(chart?.textContent).toContain('February: no releases found in the partial list.')
+    expect(chart?.textContent).not.toContain('March')
+    expect(chart?.textContent).toContain('13+')
+    expect(host.querySelectorAll('.rp-timeline__item')).toHaveLength(12)
+  })
+
   it.each(['empty', 'not-yet-created'])('unwraps an %s report without opening an unavailable video', async (kind) => {
     const sample = demoRepoStats(2024)
     const stats = { ...sample, demo: false, notYetCreated: kind === 'not-yet-created', repo: { ...sample.repo, isEmpty: kind === 'empty' } }

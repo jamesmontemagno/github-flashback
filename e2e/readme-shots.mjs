@@ -3,7 +3,7 @@
 import { mkdirSync } from 'node:fs'
 import { BASE, launch } from './polish-util.mjs'
 import { mockNetwork } from './polish-mock.mjs'
-import { showChapter } from './qa-mock.mjs'
+import { showChapter, showRepoChapter } from './qa-mock.mjs'
 
 const OUT = 'docs/screenshots'
 mkdirSync(OUT, { recursive: true })
@@ -81,5 +81,19 @@ await open('#/repo/octocat/Hello-World?year=2024&demo=1')
 await page.waitForTimeout(2500)
 await page.screenshot({ path: `${OUT}/repo.png`, fullPage: false })
 console.log('wrote repo')
+const repoFaq = page.locator('.wr-data-faq')
+await repoFaq.getByText('How these numbers were made', { exact: true }).click()
+await repoFaq.screenshot({ path: `${OUT}/repo-faq.png`, animations: 'disabled' })
+console.log('wrote repo-faq')
+
+const screenshotStyle = '.wr-header, .wr-chapter-progress { visibility: hidden !important; }'
+await showRepoChapter(page, 'Releases')
+await page.getByRole('figure', { name: 'Releases by month' }).screenshot({ path: `${OUT}/repo-releases.png`, style: screenshotStyle, animations: 'disabled' })
+console.log('wrote repo-releases')
+await showRepoChapter(page, 'Share')
+const repoPreview = page.getByTestId('repo-share').locator('.sp-preview')
+await repoPreview.locator('canvas').waitFor()
+await repoPreview.screenshot({ path: `${OUT}/repo-share.png`, style: screenshotStyle, animations: 'disabled' })
+console.log('wrote repo-share')
 
 await browser.close()

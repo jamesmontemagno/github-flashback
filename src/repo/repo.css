@@ -404,7 +404,8 @@
 }
 
 .rp-langs,
-.rp-releases {
+.rp-releases,
+.rp-release-chart {
   padding: clamp(1.1rem, 2.5vw, 1.75rem);
 }
 
@@ -498,6 +499,95 @@
 .rp-langs__bar > i:nth-child(8n),
 .rp-langs__legend li:nth-child(8n) {
   --c: var(--gh-gray-4);
+}
+
+.rp-release-layout,
+.rp-release-chart {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.rp-release-chart {
+  margin: 0;
+}
+
+.rp-release-chart__head,
+.rp-release-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.rp-release-chart__head {
+  justify-content: space-between;
+  font-size: var(--fs-small);
+}
+
+.rp-release-chart__legend,
+.rp-release-chart__months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rp-release-chart__legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+}
+
+.rp-release-chart__legend span {
+  width: var(--space-3);
+  height: var(--space-3);
+}
+
+.rp-release-chart__stable {
+  background: var(--text-accent);
+}
+
+.rp-release-chart__preview {
+  background: repeating-linear-gradient(135deg, var(--gh-blue-2) 0 2px, var(--surface-sunken) 2px 4px);
+}
+
+.rp-release-chart__months {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: min(0.6vw, var(--space-2));
+  text-align: center;
+  font-size: var(--fs-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.rp-release-chart__plot {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  height: clamp(6rem, 15vw, 11rem);
+  margin-block: 1.25em var(--space-2);
+  border-block-end: 1px solid var(--border-default);
+}
+
+.rp-release-chart__stack {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  width: min(80%, 2.75rem);
+  height: var(--release-extent);
+}
+
+.rp-release-chart__count {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.rp-release-chart__month {
+  color: var(--text-muted);
 }
 
 .rp-releases__more {
@@ -689,20 +779,11 @@
 }
 
 .rp-card-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  padding-block-start: var(--space-4);
   border-top: 1px solid var(--border-subtle);
-}
-.rp-card-options summary {
-  width: fit-content;
-  padding-block: var(--space-3);
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  cursor: pointer;
-}
-
-.rp-card-options__fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--space-3);
 }
 
 .rp-card-turn {
@@ -731,43 +812,25 @@
   text-align: center;
 }
 
-/* ───────── Footnotes ───────── */
+/* ───────── Report notes ───────── */
 .rp-notes {
   display: grid;
   gap: var(--space-3);
-  justify-items: start;
-  padding-block: var(--space-7) var(--space-9);
-  border-top: 1px solid var(--border-subtle);
-}
-.rp-notes__title {
-  color: var(--text-strong);
-
-
-
-
-  text-transform: uppercase;
-}
-
-.rp-notes p {
-  max-width: 72ch;
-  font-size: var(--fs-small);
+  color: var(--text-muted);
 }
 
 .rp-notes__list {
   display: grid;
   gap: var(--space-2);
   max-width: 72ch;
-  padding-left: 1.25rem;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
+  padding-inline-start: 1.25rem;
+  font-size: var(--brand-text-size-200);
+  line-height: var(--brand-text-lineHeight-200);
   list-style: disc;
 }
 
-.rp-notes__list--warn {
-  color: var(--text-default);
-}
-
-.rp-notes__legend strong {
+.rp-warnings {
+  padding-block: var(--space-3) var(--space-7);
   color: var(--text-default);
 }
 
@@ -818,6 +881,44 @@
 
   .rp-chart__axis span.is-minor {
     display: none;
+  }
+
+  .rp-release-chart__months {
+    grid-auto-flow: row;
+    gap: var(--space-2);
+    text-align: start;
+  }
+
+  .rp-release-chart__months li {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .rp-release-chart__month {
+    grid-area: 1 / 1;
+  }
+
+  .rp-release-chart__plot {
+    display: flex;
+    grid-area: 1 / 2;
+    height: var(--space-3);
+    margin: 0;
+    margin-inline-end: 6ch;
+    border-block-end: 0;
+    border-inline-start: 1px solid var(--border-default);
+  }
+
+  .rp-release-chart__stack {
+    flex-direction: row;
+    width: var(--release-extent);
+    height: 100%;
+  }
+
+  .rp-release-chart__count {
+    inset-block: 0;
+    inset-inline: calc(100% + var(--space-1)) auto;
+    line-height: var(--space-3);
   }
 
   .rp-personality__traits {

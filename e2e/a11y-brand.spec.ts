@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { mockNetwork } from './qa-mock.mjs'
+import { mockNetwork, showRepoChapter } from './qa-mock.mjs'
 
 // Brand-guidance gate: every primary Primer Brand surface stays free of WCAG 2.2 AA violations.
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -35,4 +35,49 @@ test.describe('brand accessibility', () => {
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
     })
   }
+
+  test('repo methodology opens from the footer FAQ with no axe violations', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
+    const faq = page.locator('.wr-data-faq')
+    const title = 'How these numbers were made'
+    const question = faq.locator('summary').filter({ hasText: title })
+    const sample = faq.getByText('Sample data: no requests were made to GitHub.')
+    await expect(question).toBeVisible()
+    await expect(page.getByRole('main').getByText(title)).toHaveCount(0)
+    await expect(sample).not.toBeVisible()
+    await question.press('Enter')
+    await expect(sample).toBeVisible()
+    await expect(faq.getByText(/marks an estimate or sample/)).toBeVisible()
+    await expect(faq.getByText(/Based on a sample of/).first()).toBeVisible()
+    const { violations } = await new AxeBuilder({ page }).include('.wr-data-faq').withTags(tags).analyze()
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+
+    await page.getByRole('button', { name: 'Use a real repo' }).click()
+    await expect(question).toHaveCount(0)
+    await expect(faq.getByText('How to read the stats')).toBeVisible()
+  })
+
+  test('repo release chart and card options have no axe violations on mobile', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.setViewportSize({ width: 320, height: 780 })
+    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
+    await showRepoChapter(page, 'Releases')
+    const chart = page.getByRole('figure', { name: 'Releases by month' })
+    await expect(chart).toBeVisible()
+    expect(await chart.locator('.rp-release-chart__month').evaluateAll((labels) => labels.every((label) => {
+      const plot = label.parentElement?.querySelector('.rp-release-chart__plot')
+      const bar = plot?.firstElementChild
+      return plot && bar && label.scrollWidth <= label.clientWidth
+        && label.getBoundingClientRect().right <= plot.getBoundingClientRect().left
+        && Math.abs(bar.getBoundingClientRect().left - plot.getBoundingClientRect().left - plot.clientLeft) < 1
+    }))).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect((await new AxeBuilder({ page }).include('#section-releases').withTags(tags).analyze()).violations).toEqual([])
+
+    await showRepoChapter(page, 'Share')
+    await expect(page.getByRole('group', { name: 'Color theme' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Image size' })).toBeVisible()
+    expect((await new AxeBuilder({ page }).include('#section-share').withTags(tags).analyze()).violations).toEqual([])
+  })
 })

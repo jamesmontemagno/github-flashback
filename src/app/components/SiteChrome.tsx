@@ -1,4 +1,4 @@
-import { lazy, Suspense, type MouseEvent } from 'react'
+import { lazy, Suspense, type MouseEvent, type ReactNode } from 'react'
 import { Breadcrumbs, MinimalFooter, SubdomainNavBar } from '@primer/react-brand/esm'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { AccountControl } from '../../auth/SignIn.tsx'
@@ -51,12 +51,12 @@ export function ExperienceBreadcrumbs({ route }: { route: Route }) {
   )
 }
 
-export function SiteFooter({ onSavedOpened }: { onSavedOpened?: () => void }) {
+export function SiteFooter({ onSavedOpened, reportFaqItem }: { onSavedOpened?: () => void; reportFaqItem?: ReactNode }) {
   return (
     <div className="wr-footer">
       <div className="wr-container wr-data-details">
         <Suspense fallback={<p role="status">Loading frequently asked questions…</p>}>
-          <DataDetails />
+          <DataDetails reportFaqItem={reportFaqItem} />
         </Suspense>
         {onSavedOpened && (
           <div className="wr-data-details__saved">
