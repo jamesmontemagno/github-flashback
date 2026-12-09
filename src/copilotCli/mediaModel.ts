@@ -34,6 +34,8 @@ export interface ModelsModel {
   count: number
   calls: number
   tokens: number
+  /** Prompts routed through Copilot Fusion, 0 when none. */
+  fusionPrompts: number
 }
 
 /** The model leaderboard across every surface, or null when the export has no model calls. */
@@ -41,7 +43,7 @@ export function modelsModel(usage: CopilotCliUsage, limit = 5): ModelsModel | nu
   const { rows, total, count } = rowsOf(usage.models, limit)
   const top = rows[0]
   if (!top) return null
-  return { rows, top, count, calls: total, tokens: usage.totals.inputTokens + usage.totals.outputTokens }
+  return { rows, top, count, calls: total, tokens: usage.totals.inputTokens + usage.totals.outputTokens, fusionPrompts: usage.fusion?.prompts ?? 0 }
 }
 
 export interface SurfaceModel {

@@ -11,7 +11,8 @@
  * Never exported (unless you opt in to repository NAMES with --include-repos): prompts, replies, session titles or
  * summaries, file paths, working directories, branch names, commands, tokens or credentials. To tell the app from
  * the CLI it reads ONE line (client_name) of each session's workspace.yaml and keeps nothing else from that file
- * (sessions without one: only the `origin` field of vscode.metadata.json).
+ * (sessions without one: only the `origin` field of vscode.metadata.json). For Copilot Fusion it scans each session's
+ * events.jsonl for lines that start with a Fusion event and keeps only their time, tier id and model-call count.
  *
  * Needs Node.js 22.13+ (Node 24 LTS recommended) for the built-in `node:sqlite` module. No npm packages.
  *
@@ -471,6 +472,7 @@ export function createSurfaceAccumulator() {
     initiators: { user: 0, agent: 0, subAgent: 0, other: 0 },
     sessionRows: [],
     premiumTracked: true,
+    fusion: { prompts: 0, modelCalls: 0, tiers: new Map() },
   }
 }
 
@@ -526,6 +528,9 @@ export function finalizeSurface(acc) {
     longestStreak: longestStreak(dates),
     busiestDay: busiest && busiest.turns + busiest.tokens + busiest.sessions > 0 ? { date: busiest.date, turns: busiest.turns, sessions: busiest.sessions } : null,
     premiumTracked: acc.premiumTracked,
+    ...(acc.fusion?.prompts > 0
+      ? { fusion: { prompts: acc.fusion.prompts, modelCalls: acc.fusion.modelCalls, tiers: Object.fromEntries([...acc.fusion.tiers].sort(byCountDesc)) } }
+      : {}),
   }
 }
 
@@ -540,6 +545,68 @@ export function buildDocument(accs, { year, now = new Date(), repos = null }) {
   const result = { schema: SCHEMA, year, generatedAt: now.toISOString(), surfaces }
   if (repos) result.repos = Object.fromEntries([...repos].sort(byCountDesc).slice(0, MAX_REPOS))
   return result
+}
+
+// ───────── Aggregation: Copilot Fusion (session-state/<id>/events.jsonl) ─────────
+
+const FUSION_LINE = '{"type":"session.fusion_'
+const FUSION_TIER = /^[a-z0-9][a-z0-9._-]{0,39}$/
+
+/**
+ * Counts prompts Copilot Fusion routed, from each session's event log. Only lines that start with a Fusion event type
+ * are parsed (everything else, prompts and replies included, is skipped unread), and only the event's time, tier id
+ * and model-call count are kept. Model calls Fusion makes are already in the session store under the real models.
+ */
+export async function collectFusion(stateDir, { year, timeZone, surfaceOf = () => 'cli' }, accs) {
+  const zone = resolveTimeZone(timeZone)
+  const { start, end } = yearBounds(year, zone)
+  let sessions
+  try {
+    sessions = fs.readdirSync(stateDir, { withFileTypes: true })
+  } catch {
+    return { skipped: 0 }
+  }
+  const { createInterface } = await import('node:readline')
+  let skipped = 0
+  for (const entry of sessions) {
+    if (!entry.isDirectory() || !SESSION_ID.test(entry.name)) continue
+    const file = path.join(stateDir, entry.name, 'events.jsonl')
+    try {
+      if (fs.statSync(file).mtimeMs / 1000 < start) continue
+    } catch {
+      continue
+    }
+    const found = []
+    try {
+      const lines = createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity })
+      for await (const line of lines) {
+        if (!line.startsWith(FUSION_LINE)) continue
+        let event
+        try {
+          event = JSON.parse(line)
+        } catch {
+          continue
+        }
+        const at = Date.parse(event?.timestamp) / 1000
+        if (!Number.isFinite(at) || at < start || at >= end) continue
+        const tier = typeof event?.data?.syntheticModel === 'string' && FUSION_TIER.test(event.data.syntheticModel) ? event.data.syntheticModel : 'other'
+        if (event.type === 'session.fusion_resolved') found.push({ kind: 'prompt', tier })
+        else if (event.type === 'session.fusion_completed') found.push({ kind: 'calls', calls: Math.max(0, Math.round(num(event?.data?.requestCount))) })
+      }
+    } catch {
+      skipped++
+      continue
+    }
+    if (found.length === 0) continue
+    const fusion = accumulatorFor(accs, surfaceOf(entry.name), true).fusion
+    for (const f of found) {
+      if (f.kind === 'prompt') {
+        fusion.prompts++
+        fusion.tiers.set(f.tier, (fusion.tiers.get(f.tier) ?? 0) + 1)
+      } else fusion.modelCalls += f.calls
+    }
+  }
+  return { skipped }
 }
 
 // ───────── Aggregation: the session store (app + CLI + VS Code agent sessions) ─────────
@@ -972,6 +1039,8 @@ export function summarize(usage) {
     ['Time in sessions', duration(sum((s) => s.totals.sessionMinutes))],
   ]
   if (topModels.length) rows.push(['Top models', topModels.join(', ')])
+  const fusionPrompts = sum((s) => s.fusion?.prompts ?? 0)
+  if (fusionPrompts > 0) rows.push(['Copilot Fusion', `${fmt(fusionPrompts)} prompts routed (${fmt(sum((s) => s.fusion?.modelCalls ?? 0))} model calls)`])
   if (streak) rows.push(['Longest streak', `${streak.days} days (${streak.start} to ${streak.end})`])
   if (busiest) rows.push(['Busiest day', `${busiest.date} (${fmt(busiest.turns)} prompts)`])
   if (longest) rows.push(['Longest session', `${duration(longest.minutes)}, ${fmt(longest.turns)} prompts`])
@@ -992,7 +1061,8 @@ export function privacyNotice(includeRepos) {
     'What this file contains:',
     '  Counts and totals only, split by Copilot app, Copilot CLI, VS Code and unlabeled app-or-CLI sessions: sessions, prompts, tokens, a premium-request',
     '  estimate, activity per day, a weekday-by-hour histogram (in this computer\'s local time; the time zone itself is',
-    '  not saved), model names with their counts, file-edit tool counts, and your longest streak, session and busiest day.',
+    '  not saved), model names with their counts, file-edit tool counts, your longest streak, session and busiest day,',
+    '  and how many prompts Copilot Fusion routed (per tier).',
     'What it does NOT contain:',
     '  Your prompts, Copilot\'s replies, session titles or summaries, file names or paths, working folders,',
     '  branch names, shell commands, tokens or credentials' + (includeRepos ? ', or repository paths.' : ', or repository names.'),
@@ -1000,6 +1070,8 @@ export function privacyNotice(includeRepos) {
     '"origin" field of vscode.metadata.json, then the id and session_type of the Copilot app\'s own data.db),',
     'and from VS Code chat logs',
     'only each request\'s time, model name and token counts. Nothing else in those files is read.',
+    'Copilot Fusion: only lines of each session\'s events.jsonl that start with a Fusion event are parsed, keeping',
+    'just their time, tier and model-call count. Every other line (prompts and replies included) is skipped unparsed.',
     'It is only a file on your disk. This script makes no network requests. Open it in any text editor to check.',
   ]
   if (includeRepos) {
@@ -1047,13 +1119,14 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       out(`Reading ${dbPath} (read-only) for ${options.year}...`)
       db = openReadOnly(Database, dbPath)
       const copilotHome = path.dirname(dbPath)
-      const surfaceOf =
-        io.surfaceOf ?? createSurfaceResolver(path.join(copilotHome, 'session-state'), readAppSessionTypes(Database, path.join(copilotHome, 'data.db')))
+      const stateDir = path.join(copilotHome, 'session-state')
+      const surfaceOf = io.surfaceOf ?? createSurfaceResolver(stateDir, readAppSessionTypes(Database, path.join(copilotHome, 'data.db')))
       try {
         repos = collectFromDatabase(db, { year: options.year, timeZone, includeRepos: options.includeRepos, surfaceOf }, accs)
       } catch (error) {
         throw friendlyDatabaseError(error, dbPath)
       }
+      await collectFusion(stateDir, { year: options.year, timeZone, surfaceOf }, accs)
     }
     if (chatFiles.length > 0) {
       out(`Reading ${fmt(chatFiles.length)} VS Code chat ${chatFiles.length === 1 ? 'log' : 'logs'} (read-only)...`)

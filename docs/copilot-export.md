@@ -50,6 +50,11 @@ summary and write nothing. The file is plain text: open it in any editor to chec
 | App or CLI (unlabeled) | The same session store | Sessions with no `client_name` (older versions did not write one) that the app's database does not list either, for example CLI sessions from before `client_name` existed or app sessions you deleted. They are not guessed. |
 | SDK and other | The same session store | Sessions from other clients, grouped together. |
 
+**Copilot Fusion.** The session store only records the model Fusion picked, so the script also scans each session's
+`session-state/<id>/events.jsonl`. Only lines that start with a `session.fusion_*` event are parsed, and only their time,
+tier id (`hydrafusion` or `hydrafusion-max`) and model-call count are kept. Every other line, prompts and replies
+included, is skipped without being parsed.
+
 The database is opened read-only. The script exits with code `0` on success, `2` for a bad option, `3` for a database
 problem, `4` if there was no activity in the year and `5` if Node is too old.
 
@@ -172,5 +177,6 @@ Each surface body holds:
 | `initiators` | Who started model calls: `user`, `agent`, `subAgent`, `other` |
 | `longestSession`, `longestStreak`, `busiestDay` | Single records with their date |
 | `premiumTracked` | `false` for VS Code, where premium requests are not recorded |
+| `fusion` | Optional. Present only when Copilot Fusion routed at least one prompt: `{ prompts, modelCalls, tiers: { "hydrafusion": n, "hydrafusion-max": n } }` (`hydrafusion` is the High tier, `hydrafusion-max` is Max). Fusion's model calls are already counted under the real models in `models`. |
 
 The browser validates every field: unknown keys are ignored, numbers are range-checked, and files over 8 MB are rejected.

@@ -50,6 +50,9 @@ function bodyShape(body: CopilotUsageBody): Record<string, unknown> {
     initiators: body.initiators,
     longestSession: body.longestSession,
     premiumTracked: body.premiumTracked,
+    ...(body.fusion
+      ? { fusion: { prompts: body.fusion.prompts, modelCalls: body.fusion.modelCalls, tiers: Object.fromEntries(body.fusion.tiers.map((t) => [t.name, t.count])) } }
+      : {}),
   }
 }
 

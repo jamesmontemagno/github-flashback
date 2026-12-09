@@ -6,6 +6,7 @@ import type {
   CopilotCliModel,
   CopilotCliTotals,
   CopilotCliUsage,
+  CopilotFusionUsage,
   CopilotSurfaceUsage,
   CopilotUsageBody,
 } from './types.ts'
@@ -47,6 +48,16 @@ function sumCounts(lists: ReadonlyArray<readonly CopilotCliCount[]>): CopilotCli
   return [...merged]
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+}
+
+function mergeFusion(bodies: readonly CopilotUsageBody[]): CopilotFusionUsage | null {
+  const parts = bodies.map((b) => b.fusion).filter((f): f is CopilotFusionUsage => f !== null && f.prompts > 0)
+  if (parts.length === 0) return null
+  return {
+    prompts: parts.reduce((n, f) => n + f.prompts, 0),
+    modelCalls: parts.reduce((n, f) => n + f.modelCalls, 0),
+    tiers: sumCounts(parts.map((f) => f.tiers)).slice(0, COPILOT_CLI_LIMITS.maxFusionTiers),
+  }
 }
 
 /** Combines surface bodies into one: sums counts, merges days, models and tools, and recomputes everything derived. */
@@ -96,6 +107,7 @@ export function mergeBodies(bodies: readonly CopilotUsageBody[]): CopilotUsageBo
     initiators,
     longestSession,
     premiumTracked: bodies.some((b) => b.premiumTracked),
+    fusion: mergeFusion(bodies),
   })
 }
 

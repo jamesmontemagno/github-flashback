@@ -603,6 +603,42 @@ describe.skipIf(!Database)('main() with a database file', () => {
     fs.rmSync(stateDir, { recursive: true, force: true })
   })
 
+  it('counts Copilot Fusion prompts per surface and tier from session event logs, reading nothing else', async () => {
+    const stateDir = path.join(dir, 'session-state')
+    const ev = (type: string, timestamp: string, data: Record<string, unknown>) => JSON.stringify({ type, data, id: 'x', timestamp })
+    const make = (name: string, client: string, lines: string[]) => {
+      fs.mkdirSync(path.join(stateDir, name), { recursive: true })
+      fs.writeFileSync(path.join(stateDir, name, 'workspace.yaml'), `id: ${name}\nclient_name: ${client}\n`)
+      fs.writeFileSync(path.join(stateDir, name, 'events.jsonl'), `${lines.join('\n')}\n`)
+    }
+    make('s1', 'github/autopilot', [
+      ev('user.message', '2025-05-05T14:00:00Z', { content: 'SECRET_PROMPT_TEXT', syntheticModel: 'hydrafusion' }),
+      ev('session.fusion_resolved', '2025-05-05T14:00:01Z', { syntheticModel: 'hydrafusion', primaryModel: 'SECRET_MODEL_NAME' }),
+      ev('session.fusion_completed', '2025-05-05T14:02:00Z', { syntheticModel: 'hydrafusion', requestCount: 12 }),
+      ev('session.fusion_resolved', '2025-05-06T14:00:01Z', { syntheticModel: 'hydrafusion-max' }),
+      ev('session.fusion_resolved', '2024-12-31T12:00:00Z', { syntheticModel: 'hydrafusion' }),
+      '{"type":"session.fusion_resolved", broken',
+    ])
+    make('s2', 'github/cli', [ev('session.fusion_resolved', '2025-06-01T09:00:00Z', { syntheticModel: 'hydrafusion' })])
+    make('s3', 'vscode-agent-host', [ev('assistant.message', '2025-05-05T14:00:00Z', { content: 'SECRET_RESPONSE_TEXT' })])
+
+    const file = path.join(dir, 'fusion.json')
+    const { code, out } = await run(['--year', '2025', '--tz', 'UTC', '--db', dbFile, '--out', file])
+    expect(code).toBe(EXIT.ok)
+    const text = fs.readFileSync(file, 'utf8')
+    assertNoSentinels(text)
+    expect(text).not.toContain('SECRET_MODEL_NAME')
+    const doc = JSON.parse(text)
+    expect(doc.surfaces.app.fusion).toEqual({ prompts: 2, modelCalls: 12, tiers: { hydrafusion: 1, 'hydrafusion-max': 1 } })
+    expect(doc.surfaces.cli.fusion).toEqual({ prompts: 1, modelCalls: 0, tiers: { hydrafusion: 1 } })
+    expect(doc.surfaces.vscode.fusion).toBeUndefined()
+    expect(out).toMatch(/Copilot Fusion\s+3 prompts routed \(12 model calls\)/)
+
+    const result = parseCopilotCliUsage(text)
+    expect(result.ok && result.usage.fusion).toEqual({ prompts: 3, modelCalls: 12, tiers: [{ name: 'hydrafusion', count: 2 }, { name: 'hydrafusion-max', count: 1 }] })
+    fs.rmSync(stateDir, { recursive: true, force: true })
+  })
+
   it('--no-vscode leaves the chat logs alone', async () => {
     const chat = path.join(dir, 'ignored.jsonl')
     fs.writeFileSync(chat, JSON.stringify({ kind: 0, v: { sessionId: 'ignored', requests: [{ timestamp: Date.parse('2025-05-05T14:00:00Z'), modelId: 'copilot/auto' }] } }))

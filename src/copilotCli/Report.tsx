@@ -11,6 +11,7 @@ import {
   describeDay,
   formatMinutes,
   friendlyToolName,
+  fusionTierSummary,
   headline,
   heatLevels,
   hoursSummary,
@@ -254,6 +255,12 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
           label="Model mix"
           rows={rows.map((r) => ({ name: r.name, fraction: r.fraction, value: formatPercent(r.fraction), sub: `${formatCompact(r.value)} calls` }))}
         />
+      )}
+      {usage.fusion && (
+        <p className="wr-cli-note" data-testid="copilot-fusion-mix">
+          <strong>Copilot Fusion</strong> routed {formatInt(usage.fusion.prompts)} {plural(usage.fusion.prompts, 'prompt')}
+          {usage.fusion.modelCalls > 0 ? ` (${formatCompact(usage.fusion.modelCalls)} model calls)` : ''} across these models.
+        </p>
       )}
     </div>
   )
@@ -499,6 +506,14 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
             label="Longest session"
             value={formatMinutes(usage.longestSession.minutes)}
             sub={`${formatInt(usage.longestSession.turns)} ${plural(usage.longestSession.turns, 'prompt')}${usage.longestSession.date ? ` · ${formatDate(usage.longestSession.date, 'monthDay')}` : ''}`}
+          />
+        )}
+        {usage.fusion && (
+          <Fact
+            icon="sparkle"
+            label="Copilot Fusion"
+            value={`${formatInt(usage.fusion.prompts)} ${plural(usage.fusion.prompts, 'prompt')}`}
+            sub={fusionTierSummary(usage.fusion) || 'Routed across models by Copilot Fusion'}
           />
         )}
         {totals.reasoningTokens > 0 && (

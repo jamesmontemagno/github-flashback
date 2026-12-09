@@ -175,6 +175,7 @@ function modelHero(fr: Frame, m: ModelsModel, rect: Rect, numSize: number): void
   const chips: ChipSpec[] = [{ text: `${formatCompact(m.top.calls)} model calls`, dot: fr.theme.chart[0] }]
   if (m.top.tokens > 0) chips.push({ text: `${formatCompact(m.top.tokens)} tokens`, dot: fr.theme.chart[0] })
   if (m.count > 1) chips.push({ text: `${formatNumber(m.count)} models used`, dot: fr.theme.chart[0] })
+  if (m.fusionPrompts > 0) chips.push({ text: `${formatNumber(m.fusionPrompts)} Copilot Fusion ${plural(m.fusionPrompts, 'prompt')}`, dot: fr.theme.accent })
   hero(
     fr,
     { eyebrow: 'Most-used model', title: m.top.label, value: Math.max(1, Math.round(m.top.share * 100)), format: (n) => `${formatNumber(n)}%`, unit: 'of model calls', chips },
@@ -212,7 +213,8 @@ export function drawCopilotModels(env: RenderEnv, stats: WrappedStats, L: Layout
 export function copilotModelsAlt(stats: WrappedStats): string {
   const m = stats.localCopilot ? modelsModel(stats.localCopilot) : null
   if (!m) return `Models card for @${stats.username} in ${stats.year}: add your AI usage to see it.`
-    return `Your ${usageBrand(stats.localCopilot)} models for @${stats.username} in ${stats.year}: ${m.rows.map((r, i) => `${i + 1}. ${r.label} (${pct(r.share)})`).join(', ')}.`
+  const fusion = m.fusionPrompts > 0 ? ` Copilot Fusion routed ${formatNumber(m.fusionPrompts)} ${plural(m.fusionPrompts, 'prompt')}.` : ''
+  return `Your ${usageBrand(stats.localCopilot)} models for @${stats.username} in ${stats.year}: ${m.rows.map((r, i) => `${i + 1}. ${r.label} (${pct(r.share)})`).join(', ')}.${fusion}`
 }
 
 export { MAIN_COPILOT_SURFACES }
