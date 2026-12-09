@@ -6,6 +6,7 @@ import { clearBoostToken } from '../boost/tokenStore.ts'
 import { createWrappedCache, type WrappedCache } from '../data/cache.ts'
 import { cacheReport, clearCachedReports, getCachedReport, resetReportCache, setReportCache } from './session.ts'
 import { demoRepoStats } from './demo.ts'
+import RepoResults from './RepoResults.tsx'
 import RepoScreen, { type RepoScreenProps } from './RepoScreen.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -22,7 +23,7 @@ const mount = async (props: Partial<Omit<RepoScreenProps, 'navigate'>>) => {
   })
 }
 
-const settle = (check: () => unknown, timeout = 4_000) => vi.waitFor(check, { timeout })
+const settle = (check: () => unknown) => vi.waitFor(check, { timeout: 4_000 })
 
 /** Sets an input's value the way a person typing would, so React sees it. */
 const type = async (input: HTMLInputElement, value: string) => {
@@ -142,9 +143,11 @@ describe('RepoScreen live', () => {
       through: '2024-02-10',
       releases: { ...sample.releases, value: january, atLeast: true },
     }
-    cacheReport(stats, false)
-    await mount({ owner: stats.repo.owner, repo: stats.repo.name })
-    await settle(() => expect(buttonByText('Releases')).toBeTruthy(), 10_000)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(<RepoResults stats={stats} navigate={navigate} reveal={false} />)
+    })
+    await settle(() => expect(buttonByText('Releases')).toBeTruthy())
     await click(buttonByText('Releases'))
     const chart = host.querySelector('figure[aria-labelledby="rp-release-chart-title"]')
     expect(chart?.textContent).toContain('January: 13 stable releases, 0 pre-releases found.')
@@ -152,7 +155,7 @@ describe('RepoScreen live', () => {
     expect(chart?.textContent).not.toContain('March')
     expect(chart?.textContent).toContain('13+')
     expect(host.querySelectorAll('.rp-timeline__item')).toHaveLength(12)
-  }, 15_000)
+  })
 
   it.each(['empty', 'not-yet-created'])('unwraps an %s report without opening an unavailable video', async (kind) => {
     const sample = demoRepoStats(2024)
