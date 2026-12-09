@@ -163,6 +163,8 @@ describe('routeHref / routeKey', () => {
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025, demo: true },
       { name: 'repo', year: 2026 },
       { name: 'repo', owner: 'github', repo: 'docs', year: 2023, demo: true },
+      { name: 'repo', year: 2026, hideBots: true },
+      { name: 'repo', owner: 'github', repo: 'docs', year: 2023, demo: true, hideBots: true },
     ] as const
     for (const route of routes) expect(parseHash(routeHref(route), NOW)).toEqual(route)
   })

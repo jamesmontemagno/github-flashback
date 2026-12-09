@@ -6,15 +6,16 @@ import { Icon } from '../app/components/icons.tsx'
 import { useHasBoostToken } from '../boost/tokenStore.ts'
 import { REPO_REQUEST_BUDGET } from './collect.ts'
 import { parseRepoInput } from './parse.ts'
+import { ContributorFilter, type ContributorFilterProps } from './ContributorFilter.tsx'
 
-interface RepoFormProps {
+interface RepoFormProps extends ContributorFilterProps {
   initialValue?: string
   initialYear?: number
   onSubmit: (owner: string, repo: string, year: number) => void
   onDemo: (year: number) => void
 }
 
-export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo }: RepoFormProps) {
+export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo, hideBots, onHideBotsChange }: RepoFormProps) {
   const uid = useId()
   const inputId = `${uid}-repo`
   const errorId = `${uid}-error`
@@ -77,6 +78,7 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo }: R
           </FormControl>
         </div>
       </div>
+      <ContributorFilter hideBots={hideBots} onHideBotsChange={onHideBotsChange} />
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />}>
           Wrap this repo

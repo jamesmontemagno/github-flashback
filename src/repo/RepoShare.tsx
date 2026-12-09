@@ -259,7 +259,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
       <div className="sp-privacy">
         <Icon name="lock" size={18} />
         <p>
-          Nothing is uploaded. Sharing opens the network’s own composer and the card stays on your device. The link holds only the repository name and the year; whoever opens it fetches the public data in their own browser.
+          Nothing is uploaded. Sharing opens the network’s own composer and the card stays on your device. The link includes the repository, year and any contributor filter; whoever opens it fetches the public data in their own browser.
         </p>
       </div>
     </div>

@@ -12,8 +12,9 @@ import { REPO_REQUEST_BUDGET } from './collect.ts'
 import { DEMO_OWNER, DEMO_REPO } from './demo.ts'
 import type { RepoErrorInfo } from './errors.ts'
 import { RepoForm } from './RepoForm.tsx'
+import type { ContributorFilterProps } from './ContributorFilter.tsx'
 
-interface RepoErrorProps {
+interface RepoErrorProps extends ContributorFilterProps {
   error: RepoErrorInfo
   slug: string
   year: number
@@ -48,7 +49,7 @@ export function RepoError(props: RepoErrorProps) {
   }
 }
 
-function RepoNotFound({ slug, year, navigate }: RepoErrorProps) {
+function RepoNotFound({ slug, year, navigate, hideBots, onHideBotsChange }: RepoErrorProps) {
   useDocumentTitle(`${slug} not found · GitHub Wrapped`)
   return (
     <StatusPanel
@@ -56,7 +57,8 @@ function RepoNotFound({ slug, year, navigate }: RepoErrorProps) {
       role="alert"
       eyebrow="Repository not found"
       title={`We couldn’t find ${slug}.`}
-      actions={<RepoForm initialYear={year} onSubmit={(o, r, y) => navigate(toRepo(o, r, y))} onDemo={(y) => navigate({ ...toRepo(DEMO_OWNER, DEMO_REPO, y), demo: true })} />}
+      actions={<RepoForm initialYear={year} hideBots={hideBots} onHideBotsChange={onHideBotsChange}
+        onSubmit={(o, r, y) => navigate(toRepo(o, r, y))} onDemo={(y) => navigate({ ...toRepo(DEMO_OWNER, DEMO_REPO, y), demo: true })} />}
     >
       <p>
         Check the spelling, or paste a link to the repository. If it is <strong>private</strong>, GitHub answers exactly like it does for a repository that does not exist, and

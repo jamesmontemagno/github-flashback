@@ -77,10 +77,10 @@ function App() {
               (needsSignIn && !route.demo ? (
                 <SignInGate
                   title="Sign in for Repository Wrapped"
-                  onDemo={() => openRepo({ name: 'repo', year: route.year, demo: true })}
+                  onDemo={() => openRepo({ name: 'repo', year: route.year, demo: true, hideBots: route.hideBots })}
                 />
               ) : (
-                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={openRepo}
+                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} hideBots={route.hideBots} navigate={openRepo}
                   reveal={repoLaunch === key} onArrive={clearRepoLaunch} />
               ))}
           </Suspense>

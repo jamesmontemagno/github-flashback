@@ -21,7 +21,7 @@ export default function RepoVideoPanel({ stats }: { stats: RepoStats }) {
         label={`${stats.repo.fullName}'s ${stats.year} repository video`}
         meta={(kind) => ({ username: `${stats.repo.owner}-${stats.repo.name}`, year: stats.year, variant: `repo-${kind}` })}
       />
-      <p className="wr-muted rp-wall__note">{creditNote(stats)}. Up to two pages rank contributors by recorded commits; ties share a rank. The finale shows the total when known, with a bubble for every remaining profile. GitHub Copilot is included when it helped; other bots are excluded. The recap is at most 45 seconds and the thank-you cut at most 20.</p>
+      <p className="wr-muted rp-wall__note">{creditNote(stats)}. Up to two pages rank contributors by recorded commits; ties share a rank. The finale shows the total when known, with a bubble for every remaining profile. {!stats.people.botsHidden && 'GitHub Copilot is included when it helped; other bots are excluded. '}The recap is at most 45 seconds and the thank-you cut at most 20.</p>
       {people.length > 0 && (
         <details className="rp-chart__data">
           <summary>Read all {people.length} contributor credits</summary>

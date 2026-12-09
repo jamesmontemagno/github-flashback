@@ -10,8 +10,10 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await page.clock.install({ time: new Date('2026-02-10T12:00:00Z') })
   let ready = false
   let metadataCalls = 0
+  let apiCalls = 0
   const authors = ['zora', 'alex']
   await page.route('https://api.github.com/**', async (route) => {
+    apiCalls++
     const url = new URL(route.request().url())
     const p = url.pathname
     let data: unknown = []
@@ -33,7 +35,7 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
     } else if (p === '/repos/acme/widgets/commits') {
       expect(url.searchParams.get('since')).toBe('2026-01-01T00:00:00Z')
       expect(url.searchParams.get('until')).toBe('2026-02-10T23:59:59Z')
-      data = [...authors, 'helper[bot]'].map((login, i) => ({
+      data = [...authors, 'cursoragent', 'helper[bot]'].map((login, i) => ({
         sha: `commit-${i}`, commit: { committer: { date: '2026-01-10T12:00:00Z' } },
         author: { login, type: login.endsWith('[bot]') ? 'Bot' : 'User', avatar_url: null },
       }))
@@ -50,6 +52,9 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   })
   await page.goto('./#/repo?year=2026')
   await page.getByRole('textbox', { name: 'GitHub repository' }).fill('acme/widgets')
+  const filter = page.getByRole('checkbox', { name: 'Hide bots/agents from contributors' })
+  await filter.click()
+  await expect(filter).toBeChecked()
   await page.getByRole('button', { name: 'Wrap this repo' }).click()
   const contributors = page.locator('.wr-tile').filter({ has: page.locator('.wr-tile__label', { hasText: /^Contributors$/ }) })
   const waitForContributors = async (count: string) => {
@@ -63,6 +68,13 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await page.getByRole('button', { name: 'Skip to repo stats' }).click()
   await expect(page.getByRole('button', { name: 'Contributors: at least', exact: true })).toBeVisible()
   await expect(page.locator('.rp-wall__name')).toHaveText(['alex', 'zora'])
+  const callsBeforeToggle = apiCalls
+  await filter.click()
+  await expect(page.locator('.rp-wall__name')).toHaveText(['alex', 'cursoragent', 'zora'])
+  await expect(contributors.locator('.wr-sr-only')).toHaveText('3+')
+  await filter.click()
+  await expect(contributors.locator('.wr-sr-only')).toHaveText('2+')
+  expect(apiCalls).toBe(callsBeforeToggle)
   await page.getByRole('button', { name: 'Browse cards' }).click()
   const cards = page.getByRole('radiogroup', { name: 'Card design' })
   await expect(cards.getByRole('radio', { name: 'Ship Log' })).toBeVisible()
@@ -149,6 +161,57 @@ test('only an explicit wrap opens the recap, with a skip and replay path', async
   await page.goForward()
   await expect(watch).toBeVisible()
   await expect(dialog).toHaveCount(0)
+})
+
+test('opts into human credits before wrapping and can restore the original report, cards and videos', async ({ page }) => {
+  await mockNetwork(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const apiCalls: string[] = []
+  page.on('request', (req) => { if (req.url().startsWith('https://api.github.com/')) apiCalls.push(req.url()) })
+  await page.goto('./#/repo?year=2024')
+  const filter = page.getByRole('checkbox', { name: 'Hide bots/agents from contributors', exact: true })
+  await expect(filter).not.toBeChecked()
+  await filter.click()
+  await expect(filter).toBeChecked()
+  await page.getByRole('button', { name: 'Try the demo' }).click()
+  await expect(filter).toBeChecked()
+  await expect(page).toHaveURL(/Hello-World\?year=2024&demo=1&hideBots=1$/)
+  const people = page.locator('#section-people')
+  await expect(people.locator('.rp-wall__name')).toHaveCount(23)
+  await expect(people.getByRole('link', { name: /GitHub Copilot|^hubot,/i })).toHaveCount(0)
+  await expect(people.locator('.rp-welcome')).toContainText('≈12 people')
+  await expect(page.locator('.rp-trait').filter({ hasText: 'First-time contributors' }).locator('.rp-trait__value')).toHaveText('12')
+  await expect(page.locator('#section-copilot')).toContainText('Copilot in Hello-World')
+
+  await page.getByRole('button', { name: 'Browse cards' }).click()
+  const share = page.getByTestId('repo-share')
+  await share.getByRole('radio', { name: 'Crew' }).click()
+  await expect(share.getByRole('img', { name: /Crew card.*≈23 contributors.*≈12 first-time contributors/ })).toBeVisible()
+  await expect(share.getByRole('textbox', { name: /Link to this repository/ })).toHaveValue(/hideBots=1$/)
+
+  await page.getByRole('button', { name: 'Video studio' }).click()
+  const video = page.getByTestId('video-panel')
+  await video.getByRole('radio', { name: 'Contributor thanks' }).click()
+  const credits = page.locator('#section-video details')
+  await credits.locator('summary').click()
+  await expect(credits.getByRole('listitem').first()).toHaveText('@octocat')
+  await expect(credits.getByRole('listitem').first()).toHaveAttribute('value', '1')
+  for (let i = 0; i < 3; i++) await video.getByRole('button', { name: 'Next slide' }).click()
+  await expect(video.getByTestId('video-canvas')).toHaveAccessibleName(/scene ≈23 contributors in total/)
+
+  await page.reload()
+  await expect(filter).toBeChecked()
+  await page.getByRole('button', { name: 'Browse cards' }).click()
+  await share.getByRole('radio', { name: 'Crew' }).click()
+  await expect(share.getByRole('img', { name: /Crew card.*≈23 contributors/ })).toBeVisible()
+  await filter.click()
+  await expect(filter).not.toBeChecked()
+  await expect(people.locator('.rp-wall__name').first()).toHaveText('GitHub Copilot')
+  await expect(people.locator('.rp-wall__name')).toHaveCount(25)
+  await expect(page).not.toHaveURL(/hideBots/)
+  await page.getByRole('button', { name: 'Browse cards' }).click()
+  await expect(share.getByRole('img', { name: /Crew card.*≈25 contributors.*≈13 first-time contributors/ })).toBeVisible()
+  expect(apiCalls).toEqual([])
 })
 
 test('browses six designs and downloads the selected design and size', async ({ page }) => {

@@ -16,6 +16,7 @@ import { jumpTo } from '../app/dashboard/Header.tsx'
 import { MiniBars } from '../app/dashboard/Summary.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
+import { ContributorFilter } from './ContributorFilter.tsx'
 import { WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
 
@@ -162,7 +163,9 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate, onRefresh, onWatch }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onWatch: () => void }) {
+function RepoHeader({ stats, navigate, onRefresh, onWatch, onHideBotsChange }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onWatch: () => void; onHideBotsChange: (hide: boolean) => void
+}) {
   const { repo } = stats
   const years = yearOptions()
   const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
@@ -261,6 +264,7 @@ function RepoHeader({ stats, navigate, onRefresh, onWatch }: { stats: RepoStats;
           {stats.demo ? 'Use a real repo' : 'Try another repo'}
         </Button>
       </div>
+      {canShare && <ContributorFilter hideBots={!!stats.people.botsHidden} onHideBotsChange={onHideBotsChange} />}
     </header>
   )
 }
@@ -434,13 +438,14 @@ function People({ stats }: { stats: RepoStats }) {
   const welcome = list.filter((p) => p.firstTime).slice(0, WELCOME_LIMIT)
   const allTime = people.scope === 'all-time'
   const partial = people.contributors.provenance !== 'exact'
+  const who = people.botsHidden ? 'People who contributed' : partial ? 'Identified contributors' : 'Everyone who committed'
 
   return (
     <Section
       id="people"
       eyebrow="The people"
       title="Thank you."
-      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${partial ? 'Identified contributors' : 'Everyone who committed'} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
+      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${who} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
     >
       {known ? (
         <>
@@ -457,8 +462,9 @@ function People({ stats }: { stats: RepoStats }) {
           {people.truncated && <p className="rp-wall__note wr-muted">This is a partial contributor list. There may be more people to thank.</p>}
           {people.bots > 0 && (
             <p className="rp-wall__note wr-muted">
-              {formatInt(people.bots)} {list.some((p) => p.kind === 'copilot') ? 'other ' : ''}
-              {plural(people.bots, 'bot')} helped too and {plural(people.bots, 'was', 'were')} left off the wall.
+              {people.botsHidden
+                ? `${formatInt(people.bots)} ${plural(people.bots, 'bot or agent', 'bots or agents')} excluded from contributor counts and credits.`
+                : `${formatInt(people.bots)} ${list.some((p) => p.kind === 'copilot') ? 'other ' : ''}${plural(people.bots, 'bot')} helped too and ${plural(people.bots, 'was', 'were')} left off the wall.`}
             </p>
           )}
           {welcome.length > 0 && (
@@ -496,6 +502,8 @@ function People({ stats }: { stats: RepoStats }) {
             </div>
           )}
         </>
+      ) : people.botsHidden && isKnown(people.contributors) ? (
+        <Quiet>No identified profiles to show with bots and agents hidden.</Quiet>
       ) : people.contributors.provenance === 'exact' ? (
         <Quiet>
           No contributor profiles to show for {repo.name} in {year}. Bot accounts other than GitHub Copilot are left off this wall. Thank you to everyone who helped build it.
@@ -759,8 +767,8 @@ function Nothing({ stats }: { stats: RepoStats }) {
   )
 }
 
-export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
+export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive, onHideBotsChange }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void; onHideBotsChange: (hide: boolean) => void
 }) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
   const [theater, setTheater] = useState(() => reveal && !empty && shouldOpenTheater())
@@ -776,7 +784,7 @@ export default function RepoResults({ stats, navigate, onRefresh, reveal, onArri
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
         <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
       </ErrorBoundary>}
-      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onWatch={() => setTheater(true)} />
+      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onWatch={() => setTheater(true)} onHideBotsChange={onHideBotsChange} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (

@@ -82,7 +82,11 @@ export function collectPortraits(named: Contributor[], rest: Contributor[]): Con
 }
 
 export function creditNote(stats: RepoStats): string {
-  const { people, year } = stats
+  const note = creditSource(stats)
+  return stats.people.botsHidden ? `${note}; bots and agents hidden` : note
+}
+
+function creditSource({ people, year }: RepoStats): string {
   if (!isKnown(people.contributors)) return 'Contributor names unavailable; thank you to everyone who helped'
   if (people.contributors.value.length === 0) return 'No named contributor profiles available in this report'
   if (people.scope === 'all-time') return `All-time contributor credits${people.truncated ? ' (partial list)' : ''}; not limited to ${year}`
