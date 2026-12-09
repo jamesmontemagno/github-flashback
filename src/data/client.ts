@@ -47,6 +47,18 @@ export interface ClientOptions {
   maxWaitMs?: number
   /** Shared only by profiles in the same authenticated comparison, never across token sessions. */
   coordinator?: GitHubRequestCoordinator
+  /**
+   * Token clients only, for runs scoped to a single organization: when the token is SAML-blocked, `get` retries
+   * on this signed-out client, and every later `get` goes straight to it.
+   */
+  samlFallback?: SamlFallback
+}
+
+export interface SamlFallback {
+  /** Created on the first SAML block. */
+  client: () => GitHubClient
+  /** Called once, on the first SAML block. */
+  onFallback?: (path: string) => void
 }
 
 export interface RequestOptions {
@@ -141,6 +153,8 @@ export class GitHubClient {
 
   private readonly coordinator: GitHubRequestCoordinator
   private requests = 0
+  private readonly samlFallback: SamlFallback | null
+  private anonymous: GitHubClient | null = null
 
   constructor(options: ClientOptions = {}) {
     this.token = options.token?.trim() ? options.token.trim() : null
@@ -156,19 +170,26 @@ export class GitHubClient {
       authenticated: this.authenticated,
       coreConcurrency: options.coreConcurrency,
     })
+    this.samlFallback = this.token ? (options.samlFallback ?? null) : null
   }
 
   get authenticated(): boolean {
     return this.token !== null
   }
 
+  /** True once a SAML block switched `get` over to the signed-out fallback client. */
+  get samlBlocked(): boolean {
+    return this.anonymous !== null
+  }
+
   /** Number of HTTP requests sent to api.github.com (including conditional requests and retries). */
   get requestsMade(): number {
-    return this.requests
+    return this.requests + (this.anonymous?.requestsMade ?? 0)
   }
 
   /** Budget snapshot for `CollectedData.rateLimit`. */
   rateLimit(): CollectedData['rateLimit'] {
+    if (this.anonymous) return { ...this.anonymous.rateLimit(), requestsMade: this.requestsMade }
     const core = this.coordinator.limits.get('core')
     const search = this.coordinator.limits.get('search')
     return {
@@ -182,9 +203,20 @@ export class GitHubClient {
 
   /** GET an api.github.com path and map the JSON body with `parse` (which should throw on a wrong shape). */
   get<T>(path: string, parse: (json: unknown) => T, options: RequestOptions = {}): Promise<T> {
+    if (this.anonymous) return this.anonymous.get(path, parse, options)
     const resource = options.resource ?? 'core'
     const lane = resource === 'search' ? this.coordinator.searchLane : this.coordinator.coreLane
-    return lane.run(() => this.execute(path, parse, resource, options), this.signal, this)
+    const work = lane.run(() => this.execute(path, parse, resource, options), this.signal, this)
+    const fallback = this.samlFallback
+    if (!fallback) return work
+    return work.catch((error: unknown) => {
+      if (!(error instanceof SamlBlockedError)) throw error
+      if (!this.anonymous) {
+        this.anonymous = fallback.client()
+        fallback.onFallback?.(path)
+      }
+      return this.anonymous.get(path, parse, options)
+    })
   }
 
   /**

@@ -31,7 +31,7 @@ import { GitHubClient } from '../data/client.ts'
 import { attempt, isFatal, makeContext, type CollectContext } from '../data/collectors/context.ts'
 import { parseRepoLanguageBytes } from '../data/languages.ts'
 import { addDays, rangeQuery, throughFor, yearStart } from '../data/dates.ts'
-import { AbortedError, HttpError, SamlBlockedError } from '../data/errors.ts'
+import { AbortedError, HttpError } from '../data/errors.ts'
 import { bool, dig, expectArray, expectRecord, isRecord, num, str, strOr } from '../data/json.ts'
 import type { CollectProgress } from '../data/types.ts'
 import { isValidRepoName, isValidUsername } from '../app/username.ts'
@@ -356,23 +356,20 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
         waitMessage = notice.seconds > 0 ? `${prefix} ${notice.seconds}s` : undefined
         emit(notice.step ?? 'repo', waitMessage)
       },
+      // The token is not SAML-authorized for this organization, but the repository may still be public: any
+      // blocked request (and every one after it) is read the way an anonymous visitor would.
+      samlFallback: {
+        client: () => makeClient(null),
+        onFallback: () => warnings.push(SAML_FALLBACK_WARNING),
+      },
     })
-  let client = options.client ?? makeClient(token)
+  const client = options.client ?? makeClient(token)
+  const authenticated = (): boolean => client.authenticated && !client.samlBlocked
 
   emit('repo')
   let meta: RawRepo
   try {
-    let answer: { meta: RawRepo; isPublic: boolean }
-    try {
-      answer = await client.get(`/repos/${owner}/${repo}`, parseRepoMeta, { step: 'repo' })
-    } catch (error) {
-      // The token is not SAML-authorized for this organization, but the repository may still be public: read it
-      // the way an anonymous visitor would, for the whole report.
-      if (!(error instanceof SamlBlockedError) || !client.authenticated) throw error
-      client = makeClient(null)
-      warnings.push(SAML_FALLBACK_WARNING)
-      answer = await client.get(`/repos/${owner}/${repo}`, parseRepoMeta, { step: 'repo' })
-    }
+    const answer = await client.get(`/repos/${owner}/${repo}`, parseRepoMeta, { step: 'repo' })
     // Treated exactly like an anonymous visitor would see it: a private repository is "not found".
     if (!answer.isPublic) throw new RepoNotFoundError(owner, repo)
     meta = answer.meta
@@ -392,7 +389,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     noteRateLimited: () => {
       state.rateLimitedUntil = state.rateLimitedUntil ?? client.rateLimit().resetAt ?? Math.ceil(Date.now() / 1000) + 60
     },
-    graphqlSearch: client.authenticated,
+    graphqlSearch: authenticated(),
   })
 
   const raw: RepoRaw = {
@@ -420,7 +417,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     forksGained: null,
     copilot: null,
     warnings,
-    budget: emptyBudget(client.authenticated),
+    budget: emptyBudget(authenticated()),
   }
 
   const createdAfterYear = meta.createdAt.slice(0, 10) > end
@@ -444,7 +441,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     } satisfies Partial<RepoRaw>)
     for (const { id } of REPO_STEPS) finished.add(id)
     emit('stars')
-    raw.budget = { requests: client.requestsMade, rateLimitedUntil: null, authenticated: client.authenticated }
+    raw.budget = { requests: client.requestsMade, rateLimitedUntil: null, authenticated: authenticated() }
     return raw
   }
 
@@ -521,7 +518,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   const sampleOf = (page: SearchPage): { count: RawCount; items: RawTimedItem[] } => ({ count: toCount(page), items: timed(page.items) })
   const search = <T>(what: string, query: string, parse: (page: SearchPage) => T, kind: 'issues' | 'commits' = 'issues', perPage = 1, step = 'prs'): Promise<T | null> =>
     attempt(ctx, what, async () => {
-      if (ctx.searchBatch && kind === 'issues') {
+      if (ctx.searchBatch && kind === 'issues' && !client.samlBlocked) {
         try {
           const result = await ctx.searchBatch.search({ type: 'ISSUE', query, first: perPage, step })
           return parse(parseSearch({
@@ -729,7 +726,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   )
 
   await Promise.all([prsWork, issuesWork, commitsWork, copilotWork, peopleWork, rhythmWork, releasesWork, starsWork])
-  raw.budget = { requests: client.requestsMade, rateLimitedUntil: state.rateLimitedUntil, authenticated: client.authenticated }
+  raw.budget = { requests: client.requestsMade, rateLimitedUntil: state.rateLimitedUntil, authenticated: authenticated() }
   if (state.rateLimitedUntil !== null) {
     ctx.warn("GitHub's rate limit cut this report short, so some numbers show as n/a.")
   }
