@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, FAQ, FormControl, Select, Heading, Text } from '@primer/react-brand/esm'
+import { Button, FAQ, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
+import { CopilotHeadIcon } from '../app/components/CopilotHeadIcon.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
@@ -152,58 +153,30 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate, onRefresh }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void
-}) {
+function RepoHeader({ stats }: { stats: RepoStats }) {
   const { repo } = stats
-  const years = yearOptions()
-  const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
-  const goto = (year: number) =>
-    navigate({ name: 'repo', owner: repo.owner, repo: repo.name, year, ...(stats.demo ? { demo: true } : {}) }, { replace: true })
-
   return (
     <header className="wr-dash-head wr-container rp-head">
-      <div className="wr-dash-head__top">
-        <span className="wr-eyebrow">{stats.demo ? 'Demo · sample data' : `Repo Unwrapped ${stats.year}`}</span>
-        {stats.isPartialYear && (
-          <span className="wr-chip wr-chip--accent">
-            <Icon name="calendar" size={14} />
-            Through {formatDate(stats.through, 'short')}
-          </span>
-        )}
-        {stats.demo && <span className="wr-chip wr-chip--muted">Made-up numbers</span>}
-        {!stats.demo && (
-          <Freshness fetchedAt={stats.generatedAt} onRefresh={onRefresh} refreshName="Refresh this report from GitHub" />
-        )}
-      </div>
-
-      <div className="wr-dash-head__who">
-        <div className="wr-dash-avatar">
-          <Face src={repo.avatarUrl ?? ''} label={repo.owner} size={96} />
-        </div>
-        <div className="wr-dash-head__names">
-          <Heading as="h1" size="1" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-            {repo.name}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
-          </Heading>
-          <p className="wr-dash-handle">
-            <ExternalLink href={repo.url}>{repo.fullName}</ExternalLink>
-            {repo.description && <span className="wr-dash-bio"> · {repo.description}</span>}
-          </p>
-          <p className="wr-lead wr-dash-headline">{repoHeadline(stats)}</p>
-          {stats.isPartialYear && (
-            <p className="wr-dash-partial">
-              {stats.year} is still in progress, so everything below covers January 1 through {formatDate(stats.through, 'long')}.
-            </p>
-          )}
-          {stats.demo && (
-            <p className="wr-dash-partial">
-              This is a made-up sample so you can see what a Repo Unwrapped looks like. Nothing was fetched from GitHub.
-            </p>
-          )}
-        </div>
+      <div className="wr-dash-head__names">
+        <Heading as="h1" size="2" weight="medium" textWrap="balance" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
+          {repo.name}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
+        </Heading>
+        <p className="wr-dash-handle">
+          <Face src={repo.avatarUrl ?? ''} label={repo.owner} size={24} />
+          <ExternalLink href={repo.url}>{repo.fullName}</ExternalLink>
+        </p>
+        {repo.description && <p className="rp-head__bio">{repo.description}</p>}
+        <p className="rp-head__lead">{repoHeadline(stats)}</p>
       </div>
 
       <ul className="rp-facts" aria-label="Repository facts">
+        {stats.demo && <li className="wr-chip wr-chip--accent">Demo · sample data</li>}
+        {stats.isPartialYear && (
+          <li className="wr-chip">
+            <Icon name="calendar" size={14} />
+            Jan 1 – {formatDate(stats.through, 'short')}
+          </li>
+        )}
         <li className="wr-chip">
           <Icon name="star" size={14} />
           {formatCompact(repo.stars)} {plural(repo.stars, 'star')}
@@ -218,17 +191,35 @@ function RepoHeader({ stats, navigate, onRefresh }: {
             {repo.language}
           </li>
         )}
-        {repo.license && <li className="wr-chip">{repo.license}</li>}
-        <li className="wr-chip wr-chip--muted">Created {formatDate(repo.createdAt, 'short')}</li>
         {repo.archived && <li className="wr-chip wr-chip--muted">Archived</li>}
         {repo.isFork && <li className="wr-chip wr-chip--muted">Fork</li>}
       </ul>
+    </header>
+  )
+}
 
-      <div className="wr-dash-controls">
-        <div className="wr-dash-year">
-          <FormControl id="repo-year">
-            <FormControl.Label visuallyHidden>Year</FormControl.Label>
-            <Select value={String(stats.year)} onChange={(e) => goto(Number(e.target.value))}>
+function RepoControls({ stats, navigate, onRefresh }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void
+}) {
+  const { repo } = stats
+  const years = yearOptions()
+  const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
+  const goto = (year: number) =>
+    navigate({ name: 'repo', owner: repo.owner, repo: repo.name, year, ...(stats.demo ? { demo: true } : {}) }, { replace: true })
+
+  return (
+    <section className="wr-container rp-more" aria-labelledby="rp-more-title">
+      <div className="rp-more__intro">
+        <Heading as="h2" size="3" id="rp-more-title">Unwrap more</Heading>
+        <p>Keep exploring another year or another repository.</p>
+      </div>
+      <div className="rp-more__grid">
+        <article className="rp-more__card">
+          <Heading as="h3" size="6" className="rp-h3">Another year</Heading>
+          <p>See how {repo.name} changed in a different year.</p>
+          <FormControl id="repo-year" size="medium" className="rp-more__year">
+            <FormControl.Label>Choose a year</FormControl.Label>
+            <Select size="medium" value={String(stats.year)} onChange={(e) => goto(Number(e.target.value))}>
               {yearList.map((y) => (
                 <Select.Option key={y} value={String(y)}>
                   {y}
@@ -236,12 +227,29 @@ function RepoHeader({ stats, navigate, onRefresh }: {
               ))}
             </Select>
           </FormControl>
-        </div>
-        <button type="button" className="wr-link-button" onClick={() => navigate({ name: 'repo', year: stats.year })}>
-          {stats.demo ? 'Use a real repo' : 'Change repository'}
-        </button>
+        </article>
+        <article className="rp-more__card">
+          <Heading as="h3" size="6" className="rp-h3">Another repository</Heading>
+          <p>Explore a different project&apos;s year in review.</p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="medium"
+            onClick={() => navigate({ name: 'repo', year: stats.year })}
+          >
+            Choose a repository
+          </Button>
+        </article>
       </div>
-    </header>
+      {!stats.demo && (
+        <Freshness
+          fetchedAt={stats.generatedAt}
+          onRefresh={onRefresh}
+          refreshName="Refresh this report from GitHub"
+          className="rp-more__freshness"
+        />
+      )}
+    </section>
   )
 }
 
@@ -389,7 +397,11 @@ function WallItem({ person }: { person: Contributor }) {
         target="_blank"
         rel="noopener noreferrer"
       >
-        {!copilot && (
+        {copilot ? (
+          <span className="rp-wall__copilot">
+            <CopilotHeadIcon size={64} />
+          </span>
+        ) : (
           <Face src={person.avatarUrl ?? ''} label={person.login} size={64} />
         )}
         <span className="rp-wall__name">{name}</span>
@@ -455,7 +467,11 @@ function People({ stats }: { stats: RepoStats }) {
                   return (
                     <li key={p.login}>
                       <a className="wr-chip rp-welcome__chip" href={p.url} target="_blank" rel="noopener noreferrer">
-                        {!copilot && (
+                        {copilot ? (
+                          <span className="rp-welcome__copilot">
+                            <CopilotHeadIcon size={22} />
+                          </span>
+                        ) : (
                           <Face src={p.avatarUrl ?? ''} label={p.login} size={22} />
                         )}
                         {copilot ? COPILOT_NAME : p.login}
@@ -750,7 +766,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
         <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
       </ErrorBoundary>}
-      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} />
+      <RepoHeader stats={stats} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (
@@ -781,6 +797,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
           </ul>
         </div>
       )}
+      <RepoControls stats={stats} navigate={navigate} onRefresh={onRefresh} />
     </div>
   )
 }

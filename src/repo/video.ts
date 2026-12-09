@@ -101,7 +101,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
     drawEyebrow(env, `The credits   /   ${String(scene.page + 1).padStart(2, '0')} of ${String(scene.pages).padStart(2, '0')}`,
       body.x, body.y + s(19), { size: s(28), color: accents.pink.main })
     drawText(env, 'Contributors by commits', body.x, body.y + s(98), { size: s(76), weight: 800, baseline: 'middle' }, { maxWidth: body.w })
-    const cols = Math.min(creditColumns(aspect), scene.people.length), rows = Math.ceil(scene.people.length / cols)
+    const cols = Math.min(creditColumns(aspect), scene.slots), rows = Math.ceil(scene.slots / cols)
     const available = { x: body.x, y: body.y + s(164), w: body.w, h: body.h - s(164) }
     const gridH = Math.min(available.h, rows * s(144) + (rows - 1) * s(14))
     const cells = layout.grid(cols, rows, s(14), { ...available, y: available.y + (available.h - gridH) / 2, h: gridH })
@@ -130,10 +130,12 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
       const b = spots[i]!, p = reveal(t, b.delay, 0.43)
       if (p > 0.01) face(env, person, b.x, b.y + (1 - p) * b.r * 0.38, b.r * (p + 0.10 * Math.sin(Math.PI * p)))
     })
-    drawText(env, 'THANK YOU', mid, body.y + body.h * 0.37,
+    drawText(env, 'THANK YOU', mid, body.y + body.h * 0.33,
       { size: s(112), weight: 850, color: accents.pink.main, align: 'center', baseline: 'middle' }, { maxWidth: body.w })
-    drawText(env, scene.total ?? 'Built together.', mid, body.y + body.h * 0.51,
-      { size: s(96), weight: 750, color: theme.text, align: 'center', baseline: 'middle' }, { maxWidth: body.w, minSize: s(34) })
+    drawText(env, 'to all contributors', mid, body.y + body.h * 0.44,
+      { size: s(88), weight: 800, color: theme.text, align: 'center', baseline: 'middle' }, { maxWidth: body.w, minSize: s(34) })
+    drawText(env, scene.total ?? 'Built together.', mid, body.y + body.h * 0.52,
+      { size: s(50), weight: 650, color: theme.textMuted, align: 'center', baseline: 'middle' }, { maxWidth: body.w, minSize: s(24) })
     drawTextBlock(env, stats.repo.fullName, { x: body.x, y: body.y + body.h * 0.58, w: body.w, h: body.h * 0.12 },
       { size: s(64), weight: 700, color: accents.pink.main, align: 'center' }, { minSize: s(20), maxLines: 4, lineHeight: 1.06, valign: 'middle' })
     footer(env, note)

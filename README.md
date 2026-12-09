@@ -51,7 +51,7 @@ is running at `http://localhost:5210/wrapped/`, or set `POLISH_BASE` to its URL.
 | **Save for offline** | Dashboard → Overview → Take it with you | Downloads `github-unwrapped-<year>-<user>-offline.zip`: a standalone `index.html` with the data baked in, `unwrapped.json`, PNGs for every card in landscape, square, portrait and story, and `video.mp4` if one was already rendered. The file holds every number on the page, so share it carefully. The token is never saved. |
 | **Open a saved Unwrapped** | Landing → below the FAQ | Choose the ZIP (or its `unwrapped.json`) to reopen the dashboard with no network calls. Only `unwrapped.json` is read; it is size-limited and validated, never cached, and a reload asks for the file again. |
 | **Compare with a friend** | `#/compare/<a>/<b>?year=` | Profiles and scores up front, round-by-round stats, and a share card with a playful verdict. A single **New comparison** action starts another pair. Both profiles always use public data, even when signed in. `&demo=1` runs with no network. |
-| **Repo Unwrapped** | `#/repo/<owner>/<name>?year=` | A repository's year in stats, up to six share-card designs, and two browser-generated videos with music: **Repo recap** (up to 45 seconds) and **Contributor thanks** (up to 20). Download in 9:16, 1:1 or 16:9. |
+| **Repo Unwrapped** | `#/repo/<owner>/<name>?year=` | A repository's year in stats, up to six share-card designs, and two browser-generated videos with music: **Repo recap** (up to 45 seconds) and **Contributor thanks** (up to 20). Download in 9:16, 1:1 or 16:9. The **Unwrap more** section at the end links to another year or repository. |
 | **README badge** | Dashboard → Badge | A self-contained SVG (card, wide or pill; light and dark) to commit to your `<user>/<user>` profile repo, with copy-paste snippets and a 3-step guide. |
 | **Local AI usage** | Landing → AI usage, or Unwrapped → Add AI usage; Dashboard → AI | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; import it in the browser and it never leaves your device. It is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. Using Claude Code, Codex, OpenClaw or another agent? Paste [prompts/export-agent-usage.md](prompts/export-agent-usage.md) into it: it reads only that agent's own history and writes `agent-usage.<harness>.jsonl` (counts only, one line per session per day). Run it in each agent you use, then import the JSONL files together; each harness is shown by name. See [docs/copilot-export.md](docs/copilot-export.md). |
 | **Easter eggs** | Everywhere | The Konami code, a Mona cameo and a New Year toast. Reduced-motion safe. |
@@ -66,7 +66,12 @@ is running at `http://localhost:5210/wrapped/`, or set `POLISH_BASE` to its URL.
 | Years | Boost |
 | --- | --- |
 | ![Years on GitHub](docs/screenshots/years.png) | ![Boost](docs/screenshots/boost.png) |
+| Compare | Repo Unwrapped |
 | ![Compare](docs/screenshots/compare.png) | ![Repo Unwrapped](docs/screenshots/repo.png) |
+
+| Unwrap more |
+| --- |
+| ![Unwrap another year or repository](docs/screenshots/repo-more.png) |
 
 | README badge | Repo Unwrapped FAQ |
 | --- | --- |

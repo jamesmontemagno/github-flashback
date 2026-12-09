@@ -11,7 +11,7 @@ interface RankedContributor extends Contributor { rank: number }
 type SceneData =
   | { kind: 'intro' | 'copilot' }
   | { kind: 'totals' | 'rhythm' | 'languages' | 'spotlight'; fact: RepoHighlight }
-  | { kind: 'credits'; people: RankedContributor[]; page: number; pages: number }
+  | { kind: 'credits'; people: RankedContributor[]; page: number; pages: number; slots: number }
   | { kind: 'outro'; people: Contributor[]; total: string | null }
 export type RepoVideoScene = VideoScene & SceneData
 
@@ -110,14 +110,17 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
   const people = rankedCredits(stats)
   const size = PAGE_SIZE[aspect]
   const pages = Math.min(2, Math.ceil(people.length / size))
+  const named = Math.min(people.length, pages * size)
+  // Split the named people evenly so both pages carry the same number of equally sized cards.
+  const slots = pages ? Math.ceil(named / pages) : 0
   for (let page = 0; page < pages; page++) {
-    const pagePeople = people.slice(page * size, (page + 1) * size)
-    add({ kind: 'credits', people: pagePeople, page, pages }, `Contributors by commits · ${page + 1} of ${pages}`, 4 + 2 * pagePeople.length / size)
+    const pagePeople = people.slice(page * slots, Math.min(named, (page + 1) * slots))
+    add({ kind: 'credits', people: pagePeople, page, pages, slots }, `Contributors by commits · ${page + 1} of ${pages}`, 4 + 2 * pagePeople.length / size)
   }
-  const rest = people.slice(pages * size)
+  const rest = people.slice(named)
   const total = contributorTotal(stats, people.length)
   // Leave one video frame for the final AAC packet so even the muxed file stays within the cut's ceiling.
-  add({ kind: 'outro', people: rest, total }, total ?? 'Thank you to the community', rest.length ? 5 - 1 / VIDEO_FPS : 3.5)
+  add({ kind: 'outro', people: rest, total }, 'Thank you to all contributors', rest.length ? 5 - 1 / VIDEO_FPS : 3.5)
   return { scenes, duration: frame / VIDEO_FPS }
 }
 
