@@ -55,18 +55,36 @@ test.describe('phase 2 (demo data)', () => {
     await expect(cli).not.toContainText('usage added')
   })
 
-  test('compare demo renders both people with a verdict and makes no network calls', async ({ page }) => {
+  test('compare demo puts profiles first with a compact accessible header and no network calls', async ({ page }) => {
     const calls: string[] = []
     page.on('request', (r) => {
       if (/api\.github\.com/.test(r.url())) calls.push(r.url())
     })
     await mockNetwork(page, 'ok')
     await page.goto('./#/compare/octocat/hubot?year=2024&demo=1')
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Octocat vs Hubot · 2024', { timeout: 30_000 })
+    await expect(page.getByRole('heading', { level: 1 })).toHaveClass('wr-sr-only')
+    const toolbar = page.getByRole('navigation', { name: 'Comparison options' })
+    await expect(toolbar.getByRole('link')).toHaveCount(1)
+    await expect(toolbar.getByRole('link', { name: 'New comparison' })).toBeVisible()
+    await expect(toolbar.getByRole('button')).toHaveCount(0)
+    await expect(page.locator('.wr-cmp-head, .wr-cmp-more, .wr-cmp > .wr-container > .wr-cmp-public-note')).toHaveCount(0)
     await expect(page.getByText('@octocat').first()).toBeVisible()
     await expect(page.getByText('@hubot').first()).toBeVisible()
     await expect(page.getByText(/rounds won/i)).toBeVisible()
+    const faceoff = page.locator('.wr-cmp-faceoff')
+    const headerHeight = async () => (await faceoff.boundingBox())!.y - (await page.locator('.wr-cmp').boundingBox())!.y
+    expect(await headerHeight()).toBeLessThan(110)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect((await new AxeBuilder({ page }).include('.wr-cmp').analyze()).violations).toEqual([])
+    await page.setViewportSize({ width: 320, height: 844 })
+    expect(await headerHeight()).toBeLessThan(110)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
     expect(calls).toEqual([])
+    await toolbar.getByRole('link', { name: 'New comparison' }).click()
+    await expect(page).toHaveURL(/#\/compare\?year=2024$/)
+    await expect(page.getByRole('textbox', { name: 'First username' })).toHaveValue('')
+    await expect(page.getByRole('textbox', { name: 'Second username' })).toHaveValue('')
   })
 
   test('compare share offers a tall All stats card', async ({ page }) => {
@@ -155,8 +173,8 @@ test.describe('boost privacy', () => {
   })
 })
 
-test.describe('compare new challenger', () => {
-  test('keeps one person, brings in someone new and reuses people already loaded', async ({ page }) => {
+test.describe('compare cached profiles', () => {
+  test('keeps the compact header while reusing people between comparison routes', async ({ page }) => {
     const log: string[] = []
     await mockNetwork(page, 'ok', { log })
     // The shared mock only knows monalisa. Serve the same made-up fixture under any other login so three people can rotate.
@@ -179,7 +197,7 @@ test.describe('compare new challenger', () => {
         body: JSON.stringify(rest ? [] : { ...fixture, login, name: null, id: fixture.id + login.length }),
       })
     })
-    const toggle = page.getByRole('button', { name: 'New challenger' })
+    const toolbar = page.getByRole('navigation', { name: 'Comparison options' })
     const monaProfileHits = () => log.filter((path) => path.toLowerCase() === '/users/monalisa').length
     // Run the fake clock forward through search pacing while keeping it aligned with the mock's response headers.
     await page.clock.install()
@@ -191,42 +209,20 @@ test.describe('compare new challenger', () => {
         await new Promise((resolve) => setTimeout(resolve, 25))
       }
       await expect(page).toHaveTitle(title)
-      await expect(toggle).toBeVisible()
+      await expect(toolbar).toHaveText('New comparison')
     }
 
     await page.goto('./#/compare/monalisa/hubot?year=2024')
     await waitForView('monalisa', 'hubot')
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    await toggle.click()
-    await expect(page.getByRole('heading', { name: 'Bring in a new challenger' })).toBeVisible()
-    await expect(page.getByLabel('Challenger for @monalisa')).toBeFocused()
-    await expect(page.locator('.wr-cmp-loaded__chip')).toHaveCount(0)
-
-    await page.getByLabel('Challenger for @monalisa').fill('octocat')
-    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
+    await page.goto('./#/compare/monalisa/octocat?year=2024')
     await expect(page).toHaveURL(/#\/compare\/monalisa\/octocat\?year=2024$/)
     await waitForView('monalisa', 'octocat')
     expect(fetchedProfiles).toEqual(['hubot', 'octocat'])
     expect(monaProfileHits()).toBe(1)
 
-    await toggle.click()
-    const chip = page.getByRole('button', { name: 'Bring in @hubot' })
-    await expect(chip).toBeVisible()
-    await page.getByRole('radio', { name: 'Keep @octocat' }).check()
-    await expect(page.getByLabel('Challenger for @octocat')).toBeVisible()
-    await page.evaluate(() =>
-      Promise.all(
-        document
-          .getAnimations()
-          .filter((a) => Number.isFinite(Number(a.effect?.getComputedTiming().endTime)))
-          .map((a) => a.finished.catch(() => null)),
-      ),
-    )
-    const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-    expect((await new AxeBuilder({ page }).include('#wr-cmp-challenger').withTags(tags).analyze()).violations).toEqual([])
-
     const callsBefore = log.length
-    await chip.click()
+    await page.goto('./#/compare/hubot/octocat?year=2024')
     await expect(page).toHaveURL(/#\/compare\/hubot\/octocat\?year=2024$/)
     await waitForView('hubot', 'octocat')
     expect(log.length).toBe(callsBefore)
