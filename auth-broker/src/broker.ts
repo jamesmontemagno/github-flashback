@@ -66,6 +66,8 @@ const baseHeaders = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'no
  * CORS response headers come from the Functions platform (site CORS, or `Host.CORS` locally), set to the same list
  * as ALLOWED_ORIGINS: the host answers preflights itself before this code runs, and adding them here as well would
  * duplicate them. The allow-list below is a second check that turns away other origins before any GitHub call.
+ * Behind Front Door, cacheable public GETs (stats, shares) get `Access-Control-Allow-Origin: *` from an edge rule
+ * instead, so one cached copy serves every origin.
  */
 function corsHeaders(_origin: string): Record<string, string> {
   return baseHeaders
