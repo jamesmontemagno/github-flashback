@@ -3,6 +3,7 @@ import { brandConfig } from '../brand/brand.config.ts'
 import { routeHref } from '../app/router.ts'
 import { formatDate, formatHours, formatInt, MONTH_NAMES, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
 import type { RepoStat, RepoStats } from './types.ts'
+import type { RepoDesign } from './highlights.ts'
 
 export type CardSizeName = 'landscape' | 'square'
 
@@ -16,16 +17,19 @@ export function statText(stat: RepoStat<number>, format: (n: number) => string =
 
 export const isKnown = (stat: RepoStat<unknown>): boolean => stat.provenance !== 'unavailable'
 
+export const reportPeriod = (stats: RepoStats): string =>
+  `${stats.year}${stats.isPartialYear ? ` through ${stats.through}` : ''}${stats.demo ? ' (sample data)' : ''}`
+
 /** The page hash for this report, appended to the site URL. */
-export function repoLink(stats: Pick<RepoStats, 'repo' | 'year'>): string {
+export function repoLink(stats: Pick<RepoStats, 'repo' | 'year' | 'people'>): string {
   const base = brandConfig.siteUrl.endsWith('/') ? brandConfig.siteUrl : `${brandConfig.siteUrl}/`
-  return `${base}${routeHref({ name: 'repo', owner: stats.repo.owner, repo: stats.repo.name, year: stats.year })}`
+  return `${base}${routeHref({ name: 'repo', owner: stats.repo.owner, repo: stats.repo.name, year: stats.year, hideBots: stats.people.botsHidden })}`
 }
 
 const safeSegment = (text: string): string => text.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
 
-export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName): string {
-  return `github-wrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${size}.png`
+export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, design: RepoDesign = 'yearbook'): string {
+  return `github-wrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}.png`
 }
 
 /** One celebratory sentence for the top of the page. */
@@ -38,7 +42,8 @@ export function repoHeadline(stats: RepoStats): string {
   const commits = totals.commits
   const people = totals.contributors
   if (isKnown(commits) && commits.value > 0) {
-    const crew = isKnown(people) && people.value > 0 ? ` from ${statText(people)} ${plural(people.value, 'contributor')}` : ''
+    const count = isKnown(people) && people.value > 0 ? `${statText(people)} ${plural(people.value, 'contributor')}` : ''
+    const crew = count ? (stats.people.botsHidden ? ` and counted ${count} excluding bots and agents` : ` from ${count}`) : ''
     return `${repo.fullName} landed ${statText(commits)} ${plural(commits.value, 'commit')}${crew} in ${year}.`
   }
   if (isKnown(totals.pullRequestsMerged) && totals.pullRequestsMerged.value > 0) {
@@ -51,7 +56,7 @@ export function repoHeadline(stats: RepoStats): string {
 /** Plain-language description of the card image. */
 export function repoAlt(stats: RepoStats): string {
   const { totals, activity } = stats
-  const parts: string[] = [`GitHub Wrapped ${stats.year} card for ${stats.repo.fullName}.`]
+  const parts: string[] = [`Yearbook card for ${stats.repo.fullName} · ${reportPeriod(stats)}.`]
   const figures: string[] = []
   if (isKnown(totals.commits)) figures.push(`${statText(totals.commits)} ${plural(totals.commits.value, 'commit')}`)
   if (isKnown(totals.pullRequestsMerged)) figures.push(`${statText(totals.pullRequestsMerged)} merged pull ${plural(totals.pullRequestsMerged.value, 'request')}`)
@@ -71,7 +76,7 @@ export function repoShareText(stats: RepoStats): string {
   if (isKnown(totals.commits) && totals.commits.value > 0) bits.push(`${statText(totals.commits)} commits`)
   if (isKnown(totals.pullRequestsMerged) && totals.pullRequestsMerged.value > 0) bits.push(`${statText(totals.pullRequestsMerged)} merged PRs`)
   if (isKnown(totals.contributors) && totals.contributors.value > 0) bits.push(`${statText(totals.contributors)} contributors`)
-  const lead = bits.length > 0 ? `${stats.repo.fullName} in ${stats.year}: ${bits.join(', ')}.` : `${stats.repo.fullName}'s ${stats.year} in review.`
+  const lead = `${stats.repo.fullName} in ${reportPeriod(stats)}${bits.length ? `: ${bits.join(', ')}` : ''}.`
   return `${lead} We're ${personality.name}. Thank you to everyone who helped. ${brandConfig.hashtag}`
 }
 

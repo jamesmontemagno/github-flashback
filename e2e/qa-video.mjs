@@ -35,6 +35,7 @@ const cases = [
   { id: 'copilot-only-vertical', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'vertical' },
   { id: 'copilot-only-landscape', route: '#/demo', example: true, kind: /copilot only/i, aspect: 'landscape' },
   { id: 'repo-recap-vertical', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'vertical' },
+  { id: 'repo-recap-landscape', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'landscape' },
   { id: 'repo-thanks-square', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'square' },
   { id: 'repo-thanks-landscape', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'landscape' },
 ].filter((c) => !only.length || only.includes(c.id))
@@ -85,7 +86,7 @@ for (const c of cases) {
   await mockNetwork(page, c.mock ?? 'ok')
   try {
     await page.goto(`${base}${c.route}`)
-    if (c.repo) await page.getByRole('button', { name: 'Watch the video' }).click()
+    if (c.repo) await page.getByRole('button', { name: 'Video studio' }).click()
     const panel = page.getByTestId('video-panel')
     await panel.waitFor({ timeout: 60_000 })
     if (c.example) await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()
@@ -126,6 +127,7 @@ for (const c of cases) {
     if (v?.pix_fmt !== 'yuv420p') problems.push(`pix_fmt ${v?.pix_fmt}`)
     if (row.res !== `${aspects[c.aspect].w}x${aspects[c.aspect].h}`) problems.push(`resolution ${row.res}`)
     if (Math.abs(dur - previewDuration) > 0.1) problems.push(`duration ${dur} (preview ${previewDuration})`)
+    if (c.repo && dur > (c.kind ? 20 : 45)) problems.push(`repo runtime exceeds the cut budget: ${dur}`)
     if (!a || a.codec_name !== 'aac') problems.push('no aac audio')
     if (Math.abs(fps - 30) > 0.5) problems.push(`fps ${fps}`)
     if (bytes < 200_000 || bytes > 150 * 1048576) problems.push(`size ${bytes}`)

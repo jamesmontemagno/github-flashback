@@ -126,8 +126,10 @@ export interface RepoPeople {
   contributors: RepoStat<Contributor[]>
   /** `year` = commits during the year; `all-time` = GitHub's lifetime list (used when yearly data is unavailable). */
   scope: 'year' | 'all-time'
-  /** Bots we left off the wall (GitHub Copilot is credited on the wall instead). */
+  /** Identified automation accounts left off the wall. By default Copilot gets one combined credit instead. */
   bots: number
+  /** Only set on the opt-in presentation view, never on the collected or cached report. */
+  botsHidden?: true
   /** The underlying contributor or commit listing was capped or interrupted. */
   truncated: boolean
 }

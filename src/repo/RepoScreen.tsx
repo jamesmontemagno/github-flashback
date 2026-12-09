@@ -24,6 +24,8 @@ import type { RepoErrorInfo } from './errors.ts'
 import { RepoError } from './RepoErrors.tsx'
 import { RepoForm } from './RepoForm.tsx'
 import { RepoLoading } from './RepoLoading.tsx'
+import { withoutBotContributors } from './compute.ts'
+import type { ContributorFilterProps } from './ContributorFilter.tsx'
 import { cacheReport, forgetCachedReport, getCachedReport, loadSavedReport, repoKey } from './session.ts'
 import type { RepoStats } from './types.ts'
 import { isSignInEnabled } from '../auth/config.ts'
@@ -36,7 +38,10 @@ export interface RepoScreenProps {
   repo?: string
   year: number
   demo?: boolean
+  hideBots?: boolean
   navigate: Navigate
+  reveal?: boolean
+  onArrive?: () => void
 }
 
 type Load =
@@ -57,7 +62,7 @@ const gets: { icon: IconName; title: string; body: string }[] = [
   { icon: 'sparkle', title: 'A personality', body: 'The repository, described kindly, on a card you can share.' },
 ]
 
-function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
+function RepoIntro({ year, navigate, ...filter }: { year: number; navigate: Navigate } & ContributorFilterProps) {
   useDocumentTitle('Repository Wrapped · GitHub Wrapped')
   const boost = useHasBoostToken()
   const demo = (y: number) => navigate({ name: 'repo', owner: DEMO_OWNER, repo: DEMO_REPO, year: y, demo: true })
@@ -67,7 +72,7 @@ function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
       label={`Repository Wrapped · ${year}`}
       heading="Your repo's year, wrapped."
       description="Paste any public GitHub repository and celebrate what its community built: commits, pull requests, new faces and releases, ready to share."
-      start={<RepoForm initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} onDemo={demo} />}
+      start={<RepoForm {...filter} initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} onDemo={demo} />}
       trust={trust}
       getsHeading="A celebration of everyone who shipped"
       gets={gets}
@@ -89,11 +94,14 @@ function ResultsFallback() {
   )
 }
 
-function Report({ stats, navigate, onRefresh }: { stats: RepoStats; navigate: Navigate; onRefresh?: () => void }) {
+function Report({ stats, navigate, onRefresh, reveal, onArrive, hideBots, onHideBotsChange }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
+} & ContributorFilterProps) {
   useDocumentTitle(`${stats.repo.fullName} ${stats.year} Wrapped · GitHub Wrapped`)
+  const visible = useMemo(() => hideBots ? withoutBotContributors(stats) : stats, [hideBots, stats])
   return (
     <Suspense fallback={<ResultsFallback />}>
-      <RepoResults stats={stats} navigate={navigate} onRefresh={onRefresh} />
+      <RepoResults stats={visible} navigate={navigate} onRefresh={onRefresh} reveal={reveal} onArrive={onArrive} onHideBotsChange={onHideBotsChange} />
     </Suspense>
   )
 }
@@ -121,7 +129,9 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
   const attempt = refreshes.id === id ? refreshes.n : 0
   const [load, setLoad] = useState<Load | null>(null)
   const key = live ? `${id}|${boost ? `token-${tokenVersion}` : 'anon'}|${attempt}` : null
-  const cached = live && attempt === 0 ? getCachedReport(owner, repo, year, boost) : undefined
+  // Check freshness on entry, not when a display-only option changes on an already open report.
+  const cached = useMemo(() => live && attempt === 0 ? getCachedReport(owner, repo, year, boost) : undefined,
+    [live, attempt, owner, repo, year, boost, tokenVersion])
 
   useEffect(() => {
     if (!live || !key || cached) return
@@ -177,15 +187,22 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
   return { state, retry: refresh }
 }
 
-export default function RepoScreen({ owner, repo, year, demo, navigate }: RepoScreenProps) {
+export default function RepoScreen({ owner, repo, year, demo, hideBots = false, navigate, reveal = false, onArrive }: RepoScreenProps) {
   const sample = useMemo(() => (demo ? demoRepoStats(year) : null), [demo, year])
   const { state, retry } = useLiveReport(owner, repo, year, !demo)
-
-  if (sample) return <Report stats={sample} navigate={navigate} />
-  if (!owner || !repo || !state) return <RepoIntro year={year} navigate={navigate} />
-  if (state.status === 'ready') return <Report stats={state.stats} navigate={navigate} onRefresh={retry} />
-  if (state.status === 'error') {
-    return <RepoError error={state.error} slug={`${owner}/${repo}`} year={year} navigate={navigate} onRetry={retry} />
+  const navigateRepo: Navigate = (target, ...options) =>
+    navigate(target.name === 'repo' && hideBots ? { ...target, hideBots: true } : target, ...options)
+  const filter: ContributorFilterProps = {
+    hideBots,
+    onHideBotsChange: (hide) => navigate({ name: 'repo', owner, repo, year, demo, hideBots: hide }, { replace: true }),
   }
-  return <RepoLoading owner={owner} repo={repo} year={year} progress={state.progress} onCancel={() => navigate({ name: 'repo', year })} />
+
+  useEffect(() => { if (state?.status === 'error' && reveal) onArrive?.() }, [state?.status, reveal, onArrive])
+  if (sample) return <Report {...filter} key={`demo:${year}`} stats={sample} navigate={navigateRepo} reveal={reveal} onArrive={onArrive} />
+  if (!owner || !repo || !state) return <RepoIntro {...filter} year={year} navigate={navigateRepo} />
+  if (state.status === 'ready') return <Report {...filter} key={state.key} stats={state.stats} navigate={navigateRepo} onRefresh={retry} reveal={reveal} onArrive={onArrive} />
+  if (state.status === 'error') {
+    return <RepoError {...filter} error={state.error} slug={`${owner}/${repo}`} year={year} navigate={navigateRepo} onRetry={retry} />
+  }
+  return <RepoLoading owner={owner} repo={repo} year={year} progress={state.progress} onCancel={() => { onArrive?.(); navigateRepo({ name: 'repo', year }) }} />
 }

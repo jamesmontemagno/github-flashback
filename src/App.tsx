@@ -1,7 +1,7 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorBoundary } from './app/components/ErrorBoundary.tsx'
 import { PageActivity, SiteFooter, SiteHeader } from './app/components/SiteChrome.tsx'
-import { routeKey, useHashRoute } from './app/router.ts'
+import { routeKey, useHashRoute, type Navigate } from './app/router.ts'
 import { Landing } from './app/screens/Landing.tsx'
 import { PageFallback, CrashScreen } from './app/screens/Fallbacks.tsx'
 import { EasterEggs } from './easter/EasterEggs.tsx'
@@ -25,6 +25,17 @@ function App() {
   const needsSignIn = isSignInEnabled() && !holding
   const mainRef = useRef<HTMLElement>(null)
   const key = routeKey(route)
+  const [repoLaunch, setRepoLaunch] = useState<string | null>(null)
+  const clearRepoLaunch = useCallback(() => setRepoLaunch(null), [])
+  const openRepo: Navigate = (target, options) => {
+    setRepoLaunch(target.name === 'repo' && !options?.replace && (target.owner || target.demo) ? routeKey(target) : null)
+    navigate(target, options)
+  }
+  const [previousPage, setPreviousPage] = useState(key)
+  if (previousPage !== key) {
+    setPreviousPage(key)
+    if (repoLaunch !== key) setRepoLaunch(null)
+  }
   const firstRender = useRef(true)
 
   // New page: back to the top and hand focus to <main> so screen readers announce the change.
@@ -66,10 +77,11 @@ function App() {
               (needsSignIn && !route.demo ? (
                 <SignInGate
                   title="Sign in for Repository Wrapped"
-                  onDemo={() => navigate({ name: 'repo', year: route.year, demo: true })}
+                  onDemo={() => openRepo({ name: 'repo', year: route.year, demo: true, hideBots: route.hideBots })}
                 />
               ) : (
-                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} navigate={navigate} />
+                <RepoScreen owner={route.owner} repo={route.repo} year={route.year} demo={route.demo} hideBots={route.hideBots} navigate={openRepo}
+                  reveal={repoLaunch === key} onArrive={clearRepoLaunch} />
               ))}
           </Suspense>
         </ErrorBoundary>
