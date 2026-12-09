@@ -1,13 +1,14 @@
-import { Button, CarouselPagination, FormControl, Heading, Select } from '@primer/react-brand/esm'
+import { CarouselPagination, Heading } from '@primer/react-brand/esm'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { imageSizes } from '../render/index.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
-import { altFor, cards, copilotKinds, selectableThemeIds } from './registry.ts'
+import { cards, copilotKinds, selectableThemeIds } from './registry.ts'
 import { renderCard } from './render.ts'
-import { buildZip, copyCardImage, copyText, downloadBlob, fileNameFor } from './export.ts'
+import { buildZip, copyCardImage, downloadBlob, fileNameFor } from './export.ts'
 import { usageBrand } from '../copilotCli/blend.ts'
 import { CardShareBar } from '../share/CardShareBar.tsx'
+import { Icon } from '../app/components/icons.tsx'
 import './CardsGallery.css'
 
 const sizeIds = Object.keys(imageSizes) as ImageSizeId[]
@@ -17,8 +18,36 @@ const themeLabels: Partial<Record<ThemeId, string>> = {
   'high-contrast': 'High contrast',
 }
 
+function Choice<T extends string>(props: {
+  legend: string
+  name: string
+  value: T
+  options: { value: T; label: string; title?: string }[]
+  onChange: (value: T) => void
+}) {
+  return (
+    <fieldset className="cg-field">
+      <legend className="cg-field__label">{props.legend}</legend>
+      <div className="cg-seg">
+        {props.options.map((option) => (
+          <label key={option.value} className="cg-chip" title={option.title}>
+            <input
+              type="radio"
+              name={props.name}
+              value={option.value}
+              checked={props.value === option.value}
+              onChange={() => props.onChange(option.value)}
+            />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 export default function CardsGallery({ stats }: { stats: WrappedStats }) {
-  const settingsId = useId()
+  const uid = useId()
   const [theme, setTheme] = useState<ThemeId>('dark')
   const [size, setSize] = useState<ImageSizeId>('landscape')
   const [index, setIndex] = useState(0)
@@ -105,12 +134,6 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
     }
   }
 
-  const copyAlt = async () => {
-    if (!current) return
-    const result = await copyText(altFor(current.kind, stats))
-    setStatus(result.ok ? 'Alt text copied.' : 'Could not copy the alt text.')
-  }
-
   const downloadAll = async () => {
     setZip({ done: 0, total: 1 })
     try {
@@ -121,7 +144,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
-      downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-${size}-${theme}.zip`)
+      downloadBlob(blob, `github-unwrapped-${stats.year}-${stats.username}-${size}-${theme}.zip`)
       setStatus('ZIP download started.')
     } catch {
       setStatus('Could not build the ZIP.')
@@ -136,7 +159,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       const blob = await buildZip(stats, { sizes: sizeIds, themes: ['dark'], kinds: copilotKinds }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
-      downloadBlob(blob, `github-wrapped-${stats.year}-${stats.username}-copilot.zip`)
+      downloadBlob(blob, `github-unwrapped-${stats.year}-${stats.username}-copilot.zip`)
       setStatus(`${usageBrand(stats.localCopilot)} set download started.`)
     } catch {
       setStatus(`Could not build the ${usageBrand(stats.localCopilot)} set.`)
@@ -146,19 +169,9 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
   }
 
   const hasCopilotSet = stats.localCopilot !== undefined && available.some((card) => card.group === 'copilot')
-  const fileName = current
-    ? fileNameFor({ year: stats.year, username: stats.username, kind: current.kind, size, theme: current.themeOverride ?? theme })
-    : ''
 
   return (
     <section className="cg" data-testid="cards-gallery" aria-label="Shareable image cards">
-      <div className="cg-controls">
-        <Button variant="primary" size="medium" onClick={() => void download()} disabled={!current || zip !== null}>
-          Download PNG
-        </Button>
-      </div>
-      {zip && <progress className="cg-progress" value={zip.done} max={Math.max(1, zip.total)} aria-label="ZIP download progress" />}
-
       {current ? (
         <div className="cg-carousel" role="group" aria-roledescription="carousel" aria-label="Shareable cards">
           <div className="cg-card-head">
@@ -182,38 +195,51 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
               setStatus('')
             }}
           />
-          <CardShareBar stats={stats} blob={blobForCurrent} fileName={fileName} onStatus={setStatus} />
-          <details className="cg-more">
-            <summary>More options</summary>
-            <div className="cg-more-body">
-              <div className="cg-options">
-                <FormControl id={`${settingsId}-theme`} fullWidth>
-                  <FormControl.Label>Theme</FormControl.Label>
-                  <Select size="medium" fullWidth value={theme} onChange={(event) => setTheme(event.target.value as ThemeId)}>
-                    {selectableThemeIds.map((id) => <Select.Option key={id} value={id}>{themeLabels[id] ?? id}</Select.Option>)}
-                  </Select>
-                </FormControl>
-                <FormControl id={`${settingsId}-size`} fullWidth>
-                  <FormControl.Label>Image size</FormControl.Label>
-                  <Select size="medium" fullWidth value={size} onChange={(event) => setSize(event.target.value as ImageSizeId)}>
-                    {sizeIds.map((id) => <Select.Option key={id} value={id}>{imageSizes[id].label}</Select.Option>)}
-                  </Select>
-                </FormControl>
-              </div>
-              <div className="cg-more-actions">
-                <Button variant="secondary" size="medium" onClick={() => void downloadAll()} disabled={zip !== null}>
-                  {zip ? `Building ${zip.done}/${zip.total}…` : 'Download all cards (ZIP)'}
-                </Button>
-                <Button variant="secondary" size="medium" onClick={() => void copyImage()}>Copy image</Button>
-                <Button variant="secondary" size="medium" onClick={() => void copyAlt()}>Copy alt text</Button>
-                {hasCopilotSet && (
-                  <Button variant="secondary" size="medium" onClick={() => void downloadCopilotSet()} disabled={zip !== null} data-testid="copilot-zip">
-                    Download {usageBrand(stats.localCopilot)} set (all sizes)
-                  </Button>
-                )}
-              </div>
-            </div>
-          </details>
+          <div className="cg-controls" aria-label="Card options" role="group">
+            <CardShareBar stats={stats} blob={blobForCurrent} onStatus={setStatus} />
+            <Choice
+              legend="Theme"
+              name={`${uid}-theme`}
+              value={theme}
+              options={selectableThemeIds.map((id) => ({ value: id, label: themeLabels[id] ?? id }))}
+              onChange={setTheme}
+            />
+            <Choice
+              legend="Size"
+              name={`${uid}-size`}
+              value={size}
+              options={sizeIds.map((id) => ({
+                value: id,
+                label: imageSizes[id].label,
+                title: `${imageSizes[id].width} × ${imageSizes[id].height} · ${imageSizes[id].note}`,
+              }))}
+              onChange={setSize}
+            />
+          </div>
+          <div className="cg-actions">
+            <button type="button" className="cg-btn cg-btn--primary" onClick={() => void download()} disabled={zip !== null}>
+              <Icon name="arrow-down" size={18} />
+              Download PNG
+            </button>
+            <button type="button" className="cg-btn" onClick={() => void copyImage()}>
+              Copy image
+            </button>
+            <button type="button" className="cg-btn" onClick={() => void downloadAll()} disabled={zip !== null}>
+              {zip ? `Building ${zip.done}/${zip.total}…` : 'Download all cards (ZIP)'}
+            </button>
+            {hasCopilotSet && (
+              <button
+                type="button"
+                className="cg-btn"
+                onClick={() => void downloadCopilotSet()}
+                disabled={zip !== null}
+                data-testid="copilot-zip"
+              >
+                {usageBrand(stats.localCopilot)} set (all sizes)
+              </button>
+            )}
+          </div>
+          {zip && <progress className="cg-progress" value={zip.done} max={Math.max(1, zip.total)} aria-label="ZIP download progress" />}
         </div>
       ) : <p>No shareable cards are available.</p>}
       {status && <p className="cg-status" role="status" aria-live="polite">{status}</p>}

@@ -21,7 +21,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ReactErrorInfo) {
-    console.error('Wrapped UI error:', error, info.componentStack)
+    console.error('Unwrapped UI error:', error, info.componentStack)
   }
 
   componentDidUpdate(prev: Props) {

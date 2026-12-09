@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sampleStats } from '../stats/sample.ts'
 import { isPublicWrappedSnapshot, publicSnapshotFor } from './publicSnapshot.ts'
 
-describe('public Wrapped snapshots', () => {
+describe('public Unwrapped snapshots', () => {
   it('publishes the public stats so the full video can play, without Boost, billing or local Copilot data', () => {
     const stats = sampleStats('heavy')
     const snapshot = publicSnapshotFor({

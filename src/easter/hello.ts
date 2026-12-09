@@ -25,7 +25,7 @@ export function sayHello(options: HelloOptions = {}): boolean {
   const log = options.log ?? ((...args: unknown[]) => console.info(...args))
   log(
     [
-      '%cGitHub Wrapped%c Hello, curious developer! 👋',
+      '%cGitHub Unwrapped%c Hello, curious developer! 👋',
       `It's open source: ${REPO_URL}`,
       'Psst — your report stays in your browser. We keep anonymous aggregate totals, with no analytics or tracking. Try ↑↑↓↓←→←→BA.',
     ].join('\n'),

@@ -390,7 +390,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   const pct = progress ? Math.round(progress.fraction * 100) : 0
 
   return (
-    <section ref={rootRef} className="vp" data-testid="video-panel" aria-label="Wrapped video" onKeyDown={onKey}>
+    <section ref={rootRef} className="vp" data-testid="video-panel" aria-label="Unwrapped video" onKeyDown={onKey}>
       <p className="vp-local-badge">
         <Icon name="lock" size={18} />
         <span><strong>No AI used to create this video.</strong> Rendered locally in your browser.</span>

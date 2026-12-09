@@ -85,8 +85,8 @@ export function SaveOfflineButton({ stats }: { stats: WrappedStats }) {
           aria-busy={busy || undefined}
           aria-describedby="of-privacy"
           data-testid="offline-save-button"
+          leadingVisual={<Icon name="download" size={18} />}
         >
-          <Icon name="download" size={18} />
           {busy ? (state.total > 0 ? `Building ${state.done}/${state.total}…` : 'Getting ready…') : 'Save for offline'}
         </Button>
       </div>

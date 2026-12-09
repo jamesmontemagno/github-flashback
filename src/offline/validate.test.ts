@@ -93,7 +93,7 @@ describe('parseSavedJson', () => {
     try {
       parseSavedEnvelope(value)
     } catch (error) {
-      expect((error as Error).message).toBe('This file does not look like a GitHub Wrapped. Pick the ZIP you saved from GitHub Wrapped, or its wrapped.json.')
+      expect((error as Error).message).toBe('This file does not look like a GitHub Unwrapped. Pick the ZIP you saved from GitHub Unwrapped, or its unwrapped.json.')
       expect((error as SavedFileError).detail).toContain('totals')
     }
   })
@@ -147,24 +147,29 @@ describe('url helpers', () => {
 describe('readSavedBytes', () => {
   const json = () => JSON.stringify(envelope())
 
-  it('reads a bare wrapped.json', () => {
+  it('reads a bare unwrapped.json', () => {
     expect(readSavedBytes(strToU8(json())).stats.username).toBe(sampleStats('heavy', 2025).username)
   })
 
-  it('reads wrapped.json out of a zip, also when it sits in a folder', () => {
-    const flat = zipSync({ 'wrapped.json': strToU8(json()), 'index.html': strToU8('<p>hi</p>') })
-    const nested = zipSync({ 'my-wrapped/wrapped.json': strToU8(json()) })
+  it.each(['unwrapped.json', 'wrapped.json'])('reads %s out of a zip, also when it sits in a folder', (filename) => {
+    const flat = zipSync({ [filename]: strToU8(json()), 'index.html': strToU8('<p>hi</p>') })
+    const nested = zipSync({ [`my-report/${filename}`]: strToU8(json()) })
     expect(readSavedBytes(flat).stats.year).toBe(2025)
     expect(readSavedBytes(nested).stats.year).toBe(2025)
   })
 
-  it('reports a zip without wrapped.json and a zip that is not a zip', () => {
+  it('prefers the current filename when a bundle also contains a legacy copy', () => {
+    const zip = zipSync({ 'wrapped.json': strToU8('old data'), 'unwrapped.json': strToU8(json()) })
+    expect(readSavedBytes(zip).stats.year).toBe(2025)
+  })
+
+  it('reports a zip without unwrapped.json and a zip that is not a zip', () => {
     expect(codeOf(() => readSavedBytes(zipSync({ 'index.html': strToU8('x') })))).toBe('missing-file')
     expect(codeOf(() => readSavedBytes(Uint8Array.from([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6])))).toBe('unreadable')
   })
 
-  it('rejects an oversized wrapped.json by its declared size without inflating it', () => {
-    const zip = zipSync({ 'wrapped.json': strToU8(' '.repeat(MAX_JSON_BYTES + 10)) })
+  it.each(['unwrapped.json', 'wrapped.json'])('rejects oversized %s by its declared size without inflating it', (filename) => {
+    const zip = zipSync({ [filename]: strToU8(' '.repeat(MAX_JSON_BYTES + 10)) })
     expect(zip.length).toBeLessThan(100_000)
     expect(codeOf(() => readSavedBytes(zip))).toBe('too-big')
   })
@@ -172,7 +177,7 @@ describe('readSavedBytes', () => {
   it('never inflates other entries, even a huge or corrupt one', () => {
     const good = strToU8(json())
     const big = new Uint8Array(40 * 1024 * 1024)
-    const zip = zipSync({ 'wrapped.json': good, 'images/huge.bin': [big, { level: 9 }], 'video.mp4': [strToU8('x'.repeat(2000)), { level: 0 }] })
+    const zip = zipSync({ 'unwrapped.json': good, 'images/huge.bin': [big, { level: 9 }], 'video.mp4': [strToU8('x'.repeat(2000)), { level: 0 }] })
     expect(readSavedBytes(zip).stats.username).toBe(sampleStats('heavy', 2025).username)
 
     // Corrupt the compressed body of the huge entry: if it were inflated, fflate would throw.

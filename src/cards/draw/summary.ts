@@ -93,5 +93,5 @@ export function drawSummary(env: RenderEnv, stats: WrappedStats, L: Layout): voi
 export function summaryAlt(stats: WrappedStats): string {
   const day = stats.calendar.busiestDay
   const dayText = day && day.count > 0 ? ` Busiest day ${formatWeekdayDate(day.date)} with ${formatNumber(day.count)} contributions.` : ''
-  return `GitHub Wrapped ${stats.year} summary for @${stats.username}: ${formatNumber(stats.totals.contributions.value)} contributions, ${formatNumber(stats.totals.commits.value)} commits, ${formatNumber(stats.totals.pullRequests.value)} pull requests, ${formatNumber(stats.totals.reviews.value)} reviews.${dayText} Archetype: ${stats.archetype.title}.`
+  return `GitHub Unwrapped ${stats.year} summary for @${stats.username}: ${formatNumber(stats.totals.contributions.value)} contributions, ${formatNumber(stats.totals.commits.value)} commits, ${formatNumber(stats.totals.pullRequests.value)} pull requests, ${formatNumber(stats.totals.reviews.value)} reviews.${dayText} Archetype: ${stats.archetype.title}.`
 }

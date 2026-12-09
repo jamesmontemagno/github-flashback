@@ -53,7 +53,7 @@ function useOwnAction(navigate: Navigate): { label: string; run: () => void } | 
   const login = useTokenLogin()
   if (login) {
     return {
-      label: `Wrap @${login}`,
+      label: `Unwrap @${login}`,
       run: () => {
         requestUnwrap(login)
         navigate({ name: 'landing' })
@@ -538,8 +538,14 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
   )
 }
 
-/** Exact numbers when the run used a sign-in; otherwise an invitation to sign in. */
+/**
+ * Exact numbers when the run used a sign-in; otherwise an invitation to sign in. Boost only ever counts the
+ * signed-in account, so a signed-in visitor looking at someone else's Unwrapped gets no section at all.
+ */
 export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
+  const login = useTokenLogin()
+  if (mode === 'live' && login && login.toLowerCase() !== stats.username.toLowerCase()) return null
+
   if (stats.boost !== null) {
     return (
       <Section

@@ -187,7 +187,7 @@ function heroSection(stats: WrappedStats): string {
   return `<section class="hero" aria-labelledby="h-hero">
 <div class="who"><span class="mono" aria-hidden="true">${esc(initial)}</span><div>
 <p class="eyebrow">${esc(String(stats.year))} on GitHub</p>
-<h1 id="h-hero">${esc(name)}’s ${esc(String(stats.year))} Wrapped</h1>
+<h1 id="h-hero">${esc(name)}’s ${esc(String(stats.year))} Unwrapped</h1>
 <p class="handle">@${esc(stats.username)}${meta.length ? ` · ${esc(meta.join(' · '))}` : ''}</p>
 ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}${through}
 </div></div>
@@ -588,7 +588,7 @@ export function buildViewerHtml(options: ViewerOptions): string {
     .join('')
 
   const footerSite = siteUrl
-    ? `<p>Want the full interactive version? Open <a href="${esc(siteUrl)}" rel="noopener noreferrer">GitHub Wrapped</a> and choose “Open a saved Wrapped”.</p>`
+    ? `<p>Want the full interactive version? Open <a href="${esc(siteUrl)}" rel="noopener noreferrer">GitHub Unwrapped</a> and choose “Open a saved Unwrapped”.</p>`
     : ''
 
   return `<!doctype html>
@@ -599,13 +599,13 @@ export function buildViewerHtml(options: ViewerOptions): string {
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>${esc(name)}’s ${esc(String(stats.year))} GitHub Wrapped (saved copy)</title>
+<title>${esc(name)}’s ${esc(String(stats.year))} GitHub Unwrapped (saved copy)</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="top"><div class="wrap">
-<div class="brand">${GITHUB_MARK}<span>GitHub Wrapped</span><span class="pill">Saved copy</span></div>
+<div class="brand">${GITHUB_MARK}<span>GitHub Unwrapped</span><span class="pill">Saved copy</span></div>
 <nav aria-label="Sections"><ul>${navItems}</ul></nav>
 </div></header>
 <main id="main" class="wrap" tabindex="-1">
@@ -613,7 +613,7 @@ ${heroSection(stats)}
 ${sections.join('\n')}
 </main>
 <footer><div class="wrap">
-<p>Saved on ${esc(savedOn)} from GitHub Wrapped.</p>
+<p>Saved on ${esc(savedOn)} from GitHub Unwrapped.</p>
 ${footerSite}
 <p>${esc(options.trademarkNotice)}</p>
 </div></footer>

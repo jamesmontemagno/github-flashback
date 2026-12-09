@@ -2,7 +2,7 @@
   "name": "github-wrapped-auth-broker",
   "version": "1.0.0",
   "private": true,
-  "description": "Sign in with GitHub token broker for the GitHub Wrapped static site.",
+  "description": "Sign in with GitHub token broker for the GitHub Unwrapped static site.",
   "type": "module",
   "main": "dist/src/functions/*.js",
   "scripts": {

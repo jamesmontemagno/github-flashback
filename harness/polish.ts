@@ -1,12 +1,14 @@
 /**
- * Polish harness: composes public/og-image.png (1200x630) and the PWA icons from brand assets + real card renders.
- *   harness/polish.html?job=og|icons   -> window.__polishReady = true, window.__polishOut = { name: dataURL }
+ * Composes the social preview, PWA icons, and featured sample cards from the actual renderers.
+ *   harness/polish.html?job=og|icons|featured -> window.__polishReady = true, window.__polishOut = { name: dataURL }
  */
 import { gray, green } from '../src/brand/colors.ts'
 import { brandConfig } from '../src/brand/brand.config.ts'
 import { font, loadFonts, SANS } from '../src/render/index.ts'
 import { renderCard } from '../src/cards/render.ts'
 import { sampleStats } from '../src/stats/sample.ts'
+import { renderRepoCard } from '../src/repo/card.ts'
+import { demoRepoStats } from '../src/repo/demo.ts'
 
 const w = window as unknown as { __polishReady?: boolean; __polishOut?: Record<string, string> }
 
@@ -95,7 +97,8 @@ async function og(cat: HTMLImageElement) {
   ctx.font = font(800, 84)
   ctx.fillText('GitHub', 72, 330)
   ctx.fillStyle = green[3]
-  ctx.fillText('Wrapped', 72, 420)
+  ctx.font = font(800, 72)
+  ctx.fillText('Unwrapped', 72, 420)
 
   ctx.fillStyle = gray[3]
   ctx.font = font(500, 28)
@@ -108,12 +111,34 @@ async function og(cat: HTMLImageElement) {
   return c.toDataURL('image/png')
 }
 
+async function featured(): Promise<Record<string, string>> {
+  const stats = sampleStats('heavy', 2025)
+  const repo = demoRepoStats(2025)
+  const renders = {
+    'profile-card-portrait.webp': renderCard({ stats, kind: 'trading', size: 'portrait', theme: 'dark' }),
+    'profile-daily-driver-wide.webp': renderCard({ stats, kind: 'trading', size: 'landscape', theme: 'dark' }),
+    'profile-card-square.webp': renderCard({ stats, kind: 'trading', size: 'square', theme: 'dark' }),
+    'profile-contributions-light.webp': renderCard({ stats, kind: 'heatmap', size: 'square', theme: 'light' }),
+    'repo-card-green.webp': renderRepoCard({ stats: repo, size: 'square', theme: 'dark' }),
+    'repo-card-purple.webp': renderRepoCard({ stats: repo, size: 'square', theme: 'spectrum' }),
+    'repo-commit-pulse.webp': renderRepoCard({ stats: repo, size: 'landscape', design: 'pulse', theme: 'mona-purple' }),
+  }
+  return Object.fromEntries(await Promise.all(Object.entries(renders).map(async ([name, render]) => {
+    const card = await render
+    const { c, ctx } = canvas(Math.round(card.width / card.height * 480), 480)
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(card.canvas, 0, 0, c.width, c.height)
+    return [name, c.toDataURL('image/webp', 0.82)]
+  })))
+}
+
 async function main() {
   await loadFonts()
   const job = new URLSearchParams(location.search).get('job') ?? 'og'
   const cat = await loadImage(brandConfig.assets.invertocatWhite)
   const out: Record<string, string> = {}
   if (job === 'og') out['og-image.png'] = await og(cat)
+  else if (job === 'featured') Object.assign(out, await featured())
   else {
     out['icon-192.png'] = await icon(192, 0.22, cat)
     out['icon-512.png'] = await icon(512, 0.22, cat)

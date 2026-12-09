@@ -13,6 +13,6 @@ interface DemoScreenProps {
 
 export default function DemoScreen({ variant, navigate }: DemoScreenProps) {
   const stats = useMemo(() => sampleStats(variant, currentYear()), [variant])
-  useDocumentTitle('Demo · GitHub Wrapped')
+  useDocumentTitle('Demo · GitHub Unwrapped')
   return <Dashboard stats={stats} mode="demo" navigate={navigate} variant={variant} />
 }

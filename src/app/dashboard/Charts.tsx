@@ -4,6 +4,8 @@ import type { WrappedStats } from '../../stats/types.ts'
 import { chronotypeLine } from '../../stats/copy.ts'
 import { formatDate, formatInt, formatPercent, hourLabel, plural, weekdayOf, WEEKDAY_NAMES, MONTH_NAMES } from '../fmt.ts'
 import { Icon } from '../components/icons.tsx'
+import { CountUp } from '../components/CountUp.tsx'
+import { useInView } from '../hooks.ts'
 import { Quiet, Section } from './common.tsx'
 import { isEstimatedCalendar } from './CalendarEstimate.tsx'
 
@@ -51,6 +53,7 @@ export function Heatmap({ stats }: { stats: WrappedStats }) {
   const [active, setActive] = useState<number>(-1)
   const [keyboard, setKeyboard] = useState(false)
   const wrapRef = useRef<HTMLDivElement | null>(null)
+  const [revealRef, seen] = useInView<HTMLDivElement>({ threshold: 0.3 })
   const shown = active >= 0 ? active : busiestIndex
 
   const cols = cells.length ? (cells[cells.length - 1] as Cell).col + 1 : 53
@@ -108,12 +111,11 @@ export function Heatmap({ stats }: { stats: WrappedStats }) {
   const readout = shown >= 0 && cells[shown] ? describeDay(cells[shown] as Cell) : 'Hover or focus a day to see its count.'
 
   return (
-    <div className="wr-heatmap">
+    <div ref={revealRef} className={`wr-heatmap ${seen ? 'is-seen' : ''}`}>
       <div className="wr-heatmap__head">
         <p className="wr-heatmap__total">
           <strong>
-            {isEstimatedCalendar(stats) ? '≈' : ''}
-            {formatInt(calendar.total)}
+            <CountUp text={`${isEstimatedCalendar(stats) ? '≈' : ''}${formatInt(calendar.total)}`} durationMs={1400} />
           </strong>{' '}
           {plural(calendar.total, 'contribution')} in {stats.year}
         </p>
@@ -166,7 +168,7 @@ export function Heatmap({ stats }: { stats: WrappedStats }) {
               width={CELL}
               height={CELL}
               rx={3}
-              style={{ ['--c' as string]: c.col }}
+              style={{ ['--c' as string]: c.col, ['--r' as string]: c.row }}
             />
           ))}
           {shown >= 0 && cells[shown] && (
@@ -209,9 +211,10 @@ export function HourlyChart({ stats }: { stats: WrappedStats }) {
   const max = Math.max(1, ...timing.hourly)
   const empty = timing.sampleSize === 0
   const peak = timing.peakHour
+  const [revealRef, seen] = useInView<HTMLDivElement>({ threshold: 0.3 })
 
   return (
-    <div className="wr-card wr-hours">
+    <div ref={revealRef} className={`wr-card wr-hours ${seen ? 'is-seen' : ''}`}>
       <div className="wr-hours__head">
         <div>
           <span className="wr-hl__label">
@@ -261,7 +264,7 @@ export function HourlyChart({ stats }: { stats: WrappedStats }) {
             <span>11 PM</span>
           </div>
           <p className="wr-hours__foot">
-            Based on {formatInt(timing.sampleSize)} sampled public {plural(timing.sampleSize, 'commit')}, in the time zone
+            Based on <CountUp text={formatInt(timing.sampleSize)} /> sampled public {plural(timing.sampleSize, 'commit')}, in the time zone
             you committed from.
           </p>
         </>

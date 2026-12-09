@@ -1,5 +1,5 @@
 /**
- * Where every number in Wrapped comes from, in plain language. The Methodology page renders this list verbatim,
+ * Where every number in Unwrapped comes from, in plain language. The Methodology page renders this list verbatim,
  * so keep the wording friendly and the caveats honest. `{user}` and `{range}` (Jan 1 through today, or Dec 31 for
  * past years) in `query` are placeholders.
  */
@@ -24,7 +24,7 @@ export const dataSources: DataSourceNote[] = [
     source: "GitHub REST API: the user's public profile.",
     query: 'GET /users/{user}',
     caveat:
-      'Shows what your profile makes public. Organizations are not supported; Wrapped is for personal accounts.',
+      'Shows what your profile makes public. Organizations are not supported; Unwrapped is for personal accounts.',
   },
   {
     id: 'orgs',
@@ -42,7 +42,7 @@ export const dataSources: DataSourceNote[] = [
     query: 'GET /search/commits, /search/issues (default); GraphQL contributionsCollection.contributionCalendar (Boost)',
     caveat:
       'The default calendar is an estimate and a lower bound: GitHub Search skips some activity (reviews, other branches, repositories it does not index), ' +
-      'so days can look quieter than they really were, and Wrapped says so wherever it shows these numbers. ' +
+      'so days can look quieter than they really were, and Unwrapped says so wherever it shows these numbers. ' +
       'The Boost calendar is exact: it counts commits, pull requests, issues and reviews the way your profile does. ' +
       `${PRIVATE_NOTE} The Boost calendar follows your own GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile.`,
   },
@@ -216,7 +216,7 @@ export const dataSources: DataSourceNote[] = [
     stat: 'Private repositories and organizations',
     source: 'Not available without signing in, and left out of signed-in runs unless you switch on "Include private contributions".',
     caveat:
-      'Wrapped only looks at public data. If you do most of your work in private repositories, the numbers will understate it; ' +
+      'Unwrapped only looks at public data. If you do most of your work in private repositories, the numbers will understate it; ' +
       'the contribution calendar may still include private activity if your profile shows it. ' +
       'Signed in with that switch off, searches are limited to public repositories and nothing derived from private work is used. ' +
       'With it on, private contribution counts, lines changed and review outcomes are added, and private repository names and pull request titles are still never shown.',
@@ -236,7 +236,7 @@ export const dataSources: DataSourceNote[] = [
     stat: 'Availability and rate limits',
     source: "GitHub's rate limits for unauthenticated visitors (60 core requests an hour, 10 searches a minute) apply to everything above.",
     caveat:
-      'If GitHub throttles us, Wrapped waits when the wait is short, and otherwise shows what it could fetch with a note about what is missing. ' +
+      'If GitHub throttles us, Unwrapped waits when the wait is short, and otherwise shows what it could fetch with a note about what is missing. ' +
       'Results are saved in your browser for an hour (current year) or a day (past years) so reloading does not spend more of your allowance.',
   },
 ]

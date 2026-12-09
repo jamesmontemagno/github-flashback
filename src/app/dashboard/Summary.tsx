@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { commentedThreadsLabel, formatStatNumber } from '../../stats/copy.ts'
-import { formatCompact, formatInt, formatPercent, formatSignedPercent } from '../fmt.ts'
+import { formatCompact, formatInt, formatPercent, formatSignedPercent, plural } from '../fmt.ts'
+import { CountUp } from '../components/CountUp.tsx'
+import { isEstimatedCalendar } from './CalendarEstimate.tsx'
 import { ProvChip, Section } from './common.tsx'
 
-function value(stat: Stat<number>): string {
-  return formatStatNumber(stat)
+function value(stat: Stat<number>): ReactNode {
+  return <CountUp text={formatStatNumber(stat)} />
 }
 
 function Tile({ label, stat, sub }: { label: string; stat: Stat<number>; sub?: ReactNode }) {
@@ -16,9 +18,17 @@ function Tile({ label, stat, sub }: { label: string; stat: Stat<number>; sub?: R
         <ProvChip stat={stat} subject={label} />
       </div>
       <strong className="wr-tile__value">{value(stat)}</strong>
-      {sub && <span className="wr-tile__sub">{sub}</span>}
+      {sub ? <span className="wr-tile__sub">{sub}</span> : <span className="wr-tile__sub" aria-hidden="true">{'\u00a0'}</span>}
     </li>
   )
+}
+
+function commitsSub(stats: WrappedStats): string | undefined {
+  const { activeDays, longestStreak } = stats.calendar
+  if (activeDays <= 0) return undefined
+  const approx = isEstimatedCalendar(stats) ? '≈' : ''
+  const days = `${approx}${formatInt(activeDays)} active ${plural(activeDays, 'day')}`
+  return longestStreak.days > 1 ? `${days} · ${formatInt(longestStreak.days)}-day streak` : days
 }
 
 function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; detail?: ReactNode }) {
@@ -34,7 +44,7 @@ function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; 
   )
 }
 
-export function Summary({ stats }: { stats: WrappedStats }) {
+export function Summary({ stats, footer }: { stats: WrappedStats; footer?: ReactNode }) {
   const { totals, yearOverYear } = stats
   const yoy = yearOverYear?.deltaPct ?? null
   return (
@@ -49,7 +59,7 @@ export function Summary({ stats }: { stats: WrappedStats }) {
               : undefined
           }
         />
-        <Tile label="Commits" stat={totals.commits} />
+        <Tile label="Commits" stat={totals.commits} sub={commitsSub(stats)} />
         <Tile
           label="Pull requests"
           stat={totals.pullRequests}
@@ -71,18 +81,16 @@ export function Summary({ stats }: { stats: WrappedStats }) {
           }
         />
       </ul>
-      <details className="wr-summary-more">
-        <summary>More stats</summary>
-        <dl className="wr-summary-more__grid">
-          <MoreStat
-            label="Issues opened"
-            stat={totals.issuesOpened}
-            detail={totals.issuesClosed.provenance !== 'unavailable' ? `${formatInt(totals.issuesClosed.value)} closed` : undefined}
-          />
-          <MoreStat label="Reviews" stat={totals.reviews} />
-          <MoreStat label={commentedThreadsLabel()} stat={totals.commentedThreads} />
-        </dl>
-      </details>
+      <dl className="wr-summary-more__grid">
+        <MoreStat
+          label="Issues opened"
+          stat={totals.issuesOpened}
+          detail={totals.issuesClosed.provenance !== 'unavailable' ? `${formatInt(totals.issuesClosed.value)} closed` : undefined}
+        />
+        <MoreStat label="Reviews" stat={totals.reviews} />
+        <MoreStat label={commentedThreadsLabel()} stat={totals.commentedThreads} />
+      </dl>
+      {footer}
     </Section>
   )
 }

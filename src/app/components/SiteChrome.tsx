@@ -20,7 +20,7 @@ export function SiteHeader() {
   return (
     <div className="wr-header" onClickCapture={keepSkipLinkOffRouter}>
       <SubdomainNavBar
-        title="GitHub Wrapped"
+        title="GitHub Unwrapped"
         titleHref="#/"
         fixed={false}
         skipToContentTargetId="main"
@@ -37,14 +37,14 @@ export function ExperienceBreadcrumbs({ route }: { route: Route }) {
       ? route.a && route.b ? `@${route.a} and @${route.b} · ${route.year}` : 'Compare'
       : route.name === 'repo'
         ? route.owner && route.repo ? `${route.owner}/${route.repo} · ${route.year}` : route.demo ? 'Repository demo' : 'Repo'
-        : route.name === 'demo' ? 'Sample Wrapped'
-          : route.name === 'saved' ? 'Saved Wrapped'
+        : route.name === 'demo' ? 'Sample Unwrapped'
+          : route.name === 'saved' ? 'Saved Unwrapped'
             : route.name === 'copilot' ? 'AI usage' : null
   if (!label) return null
   return (
     <div className="wr-container wr-breadcrumbs">
       <Breadcrumbs aria-label="Breadcrumbs">
-        <Breadcrumbs.Item href="#/">GitHub Wrapped</Breadcrumbs.Item>
+        <Breadcrumbs.Item href="#/">GitHub Unwrapped</Breadcrumbs.Item>
         <Breadcrumbs.Item href={routeHref(route)} selected>{label}</Breadcrumbs.Item>
       </Breadcrumbs>
     </div>

@@ -2,7 +2,7 @@
  * Builds the "Save for offline" ZIP. Loaded on demand (dynamic import) when the visitor clicks the button, so
  * fflate and the page generator stay out of the main bundle.
  *
- * Contents: index.html (standalone page), wrapped.json (versioned stats), images/ (every share card), README.txt,
+ * Contents: index.html (standalone page), unwrapped.json (versioned stats), images/ (every share card), README.txt,
  * and video.mp4 only when a video was already rendered in this session. Nothing here fetches anything and nothing
  * outside the stats object is written, so a token can never end up in the file.
  */
@@ -57,11 +57,11 @@ const pad = (n: number): string => String(n).padStart(2, '0')
 
 function readme(stats: WrappedStats, savedAt: Date, siteUrl: string, hasVideo: boolean, videoName: string): string {
   const video = hasVideo ? ` ${videoName} is the video you made.` : ''
-  const privacy = includesPrivateWork(stats) ? ' This copy can include numbers from private repositories, so share it carefully.' : ' It holds every number shown on your Wrapped, so share it carefully.'
+  const privacy = includesPrivateWork(stats) ? ' This copy can include numbers from private repositories, so share it carefully.' : ' It holds every number shown on your Unwrapped, so share it carefully.'
   return [
-    `This is a saved copy of @${stats.username}'s ${stats.year} GitHub Wrapped, saved on ${formatSavedDate(savedAt)}.`,
-    `Double-click index.html to read it in any browser, no internet needed. The images folder holds your share cards, wrapped.json holds all the numbers.${video}`,
-    `To bring it back into the full interactive version, open GitHub Wrapped (${siteUrl}), choose "Open a saved Wrapped" and pick this ZIP.${privacy}`,
+    `This is a saved copy of @${stats.username}'s ${stats.year} GitHub Unwrapped, saved on ${formatSavedDate(savedAt)}.`,
+    `Double-click index.html to read it in any browser, no internet needed. The images folder holds your share cards, unwrapped.json holds all the numbers.${video}`,
+    `To bring it back into the full interactive version, open GitHub Unwrapped (${siteUrl}), choose "Open a saved Unwrapped" and pick this ZIP.${privacy}`,
   ].join('\r\n\r\n') + '\r\n'
 }
 

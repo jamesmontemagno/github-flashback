@@ -4,11 +4,11 @@ import { Button } from '@primer/react-brand/esm'
 import type { WrappedStats } from '../../stats/types.ts'
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
 import { useInView } from '../hooks.ts'
-import { SaveOfflineButton } from '../../offline/SaveOfflineButton.tsx'
 import { Section } from './common.tsx'
 
 const VideoPanel = lazy(() => import('../../video/VideoPanel.tsx'))
 const CardsGallery = lazy(() => import('../../cards/CardsGallery.tsx'))
+const PublicLinkPanel = lazy(() => import('../../share/PublicLinkPanel.tsx').then((m) => ({ default: m.PublicLinkPanel })))
 
 function PanelSkeleton({ label }: { label: string }) {
   return (
@@ -62,16 +62,22 @@ export function VideoSection({ stats }: { stats: WrappedStats }) {
   )
 }
 
-export function CardsSection({ stats }: { stats: WrappedStats }) {
+export function CardsSection({ stats, demo = false }: { stats: WrappedStats; demo?: boolean }) {
   return (
     <Section
       id="cards"
-      title="Share your Wrapped"
+      title="Share your Unwrapped"
     >
+      {!demo && (
+        <ErrorBoundary fallback={() => null}>
+          <Suspense fallback={null}>
+            <PublicLinkPanel stats={stats} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <Deferred kind="cards" label="Loading the card gallery">
         <CardsGallery stats={stats} />
       </Deferred>
-      <SaveOfflineButton stats={stats} />
     </Section>
   )
 }

@@ -82,7 +82,7 @@ describe('buildViewerHtml', () => {
     const html = build(sampleStats('heavy', 2025))
     const footer = html.slice(html.indexOf('<footer'))
     expect(footer).toContain('GitHub and the Invertocat logo are trademarks of GitHub, Inc.')
-    expect(footer).toContain('Saved on March 14, 2026 from GitHub Wrapped')
+    expect(footer).toContain('Saved on March 14, 2026 from GitHub Unwrapped')
     expect(footer).toContain('href="https://example.test/wrapped/"')
   })
 

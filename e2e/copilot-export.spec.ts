@@ -37,7 +37,7 @@ test.describe('copilot export', () => {
       })
     })
     await page.goto('./#/')
-    await page.getByRole('combobox', { name: 'What do you want wrapped?' }).selectOption('ai')
+    await page.getByRole('combobox', { name: 'What do you want unwrapped?' }).selectOption('ai')
     const intake = page.locator('.wr-cli-intake')
     await expect(intake.getByRole('button', { name: 'Choose usage files' })).toBeVisible()
     await intake.getByRole('heading', { name: 'Export your usage' }).click()
@@ -68,7 +68,7 @@ test.describe('copilot export', () => {
     await mockNetwork(page, 'ok')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('./#/copilot?year=2024')
-    await expect(page.getByRole('heading', { name: 'Your Copilot usage, wrapped' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your Copilot usage, unwrapped' })).toBeVisible()
     const year = page.getByRole('combobox', { name: 'Year', exact: true })
     await expect(year).toHaveValue('2024')
     await year.selectOption('2025')
@@ -115,7 +115,7 @@ test.describe('copilot export', () => {
   test('the completed report highlights local video creation without AI', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Video')
     const studio = page.getByTestId('video-panel')
     await expect(studio.locator('.vp-local-badge')).toBeVisible()
     await expect(studio.locator('.vp-local-badge')).toHaveText('No AI used to create this video. Rendered locally in your browser.')
@@ -134,13 +134,13 @@ test.describe('copilot export', () => {
     await page.goto('./')
     await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2024')
     await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
-    await page.getByRole('button', { name: 'Wrap up my year' }).click()
+    await page.getByRole('button', { name: 'Unwrap my year' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Add AI usage' }).click()
     const landing = page.getByTestId('landing-copilot')
     await landing.locator('input[type="file"]').setInputFiles(exportFile(2024))
     await expect(landing).toContainText('usage added', { timeout: 15_000 })
     await expect(landing).toContainText('Not saved anywhere')
-    await page.getByRole('button', { name: 'Wrap up my year' }).click()
+    await page.getByRole('button', { name: 'Unwrap my year' }).click()
     await expect(page).toHaveURL(/#\/u\/monalisa\?.*year=2024/, { timeout: 30_000 })
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await waitForMockedReport(page)
@@ -152,7 +152,7 @@ test.describe('copilot export', () => {
     await expect(section.getByTestId('copilot-surfaces')).toBeVisible()
 
     // The video offers a Copilot-only cut.
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Video')
     const video = page.locator('#section-video')
     await video.scrollIntoViewIfNeeded()
     const kinds = video.getByTestId('video-kind')
@@ -162,19 +162,19 @@ test.describe('copilot export', () => {
     await expect(kinds.getByRole('radio', { name: 'AI usage only' })).toHaveAttribute('aria-checked', 'true')
 
     // The cards add a Copilot group with its own ZIP.
+    await showChapter(page, 'Share')
     const cards = page.locator('#section-cards')
     await cards.scrollIntoViewIfNeeded()
     const gallery = cards.getByTestId('cards-gallery')
     await expect(gallery).toBeVisible({ timeout: 30_000 })
-    await gallery.getByText('More options', { exact: true }).click()
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), gallery.getByTestId('copilot-zip').click()])
-    expect(download.suggestedFilename()).toMatch(/^github-wrapped-2024-monalisa-copilot\.zip$/i)
+    expect(download.suggestedFilename()).toMatch(/^github-unwrapped-2024-monalisa-copilot\.zip$/i)
     const zipPath = testInfo.outputPath(download.suggestedFilename())
     await download.saveAs(zipPath)
     const names = Object.keys(unzipSync(new Uint8Array(readFileSync(zipPath)))).map((n) => n.toLowerCase())
     for (const kind of ['copilot', 'copilot-models', 'copilot-cli']) {
       for (const size of ['landscape', 'square', 'portrait', 'story']) {
-        expect(names, `${kind} ${size}`).toContain(`github-wrapped-2024-monalisa-${kind}-${size}-pearl.png`)
+        expect(names, `${kind} ${size}`).toContain(`github-unwrapped-2024-monalisa-${kind}-${size}-pearl.png`)
       }
     }
     expect(names.every((n) => n.endsWith('.png'))).toBe(true)
@@ -191,8 +191,7 @@ test.describe('copilot export', () => {
     await section.locator('input[type="file"]').first().setInputFiles(exportFile(2025))
     await expect(section.getByTestId('copilot-surfaces')).toBeVisible()
 
-    await showChapter(page, 'Downloads')
-    await page.locator('#section-cards').scrollIntoViewIfNeeded()
+    await showChapter(page, 'Overview')
     const button = page.getByTestId('offline-save-button')
     await expect(button).toBeVisible({ timeout: 30_000 })
     const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), button.click()])
@@ -201,9 +200,9 @@ test.describe('copilot export', () => {
 
     const entries = unzipSync(new Uint8Array(readFileSync(zipPath)))
     const names = Object.keys(entries)
-    expect(names).toContain('wrapped.json')
+    expect(names).toContain('unwrapped.json')
     expect(names.some((n) => /copilot-(models|app|cli|vscode)|copilot-usage/.test(n))).toBe(false)
-    const wrapped = text(entries['wrapped.json']!)
+    const wrapped = text(entries['unwrapped.json']!)
     expect(wrapped).not.toContain('localCopilot')
     expect(wrapped).not.toContain('github-wrapped.copilot')
   })

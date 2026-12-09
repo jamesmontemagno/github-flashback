@@ -14,9 +14,9 @@ export interface CardFileSpec {
 
 const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'user'
 
-/** `github-wrapped-{year}-{username}-{kind}-{size}-{theme}.png` */
+/** `github-unwrapped-{year}-{username}-{kind}-{size}-{theme}.png` */
 export function fileNameFor(spec: CardFileSpec): string {
-  return `github-wrapped-${spec.year}-${slug(spec.username)}-${spec.kind}-${spec.size}-${spec.theme}.png`
+  return `github-unwrapped-${spec.year}-${slug(spec.username)}-${spec.kind}-${spec.size}-${spec.theme}.png`
 }
 
 export interface ZipSelection {

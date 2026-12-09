@@ -11,11 +11,17 @@ const warm = vi.fn<(login: string, year: number) => Promise<{ url: string | null
 const unpublish = vi.fn<(login: string, year: number) => Promise<void>>()
 vi.mock('./publicShareApi.ts', () => ({
   canPublishPublicShare: () => true,
+  canPublishSnapshot: () => false,
+  knownPublicShareLink: () => null,
+  publicShareHref: () => 'https://example.com/#/share/octocat?year=2025',
+  prepareWrappedShare: async () => null,
+  publishPublicShare: async () => 'https://example.com/#/share/octocat?year=2025',
   warmPublicShare: (login: string, year: number) => warm(login, year),
   unpublishPublicShare: (login: string, year: number) => unpublish(login, year),
   fetchPublicShare: async () => null,
 }))
 import { PublicLinksManager } from './PublicLinksManager.tsx'
+import { PublicLinkPanel } from './PublicLinkPanel.tsx'
 import PublicShareScreen from './PublicShareScreen.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -60,7 +66,7 @@ describe('PublicLinkCard', () => {
     expect(button('Unpublish')).toBeUndefined()
   })
 
-  it('shows how many Wrappeds are already public', async () => {
+  it('shows how many Unwrapped reports are already public', async () => {
     setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
     resetActivityCountsForTests()
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ wrapped: 900, compare: 0, repo: 0, shared: 1234 }), { status: 200 })))
@@ -109,10 +115,34 @@ describe('PublicLinksManager', () => {
   })
 })
 
+describe('PublicLinkPanel', () => {
+  it('shows the live public link with copy and open actions', async () => {
+    warm.mockResolvedValue({ url: link })
+    await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
+    await vi.waitFor(() => expect(host.querySelector<HTMLInputElement>('[data-testid="share-link"]')?.value).toBe(link))
+    expect(host.querySelector('[data-testid="share-public-card"]')?.getAttribute('data-mode')).toBe('live')
+    expect(button('Copy link')).toBeDefined()
+  })
+
+  it('asks signed-out visitors to sign in so they can publish', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    warm.mockResolvedValue({ url: null })
+    await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
+    expect(host.querySelector('[data-testid="share-public-card"]')?.getAttribute('data-mode')).toBe('signin')
+    expect(button('Sign in with GitHub')).toBeDefined()
+  })
+
+  it('renders nothing when public links are not available', async () => {
+    warm.mockResolvedValue({ url: null })
+    await act(async () => root.render(<PublicLinkPanel stats={sampleStats('heavy')} />))
+    expect(host.innerHTML).toBe('')
+  })
+})
+
 describe('PublicShareScreen', () => {
   it('invites visitors to create their own when a link is unpublished', async () => {
     await act(async () => root.render(<PublicShareScreen username="octocat" year={2026} />))
     expect(host.textContent).toContain('not public right now')
-    expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.textContent).toContain('Create your own Wrapped')
+    expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.textContent).toContain('Create your own Unwrapped')
   })
 })

@@ -4,6 +4,7 @@ import { Heading } from '@primer/react-brand/esm'
 import { statBadge } from '../provenance.ts'
 import type { Stat } from '../../stats/types.ts'
 import { Icon } from '../components/icons.tsx'
+import { useInView } from '../hooks.ts'
 
 interface SectionProps {
   id: string
@@ -14,14 +15,16 @@ interface SectionProps {
   className?: string
 }
 
-/** A dashboard chapter with a consistent heading and content grid. */
+/** A dashboard chapter with a consistent heading and content grid. Its content and charts animate in when scrolled to. */
 export function Section({ id, title, children, className = '' }: SectionProps) {
+  const [ref, seen] = useInView<HTMLElement>({ threshold: 0.08 })
   return (
     <section
+      ref={ref}
       id={`section-${id}`}
       tabIndex={-1}
       aria-labelledby={`heading-${id}`}
-      className={`wr-section wr-dash-section ${className}`}
+      className={`wr-section wr-dash-section ${seen ? 'is-seen' : ''} ${className}`}
     >
       <div className="wr-container">
         <header className="wr-section__head">

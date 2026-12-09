@@ -40,7 +40,7 @@ export function MoreStatsDialog({
   const count = [copilotOption, offerPrivate].filter(Boolean).length
   const both = count > 1
   const title = both
-    ? 'Add more to your Wrapped?'
+    ? 'Add more to your Unwrapped?'
     : copilotOption
       ? 'Add AI usage?'
       : 'Include private contributions?'
@@ -128,7 +128,7 @@ export function MoreStatsDialog({
         </div>
         {copilotNote && (
         <Text as="p" size="100" variant="muted" className="wr-extras__desktop">
-          To add AI usage, open Wrapped on desktop.
+          To add AI usage, open Unwrapped on desktop.
         </Text>
         )}
       </div>

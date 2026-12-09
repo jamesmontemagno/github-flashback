@@ -23,9 +23,14 @@ it('marks the active chapter and keeps the selected segment labelled', () => {
   const buttons = host.querySelectorAll('button')
   expect(buttons).toHaveLength(progressChapters.length)
   expect(buttons[2]?.getAttribute('aria-current')).toBe('step')
-  expect(buttons[2]?.getAttribute('aria-disabled')).toBe('true')
   expect(buttons[2]?.getAttribute('aria-label')).toBe('Show Work chapter')
   expect(buttons[2]?.getAttribute('aria-controls')).toBe('wrapped-carousel-slide')
+})
+
+it('shows a one-word text label on every chapter segment', () => {
+  act(() => root.render(<ChapterProgress current={0} onChange={vi.fn()} />))
+  const labels = [...host.querySelectorAll('.wr-chapter-progress__label')].map((el) => el.textContent)
+  expect(labels).toEqual(['Overview', 'Activity', 'Work', 'AI', 'Persona', 'Video', 'Share'])
 })
 
 it('moves selection and focus with the chapter arrow keys', () => {

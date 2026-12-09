@@ -12,8 +12,9 @@ export const progressChapters = [
   { label: 'Activity' },
   { label: 'Work' },
   { label: 'AI' },
-  { label: 'You' },
-  { label: 'Downloads' },
+  { label: 'Persona' },
+  { label: 'Video' },
+  { label: 'Share' },
 ] as const
 
 /** Scrolls to a chapter and moves focus there. Plain `#anchor` links would fight the hash router. */
@@ -46,7 +47,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
     <header className="wr-dash-head wr-container">
       <div className="wr-dash-head__names">
         <Heading as="h1" size="2" weight="medium" textWrap="balance" className="wr-h1 wr-dash-title">
-          {display}, <span className="wr-dash-title__year">{stats.year} Wrapped</span>
+          {display}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
         </Heading>
         <div className="wr-dash-handle">
           <Face src={profile.avatarUrl} label={display} size={24} />
@@ -96,7 +97,7 @@ export function ChapterProgress({ current, onChange }: { current: number; onChan
   }
 
   return (
-    <nav className="wr-chapter-progress" aria-label="Your Wrapped chapters">
+    <nav className="wr-chapter-progress" aria-label="Your Unwrapped chapters">
       <div className="wr-chapter-progress__track" ref={trackRef} role="group" onKeyDown={handleKeyDown}>
         {progressChapters.map(({ label }, index) => (
           <button
@@ -105,12 +106,12 @@ export function ChapterProgress({ current, onChange }: { current: number; onChan
             className="wr-chapter-progress__segment"
             aria-label={`Show ${label} chapter`}
             aria-current={index === current ? 'step' : undefined}
-            aria-disabled={index === current}
             aria-controls="wrapped-carousel-slide"
             data-chapter-index={index}
             onClick={() => onChange(index)}
           >
-            <span data-filled={index <= current} aria-hidden="true" />
+            <span className="wr-chapter-progress__bar" data-filled={index <= current} aria-hidden="true" />
+            <span className="wr-chapter-progress__label" aria-hidden="true">{label}</span>
           </button>
         ))}
       </div>

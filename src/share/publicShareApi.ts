@@ -63,7 +63,7 @@ async function publicSnapshotOf(stats: WrappedStats): Promise<PublicWrappedSnaps
     boost: true,
     includePrivate: false,
   })
-  if (isPrivateInclusive(publicStats)) throw new Error('Could not make a public-only copy of your Wrapped.')
+  if (isPrivateInclusive(publicStats)) throw new Error('Could not make a public-only copy of your Unwrapped.')
   const collected = publishProgress?.total ?? 1
   setPublishProgress({ label: 'Publishing your public link…', done: collected - 1, total: collected })
   return publicSnapshotFor(publicStats)
@@ -108,7 +108,7 @@ async function readShare(username: string, year: number): Promise<PublicWrappedS
   if (response.status === 404) return null
   if (!response.ok) throw new Error('Could not check the public share link.')
   const body: unknown = await response.json()
-  if (!isPublicWrappedSnapshot(body)) throw new Error('This public Wrapped could not be read.')
+  if (!isPublicWrappedSnapshot(body)) throw new Error('This public Unwrapped could not be read.')
   return body
 }
 
@@ -156,7 +156,7 @@ async function upload(stats: WrappedStats, snapshot: PublicWrappedSnapshot): Pro
     },
     body: JSON.stringify(snapshot),
   })
-  if (!response.ok) throw new Error('Could not publish your Wrapped. Please try again.')
+  if (!response.ok) throw new Error('Could not publish your Unwrapped. Please try again.')
   const result: unknown = await response.json().catch(() => null)
   if (
     typeof result === 'object' &&
@@ -176,7 +176,7 @@ async function upload(stats: WrappedStats, snapshot: PublicWrappedSnapshot): Pro
 }
 
 export const PUBLISH_CONSENT = (year: number) =>
-  `Publish your ${year} Wrapped? Anyone with the link can watch your full video and see your public stats highlights. It uses public activity only: private contributions, Copilot billing and local Copilot imports are left out. You can unpublish this link later.`
+  `Publish your ${year} Unwrapped? Anyone with the link can watch your full video and see your public stats highlights. It uses public activity only: private contributions, Copilot billing and local Copilot imports are left out. You can unpublish this link later.`
 
 /** Publishes only for the signed-in GitHub owner; asks for consent only when no snapshot exists yet. */
 export async function publishPublicShare(stats: WrappedStats, confirmFirst = true): Promise<string | null> {
@@ -195,12 +195,12 @@ export async function publishPublicShare(stats: WrappedStats, confirmFirst = tru
 
 export async function unpublishPublicShare(username: string, year: number): Promise<void> {
   const token = getBoostToken()
-  if (!canPublishPublicShare(username) || !token) throw new Error('Sign in to the GitHub account that owns this Wrapped.')
+  if (!canPublishPublicShare(username) || !token) throw new Error('Sign in to the GitHub account that owns this Unwrapped.')
   const response = await request(endpoint(username, year), {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${token}` },
   })
-  if (!response.ok && response.status !== 404) throw new Error('Could not unpublish this Wrapped. Please try again.')
+  if (!response.ok && response.status !== 404) throw new Error('Could not unpublish this Unwrapped. Please try again.')
   remember(username, year, { url: null, fingerprint: null, declined: true })
 }
 

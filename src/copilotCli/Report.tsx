@@ -155,6 +155,7 @@ function YearCalendar({ usage }: { usage: CopilotCliUsage }) {
   const busiest = usage.busiestDay
   const best = useMemo(() => topDays(usage.days, 5), [usage.days])
   const summary = `Calendar of ${formatInt(usage.totals.activeDays)} active ${plural(usage.totals.activeDays, 'day')} in ${usage.year}.${busiest ? ` Busiest day: ${describeDay(busiest)}.` : ''}${usage.longestStreak ? ` Longest streak: ${usage.longestStreak.days} days.` : ''}`
+  const [calRef, calSeen] = useInView<HTMLDivElement>({ threshold: 0.3 })
   return (
     <div className="wr-card wr-cli-panel">
       <div className="wr-cli-panel__head">
@@ -166,7 +167,7 @@ function YearCalendar({ usage }: { usage: CopilotCliUsage }) {
         </div>
         <Legend label="Fewer prompts to more prompts" />
       </div>
-      <div className="wr-cli-cal" tabIndex={0} role="region" aria-label={`${usage.year} activity calendar (scrollable)`}>
+      <div ref={calRef} className={`wr-cli-cal ${calSeen ? 'is-seen' : ''}`} tabIndex={0} role="region" aria-label={`${usage.year} activity calendar (scrollable)`}>
         <svg
           className="wr-cli-cal__svg"
           viewBox={`0 0 ${LEFT + layout.weeks * STEP} ${TOP + 7 * STEP}`}
@@ -192,7 +193,7 @@ function YearCalendar({ usage }: { usage: CopilotCliUsage }) {
               width={CELL}
               height={CELL}
               rx={2.5}
-              style={{ ['--c' as string]: c.col } as CSSProperties}
+              style={{ ['--c' as string]: c.col, ['--r' as string]: c.row } as CSSProperties}
             >
               <title>{c.turns > 0 ? describeDay(c) : `${formatDate(c.date, 'short')}: no prompts`}</title>
             </rect>

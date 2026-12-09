@@ -1,4 +1,4 @@
-/** State machine for loading a Wrapped: idle | loading(progress) | ready(stats) | error(kind). Pure, so it is unit-tested. */
+/** State machine for loading an Unwrapped report: idle | loading(progress) | ready(stats) | error(kind). Pure, so it is unit-tested. */
 import type { CollectProgress } from '../data/types.ts'
 import {
   AbortedError,

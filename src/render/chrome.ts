@@ -7,7 +7,7 @@ import { drawChip, roundRect } from './shapes.ts'
 import { drawText, measureText } from './text.ts'
 
 export interface HeaderOptions {
-  /** Right-aligned chip text, e.g. "Wrapped 2025". Defaults to the product name. */
+  /** Right-aligned chip text, e.g. "Unwrapped 2025". Defaults to the product name. */
   label?: string
   /** Lockup height in design units (1080-based, default 34). */
   logoUnits?: number

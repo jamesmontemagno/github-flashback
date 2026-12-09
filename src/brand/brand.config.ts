@@ -5,15 +5,15 @@
 const BASE = import.meta.env.BASE_URL
 
 export const brandConfig = {
-  productName: 'GitHub Wrapped',
-  hashtag: '#GitHubWrapped',
+  productName: 'GitHub Unwrapped',
+  hashtag: '#GitHubUnwrapped',
   /**
    * Brand & Marketing signed off on the official look, so this is off. Forks that are not GitHub-hosted should
    * flip it back on to show `disclaimer` instead of the plain trademark notice.
    */
   showUnofficialDisclaimer: false,
   disclaimer:
-    'GitHub Wrapped is a community project and is not an official GitHub product yet. GitHub, the Invertocat and Mona Sans are trademarks of GitHub, Inc.',
+    'GitHub Unwrapped is a community project and is not an official GitHub product yet. GitHub, the Invertocat and Mona Sans are trademarks of GitHub, Inc.',
   /** Always shown in the footer and the Brand section of About. */
   trademarkNotice: 'GitHub, the Invertocat and Mona Sans are trademarks of GitHub, Inc.',
   /** Public URL used in share text; overridden at build time via VITE_SITE_URL. */

@@ -17,7 +17,7 @@ describe('repository video cuts', () => {
   it('builds a recap ending in credits and a distinct gratitude cut without metric chapters', () => {
     const recap = planRepoVideo(stats, 'recap', 'vertical')
     const thanks = planRepoVideo(stats, 'thanks', 'vertical')
-    for (const cut of [recap, thanks]) expect(cut.scenes[0]).toMatchObject({ kind: 'intro', title: 'octocat/Hello-World · 2024 Wrapped' })
+    for (const cut of [recap, thanks]) expect(cut.scenes[0]).toMatchObject({ kind: 'intro', title: 'octocat/Hello-World · 2024 Unwrapped' })
     expect(recap.scenes.map((s) => s.kind)).toEqual(expect.arrayContaining(['totals', 'rhythm', 'languages', 'credits']))
     expect(thanks.scenes.every((s) => ['intro', 'credits', 'outro'].includes(s.kind))).toBe(true)
     expect(recap.scenes.find((s) => s.kind === 'spotlight')).toMatchObject({ fact: { label: 'first-time contributors' } })

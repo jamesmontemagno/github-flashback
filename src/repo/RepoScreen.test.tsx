@@ -72,10 +72,10 @@ afterEach(async () => {
 describe('RepoScreen without a repository', () => {
   it('shows the form and sends a pasted GitHub link to the right route', async () => {
     await mount({})
-    expect(host.querySelector('h1')?.textContent).toBe('Wrap a public repository')
+    expect(host.querySelector('h1')?.textContent).toBe('Unwrap a public repository')
     const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
     await type(input, 'https://github.com/octocat/Hello-World/pull/3')
-    await click(buttonByText('Wrap this repo'))
+    await click(buttonByText('Unwrap this repo'))
     expect(navigate).toHaveBeenCalledWith({ name: 'repo', owner: 'octocat', repo: 'Hello-World', year: 2024 })
   })
 
@@ -83,7 +83,7 @@ describe('RepoScreen without a repository', () => {
     await mount({})
     const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
     await type(input, 'just-an-owner')
-    await click(buttonByText('Wrap this repo'))
+    await click(buttonByText('Unwrap this repo'))
     expect(navigate).not.toHaveBeenCalled()
     expect(host.querySelector('.wr-form__error')?.textContent).toMatch(/owner\/name|repository/i)
     expect(input.getAttribute('aria-invalid')).toBe('true')
@@ -103,7 +103,7 @@ describe('RepoScreen demo', () => {
     await mount({ owner: 'octocat', repo: 'Hello-World', demo: true })
     await settle(() => expect(host.querySelector('h1')?.textContent).toContain('Hello-World'))
 
-    expect(host.querySelector('h1')?.textContent).toContain('2024 Wrapped')
+    expect(host.querySelector('h1')?.textContent).toContain('2024 Unwrapped')
     expect(host.querySelector('#section-people')).toBeTruthy()
     const wall = host.querySelector('.rp-wall')!
     expect(wall.querySelectorAll('li').length).toBeGreaterThan(10)

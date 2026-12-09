@@ -5,7 +5,7 @@ import { copyImage, detectCaps, nativeShare, pickStrategy, runPrimaryShare } fro
 import type { NavLike } from './flow.ts'
 
 const URL_ = 'https://example.github.io/wrapped/#/u/octocat?year=2026'
-const TEXT = `My #GitHubWrapped 2026: 1,234 commits, 56 PRs, busiest day March 3. Get yours: ${URL_}`
+const TEXT = `My #GitHubUnwrapped 2026: 1,234 commits, 56 PRs, busiest day March 3. Get yours: ${URL_}`
 const decode = (href: string, key: string) => new URL(href).searchParams.get(key)
 
 describe('buildNetworkIntent', () => {
@@ -13,8 +13,8 @@ describe('buildNetworkIntent', () => {
     const x = buildNetworkIntent('x', { text: TEXT, url: URL_ })
     expect(x.href?.startsWith('https://x.com/intent/post?')).toBe(true)
     expect(decode(x.href as string, 'url')).toBe(URL_)
-    expect(decode(x.href as string, 'text')).toBe('My #GitHubWrapped 2026: 1,234 commits, 56 PRs, busiest day March 3. Get yours:')
-    expect(x.href).toContain('%23GitHubWrapped')
+    expect(decode(x.href as string, 'text')).toBe('My #GitHubUnwrapped 2026: 1,234 commits, 56 PRs, busiest day March 3. Get yours:')
+    expect(x.href).toContain('%23GitHubUnwrapped')
 
     const li = buildNetworkIntent('linkedin', { text: TEXT, url: URL_ })
     expect(li.href).toBe(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(URL_)}`)
@@ -51,7 +51,7 @@ describe('buildNetworkIntent', () => {
   })
 
   it('shortens long text without cutting the link, a hashtag or an emoji', () => {
-    const long = `My #GitHubWrapped 2026 ${'🚀 shipping #everything '.repeat(30)}Get yours: ${URL_}`
+    const long = `My #GitHubUnwrapped 2026 ${'🚀 shipping #everything '.repeat(30)}Get yours: ${URL_}`
     for (const n of ['x', 'bluesky', 'threads', 'mastodon'] as const) {
       const intent = buildNetworkIntent(n, { text: long, url: URL_, instance: 'mastodon.social' })
       expect(intent.truncated).toBe(true)
@@ -61,7 +61,7 @@ describe('buildNetworkIntent', () => {
       // No lone surrogates, and the cut never lands inside a word like "#everyth".
       expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(intent.text)).toBe(false)
       const words = intent.text.replace(URL_, '').replace('…', '').trim().split(/\s+/)
-      expect(words.every((w) => ['My', '#GitHubWrapped', '2026', '🚀', 'shipping', '#everything'].includes(w))).toBe(true)
+      expect(words.every((w) => ['My', '#GitHubUnwrapped', '2026', '🚀', 'shipping', '#everything'].includes(w))).toBe(true)
     }
   })
 

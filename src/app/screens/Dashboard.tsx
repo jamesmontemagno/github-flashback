@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { TouchEvent } from 'react'
 import type { WrappedStats } from '../../stats/types.ts'
 import type { SampleVariant } from '../../stats/sample.ts'
@@ -19,6 +19,7 @@ import { WorkSection } from '../dashboard/Work.tsx'
 import { SavedBanner } from '../../offline/SavedBanner.tsx'
 import type { SavedInfo } from '../../offline/SavedBanner.tsx'
 import { SavedBoostSection } from '../../offline/SavedBoostSection.tsx'
+import { SaveOfflineButton } from '../../offline/SaveOfflineButton.tsx'
 import '../styles/dashboard.css'
 import '../styles/story.css'
 
@@ -43,12 +44,32 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
   const [activeChapter, setActiveChapter] = useState(0)
   const [chapterAnnouncement, setChapterAnnouncement] = useState('')
   const touchStart = useRef<{ x: number; y: number } | null>(null)
+  const slideRef = useRef<HTMLDivElement>(null)
+  const jumpPending = useRef(false)
   const closeTheater = useCallback(() => setTheater(false), [])
+  /** Lines the chapter's top up under the sticky chapter bar if the reader has scrolled past it. */
+  const revealChapterTop = useCallback(() => {
+    const slide = slideRef.current
+    if (!slide) return
+    const barBottom = slide.parentElement?.querySelector('.wr-chapter-progress')?.getBoundingClientRect().bottom ?? 0
+    const gap = slide.getBoundingClientRect().top - barBottom
+    if (gap < -1) window.scrollBy({ top: gap, behavior: 'instant' })
+  }, [])
   const selectChapter = useCallback((chapter: number) => {
-    if (chapter === activeChapter) return
+    if (chapter === activeChapter) {
+      revealChapterTop()
+      return
+    }
+    jumpPending.current = true
     setActiveChapter(chapter)
     setChapterAnnouncement(`${progressChapters[chapter].label}, ${chapter + 1} of ${progressChapters.length}`)
-  }, [activeChapter])
+  }, [activeChapter, revealChapterTop])
+
+  useLayoutEffect(() => {
+    if (!jumpPending.current) return
+    jumpPending.current = false
+    revealChapterTop()
+  }, [activeChapter, revealChapterTop])
 
   useEffect(() => {
     setActiveChapter(0)
@@ -73,7 +94,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
   }
 
   const chapters = [
-    <Summary key="overview" stats={stats} />,
+    <Summary key="overview" stats={stats} footer={<SaveOfflineButton stats={stats} />} />,
     <>
       {showYears && <YearsSection stats={stats} />}
       <CalendarSection stats={stats} />
@@ -92,9 +113,9 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
       <ArchetypeSection stats={stats} />
       <Accuracy stats={stats} />
     </>,
+    <VideoSection key="video" stats={stats} />,
     <>
-      <VideoSection stats={stats} />
-      <CardsSection stats={stats} />
+      <CardsSection stats={stats} demo={mode === 'demo'} />
       <BadgeSection stats={stats} />
     </>,
   ]
@@ -108,11 +129,12 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved }: 
       )}
       {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
       <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
-      <div className="wr-story" role="region" aria-roledescription="carousel" aria-label="Your GitHub Wrapped story">
+      <div className="wr-story" role="region" aria-roledescription="carousel" aria-label="Your GitHub Unwrapped story">
         <ChapterProgress current={activeChapter} onChange={selectChapter} />
         <p className="wr-sr-only" aria-live="polite" aria-atomic="true">{chapterAnnouncement}</p>
         <div
           id="wrapped-carousel-slide"
+          ref={slideRef}
           className="wr-story__slide"
           role="group"
           aria-roledescription="slide"

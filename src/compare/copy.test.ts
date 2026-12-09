@@ -62,14 +62,14 @@ describe('share copy', () => {
 
   it('ends the post with the link so shortening for X keeps it intact', () => {
     const text = compareShareText(verdict, 2025, 'https://example.test/#/compare/mona/hubot?year=2025')
-    expect(text.startsWith('Head to head, #GitHubWrapped 2025: Mona pulls ahead of Hubot')).toBe(true)
+    expect(text.startsWith('Head to head, #GitHubUnwrapped 2025: Mona pulls ahead of Hubot')).toBe(true)
     expect(text.endsWith('https://example.test/#/compare/mona/hubot?year=2025')).toBe(true)
   })
 
   it('writes alt text with both names, the headline and every row', () => {
     const rows = buildRows(person({ name: 'Mona' }), person({ name: 'Hubot' }))
     const alt = compareAlt(verdict, 2025, rows)
-    expect(alt).toContain('GitHub Wrapped 2025 head to head: Mona versus Hubot.')
+    expect(alt).toContain('GitHub Unwrapped 2025 head to head: Mona versus Hubot.')
     expect(alt).toContain(verdict.headline)
     expect(alt).toContain('Commits: Mona 500, Hubot 500')
     expect(alt).not.toMatch(/comment/i)

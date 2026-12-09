@@ -12,6 +12,7 @@ import { hasCopilotActivity, localHighlights } from '../../copilotCli/blend.ts'
 import { modelLabel } from '../../copilotCli/derive.ts'
 import { useInView, useReducedMotion } from '../hooks.ts'
 import { Icon } from '../components/icons.tsx'
+import { CountUp } from '../components/CountUp.tsx'
 import type { IconName } from '../components/icons.tsx'
 import { ExternalLink, ProvChip, Section } from './common.tsx'
 import type { Stat } from '../../stats/types.ts'
@@ -117,7 +118,7 @@ function Metric({ label, stat, sub, icon }: { label: string; stat: Stat<number>;
         <ProvChip stat={stat} subject={label} />
       </div>
       <strong className="wr-cop-metric__value">
-        {unavailable ? 'n/a' : `${stat.provenance === 'sampled' || stat.provenance === 'estimated' ? '≈' : ''}${formatInt(stat.value)}`}
+        <CountUp text={unavailable ? 'n/a' : `${stat.provenance === 'sampled' || stat.provenance === 'estimated' ? '≈' : ''}${formatInt(stat.value)}`} />
       </strong>
       {sub && <span className="wr-hl__sub">{sub}</span>}
     </li>
@@ -133,7 +134,7 @@ function LocalMetric({ label, icon, value, sub }: { label: string; icon: IconNam
           {label}
         </span>
       </div>
-      <strong className="wr-cop-metric__value">{value}</strong>
+      <strong className="wr-cop-metric__value"><CountUp text={value} /></strong>
       {sub && <span className="wr-hl__sub">{sub}</span>}
     </li>
   )
@@ -205,7 +206,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                       <Icon name="bolt" size={16} /> Premium requests
                     </span>
                   </div>
-                  <strong className="wr-cop-metric__value">{formatInt(premium.totalRequests)}</strong>
+                  <strong className="wr-cop-metric__value"><CountUp text={formatInt(premium.totalRequests)} /></strong>
                   {premium.favoriteModel && <span className="wr-hl__sub">Favourite: {premium.favoriteModel}</span>}
                 </li>
               )}
@@ -221,7 +222,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                         <li key={r.fullName}>
                           <ExternalLink href={`https://github.com/${r.fullName}`}>{r.fullName}</ExternalLink>
                           <span>
-                            {formatInt(r.count)} {plural(r.count, 'PR')}
+                            <CountUp text={formatInt(r.count)} /> {plural(r.count, 'PR')}
                           </span>
                         </li>
                       ))}
@@ -238,7 +239,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                           <span className="wr-bar" aria-hidden="true">
                             <i style={{ width: `${Math.max(2, s.share * 100)}%` }} />
                           </span>
-                          <span className="wr-cop__n">{formatPercent(s.share)}</span>
+                          <span className="wr-cop__n"><CountUp text={formatPercent(s.share)} /></span>
                         </li>
                       ))}
                     </ul>
@@ -254,7 +255,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                           <span className="wr-bar" aria-hidden="true">
                             <i style={{ width: `${(m.requests / maxLocalModel) * 100}%` }} />
                           </span>
-                          <span className="wr-cop__n">{formatCompact(m.requests)}</span>
+                          <span className="wr-cop__n"><CountUp text={formatCompact(m.requests)} /></span>
                         </li>
                       ))}
                     </ul>
@@ -270,7 +271,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
                           <span className="wr-bar" aria-hidden="true">
                             <i style={{ width: `${(m.requests / maxModel) * 100}%` }} />
                           </span>
-                          <span className="wr-cop__n">{formatInt(m.requests)}</span>
+                          <span className="wr-cop__n"><CountUp text={formatInt(m.requests)} /></span>
                         </li>
                       ))}
                     </ul>

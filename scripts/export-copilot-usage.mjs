@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * GitHub Wrapped: Copilot usage exporter (Copilot app, Copilot CLI and VS Code).
+ * GitHub Unwrapped: Copilot usage exporter (Copilot app, Copilot CLI and VS Code).
  *
  * Reads the Copilot session store (a SQLite file on YOUR machine, opened read-only; the Copilot app and the CLI
  * both write to it) and, if you use VS Code, the chat logs VS Code keeps in its own user folder. It writes a small
  * JSON file of AGGREGATE numbers per surface: counts, totals, per-day activity, a weekday x hour histogram, model
- * names and tool counts. You then drop that file on the GitHub Wrapped site, where it is read entirely in your
+ * names and tool counts. You then drop that file on the GitHub Unwrapped site, where it is read entirely in your
  * browser. Nothing is uploaded and no network request is made by this script.
  *
  * Never exported (unless you opt in to repository NAMES with --include-repos): prompts, replies, session titles or
@@ -59,7 +59,7 @@ export class ExportError extends Error {
 
 // ───────── Arguments and paths ─────────
 
-export const HELP = `Export your GitHub Copilot usage (app, CLI and VS Code) as a small, private JSON summary for GitHub Wrapped.
+export const HELP = `Export your GitHub Copilot usage (app, CLI and VS Code) as a small, private JSON summary for GitHub Unwrapped.
 
 Usage:
   node export-copilot-usage.mjs [options]
@@ -1189,7 +1189,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       throw new ExportError(`Could not write ${outPath}: ${error?.message ?? error}${hint}`, EXIT.failed)
     }
     out(`Wrote ${outPath}`)
-    out('Next: open GitHub Wrapped and drop this file on the "Use Copilot in the app, CLI or VS Code?" bar under the username box.')
+    out('Next: open GitHub Unwrapped and drop this file on the "Use Copilot in the app, CLI or VS Code?" bar under the username box.')
     return EXIT.ok
   } catch (error) {
     if (error instanceof ExportError) {

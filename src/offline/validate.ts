@@ -1,5 +1,5 @@
 /**
- * The saved-Wrapped file format and its validation. Pure (no DOM, no fflate), so the offline page generator,
+ * The saved-Unwrapped file format and its validation. Pure (no DOM, no fflate), so the offline page generator,
  * the packer and the importer can all share it.
  *
  * A file is only trusted after it passes `parseSavedJson`: the envelope is checked, then every field the dashboard,
@@ -10,13 +10,14 @@ import { accents } from '../brand/colors.ts'
 import { isValidUsername } from '../app/username.ts'
 import type { WrappedStats } from '../stats/types.ts'
 
+// Persisted format identifier: keep existing saved reports compatible with the new branding.
 export const SAVED_APP_ID = 'github-wrapped'
 export const SAVED_FORMAT = 1
-export const SAVED_JSON_NAME = 'wrapped.json'
+export const SAVED_JSON_NAME = 'unwrapped.json'
 
-/** wrapped.json is a few hundred KB in practice; 5 MB leaves room for long bios and many repos. */
+/** unwrapped.json is a few hundred KB in practice; 5 MB leaves room for long bios and many repos. */
 export const MAX_JSON_BYTES = 5 * 1024 * 1024
-/** A bundle with cards and a video is tens of MB, so the cap is generous. Only wrapped.json is ever inflated. */
+/** A bundle with cards and a video is tens of MB, so the cap is generous. Only unwrapped.json is ever inflated. */
 export const MAX_ZIP_BYTES = 100 * 1024 * 1024
 
 export interface SavedEnvelope {
@@ -35,11 +36,11 @@ export function makeEnvelope(stats: WrappedStats, savedAt: Date, siteUrl: string
 export type SavedFileErrorCode = 'too-big' | 'unreadable' | 'missing-file' | 'not-wrapped' | 'newer-format'
 
 const messages: Record<SavedFileErrorCode, string> = {
-  'too-big': 'That file is too big to be a saved Wrapped. Pick the ZIP you saved from GitHub Wrapped.',
-  unreadable: 'We could not read that file. Pick the ZIP you saved from GitHub Wrapped, or its wrapped.json.',
-  'missing-file': 'That ZIP has no wrapped.json inside, so there is nothing to open. Pick the ZIP you saved from GitHub Wrapped.',
-  'not-wrapped': 'This file does not look like a GitHub Wrapped. Pick the ZIP you saved from GitHub Wrapped, or its wrapped.json.',
-  'newer-format': 'This copy was saved by a newer version of GitHub Wrapped. Open it on the latest version of the site.',
+  'too-big': 'That file is too big to be a saved Unwrapped. Pick the ZIP you saved from GitHub Unwrapped.',
+  unreadable: 'We could not read that file. Pick the ZIP you saved from GitHub Unwrapped, or its unwrapped.json.',
+  'missing-file': 'That ZIP has no unwrapped.json inside, so there is nothing to open. Pick the ZIP you saved from GitHub Unwrapped.',
+  'not-wrapped': 'This file does not look like a GitHub Unwrapped. Pick the ZIP you saved from GitHub Unwrapped, or its unwrapped.json.',
+  'newer-format': 'This copy was saved by a newer version of GitHub Unwrapped. Open it on the latest version of the site.',
 }
 
 export class SavedFileError extends Error {
@@ -330,7 +331,7 @@ export function parseSavedEnvelope(value: unknown): SavedEnvelope {
   }
 }
 
-/** Parses the text of a wrapped.json. */
+/** Parses the text of an unwrapped.json. */
 export function parseSavedJson(text: string): SavedEnvelope {
   if (text.length > MAX_JSON_BYTES) throw new SavedFileError('too-big', 'json')
   let value: unknown

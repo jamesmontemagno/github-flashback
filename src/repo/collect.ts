@@ -1,5 +1,5 @@
 /**
- * Repository Wrapped collector: turns `owner/name` + a year into `RepoStats` using only public GitHub REST endpoints.
+ * Repository Unwrapped collector: turns `owner/name` + a year into `RepoStats` using only public GitHub REST endpoints.
  *
  * REQUEST BUDGET (anonymous visitors get 60 core requests/hour and 10 search requests/minute):
  *
@@ -152,7 +152,7 @@ function parseRepo(json: unknown): RawRepo {
 }
 
 /**
- * With a token GitHub answers for private repositories the token can see. Repository Wrapped stays public-only, so
+ * With a token GitHub answers for private repositories the token can see. Repository Unwrapped stays public-only, so
  * the visibility comes back as a flag (a parser that throws would surface as a broken response, not "not found").
  */
 function parseRepoMeta(json: unknown): { meta: RawRepo; isPublic: boolean } {

@@ -43,7 +43,7 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
   const loginB = b.profile.login || b.username
   const link = useMemo(() => compareDeepLink(loginA, loginB, year, demo), [loginA, loginB, year, demo])
   const text = useMemo(() => compareShareText(verdict, year, link), [verdict, year, link])
-  const title = `${verdict.names.a} vs ${verdict.names.b} · GitHub Wrapped ${year}`
+  const title = `${verdict.names.a} vs ${verdict.names.b} · GitHub Unwrapped ${year}`
   const dims = compareCardDims(size, verdict)
   const tall = size === 'all-stats'
   const fileName = compareFileName(a, b, size)

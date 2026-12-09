@@ -1,5 +1,5 @@
 /**
- * `collectAll`: gathers everything the Wrapped stats need from public GitHub data, entirely in the browser.
+ * `collectAll`: gathers everything the Unwrapped stats need from public GitHub data, entirely in the browser.
  *
  * Flow: validate -> (usable saved result and no refresh? done) -> profile (fails fast, saves search budget) -> fan out the
  * repos/orgs, stars and the Search plan concurrently -> assemble `CollectedData`. The calendar is rebuilt from the

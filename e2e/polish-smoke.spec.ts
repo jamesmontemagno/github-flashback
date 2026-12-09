@@ -28,18 +28,18 @@ test.beforeEach(async ({ page }) => {
 test("landing offers all report types from one form", async ({ page }) => {
   await page.goto("./#/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle(/GitHub Wrapped/);
+  await expect(page).toHaveTitle(/GitHub Unwrapped/);
   const saved = page.getByTestId("open-saved");
   await expect(saved).toContainText("Pick the ZIP from");
   await expect(saved).not.toContainText("drop it here");
-  const type = page.getByRole("combobox", { name: "What do you want wrapped?" });
-  await expect(type.locator("option")).toHaveText(["Wrapped", "Compare", "Repo", "AI usage"]);
+  const type = page.getByRole("combobox", { name: "What do you want unwrapped?" });
+  await expect(type.locator("option")).toHaveText(["GitHub Profile", "Compare", "Repo", "AI usage"]);
   await type.selectOption("compare");
   await expect(page.getByRole("heading", { name: "Compare two developers" })).toBeVisible();
   await type.selectOption("repo");
-  await expect(page.getByRole("heading", { name: "Wrap a public repository" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Unwrap a public repository" })).toBeVisible();
   await type.selectOption("ai");
-  await expect(page.getByRole("heading", { name: "Your Copilot usage, wrapped" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your Copilot usage, unwrapped" })).toBeVisible();
 });
 
 test("the landing preload serves Mona Sans and the primary action uses the site type", async ({ page }) => {
@@ -55,7 +55,7 @@ test("the landing preload serves Mona Sans and the primary action uses the site 
     return [...document.fonts].some((face) => face.family === "Mona Sans" && face.status === "loaded");
   })).toBe(true);
 
-  const action = page.getByRole("button", { name: "Wrap up my year" });
+  const action = page.getByRole("button", { name: "Unwrap my year" });
   await expect(action).toHaveCount(1);
   const style = await action.evaluate((button) => {
     const { backgroundColor, borderRadius, fontFamily } = getComputedStyle(button);
@@ -81,7 +81,7 @@ test("share-card preview preserves the image ratio across viewport sizes", async
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("./#/demo");
-  await showChapter(page, "Downloads");
+  await showChapter(page, "Share");
   const gallery = page.getByRole("region", { name: "Shareable image cards" });
   const canvas = gallery.locator("canvas.cg-canvas");
   await expect(canvas).toBeVisible({ timeout: 30_000 });
@@ -108,7 +108,7 @@ test("share-card preview preserves the image ratio across viewport sizes", async
 test("about sub-routes are linkable", async ({ page }) => {
   await page.goto("./#/about/privacy");
   const privacy = page.locator("#wrapped-data-details");
-  await expect(page).toHaveTitle("GitHub Wrapped");
+  await expect(page).toHaveTitle("GitHub Unwrapped");
   await expect(privacy).toHaveJSProperty("open", true);
   await expect(privacy.getByRole("button", { name: "Clear cached data" })).toBeVisible();
 });
@@ -124,7 +124,7 @@ test("invalid username shows inline validation", async ({ page }) => {
   ).not.toBe("none");
   await username.fill("not a user!!");
   await page
-    .getByRole("button", { name: /wrap up my year/i })
+    .getByRole("button", { name: /unwrap my year/i })
     .first()
     .click();
   await expect(validation).toContainText(
@@ -147,7 +147,7 @@ test("the entry forms reflow with text spacing on a narrow screen", async ({
     content:
       "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
   });
-  const kind = page.getByRole("combobox", { name: "What do you want wrapped?" });
+  const kind = page.getByRole("combobox", { name: "What do you want unwrapped?" });
   for (const option of ["profile", "compare", "repo", "ai"]) {
     await kind.selectOption(option);
     const overflow = await page.locator(".wr-hero__copy").evaluate((copy) => {
@@ -218,11 +218,11 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
   await page.setViewportSize({ width: 320, height: 256 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./#/demo");
-  const nav = page.getByRole("navigation", { name: "Your Wrapped chapters" });
+  const nav = page.getByRole("navigation", { name: "Your Unwrapped chapters" });
   const activity = nav.getByRole("button", { name: "Show Activity chapter" });
   await activity.click();
   await expect(activity).toHaveAttribute("aria-current", "step");
-  await expect(page.getByRole("group", { name: "Activity, 2 of 6" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Activity, 2 of 7" })).toBeVisible();
   await expect(page.locator("#section-calendar")).toBeAttached();
 
   const work = nav.getByRole("button", { name: "Show Work chapter" });
@@ -230,14 +230,43 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
   await expect(work).toBeFocused();
   await expect(work).toHaveAttribute("aria-current", "step");
 
-  const downloads = nav.getByRole("button", { name: "Show Downloads chapter" });
+  const share = nav.getByRole("button", { name: "Show Share chapter" });
   await work.press("End");
-  await expect(downloads).toBeFocused();
-  await expect(downloads).toHaveAttribute("aria-current", "step");
-  await expect(page.locator("#section-video")).toBeAttached();
+  await expect(share).toBeFocused();
+  await expect(share).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#section-cards")).toBeAttached();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true);
+});
+
+test("tapping a chapter tab jumps to the top of that chapter", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto("./#/demo");
+  const nav = page.getByRole("navigation", { name: "Your Unwrapped chapters" });
+  const slide = page.locator("#wrapped-carousel-slide");
+  await expect(slide).toBeVisible();
+  const gapUnderBar = () =>
+    page.evaluate(() => {
+      const bar = document.querySelector(".wr-chapter-progress")!.getBoundingClientRect();
+      return document.getElementById("wrapped-carousel-slide")!.getBoundingClientRect().top - bar.bottom;
+    });
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect(await gapUnderBar()).toBeLessThan(-200);
+  await nav.getByRole("button", { name: "Show AI chapter" }).click();
+  await expect(page.getByRole("group", { name: "AI, 4 of 7" })).toBeVisible();
+  expect(Math.abs(await gapUnderBar())).toBeLessThanOrEqual(1);
+  await expect(slide).toBeInViewport();
+
+  await page.evaluate(() => window.scrollBy(0, 600));
+  expect(await gapUnderBar()).toBeLessThan(-200);
+  await nav.getByRole("button", { name: "Show AI chapter" }).click();
+  expect(Math.abs(await gapUnderBar())).toBeLessThanOrEqual(1);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await nav.getByRole("button", { name: "Show Work chapter" }).click();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
 test("summary tiles remain readable at a narrow viewport with enlarged text", async ({
@@ -322,16 +351,18 @@ test("summary tile text and provenance retain contrast and forced-color focus", 
     );
   }
 
-  const disclosure = page.locator(".wr-summary-more > summary");
-  await disclosure.focus();
-  const outline = await disclosure.evaluate((element) => ({
+  const focusTarget = page
+    .getByRole("navigation", { name: "Your Unwrapped chapters" })
+    .getByRole("button", { name: "Show Overview chapter" });
+  await focusTarget.focus();
+  const outline = await focusTarget.evaluate((element) => ({
     color: getComputedStyle(element).outlineColor,
     visible: element.matches(":focus-visible"),
   }));
   expect(outline.visible).toBe(true);
   expect(ratio(outline.color, colors[0]!.background)).toBeGreaterThanOrEqual(3);
   await page.emulateMedia({ forcedColors: "active" });
-  const forced = await disclosure.evaluate((element) => ({
+  const forced = await focusTarget.evaluate((element) => ({
     style: getComputedStyle(element).outlineStyle,
     width: getComputedStyle(element).outlineWidth,
   }));

@@ -1062,3 +1062,16 @@ a.wr-pr__title:hover {
     min-height: 2.75rem;
   }
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .wr-dash-section:not(.is-seen) .wr-lines__half i,
+  .wr-dash-section:not(.is-seen) .wr-stack i {
+    transform: scaleX(0);
+  }
+
+  .wr-dash-section.is-seen .wr-lines__half i,
+  .wr-dash-section.is-seen .wr-stack i {
+    animation: wr-grow-x 0.9s var(--ease-out) both;
+    animation-delay: 250ms;
+  }
+}

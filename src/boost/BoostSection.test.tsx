@@ -1,3 +1,5 @@
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sampleStats } from '../stats/sample.ts'
@@ -10,6 +12,17 @@ const navigate = vi.fn()
 
 const render = (stats: WrappedStats, mode: 'live' | 'demo') =>
   renderToStaticMarkup(<BoostSection stats={stats} mode={mode} navigate={navigate} />)
+
+/** Renders on the client, so the held token's login is read (the server snapshot never has one). */
+const renderLive = (stats: WrappedStats, mode: 'live' | 'demo') => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  act(() => root.render(<BoostSection stats={stats} mode={mode} navigate={navigate} />))
+  const html = host.innerHTML
+  act(() => root.unmount())
+  return html
+}
 
 afterEach(() => {
   clearBoostToken()
@@ -43,6 +56,19 @@ describe('BoostSection', () => {
     expect(html).toContain('Copilot premium requests')
     expect(html).toContain('Exact')
     expect(html).not.toContain('type="password"')
+  })
+
+  it("hides the section when the signed-in visitor is looking at someone else's Unwrapped", () => {
+    setBoostToken(TOKEN, { login: 'hubot' })
+    expect(renderLive(sampleStats('heavy'), 'live')).toBe('')
+    expect(renderLive(sampleStats('boost'), 'live')).toBe('')
+    expect(renderLive(sampleStats('boost'), 'demo')).toContain('Sample Boost')
+  })
+
+  it('keeps the section for the signed-in owner, whatever the login casing', () => {
+    const stats = sampleStats('boost')
+    setBoostToken(TOKEN, { login: stats.username.toUpperCase() })
+    expect(renderLive(stats, 'live')).toContain('The exact numbers')
   })
 
   it('labels the demo numbers as a sample', () => {

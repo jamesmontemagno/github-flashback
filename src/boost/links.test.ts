@@ -6,7 +6,7 @@ describe('token links', () => {
     const url = new URL(classicTokenUrl())
     expect(url.origin + url.pathname).toBe('https://github.com/settings/tokens/new')
     expect(url.searchParams.get('scopes')).toBe('read:user')
-    expect(url.searchParams.get('description')).toBe('GitHub Wrapped Boost')
+    expect(url.searchParams.get('description')).toBe('GitHub Unwrapped Boost')
     expect(new URL(classicTokenUrl({ repo: true })).searchParams.get('scopes')).toBe('read:user,repo')
   })
 

@@ -25,7 +25,7 @@ function PublicWrappedPlayer({ snapshot }: { snapshot: PublicWrappedSnapshotV1 }
     {
       eyebrow: 'A YEAR ON GITHUB',
       headline: `@${snapshot.username}`,
-      detail: `${snapshot.year} Wrapped`,
+      detail: `${snapshot.year} Unwrapped`,
     },
     {
       eyebrow: 'MADE OF MOMENTUM',
@@ -81,7 +81,7 @@ function PublicWrappedPlayer({ snapshot }: { snapshot: PublicWrappedSnapshotV1 }
           setPlaying(true)
         }}
       >
-        {playing ? 'Playing your recap…' : scene > 0 ? 'Replay your recap' : `Play ${snapshot.year} Wrapped`}
+        {playing ? 'Playing your recap…' : scene > 0 ? 'Replay your recap' : `Play ${snapshot.year} Unwrapped`}
       </Button>
       <p className="public-wrap-caption">A short animated recap, rendered in your browser. No video file is stored.</p>
     </div>
@@ -156,7 +156,7 @@ function PublicShareLoading({ username, year }: { username: string; year: number
         ))}
       </div>
       <p className="wr-loading__label" role="status" aria-live="polite">
-        Loading this public Wrapped…
+        Loading this public Unwrapped…
       </p>
       <p key={caption} className="wr-loading__caption" aria-hidden="true">
         {caption}
@@ -169,7 +169,7 @@ export default function PublicShareScreen({ username, year }: { username: string
   const [state, setState] = useState<LoadState>('loading')
   const [snapshot, setSnapshot] = useState<PublicWrappedSnapshot | null>(null)
   useDocumentTitle(
-    snapshot ? `${ownerName(snapshot)}’s ${snapshot.year} Wrapped · GitHub Wrapped` : 'Public GitHub Wrapped',
+    snapshot ? `${ownerName(snapshot)}’s ${snapshot.year} Unwrapped · GitHub Unwrapped` : 'Public GitHub Unwrapped',
   )
 
   useEffect(() => {
@@ -195,12 +195,12 @@ export default function PublicShareScreen({ username, year }: { username: string
       <section className="wr-section public-wrap-message">
         <div className="wr-container">
           <p className="wr-eyebrow">Link unavailable</p>
-          <Heading as="h1" size="1" className="wr-h2">This Wrapped is not public right now</Heading>
+          <Heading as="h1" size="1" className="wr-h2">This Unwrapped is not public right now</Heading>
           <p className="wr-lead">The owner may not have published it, or may have unpublished it.</p>
           <p className="wr-muted">Meanwhile, see your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
           <div className="public-wrap-cta-row" data-testid="public-wrap-missing-cta">
             <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
-              Create your own Wrapped
+              Create your own Unwrapped
             </Button>
           </div>
         </div>
@@ -211,12 +211,12 @@ export default function PublicShareScreen({ username, year }: { username: string
     return (
       <section className="wr-section public-wrap-message" role="alert">
         <div className="wr-container">
-          <p className="wr-eyebrow">Could not load this Wrapped</p>
+          <p className="wr-eyebrow">Could not load this Unwrapped</p>
           <Heading as="h1" size="1" className="wr-h2">The share service is temporarily unavailable</Heading>
           <p className="wr-lead">Please try again in a moment.</p>
           <div className="public-wrap-cta-row" data-testid="public-wrap-error-cta">
             <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
-              Create your own Wrapped
+              Create your own Unwrapped
             </Button>
           </div>
         </div>
@@ -231,7 +231,7 @@ export default function PublicShareScreen({ username, year }: { username: string
       <div className="wr-container public-wrap-inner">
         <p className="wr-eyebrow">A year on GitHub</p>
         <Heading as="h1" size="1" id="public-wrap-title" className="wr-h2">
-          {snapshot.displayName || `@${snapshot.username}`}’s {snapshot.year} Wrapped
+          {snapshot.displayName || `@${snapshot.username}`}’s {snapshot.year} Unwrapped
         </Heading>
         <PublicWrappedPlayer snapshot={snapshot} />
         <div className="public-wrap-stats" aria-label="Public highlights">
@@ -272,7 +272,7 @@ function YourTurn() {
       <p className="wr-muted">See your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
       <div className="public-wrap-cta-row">
         <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
-          Wrap up my year
+          Unwrap my year
         </Button>
         <CopyLinkButton />
       </div>
@@ -301,7 +301,7 @@ function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string 
         <img className="public-wrap-avatar" src={stats.profile.avatarUrl} alt="" width={96} height={96} />
         <p className="wr-eyebrow">A year on GitHub</p>
         <Heading as="h1" size="1" id="public-wrap-title" className="wr-h2">
-          {name}’s {stats.year} Wrapped
+          {name}’s {stats.year} Unwrapped
         </Heading>
         <p className="public-wrap-archetype">
           <strong>{stats.archetype.title}</strong>

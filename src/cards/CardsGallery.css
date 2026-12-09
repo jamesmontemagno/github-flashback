@@ -9,31 +9,6 @@
   color: var(--cg-fg);
 }
 
-.cg-controls {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.cg-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.cg-control-actions,
-.cg-more-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.cg-net:focus-visible,
-.cg-more summary:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
 .cg-status {
   min-height: 1.4em;
   margin: 0;
@@ -41,8 +16,7 @@
   font-size: 14px;
 }
 
-.cg-progress,
-.cg-navigation progress {
+.cg-progress {
   width: 100%;
   height: 6px;
   border: 0;
@@ -97,56 +71,96 @@
   margin-inline: auto;
 }
 
-.cg-share {
+/* Card options: share, theme and size side by side, styled like the README badge controls. */
+.cg-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.cg-share .cg-share__main {
-  min-height: 44px;
-  padding: 9px 16px;
-  border: 1px solid var(--cg-border);
-  border-radius: var(--brand-borderRadius-small);
-  background: transparent;
-  color: var(--cg-fg);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
-}
-
-.cg-share .cg-share__main:hover {
-  border-color: var(--cg-fg);
+  align-items: flex-end;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--space-5);
   background: var(--cg-surface);
+  border: 1px solid var(--cg-border);
+  border-radius: var(--radius-lg);
 }
 
-.cg-share .cg-share__main:focus-visible {
-  outline: 3px solid var(--brand-color-focus);
-  outline-offset: 3px;
+.cg-field {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
 }
 
+.cg-field__label {
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cg-muted);
+}
+
+legend.cg-field__label {
+  margin-bottom: var(--space-2);
+}
+
+.cg-seg,
 .cg-share__nets {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  list-style: none;
-  margin: 0;
-  padding: var(--space-2, 8px) 0 0;
+  gap: var(--space-2);
 }
 
-.cg-share__more summary {
-  width: fit-content;
-  color: var(--cg-muted);
-  font-size: 14px;
+.cg-share__nets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cg-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.45rem 1rem;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-default);
+  background: transparent;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.cg-chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
 }
 
-.cg-share__more summary:focus-visible {
-  outline: 3px solid var(--brand-color-focus);
-  outline-offset: 3px;
+.cg-chip:hover {
+  border-color: var(--accent-line);
+}
+
+.cg-chip:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+
+.cg-chip:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .cg-net {
@@ -154,59 +168,91 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--cg-border);
-  border-radius: var(--brand-borderRadius-small);
-  color: inherit;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  color: var(--text-default);
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 
 .cg-net:hover {
-  border-color: var(--cg-accent);
-  background: color-mix(in srgb, var(--cg-accent) 12%, transparent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-strong);
 }
 
-.cg-more {
-  border-top: 1px solid var(--cg-border);
-  padding-top: var(--space-3);
+.cg-net:focus-visible,
+.cg-btn:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
-.cg-more summary {
-  width: fit-content;
-  color: var(--cg-muted);
-  font-size: 14px;
+.cg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.cg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.55rem 1.1rem;
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 650;
+  color: var(--text-strong);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
   cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 
-.cg-more-body {
-  display: grid;
-  gap: var(--space-3);
-  padding-top: var(--space-3);
+.cg-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--accent-line);
 }
 
-.cg-more-actions {
-  padding-top: 0;
+.cg-btn:disabled {
+  cursor: progress;
+  opacity: 0.6;
 }
 
-@media (max-width: 760px) {
-  .cg-options {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.cg-btn--primary {
+  min-height: 52px;
+  padding-inline: 1.4rem;
+  color: var(--text-on-green);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.cg-btn--primary:hover:not(:disabled) {
+  background: var(--gh-green-3);
+  border-color: var(--gh-green-3);
 }
 
 @media (max-width: 520px) {
-  .cg-options {
-    grid-template-columns: 1fr 1fr;
+  .cg-controls {
+    padding: var(--space-4);
   }
 
-  .cg-control-actions {
-    grid-template-columns: 1fr;
+  .cg-btn {
+    flex: 1 1 auto;
   }
-
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cg-share .cg-share__main,
-  .cg-net {
+  .cg-chip,
+  .cg-net,
+  .cg-btn {
     transition: none;
   }
 }

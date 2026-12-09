@@ -164,7 +164,7 @@ function RepoHeader({ stats, navigate, onRefresh, onHideBotsChange }: {
   return (
     <header className="wr-dash-head wr-container rp-head">
       <div className="wr-dash-head__top">
-        <span className="wr-eyebrow">{stats.demo ? 'Demo · sample data' : `Repo Wrapped ${stats.year}`}</span>
+        <span className="wr-eyebrow">{stats.demo ? 'Demo · sample data' : `Repo Unwrapped ${stats.year}`}</span>
         {stats.isPartialYear && (
           <span className="wr-chip wr-chip--accent">
             <Icon name="calendar" size={14} />
@@ -183,7 +183,7 @@ function RepoHeader({ stats, navigate, onRefresh, onHideBotsChange }: {
         </div>
         <div className="wr-dash-head__names">
           <Heading as="h1" size="1" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-            {repo.name}, <span className="wr-dash-title__year">{stats.year} Wrapped</span>
+            {repo.name}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
           </Heading>
           <p className="wr-dash-handle">
             <ExternalLink href={repo.url}>{repo.fullName}</ExternalLink>
@@ -197,7 +197,7 @@ function RepoHeader({ stats, navigate, onRefresh, onHideBotsChange }: {
           )}
           {stats.demo && (
             <p className="wr-dash-partial">
-              This is a made-up sample so you can see what a Repo Wrapped looks like. Nothing was fetched from GitHub.
+              This is a made-up sample so you can see what a Repo Unwrapped looks like. Nothing was fetched from GitHub.
             </p>
           )}
         </div>
@@ -726,7 +726,7 @@ function Nothing({ stats }: { stats: RepoStats }) {
         <p>
           {stats.notYetCreated
             ? `Try a later year to see ${stats.repo.fullName}'s story.`
-            : `There is nothing to wrap yet. Once ${stats.repo.fullName} has a few commits, come back and this page will fill up.`}
+            : `There is nothing to unwrap yet. Once ${stats.repo.fullName} has a few commits, come back and this page will fill up.`}
         </p>
       </div>
     </section>

@@ -10,25 +10,25 @@ import { getSaved } from './savedStore.ts'
 import './offline.css'
 
 /**
- * `#/saved`: the interactive dashboard for a Wrapped opened from a saved file. The numbers live in memory only,
+ * `#/saved`: the interactive dashboard for an Unwrapped report opened from a saved file. The numbers live in memory only,
  * so after a reload (or a visit straight to this address) we just ask for the file again.
  */
 export default function SavedScreen({ navigate }: { navigate: Navigate }) {
   const saved = getSaved()
   // Bumped after a file is opened here so the screen re-reads the store (the address does not change).
   const [, setOpenedCount] = useState(0)
-  useDocumentTitle(saved ? `Saved copy · @${saved.stats.username} · GitHub Wrapped` : 'Open a saved Wrapped · GitHub Wrapped')
+  useDocumentTitle(saved ? `Saved copy · @${saved.stats.username} · GitHub Unwrapped` : 'Open a saved Unwrapped · GitHub Unwrapped')
 
   if (!saved) {
     return (
       <section className="wr-container of-empty" aria-labelledby="saved-empty-title" data-testid="saved-empty">
-        <span className="wr-eyebrow">Saved Wrapped</span>
+        <span className="wr-eyebrow">Saved Unwrapped</span>
         <Heading as="h1" size="1" id="saved-empty-title" className="wr-h1">
           Open your saved file again
         </Heading>
         <p className="wr-lead">
-          A saved Wrapped is only kept in this tab while you look at it, so a reload lets go of it. Pick the ZIP you saved
-          (or its wrapped.json) and it comes right back.
+          A saved Unwrapped is only kept in this tab while you look at it, so a reload lets go of it. Pick the ZIP you saved
+          (or its unwrapped.json) and it comes right back.
         </p>
         <OpenSaved onOpened={() => setOpenedCount((n) => n + 1)} label="Choose your saved file" />
         <a className="wr-link-button" href={routeHref({ name: 'landing' })}>

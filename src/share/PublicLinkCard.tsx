@@ -29,8 +29,8 @@ function SharedCount({ live }: { live: boolean }) {
   const liveCount = Math.max(n, 1)
   const text = live
     ? liveCount === 1
-      ? 'You’re 1 of 1 developer sharing their Wrapped publicly. You’re the first!'
-      : `You’re one of ${formatNumber(liveCount)} developers sharing their Wrapped publicly.`
+      ? 'You’re 1 of 1 developer sharing their Unwrapped publicly. You’re the first!'
+      : `You’re one of ${formatNumber(liveCount)} developers sharing their Unwrapped publicly.`
     : `${formatNumber(n)} ${n === 1 ? 'developer has' : 'developers have'} already shared theirs publicly.`
   return (
     <p className="pl-count" data-testid="share-public-count">
@@ -84,7 +84,7 @@ export function PublicLinkCard({
           )}
         </p>
         <Heading as="h3" size="6" id="pl-title" className="pl-title">
-          {live ? 'Your Wrapped has its own link.' : 'Give your year a link worth sharing.'}
+          {live ? 'Your Unwrapped has its own link.' : 'Give your year a link worth sharing.'}
         </Heading>
         <p className="pl-lead">
           {live

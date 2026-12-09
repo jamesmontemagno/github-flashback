@@ -1,5 +1,5 @@
 /**
- * Decorative hero preview: a Wrapped share card in the App'd campaign layout, built from demo data.
+ * Decorative hero preview: an Unwrapped share card in the App'd campaign layout, built from demo data.
  * Static (no animation) and hidden from assistive tech.
  */
 import { useMemo } from 'react'
@@ -18,7 +18,7 @@ export function ContributionWall() {
         username={stats.username}
         year={stats.year}
         avatarUrl={stats.profile.avatarUrl}
-        headline="Your year in code, wrapped"
+        headline="Your year in code, unwrapped"
         art={<HeatStrip levels={calendar.days.map((d) => d.level)} weeks={22} />}
         metrics={[
           { label: 'Contributions', value: formatInt(calendar.total), fill: 'pink' },

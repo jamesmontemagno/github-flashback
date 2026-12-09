@@ -16,10 +16,10 @@ export default function ResultsScreen({ username, year, navigate }: ResultsScree
 
   const title =
     state.status === 'ready'
-      ? `${state.stats.profile.name?.trim() || state.stats.username}'s ${year} Wrapped · GitHub Wrapped`
+      ? `${state.stats.profile.name?.trim() || state.stats.username}'s ${year} Unwrapped · GitHub Unwrapped`
       : state.status === 'error'
         ? null
-        : `Wrapping @${username}… · GitHub Wrapped`
+        : `Unwrapping @${username}… · GitHub Unwrapped`
   useDocumentTitle(title)
 
   if (state.status === 'ready') {

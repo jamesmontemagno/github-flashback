@@ -1,4 +1,4 @@
-/** `useWrapped(username, year)`: loads a Wrapped through the shared job store and exposes a simple state machine. */
+/** `useWrapped(username, year)`: loads an Unwrapped report through the shared job store and exposes a simple state machine. */
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { getBoostToken, subscribeBoostToken, useHasBoostToken, useIncludePrivate, useTokenLogin } from '../boost/tokenStore.ts'
 import { runPipeline } from './pipeline.ts'

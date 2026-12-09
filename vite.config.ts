@@ -25,7 +25,7 @@ function brokerOrigin(url: string | undefined): string[] {
 }
 
 const SITE_DESCRIPTION =
-  'Your year on GitHub, wrapped. Stats, a video, and shareable cards generated entirely in your browser.'
+  'Your year on GitHub, unwrapped. Stats, a video, and shareable cards generated entirely in your browser.'
 
 const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 
@@ -54,13 +54,13 @@ const htmlPlugin = (base: string): Plugin => {
         const social = [
           `<link rel="canonical" href="${escapeAttr(siteUrl)}" />`,
           `<meta property="og:url" content="${escapeAttr(siteUrl)}" />`,
-          '<meta property="og:site_name" content="GitHub Wrapped" />',
+          '<meta property="og:site_name" content="GitHub Unwrapped" />',
           `<meta property="og:image" content="${escapeAttr(image)}" />`,
           '<meta property="og:image:width" content="1200" />',
           '<meta property="og:image:height" content="630" />',
-          '<meta property="og:image:alt" content="GitHub Wrapped: your year on GitHub, in a video and a few shareable cards." />',
+          '<meta property="og:image:alt" content="GitHub Unwrapped: your year on GitHub, in a video and a few shareable cards." />',
           '<meta name="twitter:card" content="summary_large_image" />',
-          '<meta name="twitter:title" content="GitHub Wrapped" />',
+          '<meta name="twitter:title" content="GitHub Unwrapped" />',
           `<meta name="twitter:description" content="${escapeAttr(SITE_DESCRIPTION)}" />`,
           `<meta name="twitter:image" content="${escapeAttr(image)}" />`,
         ].join('\n    ')

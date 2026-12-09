@@ -230,7 +230,7 @@ function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
   const logoH = 30
   parts.push(logo(PAD, 15, logoH, p))
   const tx = PAD + logoWidth(logoH) + 11
-  parts.push(text(tx, 29.5, `GitHub Wrapped ${f.year}`, 14, p.text, { weight: 700 }))
+  parts.push(text(tx, 29.5, `GitHub Unwrapped ${f.year}`, 12, p.text, { weight: 700 }))
   parts.push(text(tx, 43.5, fitText(`@${f.login}`, 11.5, 170), 11.5, p.muted))
   const listX = 240
   parts.push(languageChip(f, listX, 34, 12, p, W - PAD - listX, 'start'))
@@ -239,7 +239,7 @@ function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
     parts.push(heroText(f.hero, PAD, 89, 38, 188, p))
     parts.push(text(PAD, 107.5, f.hero.label, 12, p.muted))
   } else {
-    parts.push(text(PAD, 89, 'Wrapped', 30, p.text, { weight: 700 }))
+    parts.push(text(PAD, 89, 'Unwrapped', 30, p.text, { weight: 700 }))
     parts.push(text(PAD, 107.5, 'Stats are still loading for this year', 12, p.muted))
   }
 
@@ -283,7 +283,7 @@ function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
   const logoH = 44
   parts.push(logo(PAD, 24, logoH, p))
   const tx = PAD + logoWidth(logoH) + 16
-  parts.push(text(tx, 44, `GitHub Wrapped ${f.year}`, 16, p.text, { weight: 700 }))
+  parts.push(text(tx, 44, `GitHub Unwrapped ${f.year}`, 14, p.text, { weight: 700 }))
   parts.push(text(tx, 64, fitText(`@${f.login}`, 13, 170), 13, p.muted))
   parts.push(languageChip(f, tx, 112, 12.5, p, 150, 'start'))
 
@@ -321,7 +321,7 @@ function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
 function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; width: number; height: number } {
   const H = BADGE_SIZES.pill.height
   const logoH = 22
-  const leftLabel = `Wrapped ${f.year}`
+  const leftLabel = `Unwrapped ${f.year}`
   const textX = 14 + logoWidth(logoH) + 8
   const leftW = Math.ceil(textX + estimateWidth(leftLabel, 13, true) + 14)
 
@@ -366,12 +366,12 @@ export function renderBadge(stats: WrappedStats, options: BadgeOptions): Rendere
   }
   const { defs, body, width, height, animated } = layout
 
-  const title = `GitHub Wrapped ${f.year} for @${f.login}`
+  const title = `GitHub Unwrapped ${f.year} for @${f.login}`
   const style = animated ? `<style>${SHIMMER_CSS}</style>` : ''
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" ` +
     `role="img" aria-labelledby="gw-title gw-desc" font-family="${BADGE_FONT_STACK}">` +
-    `<!-- GitHub Wrapped badge: generated in the browser, no scripts or external references. System fonts only (Mona Sans cannot be embedded in an image). -->` +
+    `<!-- GitHub Unwrapped badge: generated in the browser, no scripts or external references. System fonts only (Mona Sans cannot be embedded in an image). -->` +
     `<title id="gw-title">${esc(title)}</title>` +
     `<desc id="gw-desc">${esc(f.description)}</desc>` +
     `<defs>${defs}${style}</defs>` +

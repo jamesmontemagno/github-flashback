@@ -103,7 +103,7 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
     frame += Math.round(seconds * VIDEO_FPS)
     scenes.push({ ...data, id: data.kind === 'credits' ? `credits-${data.page}` : data.kind, title, start, end: frame / VIDEO_FPS })
   }
-  add({ kind: 'intro' }, `${stats.repo.fullName} · ${stats.year} Wrapped`, 3)
+  add({ kind: 'intro' }, `${stats.repo.fullName} · ${stats.year} Unwrapped`, 3)
   if (kind === 'recap') {
     const ship = shippingHighlight(stats), pulse = pulseHighlight(stats), star = standout(stats), stack = repoHighlight(stats, 'stack')
     if (ship) add({ kind: 'totals', fact: ship }, 'The shipping ledger', 6)

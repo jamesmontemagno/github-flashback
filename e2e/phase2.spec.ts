@@ -33,14 +33,14 @@ test.describe('phase 2 (demo data)', () => {
   test('badge chapter offers light and dark SVG downloads', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Share')
     const badge = page.locator('#section-badge')
     await expect(badge).toBeAttached({ timeout: 30_000 })
     await badge.scrollIntoViewIfNeeded()
     const download = page.waitForEvent('download')
     await badge.getByRole('button', { name: /^Download (dark|light) SVG$/ }).first().click()
     const file = await download
-    expect(file.suggestedFilename()).toMatch(/^github-wrapped-\d{4}-(dark|light)\.svg$/)
+    expect(file.suggestedFilename()).toMatch(/^github-unwrapped-\d{4}-(dark|light)\.svg$/)
     await expect(badge.getByText('<picture>').first()).toBeVisible()
   })
 
@@ -82,10 +82,10 @@ test.describe('phase 2 (demo data)', () => {
     await expect(share.getByText(/1080×\d{4} PNG/)).toBeVisible()
     const download = page.waitForEvent('download')
     await share.getByRole('button', { name: 'Download PNG' }).click()
-    expect((await download).suggestedFilename()).toBe('github-wrapped-2024-octocat-vs-hubot-all-stats.png')
+    expect((await download).suggestedFilename()).toBe('github-unwrapped-2024-octocat-vs-hubot-all-stats.png')
   })
 
-  test('repo demo renders a Repo Wrapped and makes no network calls', async ({ page }) => {
+  test('repo demo renders a Repo Unwrapped and makes no network calls', async ({ page }) => {
     const calls: string[] = []
     page.on('request', (r) => {
       if (/api\.github\.com/.test(r.url())) calls.push(r.url())
@@ -122,7 +122,7 @@ test.describe('phase 2 (demo data)', () => {
 
     await page.goto('./#/repo')
     await expect(page.getByRole('textbox', { name: 'Repository' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Wrap this repo', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Unwrap this repo', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try the demo', exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Personal access token (PAT)')).toHaveCount(0)
     await expect(page.getByRole('checkbox', { name: /Include private contributions/i })).toHaveCount(0)
@@ -184,7 +184,7 @@ test.describe('compare new challenger', () => {
     // Run the fake clock forward through search pacing while keeping it aligned with the mock's response headers.
     await page.clock.install()
     const waitForView = async (a: string, b: string) => {
-      const title = `@${a} vs @${b} · 2024 · GitHub Wrapped`
+      const title = `@${a} vs @${b} · 2024 · GitHub Unwrapped`
       // Fetches and IndexedDB still take real time, so pause briefly between fake-clock jumps.
       for (let i = 0; i < 600 && (await page.title()) !== title; i++) {
         await page.clock.runFor(2_000)

@@ -136,7 +136,7 @@ export interface RenderedCompareCard {
 /** Cards in the compare preview and export share the filename shape of the single-profile cards. */
 export function compareFileName(a: WrappedStats, b: WrappedStats, size: CompareCardSize): string {
   const safe = (s: string): string => s.toLowerCase().replace(/[^a-z0-9-]/g, '')
-  return `github-wrapped-${a.year}-${safe(a.username)}-vs-${safe(b.username)}-${size}.png`
+  return `github-unwrapped-${a.year}-${safe(a.username)}-vs-${safe(b.username)}-${size}.png`
 }
 
 /** Painted at a quarter of the resolution and upscaled: keeps gradients smooth so exported PNGs stay small. */
@@ -269,7 +269,7 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
   const footerSize = f(HEADER.footer)
   drawLockup(env, safe.x, safe.y, logoH)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
-  const year = drawChip(env, `Wrapped ${a.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
+  const year = drawChip(env, `Unwrapped ${a.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
   if (a.isPartialYear || b.isPartialYear) {
     drawChip(env, `Through ${formatShortDate(a.isPartialYear ? a.through : b.through)}`, year.x - f(12), chipY, {
       size: chipSize,
@@ -281,7 +281,7 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
     })
   }
   const footerY = safe.y + safe.h
-  const tag = '#GitHubWrapped'
+  const tag = '#GitHubUnwrapped'
   const tagW = measureText(env, tag, { size: footerSize, weight: 600 })
   drawText(env, tag, safe.x + safe.w, footerY, { size: footerSize, weight: 600, color: theme.textMuted, align: 'right' })
   drawText(

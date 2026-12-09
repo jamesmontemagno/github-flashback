@@ -101,7 +101,7 @@ export default function TheaterSave({
     };
   }, [stats.username, stats.year]);
   const text = buildShareText(stats, link);
-  const title = `My ${stats.year} GitHub Wrapped`;
+  const title = `My ${stats.year} GitHub Unwrapped`;
   const shownNetworks = networkIds.filter((n) => n !== "mastodon" || instance);
 
   const createPublicLink = async () => {
@@ -132,7 +132,7 @@ export default function TheaterSave({
         setStatus(
           files
             ? "Shared. Thanks for spreading the word!"
-            : "Shared your Wrapped link. Download the video to attach it to a post.",
+            : "Shared your Unwrapped link. Download the video to attach it to a post.",
         );
       else if (res.status === "failed") setStatus(res.message);
     } catch (error) {
@@ -175,7 +175,7 @@ export default function TheaterSave({
         if (!support.mp4 && !support.webm) {
           setUnsupported(true);
           setStatus(
-            "This browser cannot export video. You can still share your Wrapped link.",
+            "This browser cannot export video. You can still share your Unwrapped link.",
           );
           return;
         }
@@ -306,7 +306,7 @@ export default function TheaterSave({
           <p className="vt-save-status">
             {isPublic
               ? "Your public link is ready. "
-              : "Share your Wrapped link below. "}
+              : "Share your Unwrapped link below. "}
             To post the video, download it and attach the file.
           </p>
           <div className="vt-share-networks">

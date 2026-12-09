@@ -1,6 +1,6 @@
 /**
  * Tiny hash router: `#/`, `#/u/<user>?year=YYYY`, `#/compare[/<a>/<b>]?year=`, `#/repo[/<owner>/<name>]?year=`,
- * `#/copilot?year=`, `#/demo?variant=`, `#/saved` (a Wrapped opened from a saved file, held in memory only), `#/about`. Unknown hashes fall back to landing.
+ * `#/copilot?year=`, `#/demo?variant=`, `#/saved` (an Unwrapped report opened from a saved file, held in memory only), `#/about`. Unknown hashes fall back to landing.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SampleVariant } from '../stats/sample.ts'
@@ -26,7 +26,7 @@ export type Route =
   /** Just the visitor's own Copilot export, no GitHub data and no sign-in. */
   | { name: 'copilot'; year: number }
   | { name: 'demo'; variant: SampleVariant }
-  /** A Wrapped opened from a saved ZIP or JSON file. The stats live in memory only (see src/offline/savedStore.ts). */
+  /** A Unwrapped opened from a saved ZIP or JSON file. The stats live in memory only (see src/offline/savedStore.ts). */
   | { name: 'saved' }
   | { name: 'about'; section?: AboutSection }
 

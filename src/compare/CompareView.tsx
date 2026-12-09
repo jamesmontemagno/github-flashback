@@ -63,7 +63,7 @@ function Profile({ side, stats, name, won, leading, year, demo }: ProfileProps) 
       )}
       {!demo && (
         <a className="wr-link-button wr-cmp-profile__link" href={routeHref({ name: 'results', username: login, year })}>
-          Open full Wrapped <Icon name="arrow-right" size={14} />
+          Open full Unwrapped <Icon name="arrow-right" size={14} />
         </a>
       )}
     </article>

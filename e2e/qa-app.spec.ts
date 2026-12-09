@@ -7,14 +7,14 @@ test('one entry point switches report types without overflow', async ({ page }) 
   await mockNetwork(page)
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('./#/')
-  const type = page.getByRole('combobox', { name: 'What do you want wrapped?' })
+  const type = page.getByRole('combobox', { name: 'What do you want unwrapped?' })
   await expect(type).toBeInViewport({ ratio: 1 })
   await type.selectOption('compare')
   await expect(page.getByRole('heading', { name: 'Compare two developers' })).toBeVisible()
   await type.selectOption('repo')
-  await expect(page.getByRole('heading', { name: 'Wrap a public repository' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Unwrap a public repository' })).toBeVisible()
   await type.selectOption('ai')
-  await expect(page.getByRole('heading', { name: 'Your Copilot usage, wrapped' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your Copilot usage, unwrapped' })).toBeVisible()
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
@@ -54,9 +54,9 @@ test.describe('lookup flows (mocked)', () => {
     await page.clock.install()
     await page.goto('./')
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
-    await page.getByRole('button', { name: /wrap up my year/i }).first().click()
+    await page.getByRole('button', { name: /unwrap my year/i }).first().click()
     await page.getByRole('dialog').getByRole('button', { name: 'Continue without AI usage' }).click()
-    await expect(page.getByRole('heading', { name: /^wrapping your year/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^unwrapping your year/i })).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Loading progress' })).toBeVisible()
     await expect(page).toHaveURL(/#\/u\/monalisa/)
 
@@ -68,13 +68,15 @@ test.describe('lookup flows (mocked)', () => {
       ['Activity', ['calendar', 'rhythm']],
       ['Work', ['work', 'voice', 'boost']],
       ['AI', ['copilot', 'copilot-cli']],
-      ['You', ['you']],
-      ['Downloads', ['video', 'cards', 'badge']],
+      ['Persona', ['you']],
+      ['Video', ['video']],
+      ['Share', ['cards', 'badge']],
     ] as const
     for (const [label, ids] of chapters) {
       await showChapter(page, label)
       for (const id of ids) await expect(page.locator(`#section-${id}`), `section ${id}`).toBeAttached()
     }
+    await showChapter(page, 'Video')
     await expect(page.getByRole('heading', { name: 'Your year as a video' })).toBeAttached()
     expect(await page.getByText(/undefined|NaN|\[object Object\]/).count()).toBe(0)
   })
@@ -95,7 +97,7 @@ test.describe('lookup flows (mocked)', () => {
     await expect(page.locator('#dash-year')).toHaveCount(0)
     await showChapter(page, 'Activity')
     await expect(page.locator('#section-years a[href*="year="]')).toHaveCount(0)
-    await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'GitHub Wrapped' }).click()
+    await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'GitHub Unwrapped' }).click()
     await expect(page).toHaveURL(/#\/$/)
     await expect(page.getByRole('textbox', { name: 'GitHub username' }).first()).toBeVisible()
   })
@@ -132,16 +134,17 @@ test.describe('dashboard interactions (demo data)', () => {
     await expect(copilot).toContainText('No Copilot activity showed up')
     await expect(copilot.getByRole('link', { name: /Meet Copilot/ })).toHaveAttribute('href', 'https://github.com/features/copilot')
 
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Video')
     await page.locator('#section-video').scrollIntoViewIfNeeded()
     const video = page.getByTestId('video-panel')
     await expect(video).toBeVisible({ timeout: 30_000 })
     await expect(video.getByText('Copilot', { exact: true })).toHaveCount(0)
 
+    await showChapter(page, 'Share')
     await page.locator('#section-cards').scrollIntoViewIfNeeded()
     const gallery = page.getByTestId('cards-gallery')
     await expect(gallery).toBeVisible({ timeout: 30_000 })
-    await gallery.getByText('More options', { exact: true }).click()
+    await expect(gallery.getByText('More options', { exact: true })).toHaveCount(0)
     await expect(gallery.getByTestId('copilot-zip')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Power user', exact: true }).click()
@@ -156,27 +159,28 @@ test.describe('dashboard interactions (demo data)', () => {
   test('cards gallery: inline preview and compact options update', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
+    await showChapter(page, 'Share')
     await page.locator('#section-cards').scrollIntoViewIfNeeded()
     const gallery = page.getByTestId('cards-gallery')
     await expect(gallery).toBeVisible({ timeout: 30_000 })
     const canvas = gallery.locator('canvas.cg-canvas')
     await expect(canvas).toBeVisible({ timeout: 30_000 })
     const before = await canvas.getAttribute('aria-label')
-    await gallery.getByText('More options', { exact: true }).click()
-    await gallery.getByLabel('Theme').selectOption('light')
-    await gallery.getByLabel('Image size').selectOption('square')
+    await expect(gallery.getByRole('button', { name: 'Copy alt text' })).toHaveCount(0)
+    await expect(gallery.getByRole('group', { name: 'Share' }).locator('.cg-net')).toHaveCount(4)
+    await gallery.getByRole('radio', { name: 'Light' }).check()
+    await gallery.getByRole('radio', { name: 'Square' }).check()
     await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width / el.height)).toBeCloseTo(1, 2)
     await expect.poll(() => canvas.getAttribute('aria-label')).toBe(before)
     await gallery.getByRole('button', { name: 'Next card' }).click()
     await expect(gallery.getByRole('group', { name: /2 of/ })).toBeVisible()
   })
 
-  test('downloads chapter offers offline export with its privacy note', async ({ page }) => {
+  test('overview chapter ends with offline export and its privacy note', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await showChapter(page, 'Downloads')
-    await expect(page.getByTestId('offline-save-button')).toBeVisible()
+    await showChapter(page, 'Overview')
+    await expect(page.locator('#section-numbers').getByTestId('offline-save-button')).toBeVisible()
     await expect(page.getByTestId('offline-save')).toContainText('share it carefully')
   })
 
@@ -186,7 +190,7 @@ test.describe('dashboard interactions (demo data)', () => {
     test('video panel defaults to slides and clicks through every scene', async ({ page }) => {
       await mockNetwork(page, 'ok')
       await page.goto('./#/demo')
-      await showChapter(page, 'Downloads')
+      await showChapter(page, 'Video')
       await page.locator('#section-video').scrollIntoViewIfNeeded()
       const panel = page.getByTestId('video-panel')
       await expect(panel).toBeVisible({ timeout: 30_000 })
