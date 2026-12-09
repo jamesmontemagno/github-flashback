@@ -2,29 +2,26 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { currentYear, yearOptions } from '../app/years.ts'
-import { Icon } from '../app/components/icons.tsx'
-import { useHasBoostToken } from '../boost/tokenStore.ts'
-import { REPO_REQUEST_BUDGET } from './collect.ts'
 import { parseRepoInput } from './parse.ts'
 import { ContributorFilter, type ContributorFilterProps } from './ContributorFilter.tsx'
+import './repo.css'
 
 interface RepoFormProps extends ContributorFilterProps {
   initialValue?: string
   initialYear?: number
+  selectedYear?: number
   onSubmit: (owner: string, repo: string, year: number) => void
-  onDemo: (year: number) => void
 }
 
-export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo, hideBots, onHideBotsChange }: RepoFormProps) {
+export function RepoForm({ initialValue = '', initialYear, selectedYear, hideBots, onHideBotsChange, onSubmit }: RepoFormProps) {
   const uid = useId()
   const inputId = `${uid}-repo`
   const errorId = `${uid}-error`
-  const hintId = `${uid}-hint`
   const [value, setValue] = useState(initialValue)
-  const [year, setYear] = useState(String(initialYear ?? currentYear()))
+  const [localYear, setYear] = useState(String(initialYear ?? currentYear()))
+  const year = String(selectedYear ?? Number(localYear))
   const [error, setError] = useState<string | null>(null)
   const years = yearOptions()
-  const boost = useHasBoostToken()
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -44,12 +41,12 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo, hid
       <div className="wr-form__row">
         <div className="wr-form__user">
           <FormControl id={inputId} fullWidth validationStatus={error ? 'error' : undefined}>
-            <FormControl.Label visuallyHidden>GitHub repository</FormControl.Label>
+            <FormControl.Label>Repository</FormControl.Label>
             <TextInput
               name="repository"
-              size="large"
+              size="medium"
               fullWidth
-              placeholder="owner/name or a GitHub link"
+              placeholder="owner/name or GitHub URL"
               value={value}
               onChange={(e) => {
                 setValue(e.target.value)
@@ -60,15 +57,15 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo, hid
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="go"
-              aria-describedby={error ? `${errorId} ${hintId}` : hintId}
+              aria-describedby={error ? errorId : undefined}
               aria-invalid={error ? true : undefined}
             />
           </FormControl>
         </div>
-        <div className="wr-form__year">
-          <FormControl id={`${uid}-year`} size="large">
+        {selectedYear === undefined && <div className="wr-form__year">
+          <FormControl id={`${uid}-year`} size="medium" fullWidth>
             <FormControl.Label visuallyHidden>Year</FormControl.Label>
-            <Select size="large" name="year" value={year} onChange={(e) => setYear(e.target.value)}>
+            <Select size="medium" fullWidth name="year" value={year} onChange={(e) => setYear(e.target.value)}>
               {yearList.map((y) => (
                 <Select.Option key={y} value={String(y)}>
                   {y}
@@ -76,24 +73,17 @@ export function RepoForm({ initialValue = '', initialYear, onSubmit, onDemo, hid
               ))}
             </Select>
           </FormControl>
-        </div>
+        </div>}
       </div>
       <ContributorFilter hideBots={hideBots} onHideBotsChange={onHideBotsChange} />
       <div className="wr-form__actions">
-        <Button type="submit" variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />}>
+        <Button type="submit" variant="primary" size="medium">
           Wrap this repo
         </Button>
-        <Button type="button" variant="secondary" size="large" onClick={() => onDemo(Number(year))} leadingVisual={<Icon name="play" />}>
-          Try the demo
-        </Button>
       </div>
+      <p className="rp-budget">Uses about 19 of GitHub's 60 free requests.</p>
       <p id={errorId} className="wr-form__error" role="status" aria-live="polite">
         {error ?? ''}
-      </p>
-      <p id={hintId} className="rp-form__hint">
-        {boost
-          ? `Public repositories only, even when signed in. A run makes about ${REPO_REQUEST_BUDGET.authenticatedTypical} requests, of the 5,000 an hour GitHub gives your account.`
-          : `Public repositories only. Private ones look exactly like missing ones to GitHub. A run makes about ${REPO_REQUEST_BUDGET.typical} requests, of the 60 an hour GitHub gives you without signing in.`}
       </p>
     </form>
   )

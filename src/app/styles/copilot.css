@@ -9,10 +9,9 @@
 }
 
 .wr-cop .wr-cop__badge--quiet {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--pearl-a) 60%, transparent);
+  border: 1px dashed var(--border-strong);
   background: transparent;
-  color: #e3e9ff;
+  color: var(--text-muted);
 }
 
 /* Mobile: a smaller orb sits above the title, in flow. */

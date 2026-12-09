@@ -71,3 +71,10 @@ export async function waitForMockedReport(page) {
   }, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(0)
   await page.clock.resume()
 }
+
+export async function showChapter(page, label) {
+  const chapter = page
+    .getByRole('navigation', { name: 'Your Wrapped chapters' })
+    .getByRole('button', { name: `Show ${label} chapter` })
+  if ((await chapter.getAttribute('aria-current')) !== 'step') await chapter.click()
+}

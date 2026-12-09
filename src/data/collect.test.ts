@@ -655,8 +655,8 @@ describe('collectAll: progress', () => {
     expect(progress.at(-1)).toMatchObject({ done: total, total })
 
     const labels = new Set(progress.map((entry) => entry.label))
-    expect(labels).toContain('Finding your profile...')
-    expect(labels).toContain('Counting your commits...')
+    expect(labels).toContain('Finding your profile')
+    expect(labels).toContain('Counting your commits')
     expect(progress.map((entry) => entry.step)).toContain('copilot')
   })
 

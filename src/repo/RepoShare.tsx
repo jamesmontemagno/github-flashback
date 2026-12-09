@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FormControl, Heading, Select } from '@primer/react-brand/esm'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { imageSizes } from '../render/types.ts'
-import { selectableThemeIds, themes, themeSwatches, type SelectableThemeId } from '../render/themes.ts'
+import { themes } from '../render/themes.ts'
 import { downloadBlob } from '../cards/export.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
 import { buildNetworkIntent, networks } from '../share/intents.ts'
@@ -10,8 +11,7 @@ import type { NetworkId } from '../share/intents.ts'
 import { copyImage, copyPlainText, detectCaps, pickStrategy, runPrimaryShare } from '../share/flow.ts'
 import type { ShareCaps } from '../share/flow.ts'
 import '../share/SharePanel.css'
-import { renderRepoCard, repoCardSizeLabels, repoCardSizes } from './card.ts'
-import type { RepoCardSize } from './card.ts'
+import { renderRepoCard, repoCardSizeLabels, repoCardSizes, repoCardThemes, type RepoCardSize, type RepoCardTheme } from './card.ts'
 import { repoFileName, repoLink } from './copy.ts'
 import { repoDesignCopy, repoDesigns, repoHighlight, type RepoDesign } from './highlights.ts'
 import type { RepoStats } from './types.ts'
@@ -23,8 +23,9 @@ const openComposer = (href: string): void => {
 }
 
 export default function RepoShare({ stats }: { stats: RepoStats }) {
+  const settingsId = useId()
   const [size, setSize] = useState<RepoCardSize>('landscape')
-  const [theme, setTheme] = useState<SelectableThemeId>('dark')
+  const [theme, setTheme] = useState<RepoCardTheme>('dark')
   const [picked, setPicked] = useState<RepoDesign>('yearbook')
   const available = useMemo(() => repoDesigns.filter((d) => d.id === 'yearbook' || repoHighlight(stats, d.id)), [stats])
   const index = Math.max(0, available.findIndex((d) => d.id === picked))
@@ -159,37 +160,13 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     <div className="sp rp-share" data-testid="repo-share">
       <div className="sp-grid">
         <div className="sp-card sp-preview">
-          <div className="sp-pickers">
-            <div className="sp-field">
-              <span id="rp-design-label">Card design</span>
-              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-design-label" onKeyDown={onRadioGroupKeyDown}>
-                {available.map((d) => (
-                  <button type="button" role="radio" key={d.id} className="sp-chip" aria-checked={design === d.id}
-                    tabIndex={radioTabIndex(design === d.id)} onClick={() => setPicked(d.id)}>{d.name}</button>
-                ))}
-              </div>
-            </div>
-            <div className="sp-field">
-              <span id="rp-theme-label">Color theme</span>
-              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-theme-label" onKeyDown={onRadioGroupKeyDown}>
-                {selectableThemeIds.map((id) => (
-                  <button key={id} type="button" className="sp-chip rp-theme-chip" role="radio" aria-checked={theme === id}
-                    tabIndex={radioTabIndex(theme === id)} onClick={() => setTheme(id)}>
-                    <span className="rp-theme-swatch" aria-hidden="true" style={{ background: themeSwatches[id] }} />
-                    {themes[id].label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="sp-field">
-              <span id="rp-size-label">Size</span>
-              <div className="sp-seg" role="radiogroup" aria-labelledby="rp-size-label" onKeyDown={onRadioGroupKeyDown}>
-                {repoCardSizes.map((s) => (
-                  <button key={s} type="button" role="radio" aria-checked={size === s} tabIndex={radioTabIndex(size === s)} className="sp-chip" onClick={() => setSize(s)}>
-                    {repoCardSizeLabels[s]}
-                  </button>
-                ))}
-              </div>
+          <div className="sp-field">
+            <span id="rp-design-label">Card design</span>
+            <div className="sp-seg" role="radiogroup" aria-labelledby="rp-design-label" onKeyDown={onRadioGroupKeyDown}>
+              {available.map((d) => (
+                <button type="button" role="radio" key={d.id} className="sp-chip" aria-checked={design === d.id}
+                  tabIndex={radioTabIndex(design === d.id)} onClick={() => setPicked(d.id)}>{d.name}</button>
+              ))}
             </div>
           </div>
           <div className="sp-frame" style={{ aspectRatio: `${dims.width} / ${dims.height}` }} data-size={size}>
@@ -204,6 +181,23 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
             <p className="sp-meta" aria-live="polite"><strong>{name}</strong> · {index + 1} of {available.length}<br />{dims.width}×{dims.height} PNG</p>
             <button type="button" className="sp-btn" aria-label="Next card design" disabled={available.length < 2} onClick={() => step(1)}>→</button>
           </div>
+          <details className="rp-card-options">
+            <summary>More options</summary>
+            <div className="rp-card-options__fields">
+              <FormControl id={`${settingsId}-theme`} fullWidth>
+                <FormControl.Label>Color theme</FormControl.Label>
+                <Select size="medium" fullWidth value={theme} onChange={(e) => setTheme(e.target.value as RepoCardTheme)}>
+                  {repoCardThemes.map((id) => <Select.Option key={id} value={id}>{themes[id].label}</Select.Option>)}
+                </Select>
+              </FormControl>
+              <FormControl id={`${settingsId}-size`} fullWidth>
+                <FormControl.Label>Image size</FormControl.Label>
+                <Select size="medium" fullWidth value={size} onChange={(e) => setSize(e.target.value as RepoCardSize)}>
+                  {repoCardSizes.map((id) => <Select.Option key={id} value={id}>{repoCardSizeLabels[id]}</Select.Option>)}
+                </Select>
+              </FormControl>
+            </div>
+          </details>
           <p className="wr-sr-only">{alt}</p>
         </div>
 
@@ -227,7 +221,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
           </p>
 
           <div>
-            <h3 className="sp-h">Post to</h3>
+            <Heading as="h3" size="6" className="sp-h">Post to</Heading>
             <ul className="sp-networks">
               {NETWORKS.map((n) => {
                 const intent = intentFor(n)
@@ -246,7 +240,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
           </div>
 
           <div>
-            <h3 className="sp-h">Link and files</h3>
+            <Heading as="h3" size="6" className="sp-h">Link and files</Heading>
             <div className="sp-linkrow">
               <input className="sp-link" readOnly value={link} aria-label="Link to this repository’s Wrapped" onFocus={(e) => e.currentTarget.select()} />
               <button type="button" className="sp-btn sp-btn--fixed" onClick={() => void onCopyLink()}>

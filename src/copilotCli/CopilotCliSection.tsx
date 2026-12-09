@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { Section } from '../app/dashboard/common.tsx'
-import { shouldBlend, usageBrand } from './blend.ts'
+import { usageBrand } from './blend.ts'
 import type { DashboardMode } from './blend.ts'
 import { Intake } from './Intake.tsx'
 import { Report } from './Report.tsx'
-import { forgetCopilotCliUsage, loadCopilotCliExample, useCopilotCliUsage } from './store.ts'
+import { forgetCopilotCliUsage, useCopilotCliUsage } from './store.ts'
 import { useCopilotImport } from './useCopilotImport.ts'
 import './copilotCli.css'
 
@@ -19,13 +19,14 @@ export interface CopilotCliSectionProps {
   mode?: DashboardMode
   /** On its own page (`#/copilot`): no Wrapped to blend into and no year mismatch to explain. */
   standalone?: boolean
+  embedded?: boolean
 }
 
 /**
  * The visitor's own Copilot usage (the Copilot app, the CLI and VS Code Chat), imported from a JSON export. Never
  * fetched, never uploaded. A saved copy never shows it: those files do not carry the export.
  */
-export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'live', standalone = false }: CopilotCliSectionProps) {
+export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'live', standalone = false, embedded = false }: CopilotCliSectionProps) {
   const cli = useCopilotCliUsage()
   const imp = useCopilotImport()
   const [open, setOpen] = useState(false)
@@ -63,23 +64,7 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
   const otherYear = !standalone && usage !== null && cli.source !== 'example' && usage.year !== year
   const status = note || imp.status
   const brand = usageBrand(usage)
-  return (
-    <Section
-      id="copilot-cli"
-      eyebrow={`Your ${brand} usage`}
-      title={usage || standalone ? `Your ${brand} year` : `Your ${brand} year (optional)`}
-      lead={
-        standalone
-          ? usage
-            ? 'Built from the history on your own machine. Nothing on this page was uploaded.'
-            : 'Make one small summary file from the Copilot or agent history on your computer, then drop it here. It is read in this tab and never sent anywhere.'
-          : usage
-          ? blended
-            ? 'Built from the history on your own machine, and blended into your video and cards. Nothing on this page was uploaded.'
-            : 'Built from the history on your own machine. Nothing on this page was uploaded.'
-          : 'GitHub’s public data can’t see what happens in Copilot, Claude Code, Codex or other agents on your machine. Add your own export and it is blended into everything above.'
-      }
-    >
+  const content = (
       <div className={`wr-cli ${dragging ? 'is-dragging' : ''}`} {...dropHandlers}>
         {otherYear && usage && (
           <p className="wr-cli-note wr-cli-yearnote" role="note" data-testid="copilot-year-mismatch">
@@ -109,11 +94,6 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
             dragging={dragging}
             errors={imp.errors}
             onToggle={() => setOpen((v) => !v)}
-            onExample={() => {
-              imp.clearErrors()
-              loadCopilotCliExample(year)
-              setNote(!standalone && shouldBlend(mode, 'example') ? 'Showing made-up example data, blended into this demo.' : 'Showing made-up example data.')
-            }}
             onFile={(files) => {
               setNote('')
               void acceptFile(files)
@@ -157,6 +137,14 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
           {status}
         </p>
       </div>
+  )
+  if (embedded) return content
+  return (
+    <Section id="copilot-cli" eyebrow="AI usage" title={`Your ${brand} usage`}
+      lead={usage
+        ? blended ? 'Your local usage is included in your video and cards.' : 'From your local export. Nothing was uploaded.'
+        : 'Add a local usage export to include AI activity in this Wrapped.'}>
+      {content}
     </Section>
   )
 }

@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 /** Shared layout for loading, error and empty screens: pixel-glyph art made of contribution squares + copy + actions. */
 import type { ReactNode } from 'react'
 import '../styles/status.css'
@@ -48,9 +49,9 @@ export function StatusPanel({ glyph, eyebrow, title, children, actions, footer, 
       <div className="wr-status__panel" role={role}>
         <div className="wr-status__copy">
           <p className="wr-eyebrow">{eyebrow}</p>
-          <h1 id="status-title" className="wr-h1 wr-status__title">
+          <Heading as="h1" size="1" id="status-title" className="wr-h1 wr-status__title">
             {title}
-          </h1>
+          </Heading>
           <div className="wr-status__body">{children}</div>
           {actions && <div className="wr-status__actions">{actions}</div>}
           {footer}

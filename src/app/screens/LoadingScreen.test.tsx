@@ -37,3 +37,14 @@ it('explains long pacing pauses', () => {
 it('always shows real rate limits', () => {
   expect(renderWith('GitHub asked us to slow down... 3s')).toBe('GitHub asked us to slow down')
 })
+
+it('keeps the step heading clean and its supporting caption directly beneath it', () => {
+  const progress: CollectProgress = { step: 'issues', label: 'Sorting through your issues...', done: 5, total: 11 }
+  act(() => root.render(<LoadingScreen username="octocat" year={2026} progress={progress} onCancel={vi.fn()} />))
+  const heading = host.querySelector('.wr-loading__label')
+  expect(heading?.tagName).toBe('H2')
+  expect(heading?.textContent).toBe('Sorting through your issues')
+  expect(heading?.textContent).not.toMatch(/(?:\.{3}|…)\s*$/)
+  expect(heading?.nextElementSibling?.classList.contains('wr-loading__caption')).toBe(true)
+  expect(host.querySelector('#loading-title')?.textContent).toBe('Wrapping your year')
+})

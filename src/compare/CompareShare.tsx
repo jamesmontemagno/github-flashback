@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Button } from '@primer/react-brand/esm'
+import { Button, Heading } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { copyCardImage, downloadBlob } from '../cards/export.ts'
@@ -166,9 +166,9 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
     <section className="wr-cmp-share" aria-labelledby="wr-cmp-share-title" data-testid="compare-share">
       <div className="wr-cmp-share__head">
         <p className="wr-eyebrow">Share the rivalry</p>
-        <h2 id="wr-cmp-share-title" className="wr-h2">
+        <Heading as="h2" size="3" id="wr-cmp-share-title" className="wr-h2">
           Settle it on the timeline
-        </h2>
+        </Heading>
         <p className="wr-muted">A card for the pair, a link that reopens this comparison, and a post you can edit before you send it.</p>
       </div>
 
@@ -219,16 +219,16 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
         </div>
 
         <div className="wr-cmp-share__actions">
-          <Button type="button" variant="primary" size="large" block onClick={() => void onPrimary()} disabled={busy} aria-busy={busy || undefined} leadingVisual={<Icon name="share" size={18} />}>
+          <Button type="button" variant="primary" size="medium" className="wr-cmp-share__primary" leadingVisual={<Icon name="share" />} onClick={() => void onPrimary()} disabled={busy} aria-busy={busy || undefined}>
             {busy ? 'Preparing…' : 'Share this comparison'}
           </Button>
           <p className="wr-cmp-share__hint wr-muted">Opens your share sheet, or X with the card copied for pasting.</p>
           <div className="wr-cmp-share__row">
-            <Button type="button" variant="secondary" size="medium" onClick={() => void onDownload()} leadingVisual={<Icon name="arrow-down" size={16} />}>
+            <Button type="button" variant="secondary" className="wr-cmp-share__btn" onClick={() => void onDownload()} leadingVisual={<Icon name="arrow-down" size={16} />}>
               Download PNG
             </Button>
             {canCopyImage && (
-              <Button type="button" variant="secondary" size="medium" onClick={() => void onCopyImage()} leadingVisual={<Icon name="image" size={16} />}>
+              <Button type="button" variant="secondary" className="wr-cmp-share__btn" onClick={() => void onCopyImage()} leadingVisual={<Icon name="image" size={16} />}>
                 Copy image
               </Button>
             )}
@@ -237,14 +237,14 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
             {status}
           </p>
 
-          <h3 className="wr-cmp-share__h">Post to</h3>
+          <Heading as="h3" size="6" className="wr-cmp-share__h">Post to</Heading>
           <ul className="wr-cmp-share__nets">
             {POST_NETWORKS.map((n) => {
               const it = intent(n)
               return (
                 <li key={n}>
-                  <Button as="a" variant="secondary" size="medium" className="wr-cmp-share__net" href={it.href ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => onNetwork(n)} data-testid={`compare-share-${n}`} trailingVisual={<Icon name="arrow-up-right" size={14} />}>
-                    {networks[n].label}
+                  <Button as="a" variant="secondary" size="medium" className="wr-cmp-share__net" href={it.href ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => onNetwork(n)} data-testid={`compare-share-${n}`}>
+                    {networks[n].label} <Icon name="arrow-up-right" size={14} />
                     <span className="wr-sr-only"> (opens in a new tab)</span>
                   </Button>
                 </li>
@@ -252,10 +252,10 @@ export default function CompareShare({ a, b, verdict, year, demo }: CompareShare
             })}
           </ul>
 
-          <h3 className="wr-cmp-share__h">Link</h3>
+          <Heading as="h3" size="6" className="wr-cmp-share__h">Link</Heading>
           <div className="wr-cmp-share__linkrow">
             <input className="wr-cmp-share__link" readOnly value={link} aria-label="Link to this comparison" onFocus={(e) => e.currentTarget.select()} data-testid="compare-share-link" />
-            <Button type="button" variant="secondary" size="medium" onClick={() => void onCopyLink()} leadingVisual={copiedLink ? <Icon name="check" size={14} /> : undefined}>
+            <Button type="button" variant="secondary" className="wr-cmp-share__btn" onClick={() => void onCopyLink()} leadingVisual={copiedLink ? <Icon name="check" size={14} /> : undefined}>
               {copiedLink ? 'Copied' : 'Copy link'}
             </Button>
           </div>

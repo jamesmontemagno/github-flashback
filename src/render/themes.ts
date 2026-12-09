@@ -2,7 +2,7 @@
  * Visual themes for image cards and video frames. A theme is plain data so the same renderer
  * draws every look. Colours come only from src/brand/colors.ts.
  */
-import { accents, gray, green, pearl, spectrum } from '../brand/colors.ts'
+import { accents, gray, green, spectrum } from '../brand/colors.ts'
 import type { AccentKey } from '../stats/types.ts'
 
 export type ThemeId = 'dark' | 'light' | 'spectrum' | 'mona-purple' | 'high-contrast' | 'pearl'
@@ -32,24 +32,8 @@ export interface Theme {
   logo: 'white' | 'black' | 'green'
 }
 
-const chartDark = [
-  green[3],
-  spectrum.blue[1],
-  spectrum.purple[2],
-  spectrum.pink[1],
-  spectrum.yellow[0],
-  spectrum.orange[0],
-  spectrum.indigo[1],
-]
-const chartLight = [
-  green[5],
-  spectrum.blue[3],
-  spectrum.purple[3],
-  spectrum.pink[2],
-  spectrum.orange[1],
-  spectrum.indigo[2],
-  spectrum.red[1],
-]
+const chartDark = [green[3], green[2], gray[3], green[4]]
+const chartLight = [green[5], spectrum.blue[3], spectrum.indigo[2], spectrum.purple[3]]
 
 export const themes: Record<ThemeId, Theme> = {
   dark: {
@@ -57,17 +41,14 @@ export const themes: Record<ThemeId, Theme> = {
     label: 'Dark',
     dark: true,
     bg: gray[6],
-    glows: [
-      { x: 0.85, y: 0.1, r: 0.7, color: green[4], alpha: 0.22 },
-      { x: 0.05, y: 0.95, r: 0.6, color: green[6], alpha: 0.9 },
-    ],
+    glows: [],
     gradient: null,
     text: gray[1],
     textMuted: gray[3],
     card: gray[5],
     cardBorder: '#2f3631',
     accent: green[4],
-    accentSoft: green[3],
+    accentSoft: green[4],
     heat: ['#1b221d', green[5], green[4], green[3], green[2]],
     chart: chartDark,
     logo: 'white',
@@ -77,7 +58,7 @@ export const themes: Record<ThemeId, Theme> = {
     label: 'Light',
     dark: false,
     bg: gray[1],
-    glows: [{ x: 0.9, y: 0.05, r: 0.6, color: green[2], alpha: 0.45 }],
+    glows: [],
     gradient: null,
     text: gray[6],
     textMuted: '#5b625d',
@@ -142,47 +123,33 @@ export const themes: Record<ThemeId, Theme> = {
     card: '#0a0a0a',
     cardBorder: '#FFFFFF',
     accent: green[3],
-    accentSoft: green[1],
+    accentSoft: green[3],
     heat: ['#1a1a1a', green[5], green[4], green[3], green[1]],
-    chart: [green[3], '#FFFFFF', spectrum.blue[0], spectrum.yellow[0], spectrum.pink[1], spectrum.orange[0], spectrum.purple[1]],
+    chart: [green[3], '#FFFFFF', green[1], gray[3]],
     logo: 'white',
   },
-  // Reserved for the Copilot / AI chapter. Mona's pearl variant is only used on AI themes.
+  // Reserved for the Copilot / AI chapter; it shares the same restrained card palette.
   pearl: {
     id: 'pearl',
-    label: 'Pearl (Copilot)',
+    label: 'Copilot',
     dark: true,
-    bg: pearl.base,
-    glows: [
-      { x: 0.2, y: 0.15, r: 0.8, color: pearl.glowA, alpha: 0.42 },
-      { x: 0.9, y: 0.3, r: 0.7, color: pearl.glowB, alpha: 0.4 },
-      { x: 0.6, y: 0.95, r: 0.8, color: pearl.glowC, alpha: 0.38 },
-      { x: 0.05, y: 0.8, r: 0.5, color: pearl.glowD, alpha: 0.28 },
-    ],
+    bg: gray[6],
+    glows: [],
     gradient: null,
     text: '#FFFFFF',
     textMuted: gray[2],
     card: 'rgba(255,255,255,0.09)',
     cardBorder: 'rgba(255,255,255,0.28)',
-    accent: pearl.glowB,
-    accentSoft: pearl.glowA,
-    heat: ['rgba(255,255,255,0.08)', '#3a4a9c', '#6B7BEF', pearl.glowA, '#FFFFFF'],
-    chart: [pearl.glowA, pearl.glowB, pearl.glowC, pearl.glowD, '#FFFFFF', accents.purple.main, accents.blue.main],
+    accent: green[3],
+    accentSoft: green[3],
+    heat: ['rgba(255,255,255,0.08)', green[5], green[4], green[3], '#FFFFFF'],
+    chart: chartDark,
     logo: 'white',
   },
 }
 
 /** User-selectable themes for image cards (pearl is auto-applied to the Copilot card). */
-export const selectableThemeIds = ['dark', 'light', 'spectrum', 'mona-purple', 'high-contrast'] as const satisfies readonly ThemeId[]
-export type SelectableThemeId = (typeof selectableThemeIds)[number]
-
-export const themeSwatches: Record<SelectableThemeId, string> = {
-  dark: 'linear-gradient(135deg,#0d1117,#1a7f37)',
-  light: 'linear-gradient(135deg,#ffffff,#a7f3c0)',
-  spectrum: 'linear-gradient(135deg,#6e40c9,#f778ba,#1f6feb)',
-  'mona-purple': 'linear-gradient(135deg,#271052,#8957e5)',
-  'high-contrast': 'linear-gradient(135deg,#000000 50%,#ffffff 50%)',
-}
+export const selectableThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast']
 
 /** Video colour treatment follows the user's archetype accent over the dark brand base. */
 export function themeForAccent(accent: AccentKey): Theme {

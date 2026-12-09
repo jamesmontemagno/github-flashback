@@ -6,7 +6,7 @@ const BAR = 14
 const GAP = 4
 const HEIGHT = 168
 
-/** A year of weekly commits as an SVG bar chart. The summary is announced; the numbers are one click away in a table. */
+/** A year of weekly commits as an SVG bar chart with its data table visible below. */
 export function WeeklyChart({ weeks, year }: { weeks: WeekBucket[]; year: number }) {
   const [active, setActive] = useState<number | null>(null)
   const max = Math.max(1, ...weeks.map((w) => w.commits))
@@ -76,27 +76,25 @@ export function WeeklyChart({ weeks, year }: { weeks: WeekBucket[]; year: number
           </>
         )}
       </figcaption>
-      <details className="rp-chart__data">
-        <summary>Show the numbers as a table</summary>
-        <div className="rp-chart__table" tabIndex={0} role="region" aria-label="Commits per week">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Week starting</th>
-                <th scope="col">Commits</th>
+      <div className="rp-chart__table" role="region" aria-label="Commits per week">
+        <table>
+          <caption className="wr-sr-only">Commits per week in {year}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week starting</th>
+              <th scope="col">Commits</th>
+            </tr>
+          </thead>
+          <tbody>
+            {weeks.map((w) => (
+              <tr key={w.start}>
+                <th scope="row">{formatDate(w.start, 'short')}</th>
+                <td>{formatInt(w.commits)}</td>
               </tr>
-            </thead>
-            <tbody>
-              {weeks.map((w) => (
-                <tr key={w.start}>
-                  <th scope="row">{formatDate(w.start, 'short')}</th>
-                  <td>{formatInt(w.commits)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </details>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   )
 }

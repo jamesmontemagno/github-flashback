@@ -1,16 +1,16 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
-import { Icon } from '../app/components/icons.tsx'
 import { parseUsernameInput } from '../app/username.ts'
 import { currentYear, yearOptions } from '../app/years.ts'
 import '../app/styles/landing.css'
-import { DEMO_LOGIN_A, DEMO_LOGIN_B, compareHref, sameUser } from './url.ts'
+import { sameUser } from './url.ts'
 
 export interface CompareFormProps {
   initialA?: string
   initialB?: string
   initialYear?: number
+  selectedYear?: number
   /** A problem with the pair itself (for example the same person twice), shown under the second field. */
   pairError?: string | null
   onSubmit: (a: string, b: string, year: number) => void
@@ -33,9 +33,8 @@ function PersonField({ id, label, placeholder, value, error, onChange }: PersonF
         <FormControl.Label>{label}</FormControl.Label>
         <TextInput
           name={id}
-          size="large"
+          size="medium"
           fullWidth
-          leadingText="@"
           placeholder={placeholder}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -55,13 +54,14 @@ function PersonField({ id, label, placeholder, value, error, onChange }: PersonF
   )
 }
 
-export function CompareForm({ initialA = '', initialB = '', initialYear, pairError = null, onSubmit }: CompareFormProps) {
+export function CompareForm({ initialA = '', initialB = '', initialYear, selectedYear, pairError = null, onSubmit }: CompareFormProps) {
   const uid = useId()
   const idA = `${uid}-a`
   const idB = `${uid}-b`
   const [a, setA] = useState(initialA)
   const [b, setB] = useState(initialB)
-  const [year, setYear] = useState(String(initialYear ?? currentYear()))
+  const [localYear, setYear] = useState(String(initialYear ?? currentYear()))
+  const year = String(selectedYear ?? Number(localYear))
   const [errorA, setErrorA] = useState<string | null>(null)
   const [errorB, setErrorB] = useState<string | null>(null)
   const years = yearOptions()
@@ -81,13 +81,6 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, pairErr
     if (ra.ok && rb.ok) onSubmit(ra.username, rb.username, Number(year))
   }
 
-  const swap = () => {
-    setA(b)
-    setB(a)
-    setErrorA(null)
-    setErrorB(null)
-  }
-
   const shownB = errorB ?? pairError
 
   return (
@@ -95,7 +88,7 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, pairErr
       <div className="wr-cmp-form__people">
         <PersonField
           id={idA}
-          label="First developer"
+          label="First username"
           placeholder="octocat"
           value={a}
           error={errorA}
@@ -104,17 +97,9 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, pairErr
             if (errorA) setErrorA(null)
           }}
         />
-        <button type="button" className="wr-cmp-swap" onClick={swap} aria-label="vs: swap the two usernames">
-          <span className="wr-cmp-swap__vs" aria-hidden="true">
-            vs
-          </span>
-          <span className="wr-cmp-swap__icon" aria-hidden="true">
-            <Icon name="refresh" size={18} />
-          </span>
-        </button>
         <PersonField
           id={idB}
-          label="Second developer"
+          label="Second username"
           placeholder="hubot"
           value={b}
           error={shownB}
@@ -125,10 +110,10 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, pairErr
         />
       </div>
       <div className="wr-cmp-form__actions">
-        <div className="wr-cmp-form__year">
+        {selectedYear === undefined && <div className="wr-cmp-form__year">
           <FormControl id={`${uid}-year`}>
-            <FormControl.Label>Year</FormControl.Label>
-            <Select size="large" name="year" value={year} onChange={(e) => setYear(e.target.value)}>
+            <FormControl.Label visuallyHidden>Year</FormControl.Label>
+            <Select size="medium" name="year" value={year} onChange={(e) => setYear(e.target.value)}>
               {yearList.map((y) => (
                 <Select.Option key={y} value={String(y)}>
                   {y}
@@ -136,14 +121,10 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, pairErr
               ))}
             </Select>
           </FormControl>
-        </div>
-        <Button type="submit" variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />}>
+        </div>}
+        <Button type="submit" variant="primary" size="medium">
           Compare
         </Button>
-        <a className="wr-cmp-demo" href={compareHref(DEMO_LOGIN_A, DEMO_LOGIN_B, Number(year), true)}>
-          <Icon name="play" size={16} />
-          Try the demo
-        </a>
       </div>
     </form>
   )

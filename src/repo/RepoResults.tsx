@@ -1,19 +1,17 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { shouldOpenTheater } from '../video/theaterPrefs.ts'
 import type { ReactNode } from 'react'
-import { Button, FormControl, Select, Tooltip } from '@primer/react-brand/esm'
+import { Button, FormControl, Select, Heading } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
-import { CopilotHeadIcon } from '../app/components/CopilotHeadIcon.tsx'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
-import { jumpTo } from '../app/dashboard/Header.tsx'
-import { MiniBars } from '../app/dashboard/Summary.tsx'
+import { MiniBars } from '../app/dashboard/Charts.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
 import { ContributorFilter } from './ContributorFilter.tsx'
@@ -29,8 +27,6 @@ const WELCOME_LIMIT = 12
 const RELEASE_LIMIT = 12
 const MONTH_INITIALS = MONTH_NAMES.map((m) => m.slice(0, 1))
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
-
-const approx = (stat: RepoStat<unknown>): boolean => stat.provenance === 'sampled' || stat.provenance === 'estimated'
 
 interface Badge {
   chip: string
@@ -54,15 +50,7 @@ function badgeFor(stat: RepoStat<unknown>): Badge {
 /** Provenance chip with a tooltip, worded for repositories rather than people. */
 function RepoProv({ stat, subject }: { stat: RepoStat<unknown>; subject: string }) {
   const badge = badgeFor(stat)
-  const icon: IconName = badge.tone === 'exact' ? 'check' : badge.tone === 'muted' ? 'x' : 'info'
-  return (
-    <Tooltip text={badge.description} direction="n" type="description">
-      <button type="button" className={`wr-prov wr-prov--${badge.tone}`} aria-label={`${subject}: ${badge.chip}`}>
-        <Icon name={icon} size={12} />
-        {badge.chip}
-      </button>
-    </Tooltip>
-  )
+  return <span className="wr-sr-only">{subject}: {badge.description}</span>
 }
 
 /** A number that counts up once scrolled into view; assistive tech always gets the final value. */
@@ -70,7 +58,7 @@ function Count({ stat }: { stat: RepoStat<number> }) {
   const [ref, seen] = useInView<HTMLSpanElement>({ threshold: 0.3 })
   const known = isKnown(stat)
   const live = useCountUp(stat.value, seen && known)
-  const shown = !known ? 'n/a' : `${approx(stat) && !stat.atLeast ? '≈' : ''}${formatInt(live)}${stat.atLeast ? '+' : ''}`
+  const shown = statText({ ...stat, value: live })
   return (
     <span ref={ref} className="rp-count">
       <span aria-hidden="true">{shown}</span>
@@ -144,7 +132,7 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
           fallback={(reset) => (
             <div className="wr-card wr-panel-error" role="alert">
               <p>The {label} could not load. Your numbers are fine.</p>
-              <Button type="button" variant="secondary" size="medium" onClick={reset} leadingVisual={<Icon name="refresh" size={16} />}>
+              <Button type="button" variant="secondary" onClick={reset} >
                 Try again
               </Button>
             </div>
@@ -163,13 +151,13 @@ function DeferredStudio({ stats, kind }: { stats: RepoStats; kind: 'cards' | 'vi
 
 /* ───────── Header ───────── */
 
-function RepoHeader({ stats, navigate, onRefresh, onWatch, onHideBotsChange }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onWatch: () => void; onHideBotsChange: (hide: boolean) => void
+function RepoHeader({ stats, navigate, onRefresh, onHideBotsChange }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; onHideBotsChange: (hide: boolean) => void
 }) {
   const { repo } = stats
+  const canShare = !stats.notYetCreated && !repo.isEmpty
   const years = yearOptions()
   const yearList = years.includes(stats.year) ? years : [stats.year, ...years]
-  const canShare = !stats.notYetCreated && !repo.isEmpty
   const goto = (year: number) =>
     navigate({ name: 'repo', owner: repo.owner, repo: repo.name, year, ...(stats.demo ? { demo: true } : {}) }, { replace: true })
 
@@ -194,9 +182,9 @@ function RepoHeader({ stats, navigate, onRefresh, onWatch, onHideBotsChange }: {
           <Face src={repo.avatarUrl ?? ''} label={repo.owner} size={96} />
         </div>
         <div className="wr-dash-head__names">
-          <h1 className="wr-h1 wr-dash-title">
+          <Heading as="h1" size="1" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
             {repo.name}, <span className="wr-dash-title__year">{stats.year} Wrapped</span>
-          </h1>
+          </Heading>
           <p className="wr-dash-handle">
             <ExternalLink href={repo.url}>{repo.fullName}</ExternalLink>
             {repo.description && <span className="wr-dash-bio"> · {repo.description}</span>}
@@ -249,20 +237,9 @@ function RepoHeader({ stats, navigate, onRefresh, onWatch, onHideBotsChange }: {
             </Select>
           </FormControl>
         </div>
-        {canShare && (
-          <>
-            <Button id="rp-watch" type="button" variant="primary" size="medium" onClick={onWatch} leadingVisual={<Icon name="play" size={16} />}>
-              Watch recap
-            </Button>
-            <Button type="button" variant="secondary" size="medium" onClick={() => jumpTo('share')} leadingVisual={<Icon name="image" size={16} />}>
-              Browse cards
-            </Button>
-            <Button type="button" variant="secondary" size="medium" onClick={() => jumpTo('video')}>Video studio</Button>
-          </>
-        )}
-        <Button type="button" variant="secondary" size="medium" onClick={() => navigate({ name: 'repo', year: stats.year })} leadingVisual={<Icon name="search" size={16} />}>
-          {stats.demo ? 'Use a real repo' : 'Try another repo'}
-        </Button>
+        <button type="button" className="wr-link-button" onClick={() => navigate({ name: 'repo', year: stats.year })}>
+          {stats.demo ? 'Use a real repo' : 'Change repository'}
+        </button>
       </div>
       {canShare && <ContributorFilter hideBots={!!stats.people.botsHidden} onHideBotsChange={onHideBotsChange} />}
     </header>
@@ -282,7 +259,7 @@ function Numbers({ stats }: { stats: RepoStats }) {
   ].filter(Boolean)
 
   return (
-    <Section id="numbers" eyebrow="The numbers" title="What the community made." lead={`Everything that happened in ${repo.fullName} during ${year}, straight from GitHub.`}>
+    <Section id="numbers" eyebrow="The numbers" title="What the community made" lead={`Everything that happened in ${repo.fullName} during ${year}, straight from GitHub.`}>
       <ul className="wr-tiles">
         <Tile
           big
@@ -296,7 +273,7 @@ function Numbers({ stats }: { stats: RepoStats }) {
               values={months.value}
               labels={MONTH_INITIALS}
               highlight={monthPeak}
-              caption={`${approx(months) ? 'Estimated commits' : 'Commits'} by month. ${monthPeak >= 0 ? `${MONTH_NAMES[monthPeak]} was the busiest.` : ''}`}
+              caption={`${months.provenance === 'sampled' || months.provenance === 'estimated' ? 'Estimated commits' : 'Commits'} by month. ${monthPeak >= 0 ? `${MONTH_NAMES[monthPeak]} was the busiest.` : ''}`}
             />
           )}
         </Tile>
@@ -384,11 +361,11 @@ function Rhythm({ stats }: { stats: RepoStats }) {
   }
 
   return (
-    <Section id="rhythm" eyebrow="The rhythm" title="One week at a time." lead={`How the work in ${repo.name} flowed through ${year}.`}>
+    <Section id="rhythm" eyebrow="The rhythm" title="One week at a time" lead={`How the work in ${repo.name} flowed through ${year}.`}>
       {isKnown(weeks) && weeks.value.length > 0 ? (
         <div className="wr-card rp-chart-card">
           <div className="rp-chart-card__head">
-            <h3 className="rp-h3">Commits per week</h3>
+            <Heading as="h3" size="6" className="rp-h3">Commits per week</Heading>
             {weeks.provenance !== 'exact' && <RepoProv stat={weeks} subject="Commits per week" />}
           </div>
           <WeeklyChart weeks={weeks.value} year={year} />
@@ -413,11 +390,7 @@ function WallItem({ person }: { person: Contributor }) {
         target="_blank"
         rel="noopener noreferrer"
       >
-        {copilot ? (
-          <span className="rp-wall__copilot">
-            <CopilotHeadIcon size={64} />
-          </span>
-        ) : (
+        {!copilot && (
           <Face src={person.avatarUrl ?? ''} label={person.login} size={64} />
         )}
         <span className="rp-wall__name">{name}</span>
@@ -444,7 +417,7 @@ function People({ stats }: { stats: RepoStats }) {
     <Section
       id="people"
       eyebrow="The people"
-      title="Thank you."
+      title="Thank you"
       lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${who} to ${repo.name} in ${year}. Every commit counts, and this repo runs on you.`}
     >
       {known ? (
@@ -470,9 +443,9 @@ function People({ stats }: { stats: RepoStats }) {
           {welcome.length > 0 && (
             <div className="wr-card rp-welcome">
               <div className="rp-welcome__head">
-                <h3 className="rp-h3">
+                <Heading as="h3" size="6" className="rp-h3">
                   <Icon name="heart" size={18} /> Welcome to the crew
-                </h3>
+                </Heading>
                 <p className="wr-muted">
                   {isKnown(totals.newContributors)
                     ? `${statText(totals.newContributors)} ${plural(totals.newContributors.value, 'person', 'people')} made a first commit to ${repo.name} in ${year}.`
@@ -485,11 +458,7 @@ function People({ stats }: { stats: RepoStats }) {
                   return (
                     <li key={p.login}>
                       <a className="wr-chip rp-welcome__chip" href={p.url} target="_blank" rel="noopener noreferrer">
-                        {copilot ? (
-                          <span className="rp-welcome__copilot">
-                            <CopilotHeadIcon size={22} />
-                          </span>
-                        ) : (
+                        {!copilot && (
                           <Face src={p.avatarUrl ?? ''} label={p.login} size={22} />
                         )}
                         {copilot ? COPILOT_NAME : p.login}
@@ -538,9 +507,6 @@ function CopilotSection({ stats }: { stats: RepoStats }) {
       }
     >
       <div className="rp-copilot">
-        <span className="rp-copilot__head">
-          <CopilotHeadIcon size={112} />
-        </span>
         <ul className="wr-tiles rp-copilot__tiles">
           <Tile label="Copilot commits" icon="commit" stat={copilot.commits} sub={split.length > 0 ? split.join(' · ') : 'Commits written with Copilot.'} />
           <Tile
@@ -564,7 +530,7 @@ function Speed({ stats }: { stats: RepoStats }) {
   const issueKnown = isKnown(speed.medianIssueCloseHours) && speed.medianIssueCloseHours.value !== null
 
   return (
-    <Section id="speed" eyebrow="The pace" title="How quickly things moved." lead={`The typical wait for a pull request or an issue in ${repo.name} during ${year}.`}>
+    <Section id="speed" eyebrow="The pace" title="How quickly things moved" lead={`The typical wait for a pull request or an issue in ${repo.name} during ${year}.`}>
       {anything ? (
         <ul className="wr-highlights">
           <Highlight
@@ -609,7 +575,7 @@ function Languages({ stats }: { stats: RepoStats }) {
   return (
     <div className="wr-card rp-langs">
       <div className="rp-chart-card__head">
-        <h3 className="rp-h3">What it's written in</h3>
+        <Heading as="h3" size="6" className="rp-h3">What it's written in</Heading>
         {stats.languages.provenance !== 'exact' && <RepoProv stat={stats.languages} subject="Languages" />}
       </div>
       <div className="rp-langs__bar" role="img" aria-label={summary}>
@@ -638,7 +604,7 @@ function Releases({ stats }: { stats: RepoStats }) {
   return (
     <div className="wr-card rp-releases">
       <div className="rp-chart-card__head">
-        <h3 className="rp-h3">Releases</h3>
+        <Heading as="h3" size="6" className="rp-h3">Releases</Heading>
         {known && stats.releases.provenance !== 'exact' && <RepoProv stat={stats.releases} subject="Releases" />}
       </div>
       {known && shown.length > 0 ? (
@@ -672,7 +638,7 @@ function Releases({ stats }: { stats: RepoStats }) {
 function Stack({ stats }: { stats: RepoStats }) {
   const hasLanguages = isKnown(stats.languages) && stats.languages.value.length > 0
   return (
-    <Section id="stack" eyebrow="The shape of it" title="Languages and releases." lead="What the code is made of, and what went out the door.">
+    <Section id="stack" eyebrow="The shape of it" title="Languages and releases" lead="What the code is made of, and what went out the door.">
       <div className={`rp-stack ${hasLanguages ? '' : 'rp-stack--single'}`}>
         <Languages stats={stats} />
         <Releases stats={stats} />
@@ -685,9 +651,9 @@ function PersonalityCard({ stats }: { stats: RepoStats }) {
   const { personality } = stats
   return (
     <Section id="personality" eyebrow="The personality" title="This repository is…">
-      <article className="wr-card rp-personality" data-accent={personality.accent}>
+      <article className="wr-card rp-personality">
         <div className="rp-personality__body">
-          <h3 className="rp-personality__name">{personality.name}</h3>
+          <Heading as="h3" size="6" className="rp-personality__name">{personality.name}</Heading>
           <p className="rp-personality__tagline">{personality.tagline}</p>
           <p className="rp-personality__copy">{personality.copy}</p>
         </div>
@@ -713,9 +679,9 @@ function Footnotes({ stats }: { stats: RepoStats }) {
   const limit = budget.authenticated ? '5,000 requests an hour while signed in' : '60 requests an hour without signing in'
   return (
     <section className="rp-notes wr-container" aria-labelledby="heading-notes">
-      <h2 id="heading-notes" className="rp-notes__title">
+      <Heading as="h2" size="3" id="heading-notes" className="rp-notes__title">
         How these numbers were made
-      </h2>
+      </Heading>
       {stats.demo ? (
         <p className="wr-muted">Sample data: no requests were made to GitHub.</p>
       ) : (
@@ -746,7 +712,7 @@ function Footnotes({ stats }: { stats: RepoStats }) {
         </>
       )}
       <p className="wr-muted rp-notes__legend">
-        <strong>≈</strong> means estimated or sampled · <strong>+</strong> means "at least" · <strong>n/a</strong> means GitHub could not tell us.
+        ≈ marks an estimate or sample; + means at least that many. See the footnotes for details.
       </p>
     </section>
   )
@@ -771,28 +737,25 @@ export default function RepoResults({ stats, navigate, onRefresh, reveal, onArri
   stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void; onHideBotsChange: (hide: boolean) => void
 }) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
-  const [theater, setTheater] = useState(() => reveal && !empty && shouldOpenTheater())
+  const [theater, setTheater] = useState<'arrival' | 'studio' | null>(() => reveal && !empty && shouldOpenTheater() ? 'arrival' : null)
   useEffect(() => {
     if (reveal) onArrive?.()
   }, [reveal, onArrive])
   const close = useCallback(() => {
-    setTheater(false)
-    requestAnimationFrame(() => document.getElementById('rp-watch')?.focus({ preventScroll: true }))
-  }, [])
+    setTheater(null)
+    requestAnimationFrame(() => document.getElementById(theater === 'studio' ? 'rp-fullscreen' : 'rp-title')?.focus({ preventScroll: true }))
+  }, [theater])
   return (
     <div className="wr-dashboard rp-results">
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
         <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
       </ErrorBoundary>}
-      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onWatch={() => setTheater(true)} onHideBotsChange={onHideBotsChange} />
+      <RepoHeader stats={stats} navigate={navigate} onRefresh={onRefresh} onHideBotsChange={onHideBotsChange} />
       {empty ? (
         <Nothing stats={stats} />
       ) : (
         <>
           <Numbers stats={stats} />
-          <Section id="share" eyebrow="The card collection" title="Pick your cover." lead="Tap through the designs to find the part of the year you want to share.">
-            <DeferredStudio stats={stats} kind="cards" />
-          </Section>
           <Rhythm stats={stats} />
           <People stats={stats} />
           <CopilotSection stats={stats} />
@@ -800,7 +763,11 @@ export default function RepoResults({ stats, navigate, onRefresh, reveal, onArri
           <Stack stats={stats} />
           <PersonalityCard stats={stats} />
           <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors. Both with music, both downloadable, all made in your browser.">
+            <Button id="rp-fullscreen" type="button" variant="secondary" size="medium" onClick={() => setTheater('studio')}>Play recap full screen</Button>
             {!theater && <DeferredStudio stats={stats} kind="video" />}
+          </Section>
+          <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post. It is drawn right here in your browser.">
+            <DeferredStudio stats={stats} kind="cards" />
           </Section>
         </>
       )}

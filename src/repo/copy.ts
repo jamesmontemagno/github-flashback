@@ -1,6 +1,6 @@
 /** Words for Repository Wrapped: headlines, alt text and share text. Celebratory, never a scoreboard. */
 import { brandConfig } from '../brand/brand.config.ts'
-import type { SelectableThemeId } from '../render/themes.ts'
+import type { RepoCardTheme } from './card.ts'
 import { routeHref } from '../app/router.ts'
 import { formatDate, formatHours, formatInt, MONTH_NAMES, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
 import type { RepoStat, RepoStats } from './types.ts'
@@ -29,7 +29,7 @@ export function repoLink(stats: Pick<RepoStats, 'repo' | 'year' | 'people'>): st
 
 const safeSegment = (text: string): string => text.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
 
-export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, design: RepoDesign = 'yearbook', theme: SelectableThemeId = 'dark'): string {
+export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, design: RepoDesign = 'yearbook', theme: RepoCardTheme = 'dark'): string {
   return `github-wrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}${theme === 'dark' ? '' : `-${theme}`}.png`
 }
 
@@ -83,9 +83,7 @@ export function repoShareText(stats: RepoStats): string {
 
 /** "11 hours" / "n/a" for the speed tiles. */
 export function hoursText(stat: RepoStat<number | null>): string {
-  if (stat.provenance === 'unavailable' || stat.value === null) return 'n/a'
-  const text = formatHours(stat.value)
-  return stat.provenance === 'sampled' || stat.provenance === 'estimated' ? `≈${text}` : text
+  return stat.value === null ? 'n/a' : statText({ ...stat, value: stat.value }, formatHours)
 }
 
 export const weekdayName = (weekday: number): string => WEEKDAY_NAMES[((weekday % 7) + 7) % 7] ?? ''

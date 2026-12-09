@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test } from '@playwright/test'
 import { unzipSync } from 'fflate'
+import { showChapter } from './qa-mock.mjs'
 
 // "Save for offline" and "Open a saved Wrapped". Everything runs from the demo profile, so no request leaves the machine.
 
@@ -21,9 +22,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
 
   test('demo dashboard saves a ZIP with the page, data and every card', async ({ page }, testInfo) => {
     await page.goto('./#/demo')
-    const section = page.locator('#section-share')
-    await expect(section).toBeAttached({ timeout: 30_000 })
-    await section.scrollIntoViewIfNeeded()
+    await showChapter(page, 'Downloads')
 
     const button = page.getByTestId('offline-save-button')
     await expect(button).toBeVisible({ timeout: 30_000 })
@@ -82,7 +81,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     })
     const envelope = JSON.parse(text(saved.entries['wrapped.json']!)) as { stats: { username: string; year: number } }
 
-    await page.goto('./#/about')
+    await page.goto('./')
     await expect(page.getByTestId('open-saved-button')).toBeVisible({ timeout: 30_000 })
     await page.getByTestId('open-saved-input').setInputFiles(saved.zipPath)
 
@@ -91,6 +90,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     await expect(banner).toBeVisible({ timeout: 30_000 })
     await expect(banner).toContainText('Saved copy from')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(String(envelope.stats.year))
+    await showChapter(page, 'Activity')
     await expect(page.locator('#section-calendar')).toBeAttached()
     // A saved copy has no live controls: no year picker, no token panel.
     await expect(page.locator('#dash-year')).toHaveCount(0)
@@ -98,7 +98,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     await page.screenshot({ path: testInfo.outputPath('saved-dashboard.png'), fullPage: false })
 
     // It can be saved again from the saved copy (the share panel loads once scrolled into view).
-    await page.locator('#section-share').scrollIntoViewIfNeeded()
+    await showChapter(page, 'Downloads')
     await expect(page.getByTestId('offline-save-button')).toBeVisible({ timeout: 30_000 })
 
     // Nothing was written to the shared Wrapped cache for the imported copy.
@@ -125,7 +125,7 @@ test.describe('save for offline and open a saved Wrapped', () => {
     const wrongPath = testInfo.outputPath('not-wrapped.json')
     writeFileSync(wrongPath, JSON.stringify({ hello: 'world' }))
 
-    await page.goto('./#/about')
+    await page.goto('./')
     const input = page.getByTestId('open-saved-input')
     await input.setInputFiles(wrongPath)
     await expect(page.getByTestId('open-saved-error')).toContainText('does not look like a GitHub Wrapped')

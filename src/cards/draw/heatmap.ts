@@ -53,7 +53,7 @@ function calendarWall(fr: Frame, rect: Rect, cols: number, rows: number): void {
 }
 
 export function drawHeatmapCard(env: RenderEnv, stats: WrappedStats, L: Layout): void {
-  const fr = beginFrame(env, stats, L, { dots: 0.2 })
+  const fr = beginFrame(env, stats, L)
   const { body, f, theme } = fr
   const cal = stats.calendar
   const streak = cal.longestStreak.days

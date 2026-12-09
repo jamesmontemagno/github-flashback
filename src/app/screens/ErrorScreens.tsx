@@ -3,7 +3,6 @@ import { Button } from '@primer/react-brand/esm'
 import type { Navigate } from '../router.ts'
 import { formatClock, formatCountdown } from '../fmt.ts'
 import { useCountdown, useDocumentTitle } from '../hooks.ts'
-import { Icon } from '../components/icons.tsx'
 import { StatusPanel } from '../components/StatusPanel.tsx'
 import { UsernameForm } from '../components/UsernameForm.tsx'
 import { clearBoostToken } from '../../boost/tokenStore.ts'
@@ -38,7 +37,7 @@ export function ErrorScreen(props: ScreenProps) {
 
 function DemoButton({ navigate }: { navigate: Navigate }) {
   return (
-    <Button variant="secondary" onClick={() => navigate({ name: 'demo', variant: 'heavy' })} leadingVisual={<Icon name="play" />}>
+    <Button variant="secondary" onClick={() => navigate({ name: 'demo', variant: 'heavy' })} >
       See a demo
     </Button>
   )
@@ -79,7 +78,7 @@ export function UnsupportedAccount({ error, username, navigate }: ScreenProps) {
       title={`@${username} is ${type === 'Organization' ? 'an organization' : `a ${type.toLowerCase()}`}.`}
       actions={
         <>
-          <Button variant="primary" onClick={() => navigate({ name: 'landing' })} trailingVisual={<Icon name="arrow-right" />}>
+          <Button variant="primary" onClick={() => navigate({ name: 'landing' })} >
             Try a personal account
           </Button>
           <DemoButton navigate={navigate} />
@@ -108,7 +107,7 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
       title="GitHub needs a breather."
       actions={
         <>
-          <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
+          <Button variant={ready || remaining === null ? 'primary' : 'secondary'} onClick={onRetry} >
             {ready ? 'Try again now' : 'Try again'}
           </Button>
           <DemoButton navigate={navigate} />
@@ -168,7 +167,7 @@ export function NetworkProblem({ onRetry, navigate }: ScreenProps) {
       title="We can’t reach GitHub."
       actions={
         <>
-          <Button variant="primary" onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
+          <Button variant="primary" onClick={onRetry} >
             Try again
           </Button>
           <Button variant="secondary" onClick={() => navigate({ name: 'landing' })}>
@@ -227,7 +226,7 @@ export function GenericError({ error, onRetry, navigate }: ScreenProps) {
       title="Something went sideways."
       actions={
         <>
-          <Button variant="primary" onClick={onRetry} leadingVisual={<Icon name="refresh" />}>
+          <Button variant="primary" onClick={onRetry} >
             Try again
           </Button>
           <Button variant="secondary" onClick={() => navigate({ name: 'landing' })}>

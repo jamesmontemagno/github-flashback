@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 import type { WrappedStats } from '../../stats/types.ts'
 import { formatInt, plural } from '../fmt.ts'
 import { Icon } from '../components/icons.tsx'
@@ -14,7 +15,7 @@ function CommitWords({ stats }: { stats: WrappedStats }) {
 
   return (
     <div className="wr-card wr-words">
-      <h3 className="wr-h3">Your commit vocabulary</h3>
+      <Heading as="h3" size="6" className="wr-h3">Your commit vocabulary</Heading>
       <p className="wr-muted wr-card__sub">
         {commitText.sampleSize > 0
           ? `The words that showed up most across ${formatInt(commitText.sampleSize)} sampled commit messages.`
@@ -66,7 +67,7 @@ function Collaborators({ stats }: { stats: WrappedStats }) {
   const people = stats.collaborators.slice(0, 6)
   return (
     <div className="wr-card wr-people">
-      <h3 className="wr-h3">Your people</h3>
+      <Heading as="h3" size="6" className="wr-h3">Your people</Heading>
       <p className="wr-muted wr-card__sub">The folks you reviewed, commented with and built alongside.</p>
       {people.length === 0 ? (
         <Quiet>No collaborators spotted yet. Reviews and shared PRs are how they show up.</Quiet>
@@ -101,7 +102,7 @@ export function VoiceSection({ stats }: { stats: WrappedStats }) {
     <Section
       id="voice"
       eyebrow="Voice & company"
-      title="How you sound, and who you built with."
+      title="How you sound, and who you built with"
       lead="Commit messages are tiny diary entries. Here is yours, plus the teammates who made the year better."
     >
       <div className="wr-split wr-split--even">

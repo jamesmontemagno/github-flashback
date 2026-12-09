@@ -1,43 +1,24 @@
 import { expect, test } from '@playwright/test'
-import { mockNetwork, waitForMockedReport } from './qa-mock.mjs'
+import { mockNetwork, showChapter, waitForMockedReport } from './qa-mock.mjs'
 
 // All network traffic is mocked (api.github.com, avatars). Set LIVE=1 to also run the live smoke test.
-const sections = ['numbers', 'calendar', 'rhythm', 'work', 'voice', 'copilot', 'you', 'video', 'cards', 'share']
 
-test('mobile navigation fits, dismisses, and switches back to inline links on desktop', async ({ page }) => {
+test('one entry point switches report types without overflow', async ({ page }) => {
   await mockNetwork(page)
   await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto('./#/about')
-  // Primer's SubdomainNavBar renders the small-screen menu in the element the toggle controls.
-  const toggle = page.getByTestId('SubdomainNavBar-menuButton')
-  const menu = page.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`)
-  const primary = page.getByRole('navigation', { name: 'Wrapped' })
-  await expect(toggle).toHaveAccessibleName('Menu')
-  await expect(toggle).toBeInViewport({ ratio: 1 })
-  await expect(menu.getByRole('link', { name: 'Compare' })).toBeHidden()
-
-  await toggle.focus()
-  await page.keyboard.press('Enter')
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  await expect(toggle).toHaveAccessibleName('Close')
-  await expect(menu.getByRole('link')).toHaveText(['Compare', 'Repo', 'AI Usage', 'Demo', 'About'])
-  await expect(menu.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page')
-  await page.keyboard.press('Tab')
-  await expect(menu.getByRole('link', { name: 'Compare' })).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  await expect(menu.getByRole('link', { name: 'Compare' })).toBeHidden()
-
-  await toggle.click()
-  await menu.getByRole('link', { name: 'Repo' }).click()
-  await expect(page).toHaveURL(/#\/repo$/)
-  await page.setViewportSize({ width: 1100, height: 640 })
-  await expect(toggle).toBeHidden()
-  await expect(primary.getByRole('link', { name: 'Repo' })).toBeInViewport({ ratio: 1 })
-  await expect(primary.getByRole('link', { name: 'Repo' })).toHaveAttribute('aria-current', 'page')
-  await page.setViewportSize({ width: 390, height: 844 })
-  await expect(toggle).toBeVisible()
-  await expect(menu.getByRole('link', { name: 'Compare' })).toBeHidden()
+  await page.goto('./#/')
+  const type = page.getByRole('combobox', { name: 'What do you want wrapped?' })
+  await expect(type).toBeInViewport({ ratio: 1 })
+  await type.selectOption('compare')
+  await expect(page.getByRole('heading', { name: 'Compare two developers' })).toBeVisible()
+  await type.selectOption('repo')
+  await expect(page.getByRole('heading', { name: 'Wrap a public repository' })).toBeVisible()
+  await type.selectOption('ai')
+  await expect(page.getByRole('heading', { name: 'Your Copilot usage, wrapped' })).toBeVisible()
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
 })
 
 for (const path of ['u/monalisa', 'repo/acme/widgets']) {
@@ -61,7 +42,9 @@ for (const path of ['u/monalisa', 'repo/acme/widgets']) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
     await page.setViewportSize({ width: 1280, height: 800 })
-    expect((await grid.locator('i').first().boundingBox())!.width).toBe(18)
+    const cell = await grid.locator('i').first().boundingBox()
+    expect(cell!.width).toBeGreaterThan(0)
+    expect(Math.abs(cell!.width - cell!.height)).toBeLessThanOrEqual(1)
   })
 }
 
@@ -72,7 +55,7 @@ test.describe('lookup flows (mocked)', () => {
     await page.goto('./')
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
     await page.getByRole('button', { name: /wrap up my year/i }).first().click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Okay, continue' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Continue without AI usage' }).click()
     await expect(page.getByRole('heading', { name: /^wrapping your year/i })).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Loading progress' })).toBeVisible()
     await expect(page).toHaveURL(/#\/u\/monalisa/)
@@ -80,8 +63,19 @@ test.describe('lookup flows (mocked)', () => {
     test.setTimeout(150_000)
     await waitForMockedReport(page)
     await expect(page.locator('main h1').first()).toBeVisible()
-    for (const id of sections) await expect(page.locator(`#section-${id}`), `section ${id}`).toBeAttached()
-    await expect(page.getByRole('heading', { name: 'Your year, as a video.' })).toBeAttached()
+    const chapters = [
+      ['Overview', ['numbers']],
+      ['Activity', ['calendar', 'rhythm']],
+      ['Work', ['work', 'voice', 'boost']],
+      ['AI', ['copilot', 'copilot-cli']],
+      ['You', ['you']],
+      ['Downloads', ['video', 'cards', 'badge']],
+    ] as const
+    for (const [label, ids] of chapters) {
+      await showChapter(page, label)
+      for (const id of ids) await expect(page.locator(`#section-${id}`), `section ${id}`).toBeAttached()
+    }
+    await expect(page.getByRole('heading', { name: 'Your year as a video' })).toBeAttached()
     expect(await page.getByText(/undefined|NaN|\[object Object\]/).count()).toBe(0)
   })
 
@@ -99,8 +93,9 @@ test.describe('lookup flows (mocked)', () => {
 
     // The year is fixed on the results page; Start over returns to the form to pick settings again.
     await expect(page.locator('#dash-year')).toHaveCount(0)
+    await showChapter(page, 'Activity')
     await expect(page.locator('#section-years a[href*="year="]')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Start over' }).click()
+    await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('link', { name: 'GitHub Wrapped' }).click()
     await expect(page).toHaveURL(/#\/$/)
     await expect(page.getByRole('textbox', { name: 'GitHub username' }).first()).toBeVisible()
   })
@@ -132,11 +127,12 @@ test.describe('dashboard interactions (demo data)', () => {
   test('no-Copilot reports keep the getting-started chapter without a video beat or card', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo?variant=no-copilot')
+    await showChapter(page, 'AI')
     const copilot = page.locator('#section-copilot')
-    await expect(copilot).toContainText('Copilot is waiting for you')
+    await expect(copilot).toContainText('No Copilot activity showed up')
     await expect(copilot.getByRole('link', { name: /Meet Copilot/ })).toHaveAttribute('href', 'https://github.com/features/copilot')
-    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Copilot', exact: true })).toHaveCount(1)
 
+    await showChapter(page, 'Downloads')
     await page.locator('#section-video').scrollIntoViewIfNeeded()
     const video = page.getByTestId('video-panel')
     await expect(video).toBeVisible({ timeout: 30_000 })
@@ -145,60 +141,43 @@ test.describe('dashboard interactions (demo data)', () => {
     await page.locator('#section-cards').scrollIntoViewIfNeeded()
     const gallery = page.getByTestId('cards-gallery')
     await expect(gallery).toBeVisible({ timeout: 30_000 })
-    await expect(gallery.getByRole('button', { name: /Open Copilot card preview/i })).toHaveCount(0)
+    await gallery.getByText('More options', { exact: true }).click()
+    await expect(gallery.getByTestId('copilot-zip')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Power user', exact: true }).click()
-    await expect(page.locator('#section-copilot')).toHaveCount(1)
-    await page.locator('#section-share').scrollIntoViewIfNeeded()
-    const share = page.getByTestId('share-panel')
-    await expect(share).toBeVisible({ timeout: 30_000 })
-    await share.getByTestId('share-kind').selectOption('copilot')
-    await expect(share.getByTestId('share-kind')).toHaveValue('copilot')
+    await showChapter(page, 'AI')
+    await expect(page.locator('#section-copilot')).toContainText('Copilot style')
 
     await page.getByRole('button', { name: 'No Copilot', exact: true }).click()
-    await expect(copilot).toContainText('Copilot is waiting for you')
-    await expect(share.getByTestId('share-kind')).toHaveValue('summary')
-    await expect(share.getByTestId('share-kind').locator('option[value="copilot"]')).toHaveCount(0)
-    await expect(share.locator('.sp-meta')).toContainText('Summary')
+    await showChapter(page, 'AI')
+    await expect(copilot).toContainText('No Copilot activity showed up')
   })
 
-  test('cards gallery: theme/size radios, preview dialog and stepping', async ({ page }) => {
+  test('cards gallery: inline preview and compact options update', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
+    await showChapter(page, 'Downloads')
     await page.locator('#section-cards').scrollIntoViewIfNeeded()
     const gallery = page.getByTestId('cards-gallery')
     await expect(gallery).toBeVisible({ timeout: 30_000 })
-    await gallery.getByRole('radio', { name: 'Light' }).click()
-    await expect(gallery.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
-    const sizeRadios = gallery.getByRole('radiogroup', { name: 'Size' }).getByRole('radio')
-    await sizeRadios.nth(1).click()
-    await expect(sizeRadios.nth(1)).toHaveAttribute('aria-checked', 'true')
-
-    await gallery.getByRole('button', { name: /^Open .* card preview/ }).first().click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible()
-    const before = await dialog.getAttribute('aria-label')
-    await dialog.getByRole('button', { name: 'Next card' }).click()
-    await expect.poll(() => dialog.getAttribute('aria-label')).not.toBe(before)
-    await dialog.getByRole('button', { name: 'Close preview' }).click()
-    await expect(dialog).toBeHidden()
+    const canvas = gallery.locator('canvas.cg-canvas')
+    await expect(canvas).toBeVisible({ timeout: 30_000 })
+    const before = await canvas.getAttribute('aria-label')
+    await gallery.getByText('More options', { exact: true }).click()
+    await gallery.getByLabel('Theme').selectOption('light')
+    await gallery.getByLabel('Image size').selectOption('square')
+    await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement) => el.width / el.height)).toBeCloseTo(1, 2)
+    await expect.poll(() => canvas.getAttribute('aria-label')).toBe(before)
+    await gallery.getByRole('button', { name: 'Next card' }).click()
+    await expect(gallery.getByRole('group', { name: /2 of/ })).toBeVisible()
   })
 
-  test('share panel: kind select works; post text and link are populated', async ({ page }) => {
+  test('downloads chapter offers offline export with its privacy note', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
-    await page.locator('#section-share').scrollIntoViewIfNeeded()
-    const panel = page.getByTestId('share-panel')
-    await expect(panel).toBeVisible({ timeout: 30_000 })
-    const text = panel.getByTestId('share-text')
-    await expect(text).not.toBeEmpty()
-    await expect(text).toHaveValue(/#GitHubWrapped/)
-    const options = await panel.getByTestId('share-kind').locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))
-    expect(options.length).toBeGreaterThan(3)
-    await panel.getByTestId('share-kind').selectOption(options[2]!)
-    await expect(panel.getByTestId('share-kind')).toHaveValue(options[2]!)
-    await expect(panel.getByTestId('share-link')).toHaveAttribute('readonly', '')
-    await expect(panel.getByTestId('share-link')).toHaveValue(/year=\d{4}/)
+    await showChapter(page, 'Downloads')
+    await expect(page.getByTestId('offline-save-button')).toBeVisible()
+    await expect(page.getByTestId('offline-save')).toContainText('share it carefully')
   })
 
   test.describe('reduced motion', () => {
@@ -207,11 +186,12 @@ test.describe('dashboard interactions (demo data)', () => {
     test('video panel defaults to slides and clicks through every scene', async ({ page }) => {
       await mockNetwork(page, 'ok')
       await page.goto('./#/demo')
+      await showChapter(page, 'Downloads')
       await page.locator('#section-video').scrollIntoViewIfNeeded()
       const panel = page.getByTestId('video-panel')
       await expect(panel).toBeVisible({ timeout: 30_000 })
-      const slides = panel.getByRole('button', { name: /slides/i })
-      await expect(slides).toHaveAttribute('aria-pressed', 'true')
+      const slides = panel.getByRole('tab', { name: 'Slides' })
+      await expect(slides).toHaveAttribute('aria-selected', 'true')
       const next = panel.getByRole('button', { name: 'Next slide' })
       const prev = panel.getByRole('button', { name: 'Previous slide' })
       await expect(next).toBeEnabled({ timeout: 30_000 })

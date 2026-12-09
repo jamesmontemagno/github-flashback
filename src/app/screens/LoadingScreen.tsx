@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button } from '@primer/react-brand/esm'
+import { Button, Heading } from '@primer/react-brand/esm'
 import type { CollectProgress } from '../../data/types.ts'
 import { formatCountdown } from '../fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../hooks.ts'
@@ -11,25 +11,29 @@ import '../styles/status.css'
 import '../styles/landing.css'
 
 const captions = [
-  'Counting the commits you swore were quick fixes…',
-  'Asking your pull requests how they feel about merging…',
-  'Finding your busiest Tuesday…',
-  'Teaching the contribution graph to count in green…',
-  'Checking who stayed up past midnight…',
-  'Looking for Copilot’s fingerprints…',
-  'Polishing your streak…',
-  'Ranking your most-used commit words…',
-  'Dusting off branches you forgot about…',
-  'Tallying review comments, politely…',
+  'Counting the commits you swore were quick fixes',
+  'Asking your pull requests how they feel about merging',
+  'Finding your busiest Tuesday',
+  'Teaching the contribution graph to count in green',
+  'Checking who stayed up past midnight',
+  'Looking for Copilot’s fingerprints',
+  'Polishing your streak',
+  'Ranking your most-used commit words',
+  'Dusting off branches you forgot about',
+  'Tallying review comments, politely',
 ]
 
 const boostCaptions = [
-  'Counting the work only you can see…',
-  'Adding up every line you added and removed…',
-  'Finding your biggest pull request…',
-  'Tallying the reactions your work got…',
-  'Sorting your reviews by how they ended…',
+  'Counting the work only you can see',
+  'Adding up every line you added and removed',
+  'Finding your biggest pull request',
+  'Tallying the reactions your work got',
+  'Sorting your reviews by how they ended',
 ]
+
+function withoutTrailingEllipsis(text: string): string {
+  return text.replace(/(?:\.{3}|…)\s*$/, '')
+}
 
 const COLS_WIDE = 30
 const COLS_NARROW = 16
@@ -112,9 +116,11 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
 
   const cells = useMemo(() => Array.from({ length: total }, (_, i) => i), [total])
   const percent = Math.round(fraction * 100)
-  const label = progress?.label ?? 'Warming up the contribution graph…'
+  const label = withoutTrailingEllipsis(progress?.label ?? 'Warming up the contribution graph…')
   const boosting = progress?.step === 'boost'
-  const caption = boosting ? boostCaptions[captionIndex % boostCaptions.length] : captions[captionIndex % captions.length]
+  const caption = withoutTrailingEllipsis(
+    boosting ? boostCaptions[captionIndex % boostCaptions.length] : captions[captionIndex % captions.length],
+  )
 
   return (
     <section className="wr-loading wr-container" aria-labelledby="loading-title" aria-busy="true">
@@ -130,9 +136,9 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
         )}
         @{username} · {year}
       </span>
-      <h1 id="loading-title" className="wr-h1 wr-loading__title">
-        Wrapping your year…
-      </h1>
+      <Heading as="h1" size="1" id="loading-title" className="wr-h1 wr-loading__title">
+        Wrapping your year
+      </Heading>
 
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">
         {cells.map((i) => (
@@ -161,12 +167,14 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
         </div>
       </div>
 
-      <p className="wr-loading__label" aria-live="polite" role="status">
-        {label}
-      </p>
-      <p key={`${boosting}-${captionIndex}`} className="wr-loading__caption" aria-hidden="true">
-        {caption}
-      </p>
+      <div className="wr-loading__step-copy">
+        <Heading as="h2" size="3" className="wr-loading__label" aria-live="polite" role="status">
+          {label}
+        </Heading>
+        <p key={`${boosting}-${captionIndex}`} className="wr-loading__caption" aria-hidden="true">
+          {caption}
+        </p>
+      </div>
       {hasToken && tokenSource === 'github' && (
         <p className="wr-loading__boost">
           <span className="wr-boost__badge">

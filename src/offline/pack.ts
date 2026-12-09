@@ -61,7 +61,7 @@ function readme(stats: WrappedStats, savedAt: Date, siteUrl: string, hasVideo: b
   return [
     `This is a saved copy of @${stats.username}'s ${stats.year} GitHub Wrapped, saved on ${formatSavedDate(savedAt)}.`,
     `Double-click index.html to read it in any browser, no internet needed. The images folder holds your share cards, wrapped.json holds all the numbers.${video}`,
-    `To bring it back into the full interactive version, open GitHub Wrapped (${siteUrl}), go to About, choose "Open a saved Wrapped" and pick this ZIP.${privacy}`,
+    `To bring it back into the full interactive version, open GitHub Wrapped (${siteUrl}), choose "Open a saved Wrapped" and pick this ZIP.${privacy}`,
   ].join('\r\n\r\n') + '\r\n'
 }
 

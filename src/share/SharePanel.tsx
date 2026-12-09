@@ -1,3 +1,4 @@
+import { Button, Heading } from '@primer/react-brand/esm'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
@@ -104,9 +105,11 @@ function Btn({
   className?: string
 }) {
   return (
-    <button
+    <Button
       type="button"
-      className={`sp-btn${primary ? ' sp-btn--primary' : ''} ${className}`}
+      variant={primary ? 'primary' : 'secondary'}
+      size="medium"
+      className={className || undefined}
       onClick={onClick}
       disabled={disabled}
       aria-busy={busy || undefined}
@@ -114,7 +117,7 @@ function Btn({
       aria-label={label}
     >
       {children}
-    </button>
+    </Button>
   )
 }
 
@@ -507,7 +510,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
           </p>
 
           <div>
-            <h3 className="sp-h">Post to</h3>
+            <Heading as="h3" size="6" className="sp-h">Post to</Heading>
             <ul className="sp-networks">
               {networkIds.map((n) => {
                 const info = networks[n]
@@ -584,7 +587,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
           </div>
 
           <div>
-            <h3 className="sp-h">{publicMode === 'live' ? 'Files' : 'Link and files'}</h3>
+            <Heading as="h3" size="6" className="sp-h">{publicMode === 'live' ? 'Files' : 'Link and files'}</Heading>
             {publicMode !== 'live' && (
               <div className="sp-linkrow">
                 <input
@@ -727,7 +730,7 @@ function VideoShare({
   if (!support || !(support.mp4 || support.webm)) {
     return (
       <div className="sp-card sp-video" data-testid="share-video-unsupported">
-        <h3 className="sp-h">Share the video</h3>
+        <Heading as="h3" size="6" className="sp-h">Share the video</Heading>
         <p className="sp-help">
           Video export isn’t available in this browser. Open this page in a recent Chrome, Edge or Safari to make your MP4.
         </p>
@@ -821,7 +824,7 @@ function VideoShare({
     <div className="sp-card sp-video" data-testid="share-video">
       <div className="sp-video-head">
         <div>
-          <h3 className="sp-h">Share the video</h3>
+          <Heading as="h3" size="6" className="sp-h">Share the video</Heading>
           <p className="sp-help">
             {kind === 'copilot' ? 'About 25 seconds' : hasExport ? 'About 75 seconds' : 'About a minute'}, made right here in your browser.
             Preparing takes a moment, then sharing is one tap.
@@ -878,15 +881,18 @@ function VideoShare({
 
       {progress ? (
         <div className="sp-row sp-row--center">
-          <div
-            className="sp-progress"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={pct}
-            aria-label="Video export progress"
-          >
-            <div className="sp-progress-bar" style={{ width: `${pct}%` }} />
+          <div className="sp-progress-wrap">
+            <div
+              className="sp-progress"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={pct}
+              aria-valuetext={`${phaseLabel[progress.phase]} · ${pct}%`}
+              aria-label="Video export progress"
+            >
+              <div className="sp-progress-bar" style={{ transform: `scaleX(${pct / 100})` }} />
+            </div>
             <span className="sp-progress-label">
               {phaseLabel[progress.phase]} · {pct}%
             </span>

@@ -1,3 +1,4 @@
+import { Heading } from '@primer/react-brand/esm'
 import type { Ref } from 'react'
 import { routeHref } from '../app/router.ts'
 import { Icon } from '../app/components/icons.tsx'
@@ -42,7 +43,7 @@ function Profile({ side, stats, name, won, leading, year, demo }: ProfileProps) 
     <article className="wr-cmp-profile" data-side={side} data-lead={leading || undefined} aria-label={`${name}, ${won} ${won === 1 ? 'round' : 'rounds'} won`}>
       <Face stats={stats} name={name} />
       <div className="wr-cmp-profile__who">
-        <h2 className="wr-cmp-profile__name">{name}</h2>
+        <Heading as="h2" size="3" className="wr-cmp-profile__name">{name}</Heading>
         <p className="wr-cmp-profile__login">
           <a href={stats.profile.htmlUrl || `https://github.com/${login}`} target="_blank" rel="noreferrer noopener">
             @{login}
@@ -114,9 +115,9 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
           Head to head · {year}
           {a.isPartialYear || b.isPartialYear ? ' · year so far' : ''}
         </p>
-        <h1 ref={headingRef} tabIndex={-1} className="wr-cmp-head__title">
+        <Heading as="h1" size="1" ref={headingRef} tabIndex={-1} className="wr-cmp-head__title">
           {verdict.headline}
-        </h1>
+        </Heading>
         <p className="wr-lead wr-cmp-head__sub">{verdict.sub}</p>
       </header>
 
@@ -141,9 +142,9 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
           if (rows.length === 0) return null
           return (
             <section key={group} className="wr-cmp-group" aria-labelledby={`wr-cmp-group-${group}`}>
-              <h2 id={`wr-cmp-group-${group}`} className="wr-cmp-group__title">
+              <Heading as="h2" size="3" id={`wr-cmp-group-${group}`} className="wr-cmp-group__title">
                 {groupTitles[group]}
-              </h2>
+              </Heading>
               <ul className="wr-cmp-group__rows">
                 {rows.map((row) => (
                   <Row key={row.id} row={row} names={names} />

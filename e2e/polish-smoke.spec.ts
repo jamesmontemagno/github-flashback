@@ -1,80 +1,393 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from "@playwright/test";
+import { showChapter } from "./qa-mock.mjs";
 
 // Smoke tests for CI. Network is mocked: no request ever leaves the machine.
 const user = {
-  login: 'monalisa', id: 1, avatar_url: 'https://avatars.githubusercontent.com/u/1', html_url: 'https://github.com/monalisa',
-  type: 'User', name: 'Mona Lisa', created_at: '2011-01-25T18:44:36Z', public_repos: 1, followers: 1, following: 1,
-}
+  login: "monalisa",
+  id: 1,
+  avatar_url: "https://avatars.githubusercontent.com/u/1",
+  html_url: "https://github.com/monalisa",
+  type: "User",
+  name: "Mona Lisa",
+  created_at: "2011-01-25T18:44:36Z",
+  public_repos: 1,
+  followers: 1,
+  following: 1,
+};
 
 test.beforeEach(async ({ page }) => {
-  await page.route('https://avatars.githubusercontent.com/**', (r) => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }))
-})
+  await page.route("https://avatars.githubusercontent.com/**", (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>',
+    }),
+  );
+});
 
-test('landing renders and links to the demo', async ({ page }) => {
-  await page.goto('./')
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await expect(page).toHaveTitle(/GitHub Wrapped/)
-  await page.getByRole('link', { name: 'Demo' }).first().click()
-  await expect(page.locator('[data-testid="video-panel"]')).toBeVisible({ timeout: 30_000 })
-})
+test("landing offers all report types from one form", async ({ page }) => {
+  await page.goto("./#/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle(/GitHub Wrapped/);
+  const saved = page.getByTestId("open-saved");
+  await expect(saved).toContainText("Pick the ZIP from");
+  await expect(saved).not.toContainText("drop it here");
+  const type = page.getByRole("combobox", { name: "What do you want wrapped?" });
+  await expect(type.locator("option")).toHaveText(["Wrapped", "Compare", "Repo", "AI usage"]);
+  await type.selectOption("compare");
+  await expect(page.getByRole("heading", { name: "Compare two developers" })).toBeVisible();
+  await type.selectOption("repo");
+  await expect(page.getByRole("heading", { name: "Wrap a public repository" })).toBeVisible();
+  await type.selectOption("ai");
+  await expect(page.getByRole("heading", { name: "Your Copilot usage, wrapped" })).toBeVisible();
+});
 
-test('the landing headline keeps each sentence on its own line', async ({ page }) => {
-  await page.goto('./')
-  const heading = page.getByRole('heading', { level: 1, name: 'Your year in code. Wrapped.', exact: true })
-  await expect(heading).toHaveJSProperty('innerText', 'Your year in code.\nWrapped.')
-  await page.evaluate(() => document.fonts.ready)
-  for (const width of [320, 1012, 1440]) {
-    await page.setViewportSize({ width, height: 900 })
-    const lines = await heading.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))
-    expect(lines, `headline at ${width}px`).toBeCloseTo(2, 1)
+test("the landing preload serves Mona Sans and the primary action uses the site type", async ({ page }) => {
+  const fontResponse = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith("/MonaSansVF-wdth-wght-opsz.woff2"),
+  );
+  await page.goto("./");
+  const preload = page.locator('link[rel="preload"][as="font"]');
+  await expect(preload).toHaveAttribute("href", new URL("fonts/MonaSansVF-wdth-wght-opsz.woff2", page.url()).pathname);
+  expect((await fontResponse).headers()["content-type"]).toContain("font/woff2");
+  expect(await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].some((face) => face.family === "Mona Sans" && face.status === "loaded");
+  })).toBe(true);
+
+  const action = page.getByRole("button", { name: "Wrap up my year" });
+  await expect(action).toHaveCount(1);
+  const style = await action.evaluate((button) => {
+    const { backgroundColor, borderRadius, fontFamily } = getComputedStyle(button);
+    return { backgroundColor, borderRadius, fontFamily };
+  });
+  expect(style.fontFamily).toContain("Mona Sans");
+  expect(parseFloat(style.borderRadius)).toBeGreaterThan(0);
+});
+
+test("the initial Tab reaches the skip link before the form", async ({ page }) => {
+  await page.goto("./#/");
+  const skip = page.getByRole("link", { name: "Skip to content" });
+  await expect(skip).toBeAttached();
+  await page.keyboard.press("Tab");
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+  await expect(page).toHaveURL(/#\/$/);
+});
+
+test("share-card preview preserves the image ratio across viewport sizes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./#/demo");
+  await showChapter(page, "Downloads");
+  const gallery = page.getByRole("region", { name: "Shareable image cards" });
+  const canvas = gallery.locator("canvas.cg-canvas");
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  const measure = () =>
+    canvas.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      return {
+        pixelRatio: element.width / element.height,
+        displayRatio: bounds.width / bounds.height,
+        withinViewport: bounds.left >= -1 && bounds.right <= window.innerWidth + 1,
+      };
+    });
+  const desktop = await measure();
+  expect(desktop.pixelRatio).toBeGreaterThan(1);
+  expect(desktop.displayRatio).toBeCloseTo(desktop.pixelRatio, 2);
+  expect(desktop.withinViewport).toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobile = await measure();
+  expect(mobile.displayRatio).toBeCloseTo(mobile.pixelRatio, 2);
+  expect(mobile.withinViewport).toBe(true);
+});
+
+test("about sub-routes are linkable", async ({ page }) => {
+  await page.goto("./#/about/privacy");
+  const privacy = page.locator("#wrapped-data-details");
+  await expect(page).toHaveTitle("GitHub Wrapped");
+  await expect(privacy).toHaveJSProperty("open", true);
+  await expect(privacy.getByRole("button", { name: "Clear cached data" })).toBeVisible();
+});
+
+test("invalid username shows inline validation", async ({ page }) => {
+  await page.goto("./");
+  const username = page.getByRole("textbox", { name: "GitHub username" });
+  const validation = page.locator(".wr-form__error");
+  await expect(validation).toHaveAttribute("role", "status");
+  await expect(validation).toHaveAttribute("aria-live", "polite");
+  expect(
+    await validation.evaluate((element) => getComputedStyle(element).display),
+  ).not.toBe("none");
+  await username.fill("not a user!!");
+  await page
+    .getByRole("button", { name: /wrap up my year/i })
+    .first()
+    .click();
+  await expect(validation).toContainText(
+    "Usernames can only contain letters, numbers and single hyphens.",
+  );
+  await expect(username).toBeFocused();
+  await expect(username).toHaveAttribute(
+    "aria-describedby",
+    (await validation.getAttribute("id")) as string,
+  );
+});
+
+test("the entry forms reflow with text spacing on a narrow screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await page.addStyleTag({
+    content:
+      "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
+  });
+  const kind = page.getByRole("combobox", { name: "What do you want wrapped?" });
+  for (const option of ["profile", "compare", "repo", "ai"]) {
+    await kind.selectOption(option);
+    const overflow = await page.locator(".wr-hero__copy").evaluate((copy) => {
+      const elements = copy.querySelectorAll(".wr-hero__heading, form, input:not([type=file]), select, button");
+      return [...elements]
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          return box.left < -1 || box.right > window.innerWidth + 1 || element.scrollWidth > element.clientWidth + 1;
+        })
+        .map((element) => element.className || element.tagName);
+    });
+    expect(overflow).toEqual([]);
   }
-})
+});
 
-test('about sub-routes are linkable', async ({ page }) => {
-  await page.goto('./#/about/privacy')
-  await expect(page).toHaveTitle(/Privacy/)
-  await expect(page.getByRole('button', { name: 'Clear cached data' })).toBeVisible()
-})
+test("hero decoration does not keep animating beyond five seconds", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./");
+  const longAnimations = await page
+    .locator(".wr-hero")
+    .evaluate((hero) =>
+      hero
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.effect!.getComputedTiming())
+        .filter(
+          (timing) => timing.iterations === Infinity || timing.endTime > 5000,
+        )
+        .map((timing) => ({
+          iterations: timing.iterations,
+          endTime: timing.endTime,
+        })),
+    );
+  expect(longAnimations).toEqual([]);
+});
 
-test('invalid username shows inline validation', async ({ page }) => {
-  await page.goto('./')
-  await page.getByRole('textbox').first().fill('not a user!!')
-  await page.getByRole('button', { name: /wrap up my year/i }).first().click()
-  await expect(page.locator('.wr-form__error').first()).not.toBeEmpty()
-})
+test("hero and results titles scale and wrap at 200% text size", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 768 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  const hero = page.locator("#hero-title");
+  const before = await hero.evaluate((element) =>
+    parseFloat(getComputedStyle(element).fontSize),
+  );
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const after = await hero.evaluate((element) =>
+    parseFloat(getComputedStyle(element).fontSize),
+  );
+  expect(after).toBeGreaterThanOrEqual(before * 2);
+  const textFits = (element: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return [...range.getClientRects()].every(
+      (rect) => rect.left >= -1 && rect.right <= window.innerWidth + 1,
+    );
+  };
+  expect(await hero.evaluate(textFits)).toBe(true);
+  await page.goto("./#/demo");
+  expect(await page.locator(".wr-dash-title").evaluate(textFits)).toBe(true);
+});
 
-test('unknown user shows the friendly not-found screen', async ({ page }) => {
-  await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not Found"}' }))
-  await page.goto('./#/u/ghost-user?year=2025')
-  await expect(page.getByText('Profile not found')).toBeVisible({ timeout: 20_000 })
-})
+test("short-viewport carousel navigation stays keyboard accessible", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./#/demo");
+  const nav = page.getByRole("navigation", { name: "Your Wrapped chapters" });
+  const activity = nav.getByRole("button", { name: "Show Activity chapter" });
+  await activity.click();
+  await expect(activity).toHaveAttribute("aria-current", "step");
+  await expect(page.getByRole("group", { name: "Activity, 2 of 6" })).toBeVisible();
+  await expect(page.locator("#section-calendar")).toBeAttached();
 
-test('rate limit shows a countdown', async ({ page }) => {
-  const reset = String(Math.ceil(Date.now() / 1000) + 600)
-  await page.route('https://api.github.com/**', (r) =>
+  const work = nav.getByRole("button", { name: "Show Work chapter" });
+  await activity.press("ArrowRight");
+  await expect(work).toBeFocused();
+  await expect(work).toHaveAttribute("aria-current", "step");
+
+  const downloads = nav.getByRole("button", { name: "Show Downloads chapter" });
+  await work.press("End");
+  await expect(downloads).toBeFocused();
+  await expect(downloads).toHaveAttribute("aria-current", "step");
+  await expect(page.locator("#section-video")).toBeAttached();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+});
+
+test("summary tiles remain readable at a narrow viewport with enlarged text", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 768 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./#/demo");
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  const tiles = page.locator(".wr-tiles--summary .wr-tile");
+  await expect(tiles).toHaveCount(4);
+  for (const tile of await tiles.all()) {
+    const overflow = await tile.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const labels = element.querySelectorAll(
+        ".wr-tile__label, .wr-tile__value, .wr-tile__sub",
+      );
+      return [...labels].flatMap((label) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return [...range.getClientRects()]
+          .filter((rect) => rect.left < bounds.left - 1 || rect.right > bounds.right + 1)
+          .map((rect) => ({
+            text: label.textContent,
+            left: rect.left,
+            right: rect.right,
+            tileLeft: bounds.left,
+            tileRight: bounds.right,
+          }));
+      });
+    });
+    expect(overflow, JSON.stringify(overflow)).toEqual([]);
+  }
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+});
+
+test("summary tile text and provenance retain contrast and forced-color focus", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./#/demo");
+  const panels = page.locator(".wr-tiles--summary .wr-tile");
+  await expect(panels).toHaveCount(4);
+  const ratio = (a: string, b: string) => {
+    const luminance = (color: string) =>
+      color
+        .match(/[\d.]+/g)!
+        .slice(0, 3)
+        .map(Number)
+        .map((channel) => channel / 255)
+        .map((channel) =>
+          channel <= 0.04045
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4,
+        )
+        .reduce(
+          (sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i]!,
+          0,
+        );
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (light! + 0.05) / (dark! + 0.05);
+  };
+  const colors = await panels.evaluateAll((elements) =>
+    elements.map((panel) => {
+      const background = getComputedStyle(panel).backgroundColor;
+      const text = [
+        ...panel.querySelectorAll(
+          ".wr-tile__label, .wr-tile__value, .wr-tile__sub, .wr-delta, .wr-prov",
+        ),
+      ].map((element) => getComputedStyle(element).color);
+      return {
+        background,
+        text,
+      };
+    }),
+  );
+  for (const panel of colors) {
+    panel.text.forEach((color) =>
+      expect(ratio(color, panel.background)).toBeGreaterThanOrEqual(4.5),
+    );
+  }
+
+  const disclosure = page.locator(".wr-summary-more > summary");
+  await disclosure.focus();
+  const outline = await disclosure.evaluate((element) => ({
+    color: getComputedStyle(element).outlineColor,
+    visible: element.matches(":focus-visible"),
+  }));
+  expect(outline.visible).toBe(true);
+  expect(ratio(outline.color, colors[0]!.background)).toBeGreaterThanOrEqual(3);
+  await page.emulateMedia({ forcedColors: "active" });
+  const forced = await disclosure.evaluate((element) => ({
+    style: getComputedStyle(element).outlineStyle,
+    width: getComputedStyle(element).outlineWidth,
+  }));
+  expect(forced.style).toBe("solid");
+  expect(parseFloat(forced.width)).toBeGreaterThanOrEqual(2);
+});
+
+test("unknown user shows the friendly not-found screen", async ({ page }) => {
+  await page.route("https://api.github.com/**", (r) =>
+    r.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: '{"message":"Not Found"}',
+    }),
+  );
+  await page.goto("./#/u/ghost-user?year=2025");
+  await expect(page.getByText("Profile not found")).toBeVisible({
+    timeout: 20_000,
+  });
+});
+
+test("rate limit shows a countdown", async ({ page }) => {
+  const reset = String(Math.ceil(Date.now() / 1000) + 600);
+  await page.route("https://api.github.com/**", (r) =>
     r.fulfill({
       status: 403,
-      contentType: 'application/json',
+      contentType: "application/json",
       headers: {
-        'x-ratelimit-remaining': '0',
-        'x-ratelimit-reset': reset,
-        'access-control-allow-origin': '*',
-        'access-control-expose-headers': 'x-ratelimit-remaining, x-ratelimit-reset',
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": reset,
+        "access-control-allow-origin": "*",
+        "access-control-expose-headers":
+          "x-ratelimit-remaining, x-ratelimit-reset",
       },
-      body: JSON.stringify({ message: 'API rate limit exceeded' }),
+      body: JSON.stringify({ message: "API rate limit exceeded" }),
     }),
-  )
-  await page.goto('./#/u/monalisa?year=2025')
-  await expect(page.getByText('GitHub needs a breather')).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText(/You can try again in/)).toBeVisible()
-})
+  );
+  await page.goto("./#/u/monalisa?year=2025");
+  await expect(page.getByText("GitHub needs a breather")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText(/You can try again in/)).toBeVisible();
+});
 
-test('a 200 profile with a failing search degrades to an error screen, not a blank page', async ({ page }) => {
-  await page.route('https://api.github.com/**', (r) =>
-    r.request().url().endsWith('/users/monalisa')
-      ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user) })
-      : r.abort('failed'),
-  )
-  await page.goto('./#/u/monalisa?year=2025')
-  await expect(page.locator('main')).not.toBeEmpty({ timeout: 40_000 })
-})
+test("a 200 profile with a failing search degrades to an error screen, not a blank page", async ({
+  page,
+}) => {
+  await page.route("https://api.github.com/**", (r) =>
+    r.request().url().endsWith("/users/monalisa")
+      ? r.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(user),
+        })
+      : r.abort("failed"),
+  );
+  await page.goto("./#/u/monalisa?year=2025");
+  await expect(page.locator("main")).not.toBeEmpty({ timeout: 40_000 });
+});

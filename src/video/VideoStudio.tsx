@@ -291,18 +291,28 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
 
   const onKey = (e: KeyboardEvent<HTMLElement>) => {
     const target = e.target as HTMLElement
-    if (target.tagName === 'BUTTON' && e.key === ' ') return
+    if (target.closest('button, input, select, textarea, [role="tablist"], [contenteditable="true"]')) return
     if (e.key === ' ' && mode === 'video') {
       e.preventDefault()
       toggle()
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && target === e.currentTarget) {
       e.preventDefault()
       const dir = e.key === 'ArrowLeft' ? -1 : 1
       if (mode === 'slides') goSlide(slide + dir)
       else seek(tRef.current + dir * 2)
-    } else if (e.key.toLowerCase() === 'm') {
+    } else if (e.key.toLowerCase() === 'm' && target === e.currentTarget) {
       toggleMute()
     }
+  }
+
+  const onModeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'))
+    const current = tabs.indexOf(event.target as HTMLButtonElement)
+    if (current < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+    tabs[next]?.focus()
+    tabs[next]?.click()
   }
 
   const found = project.scenes.findIndex((s) => time >= s.start && time < s.end)
@@ -413,35 +423,36 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
             ))}
           </div>
         )}
-        <div className="vp-modes" role="group" aria-label="Playback style">
-          <button type="button" className="vp-chip" data-active={mode === 'video'} aria-pressed={mode === 'video'} onClick={() => switchMode('video')}>
+        <div className="vp-modes" role="tablist" aria-label="Playback style" onKeyDown={onModeKeyDown}>
+          <button id="vp-mode-video" type="button" role="tab" className="vp-chip" data-active={mode === 'video'} aria-selected={mode === 'video'} aria-controls="vp-mode-panel" tabIndex={mode === 'video' ? 0 : -1} onClick={() => switchMode('video')}>
             Video
           </button>
-          <button type="button" className="vp-chip" data-active={mode === 'slides'} aria-pressed={mode === 'slides'} onClick={() => switchMode('slides')}>
+          <button id="vp-mode-slides" type="button" role="tab" className="vp-chip" data-active={mode === 'slides'} aria-selected={mode === 'slides'} aria-controls="vp-mode-panel" tabIndex={mode === 'slides' ? 0 : -1} onClick={() => switchMode('slides')}>
             Slides
           </button>
         </div>
       </div>
 
-      <div className="vp-stage" data-aspect={aspect}>
-        <canvas
-          ref={canvasRef}
-          className="vp-canvas"
-          style={{ aspectRatio: `${w} / ${h}` }}
-          role="img"
-          aria-label={`${label}, scene ${project.scenes[sceneIdx]?.title ?? ''}`}
-          data-testid="video-canvas"
-          onClick={() => mode === 'video' && toggle()}
-        />
-        {!ready && <div className="vp-loading" role={loadError ? 'alert' : 'status'}>{loadError ?? 'Loading your story…'}</div>}
-        {ready && mode === 'video' && !playing && time === 0 && (
-          <button type="button" className="vp-bigplay" aria-label="Play video" onClick={play}>
-            <span aria-hidden="true">▶</span>
-          </button>
-        )}
-      </div>
+      <div id="vp-mode-panel" className="vp-mode-panel" role="tabpanel" aria-labelledby={mode === 'video' ? 'vp-mode-video' : 'vp-mode-slides'} tabIndex={0}>
+        <div className="vp-stage" data-aspect={aspect}>
+          <canvas
+            ref={canvasRef}
+            className="vp-canvas"
+            style={{ aspectRatio: `${w} / ${h}` }}
+            role="img"
+            aria-label={`${label}, scene ${project.scenes[sceneIdx]?.title ?? ''}`}
+            data-testid="video-canvas"
+            onClick={() => mode === 'video' && toggle()}
+          />
+          {!ready && <div className="vp-loading" role={loadError ? 'alert' : 'status'}>{loadError ?? 'Loading your story…'}</div>}
+          {ready && mode === 'video' && !playing && time === 0 && (
+            <button type="button" className="vp-bigplay" aria-label="Play video" onClick={play}>
+              <span aria-hidden="true">▶</span>
+            </button>
+          )}
+        </div>
 
-      <div className="vp-controls">
+        <div className="vp-controls">
         {mode === 'video' ? (
           <>
             <button type="button" className="vp-btn vp-primary" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'} disabled={!ready}>
@@ -456,8 +467,8 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
             <span className="vp-time">
               {fmt(time)} / {fmt(project.duration)}
             </span>
-            {audioState === 'loading' && <span className="vp-note">audio loading…</span>}
-            {audioState === 'unavailable' && <span className="vp-note">audio unavailable</span>}
+            {audioState === 'loading' && <span className="vp-note" role="status">audio loading…</span>}
+            {audioState === 'unavailable' && <span className="vp-note" role="status">audio unavailable</span>}
           </>
         ) : (
           <>
@@ -472,10 +483,10 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
             </span>
           </>
         )}
-      </div>
+        </div>
 
-      {mode === 'video' && (
-        <div className="vp-scrub">
+        {mode === 'video' && (
+          <div className="vp-scrub">
           <input
             type="range"
             className="vp-range"
@@ -493,8 +504,9 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
               <span key={s.id} className="vp-marker" data-current={i === sceneIdx} style={{ left: `${(s.start / project.duration) * 100}%` }} title={s.title} />
             ))}
           </div>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
 
       <div className="vp-export">
         <div className="vp-export-row">
@@ -516,11 +528,13 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
           </p>
         )}
         {exporting && progress && (
-          <div className="vp-progress" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-            <div className="vp-progress-bar" style={{ width: `${pct}%` }} />
+          <div className="vp-progress-row">
             <span className="vp-progress-label">
               {phaseLabel[progress.phase]} {pct}%
             </span>
+            <div className="vp-progress" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+              <div className="vp-progress-bar" style={{ transform: `scaleX(${pct / 100})` }} />
+            </div>
           </div>
         )}
         {exportError && (

@@ -3,13 +3,12 @@ import type { ReactNode } from 'react'
 import { Button } from '@primer/react-brand/esm'
 import type { WrappedStats } from '../../stats/types.ts'
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
-import { Icon } from '../components/icons.tsx'
 import { useInView } from '../hooks.ts'
+import { SaveOfflineButton } from '../../offline/SaveOfflineButton.tsx'
 import { Section } from './common.tsx'
 
 const VideoPanel = lazy(() => import('../../video/VideoPanel.tsx'))
 const CardsGallery = lazy(() => import('../../cards/CardsGallery.tsx'))
-const SharePanel = lazy(() => import('../../share/SharePanel.tsx'))
 
 function PanelSkeleton({ label }: { label: string }) {
   return (
@@ -23,7 +22,7 @@ function PanelSkeleton({ label }: { label: string }) {
 }
 
 /** Loads the panel's code only when its chapter is about to scroll into view (or straight away when `eager`). `kind` reserves the panel's real height (see story.css) so nothing jumps when it arrives. */
-function Deferred({ kind, label, eager = false, children }: { kind: 'video' | 'cards' | 'share'; label: string; eager?: boolean; children: ReactNode }) {
+function Deferred({ kind, label, eager = false, children }: { kind: 'video' | 'cards'; label: string; eager?: boolean; children: ReactNode }) {
   const [ref, inView] = useInView<HTMLDivElement>({ rootMargin: '600px 0px', threshold: 0 })
   const near = eager || inView
   return (
@@ -33,7 +32,7 @@ function Deferred({ kind, label, eager = false, children }: { kind: 'video' | 'c
           fallback={(reset) => (
             <div className="wr-card wr-panel-error" role="alert">
               <p>This part could not load. Your stats are fine.</p>
-              <Button variant="secondary" onClick={reset} leadingVisual={<Icon name="refresh" />}>
+              <Button variant="secondary" onClick={reset} >
                 Try again
               </Button>
             </div>
@@ -52,9 +51,9 @@ export function VideoSection({ stats }: { stats: WrappedStats }) {
   return (
     <Section
       id="video"
-      eyebrow="Make it a movie"
-      title="Your year, as a video."
-      lead="A short, shareable highlight reel rendered right here in your browser."
+      eyebrow="Video"
+      title="Your year as a video"
+      lead="Download a short video of your stats."
     >
       <Deferred kind="video" label="Loading the video studio" eager>
         <VideoPanel stats={stats} />
@@ -67,28 +66,12 @@ export function CardsSection({ stats }: { stats: WrappedStats }) {
   return (
     <Section
       id="cards"
-      eyebrow="Collect them all"
-      title="Cards worth sharing."
-      lead="Download any card as an image, sized for social."
+      title="Share your Wrapped"
     >
       <Deferred kind="cards" label="Loading the card gallery">
         <CardsGallery stats={stats} />
       </Deferred>
-    </Section>
-  )
-}
-
-export function ShareSection({ stats, demo = false }: { stats: WrappedStats; demo?: boolean }) {
-  return (
-    <Section
-      id="share"
-      eyebrow="Show it off"
-      title="Share your Wrapped."
-      lead="Copy a link or post it. Only stats you choose leave your browser."
-    >
-      <Deferred kind="share" label="Loading sharing options">
-        <SharePanel stats={stats} demo={demo} />
-      </Deferred>
+      <SaveOfflineButton stats={stats} />
     </Section>
   )
 }

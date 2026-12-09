@@ -16,6 +16,14 @@ function button(name: string): HTMLButtonElement {
   return found
 }
 
+function choosePrompt() {
+  const method = host.querySelector('select')!
+  act(() => {
+    method.value = 'prompt'
+    method.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
 beforeEach(() => {
   clipboard = vi.fn().mockResolvedValue(undefined)
   originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
@@ -34,7 +42,7 @@ afterEach(() => {
 
 it('copies the agent instructions for the chosen year, not the surrounding guide or merge prompt', async () => {
   act(() => root.render(<ExportInstructions year={2024} />))
-  act(() => button('Prompt').click())
+  choosePrompt()
   await act(async () => button('Copy prompt').click())
 
   const copied = clipboard.mock.calls[0]?.[0] as string
@@ -52,7 +60,7 @@ it('copies the agent instructions for the chosen year, not the surrounding guide
 it('offers the complete prompt for manual copying when clipboard access fails', async () => {
   clipboard.mockRejectedValue(new Error('Clipboard blocked'))
   act(() => root.render(<ExportInstructions year={2024} />))
-  act(() => button('Prompt').click())
+  choosePrompt()
   await act(async () => button('Copy prompt').click())
 
   expect(host.textContent).toContain('Copying was blocked')
