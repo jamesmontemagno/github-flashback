@@ -1,6 +1,8 @@
 # Copilot instructions for GitHub Unwrapped
 
-GitHub Unwrapped is a static React 19 + Vite SPA (deployed to GitHub Pages at base `/wrapped/`) that collects a user's or repository's GitHub year **in the browser**, computes stats, and renders a dashboard, canvas share cards and an MP4 video. A small Azure Functions app in `auth-broker/` handles GitHub App sign-in, public share snapshots and anonymous counters. `README.md` is the source of truth for features, privacy model and accuracy limits; keep it accurate when behavior changes.
+GitHub Unwrapped is a static React 19 + Vite SPA (deployed to GitHub Pages at base `/wrapped/`) that collects a user's or repository's GitHub year **in the browser**, computes stats, and renders a dashboard, canvas share cards and an MP4 video. A small Azure Functions app in `auth-broker/` handles GitHub App sign-in, public share snapshots and anonymous counters.
+
+Keep `README.md` a short, public-facing introduction: a brief description, a link to the live app, one screenshot, and optional contribution or license links. Put setup, deployment, and feature details in the relevant docs, and keep privacy and accuracy notes in the app's disclosures and FAQs. See `docs/launch-checklist.md` for deployment and `docs/copilot-export.md` for AI usage exports.
 
 ## Commands
 
@@ -71,4 +73,4 @@ The site follows GitHub's official brand (Mona Sans, GitHub Green, Invertocat) v
 8. **SVG icons, no emoji** in UI controls (`app/components/icons.tsx`, `share/icons.tsx`). Copilot imagery in DOM uses `CopilotHeadIcon`, never the raw `<img>`; mascot slots in `brand.config.ts` may be `null` and renderers must draw a fallback.
 9. **Pill controls** for option choices (format, theme, size, cut), consistent with the Share tab.
 10. **Naming:** "GitHub Unwrapped" / `#GitHubUnwrapped` in all copy; brand strings and asset paths live in `src/brand/brand.config.ts`.
-11. **Docs follow UI:** when UI changes, update `README.md` and regenerate the affected `docs/screenshots/*`.
+11. **Docs follow UI:** update the relevant docs or in-app help when behavior changes. Refresh the README screenshot if the view it shows changes; don't add more screenshots to the README.
