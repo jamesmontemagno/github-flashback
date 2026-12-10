@@ -52,8 +52,8 @@ export const compareCardSizeLabels: Record<CompareCardSize, string> = { landscap
 
 /** Rows that fit the scoreboard at each fixed size, in display order. */
 const CARD_ROWS: Record<FixedCardSize, readonly RowId[]> = {
-  landscape: ['commits', 'prs-merged', 'reviews', 'active-days', 'streak'],
-  square: ['commits', 'prs-merged', 'reviews', 'conversations', 'active-days', 'streak'],
+  landscape: ['commits', 'prs-merged', 'issues', 'reviews', 'conversations', 'active-days', 'streak'],
+  square: ['commits', 'prs-merged', 'issues', 'reviews', 'conversations', 'stars-given', 'active-days', 'streak'],
 }
 
 export interface CardGroup {
@@ -101,8 +101,10 @@ export function compareCardDims(size: CompareCardSize, verdict: Verdict): Size {
 const SHORT_LABEL: Partial<Record<RowId, string>> = {
   commits: 'Commits',
   'prs-merged': 'PRs merged',
+  issues: 'Issues opened',
   reviews: 'Reviews',
   conversations: 'Conversations',
+  'stars-given': 'Stars given',
   'active-days': 'Active days',
   streak: 'Longest streak',
 }
@@ -471,6 +473,21 @@ export function drawCompareCard(env: RenderEnv, a: WrappedStats, b: WrappedStats
   drawScore(env, verdict, body.x + body.w / 2, stripCy, m)
 
   const verdictY = body.y + m.stripH + m.gap
+  // Fixed-size cards spend the headline's space on more stat rows; the tall card keeps it above its sections.
+  if (size !== 'all-stats') {
+    const panelY = verdictY
+    const panel: Rect = { x: body.x, y: panelY, w: body.w, h: Math.max(0, body.y + body.h - panelY) }
+    drawCard(env, panel, { radius: Math.min(26, panel.h * 0.1) })
+    const rows = compareCardRows(size, verdict)
+    if (rows.length === 0) return
+    const inner: Rect = { x: panel.x + m.padX, y: panel.y + m.padY, w: panel.w - m.padX * 2, h: panel.h - m.padY * 2 }
+    const rowH = inner.h / rows.length
+    rows.forEach((row, i) => {
+      drawRow(env, row, SHORT_LABEL[row.id] ?? row.label, { x: inner.x, y: inner.y + i * rowH, w: inner.w, h: rowH }, palette, m)
+    })
+    return
+  }
+
   const verdictStyle = { size: m.verdictSize, weight: 700, align: 'center' as const, color: env.theme.text }
   const verdictText = `${verdict.headline}.`
   drawTextBlock(
@@ -480,21 +497,7 @@ export function drawCompareCard(env: RenderEnv, a: WrappedStats, b: WrappedStats
     verdictStyle,
     { maxLines: m.verdictLines, lineHeight: 1.16, valign: 'middle', minSize: m.verdictSize * 0.72 },
   )
-
-  const panelY = verdictY + m.verdictH + m.gap
-  if (size === 'all-stats') {
-    drawAllStats(env, verdict, body, panelY, palette)
-    return
-  }
-  const panel: Rect = { x: body.x, y: panelY, w: body.w, h: Math.max(0, body.y + body.h - panelY) }
-  drawCard(env, panel, { radius: Math.min(26, panel.h * 0.1) })
-  const rows = compareCardRows(size, verdict)
-  if (rows.length === 0) return
-  const inner: Rect = { x: panel.x + m.padX, y: panel.y + m.padY, w: panel.w - m.padX * 2, h: panel.h - m.padY * 2 }
-  const rowH = inner.h / rows.length
-  rows.forEach((row, i) => {
-    drawRow(env, row, SHORT_LABEL[row.id] ?? row.label, { x: inner.x, y: inner.y + i * rowH, w: inner.w, h: rowH }, palette, m)
-  })
+  drawAllStats(env, verdict, body, verdictY + m.verdictH + m.gap, palette)
 }
 
 async function loadCardAssets(a: WrappedStats, b: WrappedStats): Promise<CompareCardAssets> {
