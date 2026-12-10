@@ -23,7 +23,6 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
   MoreStatsDialog: ({
     missingCopilot,
     offerPrivate,
-    copilotOnDesktop,
     onIncludePrivate,
     saved,
     onSavedRefresh,
@@ -31,15 +30,13 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
   }: {
     missingCopilot: boolean
     offerPrivate?: boolean
-    copilotOnDesktop?: boolean
     onIncludePrivate?: (next: boolean) => void
     saved?: { storedAt: number; refresh: boolean } | null
     onSavedRefresh?: (refresh: boolean) => void
     onContinue: () => void
   }) => (
     <div role="dialog">
-      {copilotOnDesktop ? '' : 'Add Copilot JSON'}
-      {missingCopilot && copilotOnDesktop && <p data-testid="desktop-note">AI usage on desktop</p>}
+      {missingCopilot && 'Add Copilot JSON'}
       {offerPrivate && (
         <button type="button" data-testid="include-private" onClick={() => onIncludePrivate?.(true)}>
           Include private
@@ -283,19 +280,20 @@ it('opens the power-ups when the header account link asks to wrap without privat
   expect(host.querySelector('[data-testid="include-private"]')).not.toBeNull()
 })
 
-it('on phones, wraps private-data reports right away instead of opening the AI usage drop-down', async () => {
+it('on phones, hides the AI usage drop-down and wraps private-data reports right away', async () => {
   actAsPhone()
   setBoostToken('test-token', { login: 'mona', source: 'github' })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
+  expect(host.querySelector('input[name="username"]')).not.toBeNull()
+  expect(host.querySelector('[data-testid="landing-copilot"]')).toBeNull()
   act(() => host.querySelector<HTMLInputElement>('.wr-form__private input')!.click())
   await submitForm()
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ name: 'results', username: 'mona' }))
   expect(host.querySelector('[role="dialog"]')).toBeNull()
-  expect(host.querySelector('[data-testid="landing-copilot"] [aria-expanded="true"]')).toBeNull()
 })
 
-it('on phones, offers private data with AI usage only as a desktop note', async () => {
+it('on phones, offers private data without mentioning AI usage', async () => {
   actAsPhone()
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   const navigate = vi.fn()
@@ -304,7 +302,6 @@ it('on phones, offers private data with AI usage only as a desktop note', async 
   expect(navigate).not.toHaveBeenCalled()
   const dialog = host.querySelector('[role="dialog"]')
   expect(dialog?.querySelector('[data-testid="include-private"]')).not.toBeNull()
-  expect(dialog?.querySelector('[data-testid="desktop-note"]')).not.toBeNull()
   expect(dialog?.textContent).not.toContain('Add Copilot JSON')
 })
 

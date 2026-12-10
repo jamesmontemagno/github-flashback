@@ -2,9 +2,10 @@
 
 Your year on GitHub, as a short video and a handful of shareable cards. Type a username, get the story.
 
-On desktop, submitting a username without a matching-year local AI export offers an optional import. It opens without
-clearing your username or year; **Continue** uses your current choices. Signed-in users unwrapping their own account can
-also opt into private contribution counts; that stays off by default. Neither extra is required.
+On desktop, **Add AI usage (optional)** sits under the username form, and submitting a username without a
+matching-year local AI export offers the same import. It opens without clearing your username or year; **Continue**
+uses your current choices. Phones never offer it, since the export is made on a computer. Signed-in users unwrapping
+their own account can also opt into private contribution counts; that stays off by default. Neither extra is required.
 
 Stats are collected and rendered **in your browser**. The static site is hosted on GitHub Pages, with a small Azure
 Functions API for GitHub sign-in, optional public share links and anonymous aggregate totals. There are no analytics

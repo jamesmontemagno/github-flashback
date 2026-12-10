@@ -137,10 +137,6 @@
   outline-offset: 2px;
 }
 
-.wr-extras__desktop {
-  margin: 0 32px var(--space-4);
-}
-
 .wr-extras__footer {
   display: flex;
   flex-shrink: 0;
@@ -167,7 +163,6 @@
 @media (max-width: 600px) {
   .wr-extras__heading { padding: 24px 56px 0 20px; }
   .wr-extras__options { margin: var(--space-4) 20px var(--space-5); }
-  .wr-extras__desktop { margin: 0 20px var(--space-4); }
   .wr-extras__footer { padding: 0 20px 24px; }
   .wr-extras__footer button { width: 100%; }
   .wr-extras__footer--with-ai {

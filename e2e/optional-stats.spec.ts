@@ -203,6 +203,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await mockNetwork(page, 'ratelimit')
     await page.goto('./')
     await fillForm(page)
+    await expect(page.getByTestId('landing-copilot')).toHaveCount(phone ? 0 : 1)
     await submit(page)
     const modal = dialog(page)
     if (phone) {
