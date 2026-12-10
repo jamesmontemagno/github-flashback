@@ -1,4 +1,4 @@
-import { lazy, Suspense, type MouseEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { Breadcrumbs, MinimalFooter, SubdomainNavBar } from '@primer/react-brand/esm'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { AccountControl } from '../../auth/SignIn.tsx'
@@ -7,6 +7,22 @@ import '../styles/layout.css'
 
 const DataDetails = lazy(() => import('./DataDetails.tsx'))
 export function SiteHeader() {
+  const header = useRef<HTMLDivElement>(null)
+  // The nav bar's height changes with viewport width; sticky bars below it use --header-h to sit flush.
+  useLayoutEffect(() => {
+    const el = header.current
+    if (!el) return
+    const root = document.documentElement
+    const sync = () => root.style.setProperty('--header-h', `${el.getBoundingClientRect().height}px`)
+    sync()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(sync)
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--header-h')
+    }
+  }, [])
   // The hash router would treat Primer's #main skip href as a route, so focus <main> directly instead.
   const keepSkipLinkOffRouter = (event: MouseEvent<HTMLDivElement>) => {
     if (!(event.target instanceof Element) || !event.target.closest('a[class*="SubdomainNavBar-skip-to-content"]')) return
@@ -17,7 +33,7 @@ export function SiteHeader() {
   }
 
   return (
-    <div className="wr-header" onClickCapture={keepSkipLinkOffRouter}>
+    <div ref={header} className="wr-header" onClickCapture={keepSkipLinkOffRouter}>
       <SubdomainNavBar
         title="GitHub Unwrapped"
         titleHref="#/"

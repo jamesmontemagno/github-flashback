@@ -37,7 +37,6 @@ import {
   withState,
 } from '../render/index.ts'
 import { brandConfig } from '../brand/brand.config.ts'
-import { appd } from '../brand/colors.ts'
 import { loadMascot } from '../render/mascot.ts'
 import { seriesColors } from '../render/themes.ts'
 import { formatDate } from '../app/fmt.ts'
@@ -53,14 +52,12 @@ export const repoCardSizes: readonly RepoCardSize[] = ['landscape', 'square']
 
 export const repoCardSizeLabels: Record<RepoCardSize, string> = { landscape: 'Landscape', square: 'Square' }
 
-export const repoCardThemes = ['dark', 'light', 'spectrum', 'mona-purple', 'high-contrast'] as const satisfies readonly ThemeId[]
+export const repoCardThemes = ['dark', 'light', 'high-contrast'] as const satisfies readonly ThemeId[]
 export type RepoCardTheme = (typeof repoCardThemes)[number]
 
 const repoPalettes = {
   light: themes.light,
   'high-contrast': themes['high-contrast'],
-  spectrum: { ...themes.spectrum, chart: [appd.pink, appd.blue, appd.indigo, appd.green, appd.orange, appd.purple] },
-  'mona-purple': { ...themes['mona-purple'], chart: themes['mona-purple'].heat.slice(1) },
 }
 
 export interface RepoCardOptions {
@@ -152,44 +149,6 @@ const metricsFor = (size: RepoCardSize): Metrics =>
         barH: 14,
         pad: 30,
       }
-
-/** Keep standard backdrops flat; paint the optional gradients at quarter resolution for smaller PNGs. */
-function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }): void {
-  const { ctx, size, theme } = env
-  if (theme.id !== 'spectrum' && theme.id !== 'mona-purple') {
-    drawBackground(env, { glow: 0, grain: 0 })
-    return
-  }
-  const low = createSurface(size.width, size.height, { dpr: 0.25, opaque: true })
-  drawBackground(surfaceEnv(low, theme), { dots: 0, glow: 1, grain: 0 })
-  withState(ctx, () => {
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(low.canvas as CanvasImageSource, 0, 0, size.width, size.height)
-  })
-  const u = Math.min(size.width, size.height) / 1080
-  const step = 36 * u
-  const radius = Math.max(0.8, 1.6 * u)
-  const maxD = Math.hypot(Math.max(dotFocus.x, size.width - dotFocus.x), Math.max(dotFocus.y, size.height - dotFocus.y))
-  const buckets = 5
-  const paths: Path2D[] = Array.from({ length: buckets }, () => new Path2D())
-  for (let y = step / 2; y < size.height; y += step) {
-    for (let x = step / 2; x < size.width; x += step) {
-      const k = Math.max(0, 1 - Math.hypot(x - dotFocus.x, y - dotFocus.y) / maxD) ** 1.4
-      const p = paths[Math.min(buckets - 1, Math.floor(k * buckets))]
-      if (p) {
-        p.moveTo(x + radius, y)
-        p.arc(x, y, radius, 0, Math.PI * 2)
-      }
-    }
-  }
-  withState(ctx, () => {
-    paths.forEach((p, i) => {
-      ctx.fillStyle = withAlpha('#FFFFFF', 0.27 * (i + 1) / buckets)
-      ctx.fill(p)
-    })
-  })
-}
 
 interface Hero {
   value: number
@@ -305,7 +264,7 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
   const L = makeLayout(env.size)
   const m = metricsFor(size)
   const { safe } = L
-  drawSmoothBackground(env, { x: env.size.width * 0.88, y: env.size.height * 0.1 })
+  drawBackground(env, { glow: 0, grain: 0 })
 
   // Header
   drawLockup(env, safe.x, safe.y, m.logoH)

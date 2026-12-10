@@ -33,6 +33,10 @@ export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: Card
   return `github-unwrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}${theme === 'dark' ? '' : `-${theme}`}.png`
 }
 
+export function repoZipFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, theme: RepoCardTheme): string {
+  return `github-unwrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-all-${size}-${theme}.zip`
+}
+
 /** One celebratory sentence for the top of the page. */
 export function repoHeadline(stats: RepoStats): string {
   const { repo, year, totals } = stats
