@@ -34,7 +34,7 @@ import "../../boost/boost.css";
 import "../../compare/compare.css";
 import "../styles/landing.css";
 
-const CopilotCliSection = lazy(() => import("../../copilotCli/CopilotCliSection.tsx").then((module) => ({ default: module.CopilotCliSection })));
+const AiUsageStart = lazy(() => import("../../copilotCli/AiUsageStart.tsx").then((module) => ({ default: module.AiUsageStart })));
 type WrapKind = "profile" | "compare" | "repo" | "ai";
 const headings: Record<WrapKind, string> = {
   profile: "Your year, unwrapped",
@@ -47,7 +47,6 @@ interface PendingWrapped {
   route: PendingRoute;
   missingCopilot: boolean;
   offerPrivate: boolean;
-  copilotOnDesktop: boolean;
   importedYear: number | null;
   /** A usable copy saved in this browser, and whether to refresh it instead. */
   saved: SavedChoice | null;
@@ -100,7 +99,8 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
     const cli = getCopilotCliState();
     const imported =
       cli.source === "file" || cli.source === "saved" ? cli.usage : null;
-    const missingCopilot = imported?.year !== selected;
+    // The export is made on a computer, so phones never offer AI usage.
+    const missingCopilot = !phone && imported?.year !== selected;
     const ownAccount =
       !!getBoostToken() && login?.toLowerCase() === username.toLowerCase();
     // Signed in and wrapping their own account without private data: ask once in the power-ups.
@@ -108,13 +108,11 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
     const saved = await findSavedProfile(username, selected, ownAccount && getIncludePrivate());
     if (seq !== lookup.current) return;
     const route = { name: "results", username, year: selected } as const;
-    // On phones AI usage is only a "do it on your desktop" note, so it never opens the popup by itself.
-    if (offerPrivate || (missingCopilot && !phone) || saved) {
+    if (offerPrivate || missingCopilot || saved) {
       setPending({
         route,
         missingCopilot,
         offerPrivate,
-        copilotOnDesktop: phone,
         importedYear: imported?.year ?? null,
         saved: savedChoice(saved),
       });
@@ -130,7 +128,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
       : await findSavedRepo(route.owner, route.repo, route.year);
     if (seq !== lookup.current) return;
     if (saved) {
-      setPending({ route, missingCopilot: false, offerPrivate: false, copilotOnDesktop: false, importedYear: null, saved: savedChoice(saved) });
+      setPending({ route, missingCopilot: false, offerPrivate: false, importedYear: null, saved: savedChoice(saved) });
     } else {
       navigate(route);
     }
@@ -220,14 +218,13 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
                 <RepoForm selectedYear={selectedYear}
                   onSubmit={(owner, repo, selected) => void unwrapOther({ name: "repo", owner, repo, year: selected })} />
               ) : (
-                <>
-                  <Suspense fallback={<p role="status">Loading AI usage import…</p>}>
-                    <CopilotCliSection year={selectedYear} standalone embedded />
-                  </Suspense>
-                </>
+                <Suspense fallback={<p role="status">Loading AI usage import…</p>}>
+                  <AiUsageStart year={selectedYear} onUnwrap={(usageYear) => navigate({ name: "copilotReport", year: usageYear })} />
+                </Suspense>
               )}
             </div>
-            {kind === "profile" && (copilotOpenRequest > 0 || cli.usage) && <div className="wr-hero__invite">
+            {/* Phones can't make the export, and sign-in leaves the page (dropping an unsaved one): only offer it beside the username form on a computer. */}
+            {kind === "profile" && !phone && (!gated || cli.usage) && <div className="wr-hero__invite">
               <LandingImport
                 year={selectedYear}
                 openRequest={copilotOpenRequest}
@@ -246,7 +243,6 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
           year={pending.route.year}
           missingCopilot={pending.missingCopilot}
           offerPrivate={pending.offerPrivate}
-          copilotOnDesktop={pending.copilotOnDesktop}
           includePrivate={includePrivate}
           onIncludePrivate={setIncludePrivate}
           saved={pending.saved}

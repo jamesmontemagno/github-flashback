@@ -1078,6 +1078,48 @@
   border: 0;
 }
 
+/* The AI usage report pairs two panels in a chapter. */
+.wr-cli-duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  align-items: stretch;
+  border: 1px solid var(--border-subtle);
+  background: var(--border-subtle);
+}
+
+.wr-cli-duo > .wr-cli-panel {
+  border: 0;
+}
+
+/* ───────── AI usage form ───────── */
+.wr-cli-start.is-dragging {
+  outline: var(--brand-borderWidth-thin) dashed var(--brand-color-border-default);
+  outline-offset: var(--space-3);
+}
+
+.wr-cli-start__ready,
+.wr-cli-start__other {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.wr-cli-start__ready p,
+.wr-cli-start__other p {
+  margin: 0;
+}
+
+.wr-cli-start__other {
+  padding-block-end: var(--space-4);
+  border-block-end: var(--brand-borderWidth-thin) solid var(--border-subtle);
+}
+
+.wr-cli-start__ready .wr-cli-errors {
+  justify-self: stretch;
+}
+
 .wr-cli-bars {
   display: grid;
   gap: var(--space-4);
@@ -1187,7 +1229,8 @@
 }
 
 @media (max-width: 960px) {
-  .wr-cli-trio {
+  .wr-cli-trio,
+  .wr-cli-duo {
     grid-template-columns: minmax(0, 1fr);
   }
 }

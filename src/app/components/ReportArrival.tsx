@@ -5,7 +5,8 @@ import { Icon } from './icons.tsx'
 import '../styles/status.css'
 
 interface ReportArrivalProps {
-  kind: 'profile' | 'repository'
+  /** What is ready, as in “Your {kind} is ready.” */
+  kind: 'profile' | 'repository' | 'Copilot usage' | 'AI usage'
   subject: string
   year: number
   reveal: boolean

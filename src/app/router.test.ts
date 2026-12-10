@@ -74,8 +74,8 @@ describe('parseHash', () => {
     })
   })
 
-  it('parses the saved route and ignores extra segments', () => {
-    expect(parseHash('#/saved', NOW)).toEqual({ name: 'saved' })
+  it('falls back to landing for removed saved routes', () => {
+    expect(parseHash('#/saved', NOW)).toEqual({ name: 'landing' })
     expect(parseHash('#/saved/anything', NOW)).toEqual({ name: 'landing' })
   })
 
@@ -89,6 +89,13 @@ describe('parseHash', () => {
       year: 2025,
     })
     expect(parseHash('#/copilot/extra', NOW)).toEqual({ name: 'landing' })
+  })
+
+  it('parses the AI usage report with an optional year and demo flag', () => {
+    expect(parseHash('#/copilot/report', NOW)).toEqual({ name: 'copilotReport', year: 2026 })
+    expect(parseHash('#/copilot/report?year=2024&demo=1', NOW)).toEqual({ name: 'copilotReport', year: 2024, demo: true })
+    expect(parseHash('#/copilot/report/extra', NOW)).toEqual({ name: 'landing' })
+    expect(routeKey({ name: 'copilotReport', year: 2024 })).not.toBe(routeKey({ name: 'copilotReport', year: 2024, demo: true }))
   })
 
   it('parses compare and repo routes, with and without names', () => {
@@ -162,8 +169,9 @@ describe('routeHref / routeKey', () => {
       { name: 'results', username: 'octocat', year: 2023 },
       { name: 'shared', username: 'octocat', year: 2025 },
       { name: 'demo', variant: 'boost' },
-      { name: 'saved' },
       { name: 'copilot', year: 2025 },
+      { name: 'copilotReport', year: 2025 },
+      { name: 'copilotReport', year: 2024, demo: true },
       { name: 'compare', year: 2024 },
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025 },
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025, demo: true },

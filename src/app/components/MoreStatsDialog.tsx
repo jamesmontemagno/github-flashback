@@ -20,8 +20,6 @@ interface MoreStatsDialogProps {
   missingCopilot: boolean
   /** Offer private contributions: the visitor is signed in, wrapping their own account, and has not opted in yet. */
   offerPrivate?: boolean
-  /** On phones, mention AI usage as a desktop-only note instead of offering to add it here. */
-  copilotOnDesktop?: boolean
   includePrivate?: boolean
   onIncludePrivate?: (next: boolean) => void
   /** Ask whether to use the saved copy or refresh it from GitHub. */
@@ -38,7 +36,6 @@ export function MoreStatsDialog({
   year,
   missingCopilot,
   offerPrivate = false,
-  copilotOnDesktop = false,
   includePrivate = false,
   onIncludePrivate,
   saved = null,
@@ -51,8 +48,7 @@ export function MoreStatsDialog({
   const id = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
-  const copilotOption = missingCopilot && !copilotOnDesktop
-  const copilotNote = missingCopilot && copilotOnDesktop
+  const copilotOption = missingCopilot
   const extras = [copilotOption, offerPrivate].filter(Boolean).length
   const count = extras + (saved ? 1 : 0)
   const both = count > 1
@@ -184,11 +180,6 @@ export function MoreStatsDialog({
           </section>
           )}
         </div>
-        {copilotNote && (
-        <Text as="p" size="100" variant="muted" className="wr-extras__desktop">
-          To add AI usage, open Unwrapped on desktop.
-        </Text>
-        )}
       </div>
 
       <div className={`wr-extras__footer${copilotOption ? ' wr-extras__footer--with-ai' : ''}`}>

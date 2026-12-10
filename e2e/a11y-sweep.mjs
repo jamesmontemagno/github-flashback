@@ -73,7 +73,6 @@ const screens = [
   ['about/privacy', '#/about/privacy', 'ok', null],
   ['about/accessibility', '#/about/accessibility', 'ok', null],
   ['about/legal', '#/about/legal', 'ok', null],
-  ['saved (nothing opened)', '#/saved', 'ok', null],
   ['loading', `#/u/${USER}?year=2025`, 'slow', null],
   ['error: 404', '#/u/ghost-xyz?year=2025', 'notfound', null],
   ['error: rate limit', `#/u/${USER}?year=2025`, 'ratelimit', null],

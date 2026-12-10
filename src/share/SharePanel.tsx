@@ -32,7 +32,6 @@ import {
   urlFor,
   videoKey,
 } from './exportStore.ts'
-import { SaveOfflineButton } from '../offline/SaveOfflineButton.tsx'
 import { usageBrand } from '../copilotCli/blend.ts'
 import {
   canPublishPublicShare,
@@ -618,7 +617,6 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
                 {zip ? `Building ${zip.done}/${zip.total}…` : 'All cards (ZIP)'}
               </Btn>
             </div>
-            <SaveOfflineButton stats={stats} />
           </div>
 
           <TextEditor text={text} defaultText={defaultText} onChange={setCustomText} link={visibleLink} />

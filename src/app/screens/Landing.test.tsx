@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../../auth/config.ts'
 import { clearBoostToken, getIncludePrivate, setBoostToken } from '../../boost/tokenStore.ts'
-import { resetCopilotCliStore } from '../../copilotCli/store.ts'
+import { loadCopilotCliText, resetCopilotCliStore } from '../../copilotCli/store.ts'
+import { buildExampleExport } from '../../copilotCli/fixture.ts'
 import { Landing } from './Landing.tsx'
 import { PHONE_MEDIA_QUERY } from '../hooks.ts'
 import { requestUnwrap } from '../unwrapRequest.ts'
@@ -22,7 +23,6 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
   MoreStatsDialog: ({
     missingCopilot,
     offerPrivate,
-    copilotOnDesktop,
     onIncludePrivate,
     saved,
     onSavedRefresh,
@@ -30,15 +30,13 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
   }: {
     missingCopilot: boolean
     offerPrivate?: boolean
-    copilotOnDesktop?: boolean
     onIncludePrivate?: (next: boolean) => void
     saved?: { storedAt: number; refresh: boolean } | null
     onSavedRefresh?: (refresh: boolean) => void
     onContinue: () => void
   }) => (
     <div role="dialog">
-      {copilotOnDesktop ? '' : 'Add Copilot JSON'}
-      {missingCopilot && copilotOnDesktop && <p data-testid="desktop-note">AI usage on desktop</p>}
+      {missingCopilot && 'Add Copilot JSON'}
       {offerPrivate && (
         <button type="button" data-testid="include-private" onClick={() => onIncludePrivate?.(true)}>
           Include private
@@ -101,11 +99,32 @@ const submitForm = () =>
 it('keeps the home entry focused on report selection', () => {
   act(() => root.render(<Landing navigate={vi.fn()} />))
   const hero = host.querySelector('.wr-hero')!
-  expect(hero.textContent).not.toContain('Add AI usage (optional)')
   expect(hero.querySelector('[data-testid="open-saved-button"]')).toBeNull()
   expect(hero.textContent).not.toContain('See a demo')
   expect(host.querySelector('.wr-trust, .wr-ways, .wr-wall, .wr-cta')).toBeNull()
   expect([...host.querySelectorAll('.wr-lookup__selectors select:first-of-type option')].slice(0, 4).map((option) => option.textContent)).toEqual(['GitHub Profile', 'Compare', 'Repo', 'AI usage'])
+})
+
+it('offers optional AI usage, collapsed, beside the GitHub Profile form only', () => {
+  setBoostToken('test-token', { login: 'mona', source: 'github' })
+  act(() => root.render(<Landing navigate={vi.fn()} />))
+  const optional = () => host.querySelector('.wr-hero [data-testid="landing-copilot"]')
+  expect(optional()?.querySelector('summary')?.textContent).toBe('Add AI usage (optional)')
+  expect(optional()?.querySelector('details:not([open])')).not.toBeNull()
+  const select = host.querySelector<HTMLSelectElement>('.wr-lookup select')!
+  for (const kind of ['compare', 'repo', 'ai']) {
+    act(() => {
+      select.value = kind
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(optional()).toBeNull()
+  }
+})
+
+it('keeps optional AI usage out of the sign-in prompt, which leaves the page', () => {
+  act(() => root.render(<Landing navigate={vi.fn()} />))
+  expect(host.querySelector('.wr-signin__button')).not.toBeNull()
+  expect(host.querySelector('[data-testid="landing-copilot"]')).toBeNull()
 })
 
 it.each([
@@ -149,6 +168,35 @@ it('offers the agent prompt in AI usage without signing in', async () => {
   })
   expect(host.querySelector('.wr-cli-instructions')?.textContent).toContain("paste it into the agent's chat")
   expect(host.querySelector('.wr-cli-instructions')?.textContent).toContain('Copy prompt')
+})
+
+it('opens the AI usage report as soon as an export loads', async () => {
+  const navigate = vi.fn()
+  await act(async () => {
+    root.render(<Landing initialKind="ai" initialYear={2024} navigate={navigate} />)
+    await vi.dynamicImportSettled()
+  })
+  await vi.waitFor(() => expect(host.querySelector('.wr-cli-intake')).not.toBeNull())
+  const input = host.querySelector<HTMLInputElement>('.wr-cli-intake input[type="file"]')!
+  Object.defineProperty(input, 'files', { configurable: true, value: [new File([JSON.stringify(buildExampleExport(2025))], 'copilot-usage.json')] })
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ name: 'copilotReport', year: 2025 }))
+})
+
+it('offers the report for an export that is already loaded for the chosen year', async () => {
+  loadCopilotCliText(JSON.stringify(buildExampleExport(2025)))
+  const navigate = vi.fn()
+  await act(async () => {
+    root.render(<Landing initialKind="ai" initialYear={2025} navigate={navigate} />)
+    await vi.dynamicImportSettled()
+  })
+  await vi.waitFor(() => expect(host.querySelector('[data-testid="ai-usage-start"]')).not.toBeNull())
+  expect(host.querySelector('.wr-cli-intake')).toBeNull()
+  const unwrap = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Unwrap my AI usage')!
+  act(() => unwrap.click())
+  expect(navigate).toHaveBeenCalledWith({ name: 'copilotReport', year: 2025 })
 })
 
 it('keeps one shared year beside the wrap type in every mode without clearing typed names', async () => {
@@ -232,19 +280,20 @@ it('opens the power-ups when the header account link asks to wrap without privat
   expect(host.querySelector('[data-testid="include-private"]')).not.toBeNull()
 })
 
-it('on phones, wraps private-data reports right away instead of opening the AI usage drop-down', async () => {
+it('on phones, hides the AI usage drop-down and wraps private-data reports right away', async () => {
   actAsPhone()
   setBoostToken('test-token', { login: 'mona', source: 'github' })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
+  expect(host.querySelector('input[name="username"]')).not.toBeNull()
+  expect(host.querySelector('[data-testid="landing-copilot"]')).toBeNull()
   act(() => host.querySelector<HTMLInputElement>('.wr-form__private input')!.click())
   await submitForm()
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ name: 'results', username: 'mona' }))
   expect(host.querySelector('[role="dialog"]')).toBeNull()
-  expect(host.querySelector('[data-testid="landing-copilot"] [aria-expanded="true"]')).toBeNull()
 })
 
-it('on phones, offers private data with AI usage only as a desktop note', async () => {
+it('on phones, offers private data without mentioning AI usage', async () => {
   actAsPhone()
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   const navigate = vi.fn()
@@ -253,7 +302,6 @@ it('on phones, offers private data with AI usage only as a desktop note', async 
   expect(navigate).not.toHaveBeenCalled()
   const dialog = host.querySelector('[role="dialog"]')
   expect(dialog?.querySelector('[data-testid="include-private"]')).not.toBeNull()
-  expect(dialog?.querySelector('[data-testid="desktop-note"]')).not.toBeNull()
   expect(dialog?.textContent).not.toContain('Add Copilot JSON')
 })
 

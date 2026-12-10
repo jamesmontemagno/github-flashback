@@ -8,8 +8,6 @@ import { mockNetwork, showChapter, waitForMockedReport } from './qa-mock.mjs'
 // The Copilot export (app + CLI + VS Code): landing drop zone, blending, and the Copilot-only downloads. The export is
 // generated in the test and every network call is mocked or blocked, so nothing leaves the machine.
 
-const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
-
 const exportFile = (year: number) => ({
   name: 'copilot-usage.json',
   mimeType: 'application/json',
@@ -64,7 +62,7 @@ test.describe('copilot export', () => {
     }
   })
 
-  test('AI usage entry supports choosing a year and importing multiple agent files', async ({ page }) => {
+  test('AI usage entry supports choosing a year and opens imported agent files as their own report', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('./#/copilot?year=2024')
@@ -92,13 +90,22 @@ test.describe('copilot export', () => {
     expect(accessibility.violations).toEqual([])
 
     await intake.locator('input[type="file"]').first().setInputFiles([agentFile('claude-code', 2025), agentFile('codex', 2025)])
+    await expect(page).toHaveURL(/#\/copilot\/report\?year=2025$/)
+    await expect(page.getByTestId('report-ready')).toContainText('Your AI usage is')
+    await page.getByRole('button', { name: 'Unwrap', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your AI usage, 2025 Unwrapped')
+    await expect(page.locator('.rp-facts')).toContainText('Claude Code')
+    await showChapter(page, 'Models', 'AI usage Unwrapped chapters')
     const surfaces = page.getByTestId('copilot-surfaces')
     await expect(surfaces).toContainText('Claude Code')
     await expect(surfaces).toContainText('Codex')
-    await expect(page.locator('#hero-title')).toContainText('Your Copilot usage')
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
 
-    await page.locator('.wr-cli input[type="file"]').setInputFiles([exportFile(2025), agentFile('codex', 2025)])
-    await expect(page.locator('.wr-cli-errors')).toContainText('Load copilot-usage.json on its own')
+    await page.locator('.rp-more input[type="file"]').setInputFiles([exportFile(2025), agentFile('codex', 2025)])
+    await expect(page.locator('.rp-more .wr-cli-errors')).toContainText('Load copilot-usage.json on its own')
     await expect(surfaces).toContainText('Claude Code')
   })
 
@@ -182,29 +189,4 @@ test.describe('copilot export', () => {
     expect(uploads).toEqual([])
   })
 
-  test('the offline save never contains the Copilot export', async ({ page }, testInfo) => {
-    await mockNetwork(page, 'ok')
-    await page.goto('./#/demo')
-    await showChapter(page, 'AI')
-    const section = page.locator('#section-copilot-cli')
-    await expect(section).toBeAttached({ timeout: 30_000 })
-    await section.scrollIntoViewIfNeeded()
-    await section.locator('input[type="file"]').first().setInputFiles(exportFile(2025))
-    await expect(section.getByTestId('copilot-surfaces')).toBeVisible()
-
-    await showChapter(page, 'Overview')
-    const button = page.getByTestId('offline-save-button')
-    await expect(button).toBeVisible({ timeout: 30_000 })
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), button.click()])
-    const zipPath = testInfo.outputPath(download.suggestedFilename())
-    await download.saveAs(zipPath)
-
-    const entries = unzipSync(new Uint8Array(readFileSync(zipPath)))
-    const names = Object.keys(entries)
-    expect(names).toContain('unwrapped.json')
-    expect(names.some((n) => /copilot-(models|app|cli|vscode)|copilot-usage/.test(n))).toBe(false)
-    const wrapped = text(entries['unwrapped.json']!)
-    expect(wrapped).not.toContain('localCopilot')
-    expect(wrapped).not.toContain('github-wrapped.copilot')
-  })
 })

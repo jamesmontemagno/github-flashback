@@ -44,7 +44,7 @@ function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; 
   )
 }
 
-export function Summary({ stats, footer }: { stats: WrappedStats; footer?: ReactNode }) {
+export function Summary({ stats }: { stats: WrappedStats }) {
   const { totals, yearOverYear } = stats
   const yoy = yearOverYear?.deltaPct ?? null
   return (
@@ -90,7 +90,6 @@ export function Summary({ stats, footer }: { stats: WrappedStats; footer?: React
         <MoreStat label="Reviews" stat={totals.reviews} />
         <MoreStat label={commentedThreadsLabel()} stat={totals.commentedThreads} />
       </dl>
-      {footer}
     </Section>
   )
 }
