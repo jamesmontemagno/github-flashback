@@ -4,6 +4,7 @@ import { getBoostToken, useBoostTokenVersion } from '../boost/tokenStore.ts'
 import { recordActivity } from '../stats/activityApi.ts'
 import type { CollectProgress } from '../data/types.ts'
 import type { ErrorInfo } from '../app/wrappedState.ts'
+import { compareRefreshKey, hasRefresh, takeRefresh } from '../app/refreshIntent.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { assessBudget, fetchRateLimit, type BudgetAssessment } from './budget.ts'
 import { demoPair } from './demo.ts'
@@ -159,7 +160,9 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       dispatch({ type: 'phase', phase: 'checking' })
       const expectedToken = getBoostToken()
       const authenticated = Boolean(expectedToken)
-      const refresh = refreshPending.current
+      // The landing pop-up may have asked to skip saved copies; it is only taken once the load really starts.
+      const intent = compareRefreshKey(target.a, target.b, year)
+      const refresh = refreshPending.current || hasRefresh(intent)
       const uncached = refresh ? 2 : await countUncached([target.a, target.b], year)
       if (signal.aborted) return
       let budget: BudgetAssessment | null = null
@@ -174,6 +177,7 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       }
       dispatch({ type: 'phase', phase: 'loading' })
       refreshPending.current = false
+      takeRefresh(intent)
       const result = await runCompare({
         a: target.a,
         b: target.b,

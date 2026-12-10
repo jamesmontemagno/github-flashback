@@ -10,6 +10,7 @@ import { Heading } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { useBoostTokenVersion, useHasBoostToken } from '../boost/tokenStore.ts'
+import { hasRefresh, repoRefreshKey, takeRefresh } from '../app/refreshIntent.ts'
 import '../app/styles/landing.css'
 import '../app/styles/dashboard.css'
 import '../app/styles/story.css'
@@ -101,6 +102,8 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
   // report refreshed earlier is served from memory or its saved copy again instead of being fetched once more.
   const [refreshes, setRefreshes] = useState<{ id: string | null; n: number }>({ id, n: 0 })
   if (refreshes.id !== id) setRefreshes({ id, n: 0 })
+  // The landing pop-up asked to skip saved copies: load as a first refresh (taken once the load starts).
+  if (live && refreshes.id === id && refreshes.n === 0 && hasRefresh(repoRefreshKey(owner, repo, year))) setRefreshes({ id, n: 1 })
   const attempt = refreshes.id === id ? refreshes.n : 0
   const [load, setLoad] = useState<Load | null>(null)
   const key = live ? `${id}|${boost ? `token-${tokenVersion}` : 'anon'}|${attempt}` : null
@@ -141,6 +144,7 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
           if (!signal.aborted) void fail(error)
         })
     if (attempt > 0) {
+      if (takeRefresh(repoRefreshKey(owner, repo, year))) forgetCachedReport(owner, repo, year)
       void collect()
     } else {
       void loadSavedReport(owner, repo, year).then((saved) => {

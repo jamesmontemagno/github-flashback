@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { buildExampleExport } from '../src/copilotCli/fixture.ts'
-import { mockNetwork } from './qa-mock.mjs'
+import { mockNetwork, waitForMockedReport } from './qa-mock.mjs'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: /Add AI usage\?|Add more to your Unwrapped\?|Include private contributions\?/ })
 const submit = (page: Page) => page.locator('.wr-form').getByRole('button', { name: 'Unwrap my year' }).click()
@@ -166,6 +166,33 @@ test('demo AI stats are not mistaken for a personal AI usage file', async ({ pag
   const landing = page.getByTestId('landing-copilot')
   await expect(landing.getByTestId('landing-copilot-drop')).toBeFocused()
   await expect(landing).not.toContainText('usage added')
+})
+
+test('a report saved in this browser asks before reusing it, and Refresh fetches it again', async ({ page }) => {
+  test.setTimeout(150_000)
+  const calls: string[] = []
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockNetwork(page, 'ok', { log: calls })
+  await page.clock.install()
+  await page.goto('./#/u/monalisa?year=2024')
+  await waitForMockedReport(page)
+  await page.goto('./#/')
+  await fillForm(page)
+  await submit(page)
+  const modal = page.getByRole('dialog', { name: 'Before you unwrap' })
+  await expect(modal).toBeVisible()
+  await expect(modal).toContainText('Saved in this browser')
+  const choice = modal.getByRole('radiogroup', { name: 'Saved copy' })
+  await expect(choice.getByRole('radio', { name: 'Use saved copy' })).toHaveAttribute('aria-checked', 'true')
+  const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(a11y.violations).toEqual([])
+  await choice.getByRole('radio', { name: 'Use saved copy' }).focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(choice.getByRole('radio', { name: 'Refresh from GitHub' })).toHaveAttribute('aria-checked', 'true')
+  calls.length = 0
+  await modal.getByRole('button', { name: 'Continue without AI usage' }).click()
+  await expect(page).toHaveURL(/#\/u\/monalisa\?year=2024/)
+  await expect.poll(() => calls.length).toBeGreaterThan(0)
 })
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {

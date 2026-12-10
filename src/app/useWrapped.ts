@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { getBoostToken, subscribeBoostToken, useHasBoostToken, useIncludePrivate, useTokenLogin } from '../boost/tokenStore.ts'
 import { runPipeline } from './pipeline.ts'
+import { profileRefreshKey, takeRefresh } from './refreshIntent.ts'
 import { recordActivity } from '../stats/activityApi.ts'
 import { createResultCache, createWrappedStore } from './wrappedStore.ts'
 import type { WrappedStore } from './wrappedStore.ts'
@@ -55,6 +56,8 @@ export function useWrapped(username: string | null, year: number): UseWrapped {
       return
     }
     const key = wrappedKey(username, year, boost, options)
+    // The landing pop-up asked to skip the copy saved in this browser.
+    if (takeRefresh(profileRefreshKey(username, year))) getStore().refresh(key)
     return getStore().subscribe(key, username, year, dispatch, boost, options)
   }, [username, year, attempt, boost, options])
 

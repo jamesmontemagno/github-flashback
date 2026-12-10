@@ -7,7 +7,9 @@ import {
 } from "../hooks.ts";
 import type { Navigate } from "../router.ts";
 import { UsernameForm } from "../components/UsernameForm.tsx";
-import { MoreStatsDialog } from "../components/MoreStatsDialog.tsx";
+import { MoreStatsDialog, type SavedChoice } from "../components/MoreStatsDialog.tsx";
+import { findSavedComparison, findSavedProfile, findSavedRepo, type SavedCopy } from "../savedCopy.ts";
+import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh } from "../refreshIntent.ts";
 import { FeaturedWraps } from "../components/FeaturedWraps.tsx";
 import {
   getBoostToken,
@@ -42,13 +44,28 @@ const headings: Record<WrapKind, string> = {
 };
 
 interface PendingWrapped {
-  username: string;
-  year: number;
+  route: PendingRoute;
   missingCopilot: boolean;
   offerPrivate: boolean;
   copilotOnDesktop: boolean;
   importedYear: number | null;
+  /** A usable copy saved in this browser, and whether to refresh it instead. */
+  saved: SavedChoice | null;
 }
+
+type PendingRoute =
+  | { name: "results"; username: string; year: number }
+  | { name: "compare"; a: string; b: string; year: number }
+  | { name: "repo"; owner: string; repo: string; year: number };
+
+const refreshKeyFor = (route: PendingRoute): string =>
+  route.name === "results"
+    ? profileRefreshKey(route.username, route.year)
+    : route.name === "compare"
+      ? compareRefreshKey(route.a, route.b, route.year)
+      : repoRefreshKey(route.owner, route.repo, route.year);
+
+const savedChoice = (saved: SavedCopy | null): SavedChoice | null => (saved ? { ...saved, refresh: false } : null);
 
 export function Landing({ navigate, initialKind = "profile", initialYear }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number }) {
   useDocumentTitle("GitHub Unwrapped");
@@ -76,7 +93,10 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   const includePrivate = useIncludePrivate();
   const phone = useMatchMedia(PHONE_MEDIA_QUERY);
   const gated = signIn && !holding;
-  const unwrap = (username: string, selected: number) => {
+  // Only the latest submit may open the pop-up or navigate once its saved-copy lookup settles.
+  const lookup = useRef(0);
+  const unwrap = async (username: string, selected: number) => {
+    const seq = ++lookup.current;
     const cli = getCopilotCliState();
     const imported =
       cli.source === "file" || cli.source === "saved" ? cli.usage : null;
@@ -85,20 +105,55 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
       !!getBoostToken() && login?.toLowerCase() === username.toLowerCase();
     // Signed in and wrapping their own account without private data: ask once in the power-ups.
     const offerPrivate = ownAccount && !getIncludePrivate();
+    const saved = await findSavedProfile(username, selected, ownAccount && getIncludePrivate());
+    if (seq !== lookup.current) return;
+    const route = { name: "results", username, year: selected } as const;
     // On phones AI usage is only a "do it on your desktop" note, so it never opens the popup by itself.
-    if (offerPrivate || (missingCopilot && !phone)) {
+    if (offerPrivate || (missingCopilot && !phone) || saved) {
       setPending({
-        username,
-        year: selected,
+        route,
         missingCopilot,
         offerPrivate,
         copilotOnDesktop: phone,
         importedYear: imported?.year ?? null,
+        saved: savedChoice(saved),
       });
     } else {
-      navigate({ name: "results", username, year: selected });
+      navigate(route);
     }
   };
+  /** Compare and Repo only ask when a saved copy would be shown. */
+  const unwrapOther = async (route: Exclude<PendingRoute, { name: "results" }>) => {
+    const seq = ++lookup.current;
+    const saved = route.name === "compare"
+      ? await findSavedComparison(route.a, route.b, route.year)
+      : await findSavedRepo(route.owner, route.repo, route.year);
+    if (seq !== lookup.current) return;
+    if (saved) {
+      setPending({ route, missingCopilot: false, offerPrivate: false, copilotOnDesktop: false, importedYear: null, saved: savedChoice(saved) });
+    } else {
+      navigate(route);
+    }
+  };
+  // Turning private contributions on or off in the pop-up changes which saved copy the run would use.
+  const privateRoute = pending?.offerPrivate && pending.route.name === "results" ? pending.route : null;
+  const privateUser = privateRoute?.username ?? null;
+  const privateYear = privateRoute?.year ?? null;
+  useEffect(() => {
+    if (privateUser === null || privateYear === null) return;
+    let live = true;
+    void findSavedProfile(privateUser, privateYear, includePrivate).then((saved) => {
+      if (!live) return;
+      setPending((current) =>
+        current && current.route.name === "results" && current.route.username === privateUser && current.route.year === privateYear
+          ? { ...current, saved: saved ? { ...saved, refresh: current.saved?.refresh ?? false } : null }
+          : current,
+      );
+    });
+    return () => {
+      live = false;
+    };
+  }, [privateUser, privateYear, includePrivate]);
   // The header's account link hands its click to this page so the same power-ups can be offered.
   const unwrapRequest = useUnwrapRequestVersion();
   const unwrapRef = useRef(unwrap);
@@ -109,7 +164,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   });
   useEffect(() => {
     const username = takeUnwrapRequest();
-    if (username) unwrapRef.current(username, yearRef.current);
+    if (username) void unwrapRef.current(username, yearRef.current);
   }, [unwrapRequest]);
   return (
     <>
@@ -157,13 +212,13 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
                   selectedYear={selectedYear}
                   suggestedYear={suggestedYear}
                   onYearChange={setSelectedYear}
-                  onSubmit={unwrap}
+                  onSubmit={(username, selected) => void unwrap(username, selected)}
                 />
               ) : kind === "compare" ? (
-                <CompareForm selectedYear={selectedYear} onSubmit={(a, b, selected) => navigate({ name: "compare", a, b, year: selected })} />
+                <CompareForm selectedYear={selectedYear} onSubmit={(a, b, selected) => void unwrapOther({ name: "compare", a, b, year: selected })} />
               ) : kind === "repo" ? (
                 <RepoForm selectedYear={selectedYear}
-                  onSubmit={(owner, repo, selected) => navigate({ name: "repo", owner, repo, year: selected })} />
+                  onSubmit={(owner, repo, selected) => void unwrapOther({ name: "repo", owner, repo, year: selected })} />
               ) : (
                 <>
                   <Suspense fallback={<p role="status">Loading AI usage import…</p>}>
@@ -188,21 +243,22 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
       <FeaturedWraps />
       {pending && (
         <MoreStatsDialog
-          year={pending.year}
+          year={pending.route.year}
           missingCopilot={pending.missingCopilot}
           offerPrivate={pending.offerPrivate}
           copilotOnDesktop={pending.copilotOnDesktop}
           includePrivate={includePrivate}
           onIncludePrivate={setIncludePrivate}
+          saved={pending.saved}
+          onSavedRefresh={(refresh) =>
+            setPending((current) => (current?.saved ? { ...current, saved: { ...current.saved, refresh } } : current))
+          }
           importedYear={pending.importedYear}
           onDismiss={() => setPending(null)}
           onContinue={() => {
             setPending(null);
-            navigate({
-              name: "results",
-              username: pending.username,
-              year: pending.year,
-            });
+            if (pending.saved?.refresh) requestRefresh(refreshKeyFor(pending.route));
+            navigate(pending.route);
           }}
           onAdd={() => {
             setPending(null);
