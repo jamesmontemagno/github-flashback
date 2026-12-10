@@ -91,6 +91,25 @@ describe('CompareScreen demo', () => {
     expect(host.querySelectorAll('.wr-cmp-head, .wr-cmp-public-note')).toHaveLength(0)
     expect(host.querySelector('h1')?.className).toBe('wr-sr-only')
   })
+
+  it('only badges scored wins as Edge, so the badges add up to the score', async () => {
+    await render(<CompareScreen a="octocat" b="hubot" year={2025} demo navigate={vi.fn()} />)
+    const nums = [...host.querySelectorAll('.wr-cmp-score__nums > span:not(.wr-cmp-score__dash)')]
+    const score = nums.map((n) => Number(n.textContent)).reduce((x, y) => x + y, 0)
+    const edges = host.querySelectorAll('.wr-cmp-edge:not(.wr-cmp-edge--bonus)')
+    expect(edges.length).toBe(score)
+    for (const bonus of host.querySelectorAll('.wr-cmp-edge--bonus')) {
+      expect(bonus.closest('.wr-cmp-row')?.hasAttribute('data-scored')).toBe(false)
+    }
+  })
+
+  it('links the name instead of repeating @login when the display name is the login', async () => {
+    await render(<CompareScreen a="octocat" b="jamesmontemagno" year={2025} demo navigate={vi.fn()} />)
+    const [first, second] = host.querySelectorAll('.wr-cmp-profile')
+    expect(first?.querySelector('.wr-cmp-profile__login')?.textContent).toContain('@octocat')
+    expect(second?.querySelector('.wr-cmp-profile__login')).toBeNull()
+    expect(second?.querySelector('.wr-cmp-profile__name a')?.getAttribute('href')).toBe('https://github.com/jamesmontemagno')
+  })
 })
 
 describe('CompareScreen results', () => {

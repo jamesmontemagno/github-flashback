@@ -39,17 +39,31 @@ interface ProfileProps {
 function Profile({ side, stats, name, won, leading, year, demo }: ProfileProps) {
   const login = stats.profile.login || stats.username
   const langs = stats.languages.filter((l) => l.name !== 'Other').slice(0, 3)
+  const profileUrl = stats.profile.htmlUrl || `https://github.com/${login}`
+  // When the display name is just the login, the name itself links to GitHub instead of repeating "@login" below it.
+  const nameIsLogin = name.replace(/^@/, '').toLowerCase() === login.toLowerCase()
   return (
     <article className="wr-cmp-profile" data-side={side} data-lead={leading || undefined} aria-label={`${name}, ${won} ${won === 1 ? 'round' : 'rounds'} won`}>
       <Face stats={stats} name={name} />
       <div className="wr-cmp-profile__who">
-        <Heading as="h2" size="3" className="wr-cmp-profile__name">{name}</Heading>
-        <p className="wr-cmp-profile__login">
-          <a href={stats.profile.htmlUrl || `https://github.com/${login}`} target="_blank" rel="noreferrer noopener">
-            @{login}
-            <span className="wr-sr-only"> (opens in a new tab)</span>
-          </a>
-        </p>
+        <Heading as="h2" size="4" className="wr-cmp-profile__name">
+          {nameIsLogin ? (
+            <a className="wr-cmp-profile__namelink" href={profileUrl} target="_blank" rel="noreferrer noopener">
+              {name}
+              <span className="wr-sr-only"> on GitHub (opens in a new tab)</span>
+            </a>
+          ) : (
+            name
+          )}
+        </Heading>
+        {!nameIsLogin && (
+          <p className="wr-cmp-profile__login">
+            <a href={profileUrl} target="_blank" rel="noreferrer noopener">
+              @{login}
+              <span className="wr-sr-only"> (opens in a new tab)</span>
+            </a>
+          </p>
+        )}
       </div>
       {langs.length > 0 && (
         <ul className="wr-cmp-profile__langs" aria-label={`Top languages for ${name}`}>
@@ -79,7 +93,7 @@ function Cell({ side, data, row, who }: { side: Side; data: RowSide; row: Compar
       <p className="wr-cmp-cell__value">
         {row.kind === 'text' && data.color && <span className="wr-cmp-dot wr-cmp-dot--lg" style={{ background: data.color }} aria-hidden="true" />}
         {data.display}
-        {leading && <span className="wr-cmp-edge">Edge</span>}
+        {leading && (row.scored ? <span className="wr-cmp-edge">Edge</span> : <span className="wr-cmp-edge wr-cmp-edge--bonus">Ahead</span>)}
       </p>
       {data.sub && <p className="wr-cmp-cell__sub">{data.sub}</p>}
       <span className="wr-cmp-bar" aria-hidden="true" data-empty={data.share <= 0 || undefined}>
@@ -91,7 +105,7 @@ function Cell({ side, data, row, who }: { side: Side; data: RowSide; row: Compar
 
 function Row({ row, names }: { row: CompareRow; names: { a: string; b: string } }) {
   return (
-    <li className="wr-cmp-row" data-edge={row.edge} data-kind={row.kind}>
+    <li className="wr-cmp-row" data-edge={row.edge} data-kind={row.kind} data-scored={row.scored || undefined}>
       <p className="wr-sr-only">{rowSummary(row, names.a, names.b)}</p>
       <div className="wr-cmp-row__grid" aria-hidden="true">
         <Cell side="a" data={row.a} row={row} who={names.a} />
@@ -131,6 +145,14 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
       </div>
 
       <div className="wr-cmp-groups">
+        {/* Keeps whose column is whose in view once the face-off scrolls away; mobile cells carry their own names. */}
+        <div className="wr-cmp-stickyhead" aria-hidden="true">
+          <span className="wr-cmp-stickyhead__name" data-side="a" data-lead={leader === 'a' || undefined}>{names.a}</span>
+          <span className="wr-cmp-stickyhead__score">
+            <span data-lead={leader === 'a' || undefined}>{tally.a}</span>–<span data-lead={leader === 'b' || undefined}>{tally.b}</span>
+          </span>
+          <span className="wr-cmp-stickyhead__name" data-side="b" data-lead={leader === 'b' || undefined}>{names.b}</span>
+        </div>
         {groupOrder.map((group) => {
           const rows = verdict.rows.filter((r) => r.group === group)
           if (rows.length === 0) return null
@@ -151,9 +173,10 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
       <p className="wr-cmp-legend wr-muted">
         <span className="wr-edge-key" aria-hidden="true" />
         <span>
-          Edge marks the round winner. ≈ means an estimate, and n/a means GitHub could not tell us. Rounds count
-          commits, merged PRs, reviews and the other scored rows; busiest month, top language and the Copilot extras
-          are just for fun. Public GitHub activity only for both profiles. Private activity is never included.
+          Edge marks a round win that counts toward the score. Ahead marks a bonus row, such as total contributions,
+          busiest month or the Copilot review and co-author counts, that is just for fun. ≈ means an estimate, and n/a
+          means GitHub could not tell us. Public GitHub activity only for both profiles. Private activity is never
+          included.
         </span>
       </p>
     </div>
