@@ -4,7 +4,7 @@
 
 - [x] **Brand & Marketing Design** signed off on the official look and on using the 3D Copilot head (DanWahlin/agent-buddy `characters/copilot`). Mona art is still the graphic fallback (`monaDefault`/`monaPearl` are `null` in `src/brand/brand.config.ts`); drop approved art there to swap it in.
 - [x] **Legal / Brand**: `showUnofficialDisclaimer` is `false`; the footer and About keep the GitHub trademark line (`trademarkNotice`).
-- [ ] **Privacy** review of the About → Privacy text (it describes the opt-in third-party calendar, the private-contributions switch and the offline ZIP).
+- [ ] **Privacy** review of the About → Privacy text (it describes the opt-in third-party calendar and the private-contributions switch).
 - [ ] **Accessibility** sign-off. Automated axe passes on all screens (1440 and 390) except the share-panel issue below; no independent audit has been done.
 - [ ] **Content** review of the copy library and About text.
 - [ ] Takedown/contact path decided and published (About currently says "open an issue in the repository").
@@ -58,7 +58,6 @@ Automated parts: `POLISH_BASE=<site url> node e2e/live-smoke.mjs` (demo routes, 
 - [ ] `#/demo`, `#/demo?variant=boost`, `#/compare/octocat/hubot?demo=1`, `#/repo/octocat/Hello-World?demo=1` and `#/about/privacy` load; "Clear cached data" works.
 - [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage or IndexedDB, and reloading drops it. With "Include private contributions" off (the default) no private counts appear anywhere; turn it on and they do.
 - [ ] Anonymous run: the Network tab shows requests to `api.github.com` only, and the calendar is labelled as an estimate. With a token, the exact calendar and the Years chapter appear.
-- [ ] Offline: on a result, Share → "Save for offline" and download the ZIP. Double-click `index.html` inside with the network off (it renders and makes no requests). Below the landing page FAQ, "Open a saved Unwrapped" with the ZIP shows the "Saved copy" banner and no token UI; a reload asks for the file again.
 - [ ] Play the video preview; export an MP4 in Chrome/Edge.
 - [ ] Download a PNG card; check the DevTools console for CSP violations.
 - [ ] Share a link in Slack/Teams and confirm the preview image.

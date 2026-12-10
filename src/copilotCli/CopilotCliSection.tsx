@@ -2,7 +2,6 @@ import { useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { Section } from '../app/dashboard/common.tsx'
 import { usageBrand } from './blend.ts'
-import type { DashboardMode } from './blend.ts'
 import { Intake } from './Intake.tsx'
 import { Report } from './Report.tsx'
 import { forgetCopilotCliUsage, useCopilotCliUsage } from './store.ts'
@@ -16,7 +15,6 @@ export interface CopilotCliSectionProps {
   year: number
   /** True when the loaded export was blended into the surrounding Unwrapped. */
   blended?: boolean
-  mode?: DashboardMode
   /** On its own page (`#/copilot`): no Unwrapped to blend into and no year mismatch to explain. */
   standalone?: boolean
   embedded?: boolean
@@ -24,9 +22,9 @@ export interface CopilotCliSectionProps {
 
 /**
  * The visitor's own Copilot usage (the Copilot app, the CLI and VS Code Chat), imported from a JSON export. Never
- * fetched, never uploaded. A saved copy never shows it: those files do not carry the export.
+ * fetched, never uploaded.
  */
-export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'live', standalone = false, embedded = false }: CopilotCliSectionProps) {
+export function CopilotCliSection({ year, blended: blendedIn = false, standalone = false, embedded = false }: CopilotCliSectionProps) {
   const cli = useCopilotCliUsage()
   const imp = useCopilotImport()
   const [open, setOpen] = useState(false)
@@ -34,8 +32,6 @@ export function CopilotCliSection({ year, blended: blendedIn = false, mode = 'li
   const [dragging, setDragging] = useState(false)
   const picker = useRef<HTMLInputElement | null>(null)
   const { acceptFile } = imp
-
-  if (mode === 'saved') return null
 
   const dropHandlers = {
     onDragEnter(event: DragEvent) {

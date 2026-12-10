@@ -16,10 +16,6 @@ import { CardsSection, VideoSection } from '../dashboard/Panels.tsx'
 import { Summary } from '../dashboard/Summary.tsx'
 import { VoiceSection } from '../dashboard/Voice.tsx'
 import { WorkSection } from '../dashboard/Work.tsx'
-import { SavedBanner } from '../../offline/SavedBanner.tsx'
-import type { SavedInfo } from '../../offline/SavedBanner.tsx'
-import { SavedBoostSection } from '../../offline/SavedBoostSection.tsx'
-import { SaveOfflineButton } from '../../offline/SaveOfflineButton.tsx'
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
 import '../styles/dashboard.css'
 import '../styles/story.css'
@@ -29,27 +25,23 @@ import { shouldOpenTheater } from '../../video/theaterPrefs.ts'
 const VideoTheater = lazy(() => import('../../video/VideoTheater.tsx'))
 interface DashboardProps {
   stats: WrappedStats
-  /** `saved` is a copy opened from a file: it never fetches, has no Boost token UI and shows a banner. */
-  mode: 'live' | 'demo' | 'saved'
+  mode: 'live' | 'demo'
   navigate: Navigate
   variant?: SampleVariant
-  /** Where a saved copy came from; used with `mode="saved"`. */
-  saved?: SavedInfo
   /** Explicitly chosen from the ready screen; bypasses the legacy automatic-theater preference. */
   openVideo?: boolean
 }
 
-export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, openVideo }: DashboardProps) {
+export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo }: DashboardProps) {
   const stats = useBlendedStats(baseStats, mode)
   const showYears = hasYearsSection(stats)
-  const isSaved = mode === 'saved'
   const [theater, setTheater] = useState(() => openVideo ?? (mode !== 'demo' && shouldOpenTheater()))
   const closeTheater = useCallback(() => {
     setTheater(false)
     requestAnimationFrame(() => document.getElementById('dash-title')?.focus({ preventScroll: true }))
   }, [])
   const chapters = [
-    <Summary key="overview" stats={stats} footer={<SaveOfflineButton stats={stats} />} />,
+    <Summary key="overview" stats={stats} />,
     <>
       {showYears && <YearsSection stats={stats} />}
       <CalendarSection stats={stats} />
@@ -58,11 +50,11 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, op
     <>
       <WorkSection stats={stats} />
       <VoiceSection stats={stats} />
-      {isSaved ? <SavedBoostSection stats={stats} /> : <BoostSection stats={stats} mode={mode} navigate={navigate} />}
+      <BoostSection stats={stats} mode={mode} navigate={navigate} />
     </>,
     <>
       <CopilotSection stats={stats} />
-      <CopilotCliSection year={stats.year} blended={stats.localCopilot !== undefined} mode={mode} />
+      <CopilotCliSection year={stats.year} blended={stats.localCopilot !== undefined} />
     </>,
     <>
       <ArchetypeSection stats={stats} />
@@ -84,7 +76,6 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, saved, op
           </Suspense>
         </ErrorBoundary>
       )}
-      {isSaved && saved && <SavedBanner stats={stats} saved={saved} navigate={navigate} />}
       <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
       <ChapterCarousel key={`${stats.username}:${stats.year}:${mode}`}
         chapters={progressChapters.map((chapter, index) => ({ ...chapter, content: chapters[index] }))} />

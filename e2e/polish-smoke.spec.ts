@@ -29,9 +29,7 @@ test("landing offers all report types from one form", async ({ page }) => {
   await page.goto("./#/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page).toHaveTitle(/GitHub Unwrapped/);
-  const saved = page.getByTestId("open-saved");
-  await expect(saved).toContainText("Pick the ZIP from");
-  await expect(saved).not.toContainText("drop it here");
+  await expect(page.getByTestId("open-saved")).toHaveCount(0);
   const type = page.getByRole("combobox", { name: "What do you want unwrapped?" });
   await expect(type.locator("option")).toHaveText(["GitHub Profile", "Compare", "Repo", "AI usage"]);
   await type.selectOption("compare");

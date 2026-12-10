@@ -14,17 +14,15 @@ const CompareScreen = lazy(() => import('./compare/CompareScreen.tsx'))
 const DemoScreen = lazy(() => import('./app/screens/DemoScreen.tsx'))
 const RepoScreen = lazy(() => import('./repo/RepoScreen.tsx'))
 const ResultsScreen = lazy(() => import('./app/screens/ResultsScreen.tsx'))
-const SavedScreen = lazy(() => import('./offline/SavedScreen.tsx'))
 const PublicShareScreen = lazy(() => import('./share/PublicShareScreen.tsx'))
 
 function App() {
   const { route, navigate } = useHashRoute()
   const holding = useHasBoostToken()
-  // With sign-in configured, live lookups need GitHub access; the demo, About and saved wraps stay open to everyone.
+  // With sign-in configured, live lookups need GitHub access; the demo and About stay open to everyone.
   const needsSignIn = isSignInEnabled() && !holding
   const isCompareLookup = route.name === 'compare' && !route.a && !route.b && !route.demo
   const isRepoLookup = route.name === 'repo' && !route.owner && !route.repo && !route.demo
-  const isLanding = route.name === 'landing' || route.name === 'about' || route.name === 'copilot' || isCompareLookup || isRepoLookup
   const mainRef = useRef<HTMLElement>(null)
   const key = routeKey(route)
   const previousRouteKey = useRef(key)
@@ -83,7 +81,6 @@ function App() {
             {route.name === 'about' && <Landing navigate={navigate} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
             {route.name === 'copilot' && <Landing key="ai" navigate={openReport} initialKind="ai" initialYear={route.year} />}
-            {route.name === 'saved' && <SavedScreen navigate={navigate} />}
             {route.name === 'shared' && <PublicShareScreen username={route.username} year={route.year} />}
             {route.name === 'results' &&
               (needsSignIn ? (
@@ -117,10 +114,7 @@ function App() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      <SiteFooter
-        reportFaqItem={reportFaq?.key === key ? reportFaq.item : undefined}
-        onSavedOpened={isLanding ? () => openReport({ name: 'saved' }) : undefined}
-      />
+      <SiteFooter reportFaqItem={reportFaq?.key === key ? reportFaq.item : undefined} />
       <EasterEggs route={route} />
     </>
   )

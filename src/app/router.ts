@@ -1,6 +1,6 @@
 /**
  * Tiny hash router: `#/`, `#/u/<user>?year=YYYY`, `#/compare[/<a>/<b>]?year=`, `#/repo[/<owner>/<name>]?year=`,
- * `#/copilot?year=`, `#/demo?variant=`, `#/saved` (an Unwrapped report opened from a saved file, held in memory only), `#/about`. Unknown hashes fall back to landing.
+ * `#/copilot?year=`, `#/demo?variant=`, `#/about`. Unknown hashes fall back to landing.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SampleVariant } from '../stats/sample.ts'
@@ -25,8 +25,6 @@ export type Route =
   /** Just the visitor's own Copilot export, no GitHub data and no sign-in. */
   | { name: 'copilot'; year: number }
   | { name: 'demo'; variant: SampleVariant }
-  /** A Unwrapped opened from a saved ZIP or JSON file. The stats live in memory only (see src/offline/savedStore.ts). */
-  | { name: 'saved' }
   | { name: 'about'; section?: AboutSection }
 
 /** Sub-routes of `#/about`, e.g. `#/about/privacy`. */
@@ -96,7 +94,6 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
     const variant = query.get('variant')
     return { name: 'demo', variant: isVariant(variant) ? variant : 'heavy' }
   }
-  if (head === 'saved' && segments.length === 1) return { name: 'saved' }
   if (head === 'about' && segments.length === 1) return { name: 'about' }
   if (head === 'about' && segments.length === 2) {
     const section = segments[1]
@@ -125,8 +122,6 @@ export function routeHref(route: Route): string {
       return `#/copilot?year=${route.year}`
     case 'demo':
       return route.variant === 'heavy' ? '#/demo' : `#/demo?variant=${route.variant}`
-    case 'saved':
-      return '#/saved'
     case 'about':
       return route.section ? `#/about/${route.section}` : '#/about'
   }

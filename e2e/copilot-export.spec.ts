@@ -8,8 +8,6 @@ import { mockNetwork, showChapter, waitForMockedReport } from './qa-mock.mjs'
 // The Copilot export (app + CLI + VS Code): landing drop zone, blending, and the Copilot-only downloads. The export is
 // generated in the test and every network call is mocked or blocked, so nothing leaves the machine.
 
-const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
-
 const exportFile = (year: number) => ({
   name: 'copilot-usage.json',
   mimeType: 'application/json',
@@ -182,29 +180,4 @@ test.describe('copilot export', () => {
     expect(uploads).toEqual([])
   })
 
-  test('the offline save never contains the Copilot export', async ({ page }, testInfo) => {
-    await mockNetwork(page, 'ok')
-    await page.goto('./#/demo')
-    await showChapter(page, 'AI')
-    const section = page.locator('#section-copilot-cli')
-    await expect(section).toBeAttached({ timeout: 30_000 })
-    await section.scrollIntoViewIfNeeded()
-    await section.locator('input[type="file"]').first().setInputFiles(exportFile(2025))
-    await expect(section.getByTestId('copilot-surfaces')).toBeVisible()
-
-    await showChapter(page, 'Overview')
-    const button = page.getByTestId('offline-save-button')
-    await expect(button).toBeVisible({ timeout: 30_000 })
-    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 180_000 }), button.click()])
-    const zipPath = testInfo.outputPath(download.suggestedFilename())
-    await download.saveAs(zipPath)
-
-    const entries = unzipSync(new Uint8Array(readFileSync(zipPath)))
-    const names = Object.keys(entries)
-    expect(names).toContain('unwrapped.json')
-    expect(names.some((n) => /copilot-(models|app|cli|vscode)|copilot-usage/.test(n))).toBe(false)
-    const wrapped = text(entries['unwrapped.json']!)
-    expect(wrapped).not.toContain('localCopilot')
-    expect(wrapped).not.toContain('github-wrapped.copilot')
-  })
 })

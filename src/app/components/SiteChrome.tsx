@@ -2,7 +2,6 @@ import { lazy, Suspense, type MouseEvent, type ReactNode } from 'react'
 import { Breadcrumbs, MinimalFooter, SubdomainNavBar } from '@primer/react-brand/esm'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { AccountControl } from '../../auth/SignIn.tsx'
-import { OpenSaved } from '../../offline/OpenSaved.tsx'
 import { routeHref, type Route } from '../router.ts'
 import '../styles/layout.css'
 
@@ -38,8 +37,7 @@ export function ExperienceBreadcrumbs({ route }: { route: Route }) {
       : route.name === 'repo'
         ? route.owner && route.repo ? `${route.owner}/${route.repo} · ${route.year}` : route.demo ? 'Repository demo' : 'Repo'
         : route.name === 'demo' ? 'Sample Unwrapped'
-          : route.name === 'saved' ? 'Saved Unwrapped'
-            : route.name === 'copilot' ? 'AI usage' : null
+          : route.name === 'copilot' ? 'AI usage' : null
   if (!label) return null
   return (
     <div className="wr-container wr-breadcrumbs">
@@ -51,18 +49,13 @@ export function ExperienceBreadcrumbs({ route }: { route: Route }) {
   )
 }
 
-export function SiteFooter({ onSavedOpened, reportFaqItem }: { onSavedOpened?: () => void; reportFaqItem?: ReactNode }) {
+export function SiteFooter({ reportFaqItem }: { reportFaqItem?: ReactNode }) {
   return (
     <div className="wr-footer">
       <div className="wr-container wr-data-details">
         <Suspense fallback={<p role="status">Loading frequently asked questions…</p>}>
           <DataDetails reportFaqItem={reportFaqItem} />
         </Suspense>
-        {onSavedOpened && (
-          <div className="wr-data-details__saved">
-            <OpenSaved acceptDrop={false} variant="subtle" onOpened={onSavedOpened} />
-          </div>
-        )}
       </div>
       <MinimalFooter
         socialLinks={false}

@@ -121,9 +121,6 @@ describe('shouldBlend', () => {
     ['demo', 'example', true],
     ['demo', 'file', true],
     ['demo', null, false],
-    ['saved', 'file', false],
-    ['saved', 'example', false],
-    ['saved', 'saved', false],
   ])('%s with %s is %s', (mode, source, expected) => {
     expect(shouldBlend(mode, source)).toBe(expected)
   })
