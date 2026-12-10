@@ -2,9 +2,10 @@
 
 Your year on GitHub, as a short video and a handful of shareable cards. Type a username, get the story.
 
-On desktop, submitting a username without a matching-year local AI export offers an optional import. It opens without
-clearing your username or year; **Continue** uses your current choices. Signed-in users unwrapping their own account can
-also opt into private contribution counts; that stays off by default. Neither extra is required.
+On desktop, **Add AI usage (optional)** sits under the username form, and submitting a username without a
+matching-year local AI export offers the same import. It opens without clearing your username or year; **Continue**
+uses your current choices. Phones never offer it, since the export is made on a computer. Signed-in users unwrapping
+their own account can also opt into private contribution counts; that stays off by default. Neither extra is required.
 
 Stats are collected and rendered **in your browser**. The static site is hosted on GitHub Pages, with a small Azure
 Functions API for GitHub sign-in, optional public share links and anonymous aggregate totals. There are no analytics
@@ -49,7 +50,7 @@ is running at `http://localhost:5210/wrapped/`, or set `POLISH_BASE` to its URL.
 | **Compare with a friend** | `#/compare/<a>/<b>?year=` | Profiles and scores up front, round-by-round stats, and a share card with a playful verdict. A single **New comparison** action starts another pair. Both profiles always use public data, even when signed in. `&demo=1` runs with no network. |
 | **Repo Unwrapped** | `#/repo/<owner>/<name>?year=` | A repository's year in stats, up to six share-card designs, and two browser-generated videos with music: **Repo recap** (up to 45 seconds) and **Contributor thanks** (up to 20). Download in 9:16, 1:1 or 16:9. The **Unwrap more** section at the end links to another year or repository. |
 | **README badge** | Dashboard → Badge | A self-contained SVG (card, wide or pill; light and dark) to commit to your `<user>/<user>` profile repo, with copy-paste snippets and a 3-step guide. |
-| **Local AI usage** | Landing → AI usage, or Unwrapped → Add AI usage; Dashboard → AI | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; import it in the browser and it never leaves your device. It is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. Using Claude Code, Codex, OpenClaw or another agent? Paste [prompts/export-agent-usage.md](prompts/export-agent-usage.md) into it: it reads only that agent's own history and writes `agent-usage.<harness>.jsonl` (counts only, one line per session per day). Run it in each agent you use, then import the JSONL files together; each harness is shown by name. See [docs/copilot-export.md](docs/copilot-export.md). |
+| **Local AI usage** | Landing → AI usage (`#/copilot/report?year=`), or Landing → GitHub Profile → Add AI usage (optional); Dashboard → AI | `scripts/export-copilot-usage.mjs` reads your local Copilot app, CLI and VS Code history and writes one aggregates-only JSON file; import it in the browser and it never leaves your device. Choosing **AI usage** on the landing page and loading the file opens its own report, laid out like the profile and repo reports: chapters for **Overview**, **Rhythm**, **Models**, **Teamwork** and (with Copilot activity) **Persona**, then **Unwrap more** for another year or export and the method in the footer FAQ. `&demo=1` shows it with made-up data. In a profile Unwrapped, the export is blended into the dashboard, archetype, video and cards, and unlocks a Copilot-only video, a Copilot card set, per-surface cards and a model leaderboard card. VS Code does not record premium requests, so that figure becomes a floor. Using Claude Code, Codex, OpenClaw or another agent? Paste [prompts/export-agent-usage.md](prompts/export-agent-usage.md) into it: it reads only that agent's own history and writes `agent-usage.<harness>.jsonl` (counts only, one line per session per day). Run it in each agent you use, then import the JSONL files together; each harness is shown by name. See [docs/copilot-export.md](docs/copilot-export.md). |
 | **Easter eggs** | Everywhere | The Konami code, a Mona cameo and a New Year toast. Reduced-motion safe. |
 
 `#/demo?variant=heavy|light|no-copilot|boost` renders the whole dashboard from sample data with no network.
@@ -65,9 +66,9 @@ is running at `http://localhost:5210/wrapped/`, or set `POLISH_BASE` to its URL.
 | Compare | Repo Unwrapped |
 | ![Compare](docs/screenshots/compare.png) | ![Repo Unwrapped](docs/screenshots/repo.png) |
 
-| Unwrap more |
-| --- |
-| ![Unwrap another year or repository](docs/screenshots/repo-more.png) |
+| Unwrap more | AI usage report |
+| --- | --- |
+| ![Unwrap another year or repository](docs/screenshots/repo-more.png) | ![AI usage report with its chapter tabs](docs/screenshots/ai-usage.png) |
 
 | README badge | Repo Unwrapped FAQ |
 | --- | --- |
@@ -129,7 +130,7 @@ src/
   compare/    head-to-head screen, scoring, share card
   repo/       Repo Unwrapped screen, collector, share card, recap and thank-you video scenes
   badge/      SVG badge renderer + download/snippet UI
-  copilotCli/ Copilot export (landing drop zone, validation, blend into stats, store, dashboard section)
+  copilotCli/ Copilot export (landing drop zone, AI usage report screen, validation, blend into stats, store, dashboard section)
   easter/     Konami, Mona cameo, New Year toast
   render/     canvas render toolkit (fonts, text, themes)
   cards/      image card definitions and renderCard
@@ -142,7 +143,7 @@ harness/    standalone dev pages (asset generation)
 docs/       launch checklist, Copilot export guide, screenshots
 ```
 
-Routes: `#/`, `#/u/<user>?year=YYYY`, `#/demo`, `#/compare[/<a>/<b>]`, `#/repo[/<owner>/<name>]`. Legacy `#/about` routes open the privacy disclosure in the footer.
+Routes: `#/`, `#/u/<user>?year=YYYY`, `#/demo`, `#/compare[/<a>/<b>]`, `#/repo[/<owner>/<name>]`, `#/copilot?year=YYYY` (AI usage form), `#/copilot/report?year=YYYY[&demo=1]` (AI usage report). Legacy `#/about` routes open the privacy disclosure in the footer.
 
 Heavy code (mediabunny, fflate, video/cards/share panels, About, each Phase 2 chapter) is lazy-loaded; the landing page is about 96 KB gzip of JS.
 

@@ -26,7 +26,7 @@ const FRAME_MS = 1000 / 30
  * for this chapter. It paints on a small canvas, only animates while on screen, and holds a single still frame under
  * reduced motion.
  */
-function PearlOrb({ calm }: { calm: boolean }) {
+export function PearlOrb({ calm }: { calm: boolean }) {
   const [wrapRef, seen] = useInView<HTMLDivElement>({ threshold: 0.1 })
   const reduced = useReducedMotion()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)

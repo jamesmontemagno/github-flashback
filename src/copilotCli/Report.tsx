@@ -77,7 +77,7 @@ function Legend({ label }: { label: string }) {
   )
 }
 
-function HourHeatmap({ hours }: { hours: number[][] }) {
+export function HourHeatmap({ hours }: { hours: number[][] }) {
   const level = useMemo(() => heatLevels(hours.flat()), [hours])
   const [hover, setHover] = useState<string | null>(null)
   const summary = hoursSummary(hours)
@@ -150,7 +150,7 @@ const STEP = 14
 const LEFT = 30
 const TOP = 18
 
-function YearCalendar({ usage }: { usage: CopilotCliUsage }) {
+export function YearCalendar({ usage }: { usage: CopilotCliUsage }) {
   const layout = useMemo(() => calendarLayout(usage.year, usage.days), [usage.year, usage.days])
   const busiest = usage.busiestDay
   const best = useMemo(() => topDays(usage.days, 5), [usage.days])
@@ -237,7 +237,7 @@ function Bars({ rows, label }: { rows: Array<{ name: string; fraction: number; v
   )
 }
 
-function ModelMix({ usage }: { usage: CopilotCliUsage }) {
+export function ModelMix({ usage }: { usage: CopilotCliUsage }) {
   const all = useMemo(() => modelRows(usage.models), [usage.models])
   const rows = shares(
     all.map((r) => ({ name: r.name, value: r.requests })),
@@ -284,7 +284,7 @@ function ModelMix({ usage }: { usage: CopilotCliUsage }) {
   )
 }
 
-function ToolsCard({ usage }: { usage: CopilotCliUsage }) {
+export function ToolsCard({ usage }: { usage: CopilotCliUsage }) {
   const max = Math.max(1, ...usage.tools.map((t) => t.count))
   return (
     <div className="wr-card wr-cli-panel">
@@ -306,7 +306,7 @@ const TEAM: ReadonlyArray<{ key: keyof CopilotCliUsage['initiators']; label: str
   { key: 'other', label: 'Housekeeping', className: 'other' },
 ]
 
-function Teamwork({ usage }: { usage: CopilotCliUsage }) {
+export function Teamwork({ usage }: { usage: CopilotCliUsage }) {
   const total = TEAM.reduce((sum, t) => sum + usage.initiators[t.key], 0)
   const perPrompt = usage.totals.turns > 0 ? usage.totals.modelCalls / usage.totals.turns : 0
   return (
@@ -341,7 +341,7 @@ function Teamwork({ usage }: { usage: CopilotCliUsage }) {
   )
 }
 
-function Repos({ usage }: { usage: CopilotCliUsage }) {
+export function Repos({ usage }: { usage: CopilotCliUsage }) {
   if (!usage.repos || usage.repos.length === 0) return null
   const max = Math.max(1, ...usage.repos.map((r) => r.count))
   return (
@@ -356,7 +356,7 @@ function Repos({ usage }: { usage: CopilotCliUsage }) {
   )
 }
 
-function Surfaces({ usage }: { usage: CopilotCliUsage }) {
+export function Surfaces({ usage }: { usage: CopilotCliUsage }) {
   const rows = surfaceShares(usage)
   if (rows.length < 2) return null
   const { premiumAtLeast } = localHighlights(usage)
@@ -389,85 +389,17 @@ function Surfaces({ usage }: { usage: CopilotCliUsage }) {
   )
 }
 
-interface ReportProps {
-  cli: CopilotCliState & { usage: CopilotCliUsage }
-  rememberFailed: boolean
-  onForget: () => void
-  onPickFile: () => void
-  onUseOwn: () => void
-  onRemember: (on: boolean) => void
-}
-
-/** Everything shown once a Copilot export (or the synthetic example) is loaded. */
-export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, onRemember }: ReportProps) {
-  const { usage } = cli
-  const isExample = cli.source === 'example'
+/** The headline tiles and highlights for an export: sessions, prompts, tokens, premium requests, streaks and more. */
+export function UsageNumbers({ usage }: { usage: CopilotCliUsage }) {
   const { totals } = usage
-  const words = headline(usage)
   const perPrompt = totals.turns > 0 ? totals.modelCalls / totals.turns : 0
   const perSession = totals.sessions > 0 ? totals.turns / totals.sessions : 0
   const tokens = totals.inputTokens + totals.outputTokens
   const cacheShare = totals.inputTokens > 0 ? totals.cacheReadTokens / totals.inputTokens : 0
-  const exported = usage.generatedAt ? formatDate(usage.generatedAt.slice(0, 10), 'short') : null
   const { premiumKnown, premiumAtLeast } = localHighlights(usage)
   const brand = usageBrand(usage)
-
   return (
-    <div className="wr-cli wr-cli--loaded">
-      <div className={`wr-cli-bar ${isExample ? 'is-example' : ''}`}>
-        <p className="wr-cli-bar__what">
-          <Icon name={isExample ? 'sparkle' : 'lock'} size={16} />
-          {isExample ? (
-            <span>
-              <strong>Made-up example data.</strong> None of this is yours; it is generated right here in your browser.
-            </span>
-          ) : (
-            <span>
-              <strong>Stays in your browser.</strong> {cli.source === 'saved' ? 'Loaded from this device' : 'Loaded from your file'}
-              {exported ? `, exported ${exported}` : ''}.
-            </span>
-          )}
-        </p>
-        <div className="wr-cli-bar__actions">
-          {!isExample && (
-            <label className="wr-cli-remember">
-              <input type="checkbox" checked={cli.remembered} onChange={(event) => onRemember(event.target.checked)} />
-              <span>Remember on this device</span>
-            </label>
-          )}
-          {isExample ? (
-            <Button type="button" variant="primary" onClick={onUseOwn}>
-              Use my own file
-            </Button>
-          ) : (
-            <Button variant="secondary" size="medium" type="button" className="wr-cli-btn--sm" onClick={onPickFile}>
-              Choose another file
-            </Button>
-          )}
-          <Button variant="secondary" size="medium" type="button" className="wr-cli-btn--sm" onClick={onForget}>
-            {isExample ? 'Clear example' : 'Forget'}
-          </Button>
-        </div>
-        {!isExample && (
-          <p className="wr-cli-bar__hint">
-            {rememberFailed
-              ? 'This browser would not save it, so it stays in memory only.'
-              : cli.remembered
-                ? 'Saved in this browser only (just the totals). “Forget” removes it.'
-                : 'Not saved anywhere. Closing or refreshing this tab forgets it.'}
-          </p>
-        )}
-      </div>
-
-      <div className="wr-card wr-cli-headline">
-        <span className="wr-chip wr-chip--accent">
-          <Icon name="sparkle" size={14} />
-          {brand} · {usage.year}
-        </span>
-        <Heading as="h3" size="6" className="wr-h2">{words.title}</Heading>
-        <p className="wr-lead">{words.lines.join(' ')}</p>
-      </div>
-
+    <>
       <ul className="wr-tiles" aria-label={`${brand} statistics`}>
         <Tile
           label="Sessions"
@@ -543,6 +475,84 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
           />
         )}
       </ul>
+    </>
+  )
+}
+
+interface ReportProps {
+  cli: CopilotCliState & { usage: CopilotCliUsage }
+  rememberFailed: boolean
+  onForget: () => void
+  onPickFile: () => void
+  onUseOwn: () => void
+  onRemember: (on: boolean) => void
+}
+
+/** Everything shown once a Copilot export (or the synthetic example) is loaded. */
+export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, onRemember }: ReportProps) {
+  const { usage } = cli
+  const isExample = cli.source === 'example'
+  const words = headline(usage)
+  const exported = usage.generatedAt ? formatDate(usage.generatedAt.slice(0, 10), 'short') : null
+  const brand = usageBrand(usage)
+
+  return (
+    <div className="wr-cli wr-cli--loaded">
+      <div className={`wr-cli-bar ${isExample ? 'is-example' : ''}`}>
+        <p className="wr-cli-bar__what">
+          <Icon name={isExample ? 'sparkle' : 'lock'} size={16} />
+          {isExample ? (
+            <span>
+              <strong>Made-up example data.</strong> None of this is yours; it is generated right here in your browser.
+            </span>
+          ) : (
+            <span>
+              <strong>Stays in your browser.</strong> {cli.source === 'saved' ? 'Loaded from this device' : 'Loaded from your file'}
+              {exported ? `, exported ${exported}` : ''}.
+            </span>
+          )}
+        </p>
+        <div className="wr-cli-bar__actions">
+          {!isExample && (
+            <label className="wr-cli-remember">
+              <input type="checkbox" checked={cli.remembered} onChange={(event) => onRemember(event.target.checked)} />
+              <span>Remember on this device</span>
+            </label>
+          )}
+          {isExample ? (
+            <Button type="button" variant="primary" onClick={onUseOwn}>
+              Use my own file
+            </Button>
+          ) : (
+            <Button variant="secondary" size="medium" type="button" className="wr-cli-btn--sm" onClick={onPickFile}>
+              Choose another file
+            </Button>
+          )}
+          <Button variant="secondary" size="medium" type="button" className="wr-cli-btn--sm" onClick={onForget}>
+            {isExample ? 'Clear example' : 'Forget'}
+          </Button>
+        </div>
+        {!isExample && (
+          <p className="wr-cli-bar__hint">
+            {rememberFailed
+              ? 'This browser would not save it, so it stays in memory only.'
+              : cli.remembered
+                ? 'Saved in this browser only (just the totals). “Forget” removes it.'
+                : 'Not saved anywhere. Closing or refreshing this tab forgets it.'}
+          </p>
+        )}
+      </div>
+
+      <div className="wr-card wr-cli-headline">
+        <span className="wr-chip wr-chip--accent">
+          <Icon name="sparkle" size={14} />
+          {brand} · {usage.year}
+        </span>
+        <Heading as="h3" size="6" className="wr-h2">{words.title}</Heading>
+        <p className="wr-lead">{words.lines.join(' ')}</p>
+      </div>
+
+      <UsageNumbers usage={usage} />
 
       <Surfaces usage={usage} />
       <HourHeatmap hours={usage.hours} />

@@ -62,7 +62,7 @@ test.describe('copilot export', () => {
     }
   })
 
-  test('AI usage entry supports choosing a year and importing multiple agent files', async ({ page }) => {
+  test('AI usage entry supports choosing a year and opens imported agent files as their own report', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('./#/copilot?year=2024')
@@ -90,13 +90,22 @@ test.describe('copilot export', () => {
     expect(accessibility.violations).toEqual([])
 
     await intake.locator('input[type="file"]').first().setInputFiles([agentFile('claude-code', 2025), agentFile('codex', 2025)])
+    await expect(page).toHaveURL(/#\/copilot\/report\?year=2025$/)
+    await expect(page.getByTestId('report-ready')).toContainText('Your AI usage is')
+    await page.getByRole('button', { name: 'Unwrap', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your AI usage, 2025 Unwrapped')
+    await expect(page.locator('.rp-facts')).toContainText('Claude Code')
+    await showChapter(page, 'Models', 'AI usage Unwrapped chapters')
     const surfaces = page.getByTestId('copilot-surfaces')
     await expect(surfaces).toContainText('Claude Code')
     await expect(surfaces).toContainText('Codex')
-    await expect(page.locator('#hero-title')).toContainText('Your Copilot usage')
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
 
-    await page.locator('.wr-cli input[type="file"]').setInputFiles([exportFile(2025), agentFile('codex', 2025)])
-    await expect(page.locator('.wr-cli-errors')).toContainText('Load copilot-usage.json on its own')
+    await page.locator('.rp-more input[type="file"]').setInputFiles([exportFile(2025), agentFile('codex', 2025)])
+    await expect(page.locator('.rp-more .wr-cli-errors')).toContainText('Load copilot-usage.json on its own')
     await expect(surfaces).toContainText('Claude Code')
   })
 

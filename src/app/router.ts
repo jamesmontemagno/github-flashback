@@ -1,6 +1,6 @@
 /**
  * Tiny hash router: `#/`, `#/u/<user>?year=YYYY`, `#/compare[/<a>/<b>]?year=`, `#/repo[/<owner>/<name>]?year=`,
- * `#/copilot?year=`, `#/demo?variant=`, `#/about`. Unknown hashes fall back to landing.
+ * `#/copilot?year=`, `#/copilot/report?year=&demo=1`, `#/demo?variant=`, `#/about`. Unknown hashes fall back to landing.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SampleVariant } from '../stats/sample.ts'
@@ -24,6 +24,8 @@ export type Route =
     }
   /** Just the visitor's own Copilot export, no GitHub data and no sign-in. */
   | { name: 'copilot'; year: number }
+  /** The loaded AI usage export as its own report. `demo` shows the made-up example without touching the import. */
+  | { name: 'copilotReport'; year: number; demo?: boolean }
   | { name: 'demo'; variant: SampleVariant }
   | { name: 'about'; section?: AboutSection }
 
@@ -90,6 +92,7 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
     return { name: 'landing' }
   }
   if (head === 'copilot' && segments.length === 1) return { name: 'copilot', year }
+  if (head === 'copilot' && segments.length === 2 && segments[1] === 'report') return { name: 'copilotReport', year, ...(demo ? { demo } : {}) }
   if (head === 'demo' && segments.length === 1) {
     const variant = query.get('variant')
     return { name: 'demo', variant: isVariant(variant) ? variant : 'heavy' }
@@ -120,6 +123,8 @@ export function routeHref(route: Route): string {
     }
     case 'copilot':
       return `#/copilot?year=${route.year}`
+    case 'copilotReport':
+      return `#/copilot/report?year=${route.year}${route.demo ? '&demo=1' : ''}`
     case 'demo':
       return route.variant === 'heavy' ? '#/demo' : `#/demo?variant=${route.variant}`
     case 'about':
@@ -140,6 +145,8 @@ export function routeKey(route: Route): string {
       return `repo:${route.owner?.toLowerCase() ?? ''}/${route.repo?.toLowerCase() ?? ''}:${route.year}:${route.demo ? 'demo' : ''}`
     case 'copilot':
       return `copilot:${route.year}`
+    case 'copilotReport':
+      return `copilot-report:${route.year}:${route.demo ? 'demo' : ''}`
     case 'demo':
       return 'demo'
     default:

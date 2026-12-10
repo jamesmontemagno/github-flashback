@@ -96,4 +96,8 @@ await repoPreview.locator('canvas').waitFor()
 await repoPreview.screenshot({ path: `${OUT}/repo-share.png`, style: screenshotStyle, animations: 'disabled' })
 console.log('wrote repo-share')
 
+await open('#/copilot/report?year=2025&demo=1')
+await page.screenshot({ path: `${OUT}/ai-usage.png`, fullPage: false })
+console.log('wrote ai-usage')
+
 await browser.close()
