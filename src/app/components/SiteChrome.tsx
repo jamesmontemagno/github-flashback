@@ -37,7 +37,8 @@ export function ExperienceBreadcrumbs({ route }: { route: Route }) {
       : route.name === 'repo'
         ? route.owner && route.repo ? `${route.owner}/${route.repo} · ${route.year}` : route.demo ? 'Repository demo' : 'Repo'
         : route.name === 'demo' ? 'Sample Unwrapped'
-          : route.name === 'copilot' ? 'AI usage' : null
+          : route.name === 'copilot' ? 'AI usage'
+            : route.name === 'copilotReport' ? `AI usage · ${route.year}${route.demo ? ' · Example' : ''}` : null
   if (!label) return null
   return (
     <div className="wr-container wr-breadcrumbs">

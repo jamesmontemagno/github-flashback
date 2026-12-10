@@ -34,7 +34,7 @@ import "../../boost/boost.css";
 import "../../compare/compare.css";
 import "../styles/landing.css";
 
-const CopilotCliSection = lazy(() => import("../../copilotCli/CopilotCliSection.tsx").then((module) => ({ default: module.CopilotCliSection })));
+const AiUsageStart = lazy(() => import("../../copilotCli/AiUsageStart.tsx").then((module) => ({ default: module.AiUsageStart })));
 type WrapKind = "profile" | "compare" | "repo" | "ai";
 const headings: Record<WrapKind, string> = {
   profile: "Your year, unwrapped",
@@ -220,11 +220,9 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
                 <RepoForm selectedYear={selectedYear}
                   onSubmit={(owner, repo, selected) => void unwrapOther({ name: "repo", owner, repo, year: selected })} />
               ) : (
-                <>
-                  <Suspense fallback={<p role="status">Loading AI usage import…</p>}>
-                    <CopilotCliSection year={selectedYear} standalone embedded />
-                  </Suspense>
-                </>
+                <Suspense fallback={<p role="status">Loading AI usage import…</p>}>
+                  <AiUsageStart year={selectedYear} onUnwrap={(usageYear) => navigate({ name: "copilotReport", year: usageYear })} />
+                </Suspense>
               )}
             </div>
             {kind === "profile" && (copilotOpenRequest > 0 || cli.usage) && <div className="wr-hero__invite">

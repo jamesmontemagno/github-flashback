@@ -91,6 +91,13 @@ describe('parseHash', () => {
     expect(parseHash('#/copilot/extra', NOW)).toEqual({ name: 'landing' })
   })
 
+  it('parses the AI usage report with an optional year and demo flag', () => {
+    expect(parseHash('#/copilot/report', NOW)).toEqual({ name: 'copilotReport', year: 2026 })
+    expect(parseHash('#/copilot/report?year=2024&demo=1', NOW)).toEqual({ name: 'copilotReport', year: 2024, demo: true })
+    expect(parseHash('#/copilot/report/extra', NOW)).toEqual({ name: 'landing' })
+    expect(routeKey({ name: 'copilotReport', year: 2024 })).not.toBe(routeKey({ name: 'copilotReport', year: 2024, demo: true }))
+  })
+
   it('parses compare and repo routes, with and without names', () => {
     expect(parseHash('#/compare', NOW)).toEqual({
       name: 'compare',
@@ -163,6 +170,8 @@ describe('routeHref / routeKey', () => {
       { name: 'shared', username: 'octocat', year: 2025 },
       { name: 'demo', variant: 'boost' },
       { name: 'copilot', year: 2025 },
+      { name: 'copilotReport', year: 2025 },
+      { name: 'copilotReport', year: 2024, demo: true },
       { name: 'compare', year: 2024 },
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025 },
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025, demo: true },

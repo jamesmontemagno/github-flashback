@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../../auth/config.ts'
 import { clearBoostToken, getIncludePrivate, setBoostToken } from '../../boost/tokenStore.ts'
-import { resetCopilotCliStore } from '../../copilotCli/store.ts'
+import { loadCopilotCliText, resetCopilotCliStore } from '../../copilotCli/store.ts'
+import { buildExampleExport } from '../../copilotCli/fixture.ts'
 import { Landing } from './Landing.tsx'
 import { PHONE_MEDIA_QUERY } from '../hooks.ts'
 import { requestUnwrap } from '../unwrapRequest.ts'
@@ -149,6 +150,35 @@ it('offers the agent prompt in AI usage without signing in', async () => {
   })
   expect(host.querySelector('.wr-cli-instructions')?.textContent).toContain("paste it into the agent's chat")
   expect(host.querySelector('.wr-cli-instructions')?.textContent).toContain('Copy prompt')
+})
+
+it('opens the AI usage report as soon as an export loads', async () => {
+  const navigate = vi.fn()
+  await act(async () => {
+    root.render(<Landing initialKind="ai" initialYear={2024} navigate={navigate} />)
+    await vi.dynamicImportSettled()
+  })
+  await vi.waitFor(() => expect(host.querySelector('.wr-cli-intake')).not.toBeNull())
+  const input = host.querySelector<HTMLInputElement>('.wr-cli-intake input[type="file"]')!
+  Object.defineProperty(input, 'files', { configurable: true, value: [new File([JSON.stringify(buildExampleExport(2025))], 'copilot-usage.json')] })
+  await act(async () => {
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ name: 'copilotReport', year: 2025 }))
+})
+
+it('offers the report for an export that is already loaded for the chosen year', async () => {
+  loadCopilotCliText(JSON.stringify(buildExampleExport(2025)))
+  const navigate = vi.fn()
+  await act(async () => {
+    root.render(<Landing initialKind="ai" initialYear={2025} navigate={navigate} />)
+    await vi.dynamicImportSettled()
+  })
+  await vi.waitFor(() => expect(host.querySelector('[data-testid="ai-usage-start"]')).not.toBeNull())
+  expect(host.querySelector('.wr-cli-intake')).toBeNull()
+  const unwrap = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Unwrap my AI usage')!
+  act(() => unwrap.click())
+  expect(navigate).toHaveBeenCalledWith({ name: 'copilotReport', year: 2025 })
 })
 
 it('keeps one shared year beside the wrap type in every mode without clearing typed names', async () => {

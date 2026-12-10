@@ -1,14 +1,12 @@
 import { useRef, useState } from 'react'
-import type { DragEvent } from 'react'
 import { Section } from '../app/dashboard/common.tsx'
 import { usageBrand } from './blend.ts'
 import { Intake } from './Intake.tsx'
 import { Report } from './Report.tsx'
 import { forgetCopilotCliUsage, useCopilotCliUsage } from './store.ts'
 import { useCopilotImport } from './useCopilotImport.ts'
+import { useFileDrop } from './useFileDrop.ts'
 import './copilotCli.css'
-
-const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer?.types ?? []).includes('Files')
 
 export interface CopilotCliSectionProps {
   /** The Unwrapped year (or, standalone, the year the how-to command exports). */
@@ -17,43 +15,20 @@ export interface CopilotCliSectionProps {
   blended?: boolean
   /** On its own page (`#/copilot`): no Unwrapped to blend into and no year mismatch to explain. */
   standalone?: boolean
-  embedded?: boolean
 }
 
 /**
  * The visitor's own Copilot usage (the Copilot app, the CLI and VS Code Chat), imported from a JSON export. Never
  * fetched, never uploaded.
  */
-export function CopilotCliSection({ year, blended: blendedIn = false, standalone = false, embedded = false }: CopilotCliSectionProps) {
+export function CopilotCliSection({ year, blended: blendedIn = false, standalone = false }: CopilotCliSectionProps) {
   const cli = useCopilotCliUsage()
   const imp = useCopilotImport()
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
-  const [dragging, setDragging] = useState(false)
   const picker = useRef<HTMLInputElement | null>(null)
   const { acceptFile } = imp
-
-  const dropHandlers = {
-    onDragEnter(event: DragEvent) {
-      if (!hasFiles(event)) return
-      event.preventDefault()
-      setDragging(true)
-    },
-    onDragOver(event: DragEvent) {
-      if (!hasFiles(event)) return
-      event.preventDefault()
-      event.dataTransfer.dropEffect = 'copy'
-    },
-    onDragLeave(event: DragEvent) {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
-    },
-    onDrop(event: DragEvent) {
-      if (!hasFiles(event)) return
-      event.preventDefault()
-      setDragging(false)
-      void acceptFile(Array.from(event.dataTransfer.files))
-    },
-  }
+  const { dragging, handlers: dropHandlers } = useFileDrop((files) => void acceptFile(files))
 
   const usage = cli.usage
   const blended = usage !== null && blendedIn
@@ -134,7 +109,6 @@ export function CopilotCliSection({ year, blended: blendedIn = false, standalone
         </p>
       </div>
   )
-  if (embedded) return content
   return (
     <Section id="copilot-cli" eyebrow="AI usage" title={`Your ${brand} usage`}
       lead={usage

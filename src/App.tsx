@@ -11,6 +11,7 @@ import { SignInGate } from './auth/SignIn.tsx'
 import { useHasBoostToken } from './boost/tokenStore.ts'
 
 const CompareScreen = lazy(() => import('./compare/CompareScreen.tsx'))
+const CopilotReportScreen = lazy(() => import('./copilotCli/CopilotReportScreen.tsx'))
 const DemoScreen = lazy(() => import('./app/screens/DemoScreen.tsx'))
 const RepoScreen = lazy(() => import('./repo/RepoScreen.tsx'))
 const ResultsScreen = lazy(() => import('./app/screens/ResultsScreen.tsx'))
@@ -33,7 +34,7 @@ function App() {
   const [reportLaunch, setReportLaunch] = useState<string | null>(null)
   const clearReportLaunch = useCallback(() => setReportLaunch(null), [])
   const openReport: Navigate = (target, options) => {
-    const isReport = target.name === 'results' || (target.name === 'repo' && (target.owner || target.demo))
+    const isReport = target.name === 'results' || target.name === 'copilotReport' || (target.name === 'repo' && (target.owner || target.demo))
     setReportLaunch(isReport && !options?.replace ? routeKey(target) : null)
     navigate(target, options)
   }
@@ -81,6 +82,12 @@ function App() {
             {route.name === 'about' && <Landing navigate={navigate} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
             {route.name === 'copilot' && <Landing key="ai" navigate={openReport} initialKind="ai" initialYear={route.year} />}
+            {route.name === 'copilotReport' && (
+              <ReportFaqItemContext value={setReportFaqItem}>
+                <CopilotReportScreen key={key} year={route.year} demo={route.demo} navigate={openReport}
+                  reveal={reportLaunch === key} onArrive={clearReportLaunch} />
+              </ReportFaqItemContext>
+            )}
             {route.name === 'shared' && <PublicShareScreen username={route.username} year={route.year} />}
             {route.name === 'results' &&
               (needsSignIn ? (
