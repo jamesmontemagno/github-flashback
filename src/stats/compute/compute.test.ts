@@ -401,4 +401,13 @@ describe('computeStats: PRs, repos, languages and people', () => {
       ['carol', 1],
     ])
   })
+
+  it('excludes bot accounts GraphQL reports without the [bot] suffix', () => {
+    const people = computeCollaborators(
+      'octocat',
+      [makeThread({ author: 'copilot-swe-agent', number: 1 }), makeThread({ author: 'Copilot', number: 2 })],
+      [makeThread({ author: 'some-app', number: 3, authorIsBot: true }), makeThread({ author: 'alice', number: 4 })],
+    )
+    expect(people.map((p) => p.login)).toEqual(['alice'])
+  })
 })

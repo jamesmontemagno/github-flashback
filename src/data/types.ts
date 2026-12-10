@@ -135,6 +135,8 @@ export interface RawThread {
   /** login of the thread author */
   author: string
   authorAvatarUrl: string
+  /** GitHub says the author is a bot or app account (absent in caches written before this was recorded). */
+  authorIsBot?: boolean
   createdAt: string
 }
 

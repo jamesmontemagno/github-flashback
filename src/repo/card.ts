@@ -37,7 +37,6 @@ import {
   withState,
 } from '../render/index.ts'
 import { brandConfig } from '../brand/brand.config.ts'
-import { loadMascot } from '../render/mascot.ts'
 import { seriesColors } from '../render/themes.ts'
 import { formatDate } from '../app/fmt.ts'
 import { isKnown, statText } from './copy.ts'
@@ -355,7 +354,7 @@ export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRep
   const [avatar] = await Promise.all([
     design === 'yearbook' ? loadAvatar(stats.repo.avatarUrl, { size: 384 }) : null, loadFonts(), loadLogo(),
     ...portraits.map(async (p) => {
-      images.set(p.login, p.kind === 'copilot' ? await loadMascot('pearl') : await loadAvatar(p.avatarUrl, { size: 192 }))
+      images.set(p.login, p.kind === 'copilot' ? null : await loadAvatar(p.avatarUrl, { size: 192 }))
     }),
   ])
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1

@@ -4,7 +4,6 @@ import { usageBrand } from '../../copilotCli/blend.ts'
 import { type MainCopilotSurface, type ModelRow, type ModelsModel, type SurfaceModel, MAIN_COPILOT_SURFACES, modelsModel, surfaceModel } from '../../copilotCli/mediaModel.ts'
 import { formatCompact, hourLabel, plural } from '../../stats/format.ts'
 import type { WrappedStats } from '../../stats/types.ts'
-import { cachedPearlMascot } from '../assets.ts'
 import { type ChipSpec, type Frame, type RankRow, beginFrame, caption, drawRankRows, eyebrow, flowChips, panel } from './kit.ts'
 
 /** Cards built from the visitor's own Copilot export. Without one they draw a designed prompt, so a render never throws. */
@@ -14,7 +13,7 @@ const pct = (share: number): string => (share > 0 && share < 0.005 ? '<1%' : `${
 function fallback(fr: Frame, title: string, brand: 'Copilot' | 'AI'): void {
   const { env, body, theme, f } = fr
   const orbS = Math.min(body.w * 0.5, body.h * 0.5)
-  drawMascot(env, 'pearl', body.x + body.w - orbS * 0.5, body.y + orbS * 0.5, orbS, { image: cachedPearlMascot(), glow: 1 })
+  drawMascot(env, 'pearl', body.x + body.w - orbS * 0.5, body.y + orbS * 0.5, orbS, { glow: 1 })
   const w = body.w * (fr.landscape ? 0.6 : 0.96)
   eyebrow(fr, `Your year with ${brand}`, body.x, body.y + f(12), w)
   drawTextBlock(env, title, { x: body.x, y: body.y + f(40) + (fr.landscape ? 0 : orbS * 0.9), w, h: f(200) }, { size: f(64), weight: 780 }, { lineHeight: 1.05, maxLines: 3, minSize: f(30) })

@@ -6,7 +6,7 @@
  *   - logical px, origin top-left; scale design values with `makeLayout(size).u`
  *   - pure: animation comes only from explicit `progress` (0..1) / `t` (seconds) / `seed`
  *   - each primitive saves/restores ctx state; call order does not matter
- * Call `await loadFonts()` (and `loadLogo`/`loadAvatar`/`loadMascot` as needed) BEFORE the first frame.
+ * Call `await loadFonts()` (and `loadLogo`/`loadAvatar` as needed) BEFORE the first frame.
  */
 export * from './types.ts'
 export * from './themes.ts'

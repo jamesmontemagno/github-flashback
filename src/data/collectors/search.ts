@@ -112,6 +112,7 @@ interface IssueLike {
   comments: number
   author: string
   authorAvatarUrl: string
+  authorIsBot: boolean
   isPr: boolean
 }
 
@@ -136,6 +137,7 @@ function parseIssueLike(item: unknown): IssueLike | null {
     comments: num(raw.comments),
     author: strOr(dig(raw, 'user', 'login'), ''),
     authorAvatarUrl: strOr(dig(raw, 'user', 'avatar_url'), ''),
+    authorIsBot: dig(raw, 'user', 'type') === 'Bot',
     isPr: pullRequest !== undefined && pullRequest !== null,
   }
 }
@@ -185,6 +187,7 @@ export function parseThread(item: unknown): RawThread | null {
     comments: parsed.comments,
     author: parsed.author,
     authorAvatarUrl: parsed.authorAvatarUrl,
+    ...(parsed.authorIsBot ? { authorIsBot: true } : {}),
     createdAt: parsed.createdAt,
   }
 }
