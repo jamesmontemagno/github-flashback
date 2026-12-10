@@ -74,8 +74,8 @@ describe('parseHash', () => {
     })
   })
 
-  it('parses the saved route and ignores extra segments', () => {
-    expect(parseHash('#/saved', NOW)).toEqual({ name: 'saved' })
+  it('falls back to landing for removed saved routes', () => {
+    expect(parseHash('#/saved', NOW)).toEqual({ name: 'landing' })
     expect(parseHash('#/saved/anything', NOW)).toEqual({ name: 'landing' })
   })
 
@@ -162,7 +162,6 @@ describe('routeHref / routeKey', () => {
       { name: 'results', username: 'octocat', year: 2023 },
       { name: 'shared', username: 'octocat', year: 2025 },
       { name: 'demo', variant: 'boost' },
-      { name: 'saved' },
       { name: 'copilot', year: 2025 },
       { name: 'compare', year: 2024 },
       { name: 'compare', a: 'octocat', b: 'torvalds', year: 2025 },

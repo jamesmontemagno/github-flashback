@@ -43,14 +43,3 @@ it('shows privacy details under a Frequently asked questions heading', async () 
   expect(details?.textContent).toContain('Stats are fetched and computed inside your browser tab.')
   expect(host.querySelector('[data-testid="open-saved-button"]')).toBeNull()
 })
-
-it('places the saved Unwrapped action below the FAQ when enabled', async () => {
-  act(() => root.render(<SiteFooter onSavedOpened={vi.fn()} />))
-  await vi.dynamicImportSettled()
-  await act(async () => {})
-
-  const faq = host.querySelector('.wr-data-faq')!
-  const openSaved = host.querySelector('[data-testid="open-saved-button"]')!
-  expect(openSaved.textContent).toBe('Open a saved Unwrapped')
-  expect(faq.compareDocumentPosition(openSaved)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-})

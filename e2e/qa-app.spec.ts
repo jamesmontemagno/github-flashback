@@ -326,12 +326,14 @@ test.describe('dashboard interactions (demo data)', () => {
     expect((await new AxeBuilder({ page }).include('[data-testid="video-panel"]').analyze()).violations).toEqual([])
   })
 
-  test('overview chapter ends with offline export and its privacy note', async ({ page }) => {
+  test('offline backup controls are absent while card downloads remain available', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')
     await showChapter(page, 'Overview')
-    await expect(page.locator('#section-numbers').getByTestId('offline-save-button')).toBeVisible()
-    await expect(page.getByTestId('offline-save')).toContainText('share it carefully')
+    await expect(page.getByTestId('offline-save')).toHaveCount(0)
+    await showChapter(page, 'Share')
+    await expect(page.getByTestId('offline-save')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'All cards (ZIP)' })).toBeVisible()
   })
 
   test.describe('reduced motion', () => {

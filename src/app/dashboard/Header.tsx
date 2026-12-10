@@ -27,7 +27,7 @@ export function jumpTo(id: string) {
 
 interface HeaderProps {
   stats: WrappedStats
-  mode: 'live' | 'demo' | 'saved'
+  mode: 'live' | 'demo'
   navigate: Navigate
   variant?: SampleVariant
 }

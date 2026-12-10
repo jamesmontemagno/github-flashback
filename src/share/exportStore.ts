@@ -11,7 +11,7 @@ export interface PreparedVideo {
 
 /**
  * `flavor` keeps videos made from different data apart: '' is the public-data video, 'local' also carries the visitor's
- * own Copilot export, 'copilot' is the Copilot-only video. The offline ZIP only ever picks up the public one.
+ * own Copilot export, 'copilot' is the Copilot-only video.
  */
 export type VideoFlavor = '' | 'local' | 'copilot'
 
