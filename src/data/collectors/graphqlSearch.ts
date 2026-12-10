@@ -30,7 +30,7 @@ export interface BatchedSearchResult {
 const MAX_ALIASES = 6
 const API_REPOS = 'https://api.github.com/repos/'
 
-const ISSUE_FIELDS = 'number title url createdAt closedAt state comments{ totalCount } author{ login avatarUrl } repository{ nameWithOwner }'
+const ISSUE_FIELDS = 'number title url createdAt closedAt state comments{ totalCount } author{ __typename login avatarUrl } repository{ nameWithOwner }'
 const NODE_FIELDS = `__typename ...on PullRequest{ ${ISSUE_FIELDS} mergedAt } ...on Issue{ ${ISSUE_FIELDS} }`
 
 export function buildSearchQuery(searches: readonly Pick<BatchedSearch, 'type'>[]): string {
@@ -58,7 +58,11 @@ export function toRestItem(node: unknown): Record<string, unknown> | null {
     comments: num(dig(node, 'comments', 'totalCount')),
     created_at: node.createdAt,
     closed_at: node.closedAt ?? null,
-    user: { login: dig(node, 'author', 'login') ?? '', avatar_url: dig(node, 'author', 'avatarUrl') ?? '' },
+    user: {
+      login: dig(node, 'author', 'login') ?? '',
+      avatar_url: dig(node, 'author', 'avatarUrl') ?? '',
+      ...(dig(node, 'author', '__typename') === 'Bot' ? { type: 'Bot' } : {}),
+    },
     ...(kind === 'PullRequest' ? { pull_request: { merged_at: node.mergedAt ?? null } } : {}),
   }
 }

@@ -2,7 +2,7 @@
 
 ## Sign-offs
 
-- [x] **Brand & Marketing Design** signed off on the official look and on using the 3D Copilot head (DanWahlin/agent-buddy `characters/copilot`). Mona art is still the graphic fallback (`monaDefault`/`monaPearl` are `null` in `src/brand/brand.config.ts`); drop approved art there to swap it in.
+- [x] **Brand & Marketing Design** signed off on the official look. Copilot is drawn as the official Copilot octicon (`src/brand/copilotMark.ts`). Mona art is still the graphic fallback (`monaDefault` is `null` in `src/brand/brand.config.ts`); drop approved art there to swap it in.
 - [x] **Legal / Brand**: `showUnofficialDisclaimer` is `false`; the footer and About keep the GitHub trademark line (`trademarkNotice`).
 - [ ] **Privacy** review of the About → Privacy text (it describes the opt-in third-party calendar and the private-contributions switch).
 - [ ] **Accessibility** sign-off. Automated axe passes on all screens (1440 and 390) except the share-panel issue below; no independent audit has been done.

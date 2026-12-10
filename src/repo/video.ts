@@ -6,7 +6,7 @@ import {
   loadAvatar, loadFonts, loadLogo, makeLayout, progress, surfaceEnv, themes, videoSizes, withAlpha, withState,
   type Ctx2D, type DrawEnv, type ImageSource, type Rect, type VideoAspectId,
 } from '../render/index.ts'
-import { drawMascot, loadMascot } from '../render/mascot.ts'
+import { drawMascot } from '../render/mascot.ts'
 import { hashSeed, mulberry32 } from '../util/rng.ts'
 import { VIDEO_FPS, type VideoProject } from '../video/types.ts'
 import { statText } from './copy.ts'
@@ -51,14 +51,13 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   const named = scenes.flatMap((scene) => scene.kind === 'credits' ? scene.people : [])
   const last = scenes.at(-1), rest = last?.kind === 'outro' ? last.people : []
   const spots = bubblePositions(rest.length, body, seed)
-  let owner: ImageSource | null = null, pearl: ImageSource | null = null
+  let owner: ImageSource | null = null
   const avatars = new Map<string, ImageSource | null>()
   let background: ReturnType<typeof createSurface> | undefined, loaded: Promise<void> | undefined
 
   function preload() {
     loaded ??= Promise.all([
       loadFonts(), loadLogo(), loadAvatar(stats.repo.avatarUrl, { size: 384 }).then((v) => { owner = v }),
-      copilot.length || [...named, ...rest].some((p) => p.kind === 'copilot') ? loadMascot('pearl').then((v) => { pearl = v }) : null,
       ...collectPortraits(named, rest).map((p) =>
         loadAvatar(p.avatarUrl, { size: 160 }).then((img) => { avatars.set(p.login, img) })),
     ]).then(() => undefined)
@@ -72,7 +71,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   }
 
   function face(env: DrawEnv, p: Contributor, x: number, y: number, r: number) {
-    portrait(env, p, p.kind === 'copilot' ? pearl : avatars.get(p.login) ?? null, x, y, r)
+    portrait(env, p, avatars.get(p.login) ?? null, x, y, r)
   }
 
   function intro(env: DrawEnv, t: number) {
@@ -148,7 +147,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
       case 'outro': return finale(env, sc, t)
       case 'copilot': {
         drawEyebrow(env, 'The AI teammate', body.x, body.y + body.h * 0.12, { color: accents.purple.soft, size: s(29) })
-        drawMascot(env, 'pearl', body.x + body.w * 0.80, body.y + body.h * 0.40, Math.min(body.w * 0.36, body.h * 0.55), { image: pearl, t, glow: 0.2 })
+        drawMascot(env, 'pearl', body.x + body.w * 0.80, body.y + body.h * 0.40, Math.min(body.w * 0.36, body.h * 0.55), { t, glow: 0.2 })
         const first = copilot[0]
         if (first) {
           drawText(env, statText(first.stat), body.x, body.y + body.h * 0.45,

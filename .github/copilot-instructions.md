@@ -70,7 +70,7 @@ The site follows GitHub's official brand (Mona Sans, GitHub Green, Invertocat) v
 5. **Canvas colors come only from `src/brand/colors.ts`** — do not invent new colours. Themes in `render/themes.ts` are plain data. The **Pearl** theme is reserved for Copilot/AI content (Copilot cards force `themeOverride: 'pearl'`). Contrast is guarded by `brand/contrast.test.ts`.
 6. **Dark color mode only** (`ThemeProvider colorMode="dark"` in `main.tsx`).
 7. **Accessibility:** every new surface must pass axe at WCAG 2.2 AA (add it to `e2e/a11y-brand.spec.ts`) and respect `prefers-reduced-motion` (animations, count-ups, carousels, video autoplay). Playback is always user-initiated.
-8. **SVG icons, no emoji** in UI controls (`app/components/icons.tsx`, `share/icons.tsx`). Copilot imagery in DOM uses `CopilotHeadIcon`, never the raw `<img>`; mascot slots in `brand.config.ts` may be `null` and renderers must draw a fallback.
+8. **SVG icons, no emoji** in UI controls (`app/components/icons.tsx`, `share/icons.tsx`). Copilot imagery is always the Copilot octicon (`brand/copilotMark.ts`): `CopilotIcon` in DOM, `drawMascot(env, 'pearl', …)` on canvas. The `monaDefault` mascot slot in `brand.config.ts` may be `null` and renderers must draw a fallback.
 9. **Pill controls** for option choices (format, theme, size, cut), consistent with the Share tab.
 10. **Naming:** "GitHub Unwrapped" / `#GitHubUnwrapped` in all copy; brand strings and asset paths live in `src/brand/brand.config.ts`.
 11. **Docs follow UI:** update the relevant docs or in-app help when behavior changes. Refresh the README screenshot if the view it shows changes; don't add more screenshots to the README.

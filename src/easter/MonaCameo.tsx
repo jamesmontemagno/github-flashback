@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadMascot, drawMascot } from '../render/mascot.ts'
+import { drawMascot } from '../render/mascot.ts'
 import { themes } from '../render/themes.ts'
 import { prefersReducedMotion } from './motion.ts'
 
@@ -10,9 +10,9 @@ const STILL_FRAME_T = 2.4
 const FALLBACK_CSS_SIZE = 128
 
 /**
- * Mona's cameo: the pearl orb peeks in from the corner, bobs, says hello and leaves after about four seconds. It is
+ * Mona's cameo: the Copilot mark peeks in from the corner, bobs, says hello and leaves after about four seconds. It is
  * decorative (the same words are announced by the app's live region), so it is hidden from assistive tech and never
- * takes pointer events. Uses the approved Copilot head from `brandConfig.assets.monaPearl`, else the graphic orb.
+ * takes pointer events.
  */
 export default function MonaCameo({ message, onDone }: { message: string; onDone: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -35,7 +35,6 @@ export default function MonaCameo({ message, onDone }: { message: string; onDone
     if (!canvas || !ctx) return
     const env = { ctx, theme: themes.pearl }
     const still = prefersReducedMotion()
-    let cancelled = false
     let raf = 0
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
@@ -43,17 +42,13 @@ export default function MonaCameo({ message, onDone }: { message: string; onDone
     canvas.width = pixels
     canvas.height = pixels
 
-    void loadMascot('pearl').then((image) => {
-      if (cancelled) return
-      const size = image ? pixels * 0.74 : pixels * 0.5
-      const paint = (t: number) => {
-        ctx.clearRect(0, 0, pixels, pixels)
-        drawMascot(env, 'pearl', pixels / 2, pixels / 2, size, { image, t, glow: 0.9 })
-      }
-      if (still) {
-        paint(STILL_FRAME_T)
-        return
-      }
+    const size = pixels * 0.74
+    const paint = (t: number) => {
+      ctx.clearRect(0, 0, pixels, pixels)
+      drawMascot(env, 'pearl', pixels / 2, pixels / 2, size, { t, glow: 0.9 })
+    }
+    paint(STILL_FRAME_T)
+    if (!still) {
       let clock = STILL_FRAME_T
       let last = 0
       const tick = (now: number) => {
@@ -64,12 +59,9 @@ export default function MonaCameo({ message, onDone }: { message: string; onDone
         paint(clock)
       }
       raf = requestAnimationFrame(tick)
-    })
-
-    return () => {
-      cancelled = true
-      cancelAnimationFrame(raf)
     }
+
+    return () => cancelAnimationFrame(raf)
   }, [])
 
   return (

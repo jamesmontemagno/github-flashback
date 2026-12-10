@@ -59,7 +59,13 @@ export function isBotLogin(login: string): boolean {
   return l.endsWith('[bot]') || l.endsWith('-bot') || KNOWN_BOTS.has(l)
 }
 
-const KNOWN_BOTS = new Set(['copilot', 'github-actions', 'dependabot', 'renovate', 'web-flow', 'ghost'])
+/** GraphQL drops the `[bot]` suffix from app logins, so the common ones are listed by their bare slug. */
+const KNOWN_BOTS = new Set([
+  'copilot', 'copilot-swe-agent', 'copilot-pull-request-reviewer', 'github-actions', 'github-advanced-security',
+  'dependabot', 'dependabot-preview', 'renovate', 'web-flow', 'ghost', 'codecov', 'netlify', 'vercel', 'sonarcloud',
+  'azure-pipelines', 'mergify', 'imgbot', 'allcontributors', 'pre-commit-ci', 'coderabbitai', 'gemini-code-assist',
+  'google-cla', 'microsoft-github-policy-service', 'snyk-io', 'socket-security', 'changeset-bot',
+])
 
 function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] {
   const seen = new Set<string>()

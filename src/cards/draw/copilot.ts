@@ -3,7 +3,6 @@ import { localCopilotLines, localHighlights } from '../../copilotCli/blend.ts'
 import { copilotLine } from '../../stats/copy.ts'
 import { formatCompact } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
-import { cachedPearlMascot } from '../assets.ts'
 import { type Frame, beginFrame, bigStat, eyebrow, known, panel, statLabel, tileHeader } from './kit.ts'
 
 interface Metric {
@@ -58,7 +57,7 @@ function drawMetric(fr: Frame, m: Metric, rect: Rect, index: number): void {
 }
 
 function orb(fr: Frame, cx: number, cy: number, size: number): void {
-  drawMascot(fr.env, 'pearl', cx, cy, size, { image: cachedPearlMascot(), glow: 1 })
+  drawMascot(fr.env, 'pearl', cx, cy, size, { glow: 1 })
 }
 
 function zero(fr: Frame): void {

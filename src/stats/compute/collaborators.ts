@@ -13,7 +13,7 @@ export function computeCollaborators(
   const people = new Map<string, Collaborator>()
   for (const thread of [...reviewedThreads, ...commentedThreads]) {
     const login = thread.author
-    if (!login || sameLogin(login, username) || isBotLogin(login)) continue
+    if (!login || thread.authorIsBot || sameLogin(login, username) || isBotLogin(login)) continue
     const key = login.toLowerCase()
     const person = people.get(key)
     if (person) {
