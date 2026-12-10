@@ -79,6 +79,12 @@ const base = process.env.VITE_BASE ?? '/wrapped/'
 export default defineConfig({
   base,
   plugins: [react(), htmlPlugin(base)],
+  server: {
+    allowedHosts: ['.adcproxy.io'],
+  },
+  preview: {
+    allowedHosts: [],
+  },
   build: {
     target: 'es2023',
     rolldownOptions: {
