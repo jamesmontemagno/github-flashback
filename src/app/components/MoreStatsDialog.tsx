@@ -1,8 +1,19 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button, Heading, Text } from '@primer/react-brand/esm'
 import { trapDialogTabKeyDown } from '../dialogKeys.ts'
+import { formatAge, formatTimestamp } from '../fmt.ts'
+import { onRadioGroupKeyDown, radioTabIndex } from '../radioGroup.ts'
 import { Icon } from './icons.tsx'
 import '../styles/moreStatsDialog.css'
+
+/** A usable copy of this report already saved in this browser. */
+export interface SavedChoice {
+  storedAt: number
+  /** Compare only: how many of the two people have a saved copy. */
+  count?: number
+  /** True: fetch from GitHub again. False (the default): show the saved copy. */
+  refresh: boolean
+}
 
 interface MoreStatsDialogProps {
   year: number
@@ -13,6 +24,9 @@ interface MoreStatsDialogProps {
   copilotOnDesktop?: boolean
   includePrivate?: boolean
   onIncludePrivate?: (next: boolean) => void
+  /** Ask whether to use the saved copy or refresh it from GitHub. */
+  saved?: SavedChoice | null
+  onSavedRefresh?: (refresh: boolean) => void
   importedYear: number | null
   /** Opens the AI usage import on the landing page. */
   onAdd: () => void
@@ -27,6 +41,8 @@ export function MoreStatsDialog({
   copilotOnDesktop = false,
   includePrivate = false,
   onIncludePrivate,
+  saved = null,
+  onSavedRefresh,
   importedYear,
   onAdd,
   onContinue,
@@ -37,18 +53,34 @@ export function MoreStatsDialog({
   const titleRef = useRef<HTMLHeadingElement>(null)
   const copilotOption = missingCopilot && !copilotOnDesktop
   const copilotNote = missingCopilot && copilotOnDesktop
-  const count = [copilotOption, offerPrivate].filter(Boolean).length
+  const extras = [copilotOption, offerPrivate].filter(Boolean).length
+  const count = extras + (saved ? 1 : 0)
   const both = count > 1
-  const title = both
-    ? 'Add more to your Unwrapped?'
-    : copilotOption
-      ? 'Add AI usage?'
-      : 'Include private contributions?'
-  const intro = both
+  const [openedAt] = useState(() => Date.now())
+  const savedAge = saved ? formatAge(Math.max(0, openedAt - saved.storedAt)) : ''
+  const savedText = !saved
+    ? ''
+    : saved.count === 1
+      ? `One of these profiles was saved in this browser ${savedAge}. Refreshing fetches both again.`
+      : saved.count === 2
+        ? `Both profiles were saved in this browser ${savedAge}.`
+        : `Saved in this browser ${savedAge}. Using it costs no GitHub requests.`
+  const title = saved && extras > 0
+    ? 'Before you unwrap'
+    : extras > 1
+      ? 'Add more to your Unwrapped?'
+      : copilotOption
+        ? 'Add AI usage?'
+        : offerPrivate
+          ? 'Include private contributions?'
+          : 'Use the saved copy?'
+  const intro = extras > 1
     ? 'Your AI export stays on your device. Private contributions are off by default.'
     : copilotOption
       ? 'Your export is read in your browser and never uploaded.'
-      : 'Private contributions are off by default and only affect your account.'
+      : offerPrivate
+        ? 'Private contributions are off by default and only affect your account.'
+        : savedText
   const continueLabel = copilotOption && !offerPrivate
     ? 'Continue without AI usage'
     : offerPrivate && !copilotOption
@@ -119,10 +151,36 @@ export function MoreStatsDialog({
           )}
           {copilotOption && (
           <section className="wr-extras__option wr-extras__option--copilot">
-            {both && <Heading as="h3" size="6">AI usage</Heading>}
+            {both && (offerPrivate || (importedYear !== null && importedYear !== year)) && <Heading as="h3" size="6">AI usage</Heading>}
             {importedYear !== null && importedYear !== year && (
               <Text as="p" size="100" variant="muted" className="wr-extras__year">Your export is for {importedYear}. Add a {year} export to include it.</Text>
             )}
+          </section>
+          )}
+          {saved && (
+          <section className="wr-extras__option wr-extras__option--saved" aria-labelledby={both ? `${id}-saved` : undefined}>
+            {both && <Heading as="h3" size="6" id={`${id}-saved`}>Saved copy</Heading>}
+            {extras > 0 && (
+              <Text as="p" size="100" variant="muted">
+                <time dateTime={new Date(saved.storedAt).toISOString()} title={formatTimestamp(saved.storedAt)}>{savedText}</time>
+              </Text>
+            )}
+            <div className="wr-extras__seg" role="radiogroup" aria-label="Saved copy" onKeyDown={onRadioGroupKeyDown}>
+              {([[false, 'Use saved copy'], [true, 'Refresh from GitHub']] as const).map(([refresh, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="radio"
+                  aria-checked={saved.refresh === refresh}
+                  tabIndex={radioTabIndex(saved.refresh === refresh)}
+                  className="wr-extras__chip"
+                  onClick={() => onSavedRefresh?.(refresh)}
+                >
+                  {refresh && <Icon name="refresh" size={14} />}
+                  {label}
+                </button>
+              ))}
+            </div>
           </section>
           )}
         </div>

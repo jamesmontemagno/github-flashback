@@ -8,6 +8,7 @@ import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import type { CollectedData } from '../data/types.ts'
 import { CompareProgress } from './CompareProgress.tsx'
 import { clearCompareMemory, runCompare } from './loader.ts'
+import { clearRefreshRequests, compareRefreshKey, hasRefresh, requestRefresh } from '../app/refreshIntent.ts'
 import { person } from './testing.ts'
 import { initialCompareState, type CompareData, type SideState } from './useCompareData.ts'
 
@@ -150,6 +151,24 @@ describe('CompareScreen results', () => {
     await waitFor(() => (titles.length > 1 ? host.querySelector('.wr-cmp-faceoff') : null))
     expect(titles).toEqual(['Comparing @mona and @octocat… · GitHub Unwrapped', '@mona vs @octocat · 2025 · GitHub Unwrapped'])
   }, 15_000)
+
+  it('skips the remembered pair when the landing pop-up asked for a refresh', async () => {
+    await seed('mona', 'hubot')
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchSpy)
+    requestRefresh(compareRefreshKey('mona', 'hubot', 2025))
+    try {
+      await render(<CompareScreen a="mona" b="hubot" year={2025} navigate={vi.fn()} />)
+      // Both sides count as uncached again, so an anonymous visit checks its request budget first.
+      await waitFor(() => fetchSpy.mock.calls.length > 0)
+      expect(host.querySelector('.wr-cmp-faceoff')).toBeNull()
+      // Still pending: it is only taken once the load itself starts.
+      expect(hasRefresh(compareRefreshKey('mona', 'hubot', 2025))).toBe(true)
+    } finally {
+      clearRefreshRequests()
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 describe('CompareScreen form', () => {

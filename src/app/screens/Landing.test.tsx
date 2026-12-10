@@ -8,19 +8,33 @@ import { resetCopilotCliStore } from '../../copilotCli/store.ts'
 import { Landing } from './Landing.tsx'
 import { PHONE_MEDIA_QUERY } from '../hooks.ts'
 import { requestUnwrap } from '../unwrapRequest.ts'
+import { findSavedProfile, findSavedRepo } from '../savedCopy.ts'
+import { clearRefreshRequests, hasRefresh, profileRefreshKey, repoRefreshKey } from '../refreshIntent.ts'
+import { currentYear } from '../years.ts'
 
 vi.mock('../components/ContributionWall.tsx', () => ({ ContributionWall: () => null }))
+vi.mock('../savedCopy.ts', () => ({
+  findSavedProfile: vi.fn(async () => null),
+  findSavedComparison: vi.fn(async () => null),
+  findSavedRepo: vi.fn(async () => null),
+}))
 vi.mock('../components/MoreStatsDialog.tsx', () => ({
   MoreStatsDialog: ({
     missingCopilot,
     offerPrivate,
     copilotOnDesktop,
     onIncludePrivate,
+    saved,
+    onSavedRefresh,
+    onContinue,
   }: {
     missingCopilot: boolean
     offerPrivate?: boolean
     copilotOnDesktop?: boolean
     onIncludePrivate?: (next: boolean) => void
+    saved?: { storedAt: number; refresh: boolean } | null
+    onSavedRefresh?: (refresh: boolean) => void
+    onContinue: () => void
   }) => (
     <div role="dialog">
       {copilotOnDesktop ? '' : 'Add Copilot JSON'}
@@ -30,6 +44,12 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
           Include private
         </button>
       )}
+      {saved && (
+        <button type="button" data-testid="saved-refresh" data-refresh={String(saved.refresh)} onClick={() => onSavedRefresh?.(true)}>
+          Refresh
+        </button>
+      )}
+      <button type="button" data-testid="continue" onClick={onContinue}>Continue</button>
     </div>
   ),
 }))
@@ -52,6 +72,9 @@ afterEach(() => {
   act(() => root.unmount())
   host.remove()
   clearBoostToken()
+  clearRefreshRequests()
+  vi.mocked(findSavedProfile).mockReset().mockResolvedValue(null)
+  vi.mocked(findSavedRepo).mockReset().mockResolvedValue(null)
   setAuthConfigForTests(null)
   Reflect.deleteProperty(window, 'matchMedia')
 })
@@ -70,7 +93,10 @@ const mockMedia = (phone = false) => {
 
 const actAsPhone = () => mockMedia(true)
 
-const submitForm = () => act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+const submitForm = () =>
+  act(async () => {
+    host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
 
 it('keeps the home entry focused on report selection', () => {
   act(() => root.render(<Landing navigate={vi.fn()} />))
@@ -152,12 +178,12 @@ it('keeps one shared year beside the wrap type in every mode without clearing ty
   }
 })
 
-it('still pops up the Copilot power-up for private-data submits, without re-offering private data', () => {
+it('still pops up the Copilot power-up for private-data submits, without re-offering private data', async () => {
   setBoostToken('test-token', { login: 'mona', source: 'github' })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
   act(() => host.querySelector<HTMLInputElement>('.wr-form__private input')!.click())
-  act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await submitForm()
   expect(navigate).not.toHaveBeenCalled()
   expect(getIncludePrivate()).toBe(true)
   const dialog = host.querySelector('[role="dialog"]')
@@ -165,26 +191,26 @@ it('still pops up the Copilot power-up for private-data submits, without re-offe
   expect(dialog?.querySelector('[data-testid="include-private"]')).toBeNull()
 })
 
-it('offers only Copilot data, not a hidden PAT option, for signed-in public reports', () => {
+it('offers only Copilot data, not a hidden PAT option, for signed-in public reports', async () => {
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
-  act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await submitForm()
   expect(navigate).not.toHaveBeenCalled()
   expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Add Copilot JSON')
 })
 
-it('offers private contributions in the power-ups when a signed-in user wraps their own account without them', () => {
+it('offers private contributions in the power-ups when a signed-in user wraps their own account without them', async () => {
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   act(() => root.render(<Landing navigate={vi.fn()} />))
-  act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await submitForm()
   const toggle = host.querySelector<HTMLButtonElement>('[data-testid="include-private"]')
   expect(toggle).not.toBeNull()
   act(() => toggle!.click())
   expect(getIncludePrivate()).toBe(true)
 })
 
-it('does not offer private contributions for someone else', () => {
+it('does not offer private contributions for someone else', async () => {
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   act(() => root.render(<Landing navigate={vi.fn()} />))
   const input = host.querySelector<HTMLInputElement>('.wr-form input[name="username"]')!
@@ -192,38 +218,38 @@ it('does not offer private contributions for someone else', () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'hubot')
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  act(() => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  await submitForm()
   expect(host.querySelector('[role="dialog"]')).not.toBeNull()
   expect(host.querySelector('[data-testid="include-private"]')).toBeNull()
 })
 
-it('opens the power-ups when the header account link asks to wrap without private data', () => {
+it('opens the power-ups when the header account link asks to wrap without private data', async () => {
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
-  act(() => requestUnwrap('mona'))
+  await act(async () => requestUnwrap('mona'))
   expect(navigate).not.toHaveBeenCalled()
   expect(host.querySelector('[data-testid="include-private"]')).not.toBeNull()
 })
 
-it('on phones, wraps private-data reports right away instead of opening the AI usage drop-down', () => {
+it('on phones, wraps private-data reports right away instead of opening the AI usage drop-down', async () => {
   actAsPhone()
   setBoostToken('test-token', { login: 'mona', source: 'github' })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
   act(() => host.querySelector<HTMLInputElement>('.wr-form__private input')!.click())
-  submitForm()
+  await submitForm()
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ name: 'results', username: 'mona' }))
   expect(host.querySelector('[role="dialog"]')).toBeNull()
   expect(host.querySelector('[data-testid="landing-copilot"] [aria-expanded="true"]')).toBeNull()
 })
 
-it('on phones, offers private data with AI usage only as a desktop note', () => {
+it('on phones, offers private data with AI usage only as a desktop note', async () => {
   actAsPhone()
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
-  submitForm()
+  await submitForm()
   expect(navigate).not.toHaveBeenCalled()
   const dialog = host.querySelector('[role="dialog"]')
   expect(dialog?.querySelector('[data-testid="include-private"]')).not.toBeNull()
@@ -231,7 +257,7 @@ it('on phones, offers private data with AI usage only as a desktop note', () => 
   expect(dialog?.textContent).not.toContain('Add Copilot JSON')
 })
 
-it('on phones, wraps someone else right away when only AI usage is missing', () => {
+it('on phones, wraps someone else right away when only AI usage is missing', async () => {
   actAsPhone()
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   const navigate = vi.fn()
@@ -241,7 +267,61 @@ it('on phones, wraps someone else right away when only AI usage is missing', () 
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'hubot')
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  submitForm()
+  await submitForm()
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ name: 'results', username: 'hubot' }))
   expect(host.querySelector('[role="dialog"]')).toBeNull()
+})
+
+const typeInto = (input: HTMLInputElement, value: string) =>
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+it('asks before reusing a saved copy and hands a refresh to the report when chosen', async () => {
+  actAsPhone()
+  setAuthConfigForTests(null)
+  vi.mocked(findSavedProfile).mockResolvedValue({ storedAt: Date.now() - 3_600_000 })
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} />))
+  typeInto(host.querySelector<HTMLInputElement>('.wr-form input[name="username"]')!, 'octocat')
+  await submitForm()
+  expect(findSavedProfile).toHaveBeenCalledWith('octocat', currentYear(), false)
+  expect(navigate).not.toHaveBeenCalled()
+  const refresh = host.querySelector<HTMLButtonElement>('[data-testid="saved-refresh"]')!
+  expect(refresh.dataset.refresh).toBe('false')
+  act(() => refresh.click())
+  expect(host.querySelector<HTMLButtonElement>('[data-testid="saved-refresh"]')!.dataset.refresh).toBe('true')
+  act(() => host.querySelector<HTMLButtonElement>('[data-testid="continue"]')!.click())
+  expect(navigate).toHaveBeenCalledWith({ name: 'results', username: 'octocat', year: currentYear() })
+  expect(hasRefresh(profileRefreshKey('octocat', currentYear()))).toBe(true)
+})
+
+it('looks up the saved copy for the mode the private toggle selects', async () => {
+  setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
+  vi.mocked(findSavedProfile).mockImplementation(async (_user, _year, includePrivate) => (includePrivate ? null : { storedAt: Date.now() }))
+  act(() => root.render(<Landing navigate={vi.fn()} />))
+  await submitForm()
+  expect(host.querySelector('[data-testid="saved-refresh"]')).not.toBeNull()
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="include-private"]')!.click())
+  expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), true)
+  expect(host.querySelector('[data-testid="saved-refresh"]')).toBeNull()
+})
+
+it('asks about a saved repository report, and goes straight there without one', async () => {
+  setAuthConfigForTests(null)
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} initialKind="repo" />))
+  typeInto(host.querySelector<HTMLInputElement>('form input[name="repository"]')!, 'octo/hello')
+  const route = { name: 'repo', owner: 'octo', repo: 'hello', year: currentYear() }
+  await submitForm()
+  expect(navigate).toHaveBeenCalledWith(route)
+  navigate.mockClear()
+  vi.mocked(findSavedRepo).mockResolvedValue({ storedAt: Date.now() })
+  await submitForm()
+  expect(navigate).not.toHaveBeenCalled()
+  act(() => host.querySelector<HTMLButtonElement>('[data-testid="saved-refresh"]')!.click())
+  act(() => host.querySelector<HTMLButtonElement>('[data-testid="continue"]')!.click())
+  expect(navigate).toHaveBeenCalledWith(route)
+  expect(hasRefresh(repoRefreshKey('octo', 'hello', currentYear()))).toBe(true)
 })
