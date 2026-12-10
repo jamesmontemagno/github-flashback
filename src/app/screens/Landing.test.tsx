@@ -102,11 +102,32 @@ const submitForm = () =>
 it('keeps the home entry focused on report selection', () => {
   act(() => root.render(<Landing navigate={vi.fn()} />))
   const hero = host.querySelector('.wr-hero')!
-  expect(hero.textContent).not.toContain('Add AI usage (optional)')
   expect(hero.querySelector('[data-testid="open-saved-button"]')).toBeNull()
   expect(hero.textContent).not.toContain('See a demo')
   expect(host.querySelector('.wr-trust, .wr-ways, .wr-wall, .wr-cta')).toBeNull()
   expect([...host.querySelectorAll('.wr-lookup__selectors select:first-of-type option')].slice(0, 4).map((option) => option.textContent)).toEqual(['GitHub Profile', 'Compare', 'Repo', 'AI usage'])
+})
+
+it('offers optional AI usage, collapsed, beside the GitHub Profile form only', () => {
+  setBoostToken('test-token', { login: 'mona', source: 'github' })
+  act(() => root.render(<Landing navigate={vi.fn()} />))
+  const optional = () => host.querySelector('.wr-hero [data-testid="landing-copilot"]')
+  expect(optional()?.querySelector('summary')?.textContent).toBe('Add AI usage (optional)')
+  expect(optional()?.querySelector('details:not([open])')).not.toBeNull()
+  const select = host.querySelector<HTMLSelectElement>('.wr-lookup select')!
+  for (const kind of ['compare', 'repo', 'ai']) {
+    act(() => {
+      select.value = kind
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(optional()).toBeNull()
+  }
+})
+
+it('keeps optional AI usage out of the sign-in prompt, which leaves the page', () => {
+  act(() => root.render(<Landing navigate={vi.fn()} />))
+  expect(host.querySelector('.wr-signin__button')).not.toBeNull()
+  expect(host.querySelector('[data-testid="landing-copilot"]')).toBeNull()
 })
 
 it.each([

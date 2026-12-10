@@ -225,7 +225,8 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
                 </Suspense>
               )}
             </div>
-            {kind === "profile" && (copilotOpenRequest > 0 || cli.usage) && <div className="wr-hero__invite">
+            {/* Sign-in leaves the page, so an unsaved export would be lost: only offer it beside the username form. */}
+            {kind === "profile" && (!gated || cli.usage) && <div className="wr-hero__invite">
               <LandingImport
                 year={selectedYear}
                 openRequest={copilotOpenRequest}

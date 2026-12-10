@@ -99,9 +99,12 @@ card and scenes lead with prompts, models and tokens instead.
 
 ## Add it to GitHub Unwrapped
 
-1. On the landing page, under the username form, choose **Add Local AI Usage**.
+1. On the landing page, with **GitHub Profile** selected, open **Add AI usage (optional)** under the username form.
 2. Drop your export on the drop zone, or click it to pick the file. You can also drop it anywhere on the page.
 3. Enter your username. If the file is for a different year, the year switches to match it.
+
+To see your AI usage on its own instead, choose **AI usage** in "What do you want unwrapped?". Loading the file there
+opens its own report at `#/copilot/report?year=`.
 
 No file handy? **Try an example** (Dashboard, Copilot section) loads sample data so you can see everything.
 
