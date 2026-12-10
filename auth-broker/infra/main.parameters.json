@@ -17,6 +17,9 @@
     "githubClientId": {
       "value": "${GITHUB_CLIENT_ID}"
     },
+    "useKeyVaultSecret": {
+      "value": "${USE_KEY_VAULT_SECRET=false}"
+    },
     "allowedOrigins": {
       "value": "${ALLOWED_ORIGINS=https://jamesmontemagno.github.io}"
     },
@@ -25,6 +28,15 @@
     },
     "publicShareLinksEnabled": {
       "value": "${PUBLIC_SHARE_LINKS_ENABLED=false}"
+    },
+    "virtualNetworkAddressPrefix": {
+      "value": "${VNET_ADDRESS_PREFIX=10.20.0.0/16}"
+    },
+    "functionIntegrationSubnetAddressPrefix": {
+      "value": "${FUNCTION_INTEGRATION_SUBNET_ADDRESS_PREFIX=10.20.0.0/26}"
+    },
+    "keyVaultPrivateEndpointSubnetAddressPrefix": {
+      "value": "${KEY_VAULT_PRIVATE_ENDPOINT_SUBNET_ADDRESS_PREFIX=10.20.1.0/27}"
     },
     "alertEmail": {
       "value": "${ALERT_EMAIL=}"

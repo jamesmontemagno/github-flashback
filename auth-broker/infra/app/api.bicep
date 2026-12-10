@@ -10,6 +10,7 @@ param runtimeVersion string
 param serviceName string = 'api'
 param storageAccountName string
 param deploymentStorageContainerName string
+param virtualNetworkSubnetId string?
 // 2 GB = 1 vCPU per instance. Each instance counts against the region's Flex Consumption core quota (250 by default),
 // so 500 × 2 GB needs a quota increase.
 param instanceMemoryMB int = 2048
@@ -55,6 +56,7 @@ module api 'br/public:avm/res/web/site:0.15.1' = {
     }
     // Key Vault references resolve with the user-assigned identity.
     keyVaultAccessIdentityResourceId: identityId
+    virtualNetworkSubnetId: virtualNetworkSubnetId
     httpsOnly: true
     functionAppConfig: {
       deployment: {
@@ -104,6 +106,7 @@ module api 'br/public:avm/res/web/site:0.15.1' = {
       // Deployments (azd deploy) go through the scm site, which keeps its own unrestricted rules.
       scmIpSecurityRestrictionsUseMain: false
     }
+    // AVM merges existing settings, preserving a portal-managed secret when omitted.
     appSettingsKeyValuePairs: union(appSettings, baseAppSettings)
   }
 }
