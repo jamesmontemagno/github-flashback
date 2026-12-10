@@ -784,7 +784,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
               </Section>
             ) },
             { label: 'Share', content: (
-              <Section id="share" eyebrow="Make it shareable" title="Turn it into a card" lead="Save an image for your README, your team chat or a post.">
+              <Section id="share" title="Shareable cards" visuallyHideTitle>
                 <DeferredStudio stats={stats} kind="cards" />
               </Section>
             ) },

@@ -839,39 +839,21 @@
   list-style: decimal;
 }
 
-.rp-card-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-2);
-  text-align: center;
+.rp-share__slide {
+  position: relative;
 }
 
-.rp-share .sp-frame[data-size='square'] {
-  width: min(100%, 420px);
-  height: auto;
+/* Space Primer's small indicators far enough apart for WCAG 2.2 touch targets. */
+.rp-share .cg-pagination > div {
+  gap: var(--space-5);
+  width: auto;
+  padding-inline: var(--space-2);
 }
 
-.rp-card-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-6);
-  padding-block-start: var(--space-4);
-  border-top: 1px solid var(--border-subtle);
-}
-
-.rp-card-turn {
+.rp-share__slide .sp-skeleton,
+.rp-share__failed {
   position: absolute;
   inset: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  cursor: pointer;
-}
-
-.rp-card-turn:focus-visible {
-  outline: 3px solid var(--gh-green-3);
-  outline-offset: -4px;
 }
 
 .rp-deferred .wr-panel-skeleton {

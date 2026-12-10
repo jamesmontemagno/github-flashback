@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
+import { unzipSync } from 'fflate'
 import { mockNetwork, showRepoChapter } from './qa-mock.mjs'
 
 test('repository chapters match profile bars and open each section at the top', async ({ page }, testInfo) => {
@@ -141,9 +142,17 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await expect(page.getByText('No releases were published in 2026.')).toBeVisible()
   await expect(page.getByRole('figure', { name: 'Releases by month' })).toHaveCount(0)
   await showRepoChapter(page, 'Share')
-  const cards = page.getByRole('group', { name: 'Card design' })
-  await expect(cards.getByRole('radio', { name: 'Ship Log' })).toBeVisible()
-  await expect(cards.getByRole('radio', { name: 'Pace' })).toHaveCount(0)
+  const cards = page.getByTestId('repo-share')
+  const titles: string[] = []
+  await expect(cards.getByRole('heading', { name: 'Shareable card: Yearbook' })).toBeVisible()
+  const count = await cards.getByRole('button', { name: /^Card \d+ of \d+$/ }).count()
+  expect(count).toBeGreaterThan(1)
+  for (let i = 0; i < count; i++) {
+    titles.push(await cards.getByRole('heading', { level: 3 }).innerText())
+    await cards.getByRole('button', { name: 'Next card', exact: true }).click()
+  }
+  expect(titles).toContain('Shareable card: Ship Log')
+  expect(titles).not.toContain('Shareable card: Pace')
   await showRepoChapter(page, 'Video')
   const video = page.getByTestId('video-panel')
   await expect(video.getByRole('radio', { name: 'Contributor thanks' })).toBeVisible()
@@ -264,9 +273,9 @@ test('old bot-filter links show the standard report, cards and video credits', a
 
   await showRepoChapter(page, 'Share')
   const share = page.getByTestId('repo-share')
-  await share.getByRole('radio', { name: 'Crew' }).click()
+  await share.getByRole('button', { name: 'Card 4 of 6', exact: true }).click()
   await expect(share.getByRole('img', { name: /Crew card.*≈25 contributors.*≈13 first-time contributors.*25 identified profiles/ })).toBeVisible()
-  await expect(share.getByRole('textbox', { name: /Link to this repository/ })).toHaveValue(/#\/repo\/octocat\/Hello-World\?year=2024$/)
+  await expect(share.getByRole('link', { name: 'Share on LinkedIn (opens in a new tab)' })).toHaveAttribute('href', /year%3D2024$/)
 
   await showRepoChapter(page, 'Video')
   const video = page.getByTestId('video-panel')
@@ -281,7 +290,7 @@ test('old bot-filter links show the standard report, cards and video credits', a
   await page.reload()
   await showRepoChapter(page, 'Share')
   await expect(filter).toHaveCount(0)
-  await share.getByRole('radio', { name: 'Crew' }).click()
+  await share.getByRole('button', { name: 'Card 4 of 6', exact: true }).click()
   await expect(share.getByRole('img', { name: /Crew card.*≈25 contributors.*≈13 first-time contributors.*25 identified profiles/ })).toBeVisible()
   expect(apiCalls).toEqual([])
 })
@@ -293,18 +302,26 @@ highDensity('browses six designs and downloads the selected theme, design and si
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
   await showRepoChapter(page, 'Share')
   const share = page.getByTestId('repo-share')
-  const designs = share.getByRole('group', { name: 'Card design' }).getByRole('radio')
-  const themes = share.getByRole('group', { name: 'Color theme' })
-  const sizes = share.getByRole('group', { name: 'Image size' })
+  const designs = share.getByRole('button', { name: /^Card \d+ of \d+$/ })
+  const themes = share.getByRole('group', { name: 'Theme', exact: true })
+  const sizes = share.getByRole('group', { name: 'Size', exact: true })
   await expect(designs).toHaveCount(6)
   await expect(themes).toBeVisible()
   await expect(sizes).toBeVisible()
+  await expect(share.locator('.cg-actions button')).toHaveText(['Download PNG', 'Copy image', 'Download all'])
+  await expect(share.locator('.sp-hint, .sp-privacy, .sp-linkrow')).toHaveCount(0)
   await expect(share.getByText('More options', { exact: true })).toHaveCount(0)
-  await share.getByRole('button', { name: 'Turn the card to the next design' }).click()
+  await expect(share.getByRole('group', { name: 'Shareable repository cards', exact: true }).first()).toHaveAttribute('aria-roledescription', 'carousel')
+  await expect(share.locator('.rp-card-turn')).toHaveCount(0)
+  await share.getByRole('button', { name: 'Next card', exact: true }).click()
   await expect(share.getByRole('img', { name: /^Ship Log card/ })).toBeVisible()
-  await share.getByRole('button', { name: 'Previous card design' }).click()
+  await share.getByRole('button', { name: 'Previous card', exact: true }).click()
   await expect(share.getByRole('img', { name: /^Yearbook card/ })).toBeVisible()
-  await share.getByRole('button', { name: 'Next card design' }).click()
+  await share.getByRole('button', { name: 'Previous card', exact: true }).click()
+  await expect(share.getByRole('heading', { name: 'Shareable card: Stack Mix' })).toBeVisible()
+  await share.getByRole('button', { name: 'Next card', exact: true }).click()
+  await expect(share.getByRole('heading', { name: 'Shareable card: Yearbook' })).toBeVisible()
+  await share.getByRole('button', { name: 'Next card', exact: true }).click()
   await expect(share.getByRole('img', { name: /^Ship Log card/ })).toBeVisible()
   await expect.poll(() => share.locator('canvas').evaluate((c: HTMLCanvasElement) =>
     c.width >= Math.floor(c.getBoundingClientRect().width * devicePixelRatio))).toBe(true)
@@ -318,7 +335,7 @@ highDensity('browses six designs and downloads the selected theme, design and si
     return png.data[0]!
   }
   expect(await checkPng(/ship-landscape\.png$/, 1200, 630)).toBeLessThan(80)
-  await expect(themes.getByRole('radio')).toHaveCount(5)
+  await expect(themes.getByRole('radio')).toHaveCount(3)
   const dark = themes.getByRole('radio', { name: 'Dark', exact: true })
   await expect(dark).toBeChecked()
   await dark.press('ArrowRight')
@@ -326,12 +343,30 @@ highDensity('browses six designs and downloads the selected theme, design and si
   const corner = () => share.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, 1, 1).data[0])
   await expect.poll(corner).toBeGreaterThan(200)
   expect(await checkPng(/ship-landscape-light\.png$/, 1200, 630)).toBeGreaterThan(200)
-  await share.getByRole('radio', { name: 'Ship Log' }).focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(share.getByRole('radio', { name: 'Pulse' })).toBeChecked()
+  await themes.getByRole('radio', { name: 'High contrast', exact: true }).check()
+  await expect.poll(corner).toBe(0)
+  expect(await checkPng(/ship-landscape-high-contrast\.png$/, 1200, 630)).toBe(0)
+  await themes.getByRole('radio', { name: 'Light', exact: true }).check()
+  await share.getByRole('button', { name: 'Next card', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(share.getByRole('heading', { name: 'Shareable card: Pulse' })).toBeVisible()
   await sizes.getByRole('radio', { name: 'Square' }).check()
   await expect(share.getByRole('img', { name: /^Pulse card/ })).toBeVisible()
   expect(await checkPng(/pulse-square-light\.png$/, 1080, 1080)).toBeGreaterThan(200)
+  const pendingZip = page.waitForEvent('download')
+  await share.getByRole('button', { name: 'Download all', exact: true }).click()
+  const archive = await pendingZip
+  expect(archive.suggestedFilename()).toBe('github-unwrapped-repo-2024-octocat-hello-world-all-square-light.zip')
+  const files = unzipSync(await readFile((await archive.path())!))
+  expect(Object.keys(files).sort()).toEqual(['crew', 'pace', 'pulse', 'ship', 'stack', 'yearbook'].map((design) =>
+    `github-unwrapped-repo-2024-octocat-hello-world-${design}-square-light.png`))
+  for (const bytes of Object.values(files)) {
+    const png = PNG.sync.read(Buffer.from(bytes))
+    expect([png.width, png.height]).toEqual([1080, 1080])
+    expect(png.data[0]).toBeGreaterThan(200)
+  }
+  await expect(share.getByRole('heading', { name: 'Shareable card: Pulse' })).toBeVisible()
+  await expect(share.getByTestId('repo-share-status')).toHaveText('ZIP download started.')
   await page.setViewportSize({ width: 320, height: 780 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect((await new AxeBuilder({ page }).include('[data-testid=repo-share]').analyze()).violations).toEqual([])

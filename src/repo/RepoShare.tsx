@@ -1,4 +1,4 @@
-import { Button, Heading } from '@primer/react-brand/esm'
+import { Button, CarouselPagination, Heading } from '@primer/react-brand/esm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { imageSizes } from '../render/types.ts'
@@ -8,11 +8,11 @@ import { downloadBlob } from '../cards/export.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
 import { buildNetworkIntent, networks } from '../share/intents.ts'
 import type { NetworkId } from '../share/intents.ts'
-import { copyImage, copyPlainText, detectCaps, pickStrategy, runPrimaryShare } from '../share/flow.ts'
-import type { ShareCaps } from '../share/flow.ts'
+import { copyImage, copyPlainText } from '../share/flow.ts'
 import '../share/SharePanel.css'
+import '../cards/CardsGallery.css'
 import { renderRepoCard, repoCardSizeLabels, repoCardSizes, repoCardThemes, type RepoCardSize, type RepoCardTheme } from './card.ts'
-import { repoFileName, repoLink } from './copy.ts'
+import { repoFileName, repoLink, repoZipFileName } from './copy.ts'
 import { repoDesignCopy, repoDesigns, repoHighlight, type RepoDesign } from './highlights.ts'
 import type { RepoStats } from './types.ts'
 
@@ -23,11 +23,6 @@ const sizeOptions = repoCardSizes.map((value) => ({
   label: repoCardSizeLabels[value],
   title: `${imageSizes[value].width} × ${imageSizes[value].height}`,
 }))
-const probeFile = (): File => new File([new Blob(['x'], { type: 'image/png' })], 'probe.png', { type: 'image/png' })
-const openComposer = (href: string): void => {
-  window.open(href, '_blank', 'noopener,noreferrer')
-}
-
 export default function RepoShare({ stats }: { stats: RepoStats }) {
   const [size, setSize] = useState<RepoCardSize>('landscape')
   const [theme, setTheme] = useState<RepoCardTheme>('dark')
@@ -35,12 +30,9 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
   const available = useMemo(() => repoDesigns.filter((d) => d.id === 'yearbook' || repoHighlight(stats, d.id)), [stats])
   const index = Math.max(0, available.findIndex((d) => d.id === picked))
   const { id: design, name } = available[index]!
-  const step = (by: number) => setPicked(available[(index + by + available.length) % available.length]!.id)
   const [status, setStatus] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [copiedLink, setCopiedLink] = useState(false)
+  const [zip, setZip] = useState<{ done: number; total: number } | null>(null)
   const [preview, setPreview] = useState<{ key: object; state: 'ready' | 'failed' } | null>(null)
-  const [caps] = useState<ShareCaps>(() => detectCaps(probeFile()))
   const host = useRef<HTMLDivElement>(null)
   const blobs = useRef(new WeakMap<RepoStats, Map<string, Promise<Blob>>>())
 
@@ -48,14 +40,13 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
   const copy = useMemo(() => repoDesignCopy(stats, design), [stats, design])
   const text = `${copy.text} ${link}`, alt = copy.alt
   const dims = imageSizes[size]
-  const strategy = pickStrategy(caps)
   // Keep the last image hidden until the render for this selection finishes.
   const previewKey = useMemo(() => ({ stats, size, design, theme }), [stats, size, design, theme])
   const previewState = preview?.key === previewKey ? preview.state : 'loading'
 
   const getBlob = useCallback(
-    (s: RepoCardSize): Promise<Blob> => {
-      const key = `${design}:${s}:${theme}`
+    (s: RepoCardSize, d: RepoDesign = design): Promise<Blob> => {
+      const key = `${d}:${s}:${theme}`
       let report = blobs.current.get(stats)
       if (!report) {
         report = new Map()
@@ -63,7 +54,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
       }
       let p = report.get(key)
       if (!p) {
-        p = renderRepoCard({ stats, size: s, design, theme }).then((r) => r.blob())
+        p = renderRepoCard({ stats, size: s, design: d, theme }).then((r) => r.blob())
         p.catch(() => report.delete(key))
         report.set(key, p)
       }
@@ -82,7 +73,7 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
         .then((r) => {
           if (cancelled || !host.current) return
           const canvas = r.canvas as HTMLCanvasElement
-          canvas.className = 'sp-canvas'
+          canvas.className = 'cg-canvas'
           canvas.setAttribute('role', 'img')
           canvas.setAttribute('aria-label', r.alt)
           host.current.replaceChildren(canvas)
@@ -101,36 +92,28 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     }
   }, [stats, size, design, theme, getBlob, previewKey])
 
-  useEffect(() => {
-    if (!copiedLink) return
-    const t = window.setTimeout(() => setCopiedLink(false), 2200)
-    return () => window.clearTimeout(t)
-  }, [copiedLink])
-
   const fileName = repoFileName(stats, size, design, theme)
   const intentFor = (n: NetworkId) => buildNetworkIntent(n, { text, url: link })
 
-  const onPrimary = async () => {
-    setBusy(true)
+  const onDownloadAll = async () => {
+    setZip({ done: 0, total: available.length })
     setStatus('')
     try {
-      const x = intentFor('x')
-      const res = await runPrimaryShare({
-        blob: getBlob(size),
-        fileName,
-        text,
-        url: link,
-        title: `${stats.repo.fullName} · GitHub Unwrapped ${stats.year}`,
-        composeLabel: 'X',
-        compose: () => {
-          if (x.href) openComposer(x.href)
-        },
-      })
-      setStatus(res.message)
+      const files: Record<string, Uint8Array> = {}
+      for (const [i, card] of available.entries()) {
+        const blob = await getBlob(size, card.id)
+        files[repoFileName(stats, size, card.id, theme)] = new Uint8Array(await blob.arrayBuffer())
+        setZip({ done: i + 1, total: available.length })
+        await new Promise((resolve) => window.setTimeout(resolve, 0))
+      }
+      const { zipSync } = await import('fflate')
+      const data = zipSync(files, { level: 0 })
+      downloadBlob(new Blob([data as BlobPart], { type: 'application/zip' }), repoZipFileName(stats, size, theme))
+      setStatus('ZIP download started.')
     } catch {
-      setStatus('Could not prepare the image. Try Download PNG instead.')
+      setStatus('Could not download all cards. Try Download PNG instead.')
     } finally {
-      setBusy(false)
+      setZip(null)
     }
   }
 
@@ -145,11 +128,6 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
     }
   }
 
-  const onCopyLink = async () => {
-    const ok = await copyPlainText(link)
-    setCopiedLink(ok)
-    setStatus(ok ? 'Link copied.' : 'Could not copy. Select the link and copy it manually.')
-  }
   const onCopyImage = async () => {
     const ok = await copyImage(getBlob(size))
     setStatus(ok ? 'Image copied to your clipboard.' : 'Image copy is not supported here. Use Download PNG.')
@@ -164,99 +142,66 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
   }
 
   return (
-    <div className="sp rp-share" data-testid="repo-share">
-      <div className="sp-grid">
-        <div className="sp-card sp-preview">
-          <CardOptionChips
-            legend="Card design"
-            value={design}
-            options={available.map((d) => ({ value: d.id, label: d.name }))}
-            onChange={setPicked}
-          />
-          <div className="sp-frame" style={{ aspectRatio: `${dims.width} / ${dims.height}` }} data-size={size}>
-            {previewState === 'loading' && <span className="sp-skeleton" aria-hidden="true" />}
-            <div ref={host} className="sp-canvas-host" style={{ visibility: previewState === 'ready' ? 'visible' : 'hidden' }} />
-            {previewState === 'failed' && <p className="sp-help rp-share__failed">The card preview isn’t available in this browser. Your numbers above are still shareable.</p>}
-            {available.length > 1 && <button type="button" className="rp-card-turn" aria-label="Turn the card to the next design"
-              title="Tap for the next design" onClick={() => step(1)} />}
-          </div>
-          <div className="rp-card-nav">
-            <Button type="button" variant="secondary" size="medium" aria-label="Previous card design" disabled={available.length < 2} onClick={() => step(-1)}>←</Button>
-            <p className="sp-meta" aria-live="polite"><strong>{name}</strong> · {index + 1} of {available.length}<br />{dims.width}×{dims.height} PNG</p>
-            <Button type="button" variant="secondary" size="medium" aria-label="Next card design" disabled={available.length < 2} onClick={() => step(1)}>→</Button>
-          </div>
-          <div className="rp-card-options">
-            <CardOptionChips legend="Color theme" value={theme} options={themeOptions} onChange={setTheme} />
-            <CardOptionChips legend="Image size" value={size} options={sizeOptions} onChange={setSize} />
-          </div>
-          <p className="wr-sr-only">{alt}</p>
+    <div className="cg rp-share" data-testid="repo-share">
+      <div className="cg-carousel" role="group" aria-roledescription="carousel" aria-label="Shareable repository cards">
+        <div className="cg-card-head">
+          <Heading as="h3" size="5" className="cg-card-title">Shareable card: {name}</Heading>
         </div>
-
-        <div className="sp-card sp-actions">
-          <div className="sp-primary">
-            <Button type="button" variant="primary" size="medium" className="sp-btn--big" leadingVisual={<Icon name="share" size={20} />} onClick={() => void onPrimary()} aria-busy={busy || undefined}>
-              {busy ? 'Getting the card ready…' : 'Share this repo’s year'}
-            </Button>
-            <p className="sp-hint">
-              {strategy === 'native-files'
-                ? 'Opens your device’s share sheet with the card attached.'
-                : strategy === 'native-text'
-                  ? 'Opens your device’s share sheet with the text and link.'
-                  : 'Copies the card, then opens X ready to post. Just paste.'}
-            </p>
-          </div>
-
-          <p className="sp-status" role="status" aria-live="polite" data-testid="repo-share-status">
-            {status}
-          </p>
-
-          <div>
-            <Heading as="h3" size="6" className="sp-h">Post to</Heading>
-            <ul className="sp-networks">
+        <div className="cg-slide rp-share__slide" role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${available.length}`}>
+          {previewState === 'loading' && <span className="sp-skeleton" aria-hidden="true" />}
+          <div ref={host} className="cg-stage" style={{ visibility: previewState === 'ready' ? 'visible' : 'hidden' }} />
+          {previewState === 'failed' && <p className="sp-help rp-share__failed">The card preview isn’t available in this browser. Your numbers above are still shareable.</p>}
+        </div>
+        <p className="wr-sr-only" role="status" aria-live="polite" aria-atomic="true">
+          Card {index + 1} of {available.length}: {name}
+        </p>
+        <CarouselPagination
+          className="cg-pagination"
+          aria-label="Shareable repository cards"
+          itemCount={available.length}
+          activeIndex={index}
+          loop
+          labels={{ previous: 'Previous card', next: 'Next card', item: 'Card {current} of {total}' }}
+          onChange={(next) => {
+            setPicked(available[next]!.id)
+            setStatus('')
+          }}
+        />
+        <div className="cg-controls" aria-label="Card options" role="group">
+          <div className="cg-field cg-share" role="group" aria-label="Share">
+            <span className="cg-field__label">Share</span>
+            <ul className="cg-share__nets">
               {NETWORKS.map((n) => {
                 const intent = intentFor(n)
                 return (
                   <li key={n}>
-                    <a className="sp-net" href={intent.href ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => onNetwork(n)}>
-                      <NetworkGlyph id={n} size={20} />
-                      <span>{networks[n].label}</span>
-                      <span className="wr-sr-only"> (opens in a new tab)</span>
+                    <a className="cg-net" href={intent.href ?? undefined} target="_blank" rel="noopener noreferrer" onClick={() => onNetwork(n)}
+                      aria-label={`Share on ${networks[n].label} (opens in a new tab)`} title={networks[n].label}>
+                      <NetworkGlyph id={n} size={18} />
                     </a>
                   </li>
                 )
               })}
             </ul>
-            <p className="sp-help">Networks can’t attach images from a link, so we copy the card first. Paste it into the post. LinkedIn shares the link only.</p>
           </div>
-
-          <div>
-            <Heading as="h3" size="6" className="sp-h">Link and files</Heading>
-            <div className="sp-linkrow">
-              <input className="sp-link" readOnly value={link} aria-label="Link to this repository’s Unwrapped" onFocus={(e) => e.currentTarget.select()} />
-              <Button type="button" variant="secondary" size="medium" className="sp-btn--fixed" leadingVisual={<Icon name={copiedLink ? 'check' : 'globe'} size={18} />} onClick={() => void onCopyLink()}>
-                {copiedLink ? 'Copied' : 'Copy link'}
-              </Button>
-            </div>
-            <div className="sp-row">
-              <Button type="button" variant="secondary" size="medium" onClick={() => void copyPlainText(text).then((ok) => setStatus(ok ? 'Post text copied.' : 'Could not copy the text.'))}>
-                Copy text
-              </Button>
-              <Button type="button" variant="secondary" size="medium" aria-label="Copy image of the card" onClick={() => void onCopyImage()}>
-                Copy image
-              </Button>
-              <Button type="button" variant="secondary" size="medium" aria-label="Download PNG of the card" leadingVisual={<Icon name="arrow-down" size={18} />} onClick={() => void onDownload()}>
-                Download PNG
-              </Button>
-            </div>
-          </div>
+          <CardOptionChips legend="Theme" value={theme} options={themeOptions} onChange={setTheme} />
+          <CardOptionChips legend="Size" value={size} options={sizeOptions} onChange={setSize} />
         </div>
-      </div>
-
-      <div className="sp-privacy">
-        <Icon name="lock" size={18} />
-        <p>
-          Nothing is uploaded. Sharing opens the network’s own composer and the card stays on your device. The link includes the repository, year and any contributor filter; whoever opens it fetches the public data in their own browser.
-        </p>
+        <p className="sp-meta">{dims.width}×{dims.height} PNG</p>
+        <p className="wr-sr-only">{alt}</p>
+        <div className="cg-actions">
+          <Button type="button" variant="primary" size="medium" className="cg-btn cg-btn--primary" aria-label="Download PNG of the card" leadingVisual={<Icon name="arrow-down" size={18} />} onClick={() => void onDownload()} disabled={zip !== null}>
+            Download PNG
+          </Button>
+          <Button type="button" variant="secondary" size="medium" className="cg-btn" aria-label="Copy image of the card" onClick={() => void onCopyImage()} disabled={zip !== null}>
+            Copy image
+          </Button>
+          <Button type="button" variant="secondary" size="medium" className="cg-btn" onClick={() => void onDownloadAll()} disabled={zip !== null} aria-busy={zip !== null || undefined}>
+            {zip ? `Building ${zip.done}/${zip.total}…` : 'Download all'}
+          </Button>
+        </div>
+        {zip && <progress className="cg-progress" value={zip.done} max={zip.total} aria-label="ZIP download progress" />}
+        <p className="sp-status" role="status" aria-live="polite" data-testid="repo-share-status">{status}</p>
       </div>
     </div>
   )
