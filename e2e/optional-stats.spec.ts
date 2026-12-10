@@ -213,6 +213,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     }
     await expect(modal).toBeVisible()
     await expect(modal.getByRole('button', { name: 'Add AI usage' })).toHaveCount(1)
+    await expect(modal.locator('.wr-extras__option--copilot').getByRole('button', { name: 'Add AI usage' })).toBeVisible()
     const bounds = await modal.evaluate((el) => {
       const { left, right, top, bottom } = el.getBoundingClientRect()
       return { left, right, top, bottom, scrollWidth: el.scrollWidth, clientWidth: el.clientWidth, animation: getComputedStyle(el).animationName }

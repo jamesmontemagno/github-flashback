@@ -70,8 +70,9 @@ export function MoreStatsDialog({
         : offerPrivate
           ? 'Include private contributions?'
           : 'Use the saved copy?'
-  const intro = extras > 1
-    ? 'Your AI export stays on your device. Private contributions are off by default.'
+  const yearMismatch = importedYear !== null && importedYear !== year
+  const intro = both
+    ? 'Choose what goes into this Unwrapped.'
     : copilotOption
       ? 'Your export is read in your browser and never uploaded.'
       : offerPrivate
@@ -130,65 +131,75 @@ export function MoreStatsDialog({
         </Text>
         </div>
 
-        <div className="wr-extras__options">
+        <div className={`wr-extras__options${count < 2 ? ' wr-extras__options--single' : ''}`}>
           {offerPrivate && (
-          <section className="wr-extras__option wr-extras__option--private">
-            {both && <Heading as="h3" size="6">Private contributions</Heading>}
-            <Button
-              type="button"
-              variant="secondary"
-              size="small"
+            <section className="wr-extras__option wr-extras__option--action" aria-labelledby={both ? `${id}-private` : undefined}>
+              {both && (
+                <div className="wr-extras__text">
+                  <Heading as="h3" size="6" id={`${id}-private`}>Private contributions</Heading>
+                  <Text as="p" size="100" variant="muted">Off by default. Repository names and PR titles stay hidden.</Text>
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="small"
+                leadingVisual={includePrivate ? <Icon name="check" size={14} /> : undefined}
                 aria-pressed={includePrivate}
                 onClick={() => onIncludePrivate?.(!includePrivate)}
               >
-              {includePrivate ? 'Private activity included' : 'Include private activity'}
-            </Button>
-          </section>
+                {includePrivate ? 'Private activity included' : 'Include private activity'}
+              </Button>
+            </section>
           )}
           {copilotOption && (
-          <section className="wr-extras__option wr-extras__option--copilot">
-            {both && (offerPrivate || (importedYear !== null && importedYear !== year)) && <Heading as="h3" size="6">AI usage</Heading>}
-            {importedYear !== null && importedYear !== year && (
-              <Text as="p" size="100" variant="muted" className="wr-extras__year">Your export is for {importedYear}. Add a {year} export to include it.</Text>
-            )}
-          </section>
+            <section className="wr-extras__option wr-extras__option--action wr-extras__option--copilot" aria-labelledby={both ? `${id}-ai` : undefined}>
+              {(both || yearMismatch) && (
+                <div className="wr-extras__text">
+                  {both && <Heading as="h3" size="6" id={`${id}-ai`}>AI usage</Heading>}
+                  <Text as="p" size="100" variant="muted">
+                    {yearMismatch
+                      ? `Your export is for ${importedYear}. Add a ${year} export to include it.`
+                      : 'Your Copilot export is read in your browser, never uploaded.'}
+                  </Text>
+                </div>
+              )}
+              <Button type="button" variant="secondary" size="small" onClick={() => finish(onAdd)}>
+                Add AI usage
+              </Button>
+            </section>
           )}
           {saved && (
-          <section className="wr-extras__option wr-extras__option--saved" aria-labelledby={both ? `${id}-saved` : undefined}>
-            {both && <Heading as="h3" size="6" id={`${id}-saved`}>Saved copy</Heading>}
-            {extras > 0 && (
-              <Text as="p" size="100" variant="muted">
-                <time dateTime={new Date(saved.storedAt).toISOString()} title={formatTimestamp(saved.storedAt)}>{savedText}</time>
-              </Text>
-            )}
-            <div className="wr-extras__seg" role="radiogroup" aria-label="Saved copy" onKeyDown={onRadioGroupKeyDown}>
-              {([[false, 'Use saved copy'], [true, 'Refresh from GitHub']] as const).map(([refresh, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  role="radio"
-                  aria-checked={saved.refresh === refresh}
-                  tabIndex={radioTabIndex(saved.refresh === refresh)}
-                  className="wr-extras__chip"
-                  onClick={() => onSavedRefresh?.(refresh)}
-                >
-                  {refresh && <Icon name="refresh" size={14} />}
-                  {label}
-                </button>
-              ))}
-            </div>
-          </section>
+            <section className="wr-extras__option wr-extras__option--saved" aria-labelledby={both ? `${id}-saved` : undefined}>
+              {both && <Heading as="h3" size="6" id={`${id}-saved`}>Saved copy</Heading>}
+              {extras > 0 && (
+                <Text as="p" size="100" variant="muted">
+                  <time dateTime={new Date(saved.storedAt).toISOString()} title={formatTimestamp(saved.storedAt)}>{savedText}</time>
+                </Text>
+              )}
+              <div className="wr-extras__seg" role="radiogroup" aria-label="Saved copy" onKeyDown={onRadioGroupKeyDown}>
+                {([[false, 'Use saved copy'], [true, 'Refresh from GitHub']] as const).map(([refresh, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="radio"
+                    aria-checked={saved.refresh === refresh}
+                    tabIndex={radioTabIndex(saved.refresh === refresh)}
+                    className="wr-extras__chip"
+                    onClick={() => onSavedRefresh?.(refresh)}
+                  >
+                    {refresh && <Icon name="refresh" size={14} />}
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
         </div>
       </div>
 
-      <div className={`wr-extras__footer${copilotOption ? ' wr-extras__footer--with-ai' : ''}`}>
-        {copilotOption && (
-          <Button type="button" variant="primary" size="medium" onClick={() => finish(onAdd)}>
-            Add AI usage
-          </Button>
-        )}
-        <Button type="button" variant={copilotOption ? 'secondary' : 'primary'} size="medium" onClick={() => finish(onContinue)}>
+      <div className="wr-extras__footer">
+        <Button type="button" variant="primary" size="medium" onClick={() => finish(onContinue)}>
           {continueLabel}
         </Button>
       </div>
