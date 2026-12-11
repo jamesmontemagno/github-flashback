@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { TapeArtwork } from '../src/app/components/FlashbackTape.tsx'
 import { currentYear } from '../src/app/years.ts'
 import { brandConfig } from '../src/brand/brand.config.ts'
-import { flashback } from '../src/brand/colors.ts'
+import { drive, flashback } from '../src/brand/colors.ts'
 import { MARK_H, MARK_PATH, MARK_STROKE, MARK_W } from '../src/brand/flashbackMark.ts'
 import { loadFonts } from '../src/render/index.ts'
 import '../src/index.css'
@@ -51,6 +51,27 @@ function icon(size: number, padFraction: number) {
   return c.toDataURL('image/png')
 }
 
+function githubAppIcon() {
+  const { c, ctx } = canvas(1024, 1024)
+  ctx.fillStyle = drive.ink
+  ctx.fillRect(0, 0, c.width, c.height)
+
+  const sunset = ctx.createLinearGradient(0, 80, 0, 944)
+  sunset.addColorStop(0, flashback.gold)
+  sunset.addColorStop(0.43, flashback.orange)
+  sunset.addColorStop(1, flashback.magenta)
+  ctx.fillStyle = sunset
+  ctx.beginPath()
+  ctx.arc(512, 512, 432, 0, 2 * Math.PI)
+  ctx.fill()
+
+  // Keep the horizon below the rewind mark so it stays legible at avatar sizes.
+  ctx.fillStyle = drive.ink
+  for (let i = 0; i < 4; i++) ctx.fillRect(0, 684 + i * 64, c.width, 12 + i * 10)
+  mark(ctx, 206, 236, 560, drive.ink)
+  return c.toDataURL('image/png')
+}
+
 function showPoster() {
   document.getElementById('poster')!.hidden = false
   document.querySelector<HTMLImageElement>('#poster img')!.src = brandConfig.assets.mark
@@ -91,7 +112,7 @@ async function main() {
     out['icon-192.png'] = icon(192, 0.2)
     out['icon-512.png'] = icon(512, 0.2)
     out['apple-touch-icon.png'] = icon(180, 0.2)
-    out['brand/github-app-logo.png'] = icon(1024, 0.16)
+    out['brand/github-app-logo.png'] = githubAppIcon()
   }
   w.__polishOut = out
   w.__polishReady = true
