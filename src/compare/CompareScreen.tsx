@@ -6,6 +6,7 @@ import { routeHref, type Navigate } from '../app/router.ts'
 import { CompareForm } from './CompareForm.tsx'
 import { CompareProgress } from './CompareProgress.tsx'
 import { CompareView } from './CompareView.tsx'
+import { comparePublicNotice } from './copy.ts'
 import { compareRoute, emptyCompareRoute, sameUser } from './url.ts'
 import { useCompareData } from './useCompareData.ts'
 import { compareVerdict } from './verdict.ts'
@@ -26,7 +27,7 @@ type Stage = 'form' | 'loading' | 'view'
 function ComparePublicNotice() {
   return (
     <p className="wr-cmp-public-note">
-      <Icon name="globe" size={16} /> Public GitHub activity only for both profiles. Private activity is never included.
+      <Icon name="globe" size={16} /> {comparePublicNotice}
     </p>
   )
 }

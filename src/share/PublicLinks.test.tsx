@@ -155,6 +155,16 @@ describe('PublicShareScreen', () => {
     expect(writeText).toHaveBeenCalledWith('https://githubflashback.com/#/share/octocat?year=2024')
   })
 
+  it('does not show a suppressed PR count as zero in public highlights', async () => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    const stats = sampleStats('heavy', 2024)
+    stats.totals.pullRequests = { value: 0, provenance: 'unavailable' }
+    fetchShare.mockResolvedValueOnce(publicSnapshotFor(stats))
+    await act(async () => root.render(<PublicShareScreen username="octocat" year={2024} />))
+    const prs = [...host.querySelectorAll('.public-wrap-stat')].find((stat) => stat.textContent?.includes('Pull requests'))
+    expect(prs?.querySelector('strong')?.textContent).toBe('n/a')
+  })
+
   it('invites visitors to create their own when a link is unpublished', async () => {
     setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
     await act(async () => root.render(<PublicShareScreen username="octocat" year={2026} />))

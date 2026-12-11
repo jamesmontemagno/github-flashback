@@ -163,6 +163,11 @@ export interface RawBoost {
    */
   includesPrivate?: boolean
   privateContributions?: number
+  /**
+   * The part of `privateContributions` in repositories the token cannot read (GitHub's `restrictedContributionsCount`).
+   * GitHub only shares it as one total, so no commit, pull request, issue, or review count includes it.
+   */
+  restrictedContributions?: number
   linesAdded?: number
   linesDeleted?: number
   /** `isPrivate` is true when the PR lives in a private repository (keep its name off shareable surfaces). */
@@ -193,11 +198,13 @@ export interface RawBoost {
     cost: number
     byModel: { model: string; tokensIn: number; tokensOut: number; cost: number }[]
   } | null
-  /** Exact totals from GraphQL contributionsCollection that supersede the search counts. */
+  /**
+   * GraphQL contributionsCollection totals. Commits, issues, and reviews are compared with search and the larger is
+   * shown as a lower bound. Pull requests are not collected: search counts both opened and merged.
+   */
   exactCounts?: Partial<{
     contributions: number
     commits: number
-    pullRequests: number
     issues: number
     reviews: number
   }>
@@ -225,7 +232,8 @@ export interface CollectedData {
   calendar: {
     /** every day Jan 1..through */
     days: DayCount[]
-    source: 'search-fallback' | 'graphql'
+    /** `profile`: the public graph on the GitHub profile (github.com/<login>.contribs), only when it covers the year. */
+    source: 'search-fallback' | 'graphql' | 'profile'
     /** total for year-1 (full year) when available, for year-over-year */
     previousYearTotal: number | null
   }
@@ -256,10 +264,7 @@ export interface CollectedData {
   }
   copilot: RawCopilot
   boost: RawBoost | null
-  /**
-   * Per-year contribution totals (lifetime) from the third-party calendar service. Only present when the visitor
-   * opted in to the exact calendar; GitHub has no official source for these, so otherwise it is null.
-   */
+  /** Signed-in GraphQL yearly totals. Compute aligns the selected year with the public graph when used. */
   history?: { year: number; total: number }[] | null
   /** Non-fatal problems ("calendar fallback used", "search rate limited for X"). Shown in Methodology. */
   warnings: string[]

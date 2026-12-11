@@ -3,7 +3,9 @@ import { Button, Heading } from '@primer/react-brand/esm'
 import type { PublicWrappedSnapshot, PublicWrappedSnapshotV1, PublicWrappedSnapshotV2 } from './publicSnapshot.ts'
 import { fetchPublicShare, publicShareHref } from './publicShareApi.ts'
 import { usePublicSharingEnabled } from './config.ts'
+import { formatStatNumber } from '../stats/copy.ts'
 import { formatDateWithYear, formatNumber, monthName } from '../stats/format.ts'
+import type { Stat as StatValue } from '../stats/types.ts'
 import { shouldOpenTheater } from '../video/theaterPrefs.ts'
 import { useDocumentTitle, useMatchMedia } from '../app/hooks.ts'
 import { routeHref } from '../app/router.ts'
@@ -315,11 +317,11 @@ function FullPublicWrapped({ snapshot }: { snapshot: PublicWrappedSnapshotV2 }) 
           Play the video
         </Button>
         <div className="public-wrap-stats" aria-label="Public highlights">
-          <Stat label="Contributions" value={totals.contributions.value} />
-          <Stat label="Commits" value={totals.commits.value} />
-          <Stat label="Pull requests" value={totals.pullRequests.value} />
-          <Stat label="Issues opened" value={totals.issuesOpened.value} />
-          <Stat label="Reviews" value={totals.reviews.value} />
+          <Stat label="Contributions" value={totals.contributions} />
+          <Stat label="Commits" value={totals.commits} />
+          <Stat label="Pull requests" value={totals.pullRequests} />
+          <Stat label="Issues opened" value={totals.issuesOpened} />
+          <Stat label="Reviews" value={totals.reviews} />
           <Stat label="Active days" value={calendar.activeDays} />
         </div>
         <div className="public-wrap-moments" aria-label="Big moments">
@@ -364,7 +366,7 @@ function FullPublicWrapped({ snapshot }: { snapshot: PublicWrappedSnapshotV2 }) 
           </section>
         )}
         <p className="public-wrap-privacy">
-          Shared by the account owner. Public activity only: private contributions are never included in public links.
+          Shared by the account owner. The public profile graph can include private contribution counts, but not private repository details.
         </p>
         <YourTurn snapshot={snapshot} />
       </div>
@@ -382,10 +384,10 @@ function Moment({ label, value, detail }: { label: string; value: string; detail
   )
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value }: { label: string; value: number | StatValue<number> }) {
   return (
     <div className="public-wrap-stat">
-      <strong>{formatNumber(value)}</strong>
+      <strong>{typeof value === 'number' ? formatNumber(value) : formatStatNumber(value)}</strong>
       <span>{label}</span>
     </div>
   )

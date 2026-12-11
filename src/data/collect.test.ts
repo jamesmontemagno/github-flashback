@@ -22,6 +22,7 @@ import {
 } from './__fixtures__/mockGitHub.ts'
 import repoFixtures from './__fixtures__/repos.json'
 import { createBoostFake, DEFAULT_EXPECTED, type BoostFakeOptions } from './__fixtures__/boostGraphql.ts'
+import { profileGraphBody } from './__fixtures__/profileGraph.ts'
 
 const NOW = '2026-03-12T12:00:00Z'
 const query = (call: RecordedCall) => call.url.searchParams.get('q') ?? ''
@@ -207,7 +208,7 @@ describe('collectAll: date range', () => {
 })
 
 describe('collectAll: calendar', () => {
-  it('only ever talks to api.github.com, and says the anonymous calendar is estimated', async () => {
+  it('only talks to api.github.com for past years, and says the anonymous calendar is estimated', async () => {
     const { collect, github } = setup()
     const { calendar, warnings, history } = await collect()
 
@@ -234,6 +235,84 @@ describe('collectAll: calendar', () => {
     ])
     expect(active.every((day) => day.level >= 1 && day.level <= 4)).toBe(true)
     expect(calendar.days.filter((day) => day.count === 0).every((day) => day.level === 0)).toBe(true)
+  })
+
+  it('uses the graph on the GitHub profile for the current year, read from github.com without the token', async () => {
+    const profileGraph = profileGraphBody('2026-03-12', { '2025-12-30': 500, '2026-01-05': 40, '2026-03-12': 2 })
+    // Someone else's token: Boost is ignored for this profile, so only the public graph can make the calendar exact.
+    const { collect, github } = setupBoost({ viewer: 'other-person' }, { options: { year: 2026 }, mock: { graphql: true, profileGraph } })
+    const { calendar } = await collect({ token: 'ghp_profile_secret', viewer: 'other-person' })
+
+    expect(calendar.source).toBe('profile')
+    expect(calendar.days).toHaveLength(71)
+    expect(calendar.days.reduce((sum, day) => sum + day.count, 0)).toBe(42)
+    const graphCalls = github.calls.filter((call) => call.url.hostname === 'github.com')
+    // The profile's own login, not what was typed.
+    expect(graphCalls.map((call) => call.url.href)).toEqual(['https://github.com/MonaLisa.contribs'])
+    expect(graphCalls[0].headers.has('authorization')).toBe(false)
+  })
+
+  it('uses the same public calendar signed out and signed in as the owner, retaining the previous year', async () => {
+    const profileGraph = profileGraphBody('2026-03-12', { '2025-12-31': 500, '2026-03-12': 42 })
+    const run = { options: { year: 2026 }, mock: { graphql: true, profileGraph } }
+    const anonymous = await setup(run).collect()
+    const owner = await setupBoost({ viewer: USERNAME, previousYearTotal: 100 }, run).collect({ token: 'test', viewer: USERNAME })
+
+    expect(anonymous.calendar.source).toBe('profile')
+    expect(owner.calendar).toEqual({ ...anonymous.calendar, previousYearTotal: 100 })
+    expect(owner.boost?.includesPrivate).toBe(false)
+  })
+
+  it('starts the graph in parallel and accepts a late result up to ten seconds after the other requests finish', async () => {
+    vi.useFakeTimers()
+    try {
+      const { collect, github } = setup({
+        mock: {
+          respond: ({ url }) => {
+            if (url.pathname.endsWith('/starred')) return new Promise((resolve) => setTimeout(() => resolve(jsonResponse([])), 12_000))
+            if (url.hostname === 'github.com') {
+              const graph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
+              return new Promise((resolve) => setTimeout(() => resolve(jsonResponse(graph)), 21_000))
+            }
+          },
+        },
+      })
+      const pending = collect({ year: 2026 })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(true)
+      await vi.advanceTimersByTimeAsync(21_000)
+      const { calendar } = await pending
+      expect(calendar.source).toBe('profile')
+      expect(calendar.days.at(-1)?.count).toBe(42)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the signed-in calendar for private reports without waiting for a public graph', async () => {
+    const profileGraph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
+    const { collect, github } = setupBoost({ viewer: USERNAME }, { mock: { graphql: true, profileGraph } })
+    const data = await collect({ year: 2026, token: 'test', viewer: USERNAME, includePrivate: true })
+
+    expect(data.calendar.source).toBe('graphql')
+    expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(false)
+  })
+
+  it('falls back to the signed-in calendar when the public graph is incomplete', async () => {
+    const { collect } = setupBoost({ viewer: USERNAME }, { mock: { profileGraph: profileGraphBody('2026-03-11') } })
+    const data = await collect({ year: 2026, token: 'test', viewer: USERNAME })
+    expect(data.calendar.source).toBe('graphql')
+    expect(data.calendar.days.at(-1)?.date).toBe('2026-03-12')
+  })
+
+  it('keeps the estimate when the profile graph cannot be read', async () => {
+    const { collect, github } = setup({ options: { year: 2026 } })
+    const { calendar, warnings } = await collect()
+
+    expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(true)
+    expect(calendar.source).toBe('search-fallback')
+    expect(warnings).toEqual([])
   })
 })
 
@@ -469,7 +548,7 @@ describe('collectAll: Boost', () => {
 
     expect(data.boost).toMatchObject({
       includesPrivate: true,
-      exactCounts: { commits: 50, issues: 6, pullRequests: 4, reviews: 5 },
+      exactCounts: { commits: 50, issues: 6, reviews: 5 },
       privateContributions: DEFAULT_EXPECTED.privateContributions,
       linesAdded: DEFAULT_EXPECTED.linesAdded,
       linesDeleted: DEFAULT_EXPECTED.linesDeleted,

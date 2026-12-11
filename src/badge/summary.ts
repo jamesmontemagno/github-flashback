@@ -66,6 +66,7 @@ function countText(stat: Stat<number>): string | null {
   const { value, provenance } = stat
   if (provenance === 'unavailable' || !Number.isFinite(value) || value < 0) return null
   if (value === 0 && provenance !== 'exact') return null
+  if (stat.atLeast) return `${display(value)}+`
   return `${isApprox(provenance) ? '≈' : ''}${display(value)}`
 }
 
@@ -73,7 +74,7 @@ function numericValue(stat: Stat<number>): number {
   return Number.isFinite(stat.value) ? stat.value : 0
 }
 
-const speak = (text: string): string => text.replace(/≈\s?/g, 'about ')
+const speak = (text: string): string => text.replace(/≈\s?/g, 'about ').replace(/(\d[\d,.]*[KMB]?)\+/g, 'at least $1')
 
 function safeYear(year: number): number {
   const y = Math.trunc(year)

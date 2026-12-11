@@ -30,13 +30,15 @@ const details: Record<Provenance, { chip: string; description: string; tone: Bad
   estimated: { chip: '≈ estimated', description: 'A modelled value, not a count from GitHub.', tone: 'soft' },
   unavailable: {
     chip: 'n/a',
-    description: 'GitHub would not give us this one (rate limit, private data, or plan), so it is left blank.',
+    description: 'We could not confirm this number, so it is left out.',
     tone: 'muted',
   },
 }
 
+const AT_LEAST = { chip: 'at least', description: 'A lower bound: the real number is at least this high.', tone: 'soft' } as const
+
 export function statBadge<T>(stat: Stat<T>): StatBadge {
-  const base = details[stat.provenance]
+  const base = stat.atLeast && stat.provenance !== 'unavailable' ? AT_LEAST : details[stat.provenance]
   return {
     chip: provenanceLabel(stat) || base.chip,
     tone: base.tone,
