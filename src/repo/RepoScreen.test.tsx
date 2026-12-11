@@ -99,11 +99,10 @@ describe('RepoScreen without a repository', () => {
     expect(host.querySelector('h1')?.textContent).toContain('public repository')
   })
 
-  it('quotes the signed-in budget when a GitHub sign-in is held', async () => {
+  it('drops the request budget note when a GitHub sign-in is held', async () => {
     setBoostToken('ghu_test', { login: 'octocat' })
     await mount({})
-    expect(host.textContent).toMatch(/about 13 of your 5,000 hourly requests while signed in/)
-    expect(host.textContent).not.toMatch(/60 free requests/)
+    expect(host.querySelector('.rp-budget')).toBeNull()
   })
 })
 

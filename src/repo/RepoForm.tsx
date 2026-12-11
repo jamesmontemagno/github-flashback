@@ -82,11 +82,7 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
           Flash back on this repo
         </Button>
       </div>
-      <p className="rp-budget">
-        {signedIn
-          ? `Uses about ${REPO_REQUEST_BUDGET.authenticatedTypical} of your 5,000 hourly requests while signed in.`
-          : `Uses about ${REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests.`}
-      </p>
+      {!signedIn && <p className="rp-budget">Uses about {REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests.</p>}
       <p id={errorId} className="wr-form__error" role="status" aria-live="polite">
         {error ?? ''}
       </p>
