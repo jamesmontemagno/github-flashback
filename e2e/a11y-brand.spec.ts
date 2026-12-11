@@ -113,6 +113,35 @@ test.describe('brand accessibility', () => {
     expect(violations.map((v) => `loading ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   })
 
+  test('video audio preparation is accessible in both players with reduced motion', async ({ page }) => {
+    await mockNetwork(page)
+    await page.addInitScript(() => {
+      OfflineAudioContext.prototype.startRendering = () => new Promise(() => {})
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
+    await showRepoChapter(page, 'Video')
+    const panel = page.getByTestId('video-panel')
+    await panel.getByRole('tab', { name: 'Video', exact: true }).click()
+    await panel.getByRole('button', { name: 'Play video', exact: true }).click()
+    const studioStatus = panel.getByRole('status').filter({ hasText: 'Preparing audio…' })
+    await expect(studioStatus).toBeVisible()
+    await expect(studioStatus.locator('[aria-hidden="true"]')).toHaveCSS('animation-name', 'none')
+    expect((await new AxeBuilder({ page }).include('#vp-mode-panel').withTags(tags).analyze()).violations).toEqual([])
+    await panel.getByRole('button', { name: 'Pause', exact: true }).click()
+    await expect(studioStatus).toBeHidden()
+
+    await page.locator('#section-video').getByRole('button', { name: 'Play recap full screen' }).click()
+    const theater = page.getByTestId('video-theater')
+    await theater.getByRole('button', { name: 'Play recap', exact: true }).click()
+    const theaterStatus = theater.getByRole('status').filter({ hasText: 'Preparing audio…' })
+    await expect(theaterStatus).toBeVisible()
+    await expect(theaterStatus.locator('[aria-hidden="true"]')).toHaveCSS('animation-name', 'none')
+    expect((await new AxeBuilder({ page }).include('[data-testid="video-theater"]').withTags(tags).analyze()).violations).toEqual([])
+    await theater.getByRole('button', { name: 'Pause', exact: true }).click()
+    await expect(theaterStatus).toBeHidden()
+  })
+
   test('every AI usage report chapter has no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/copilot/report?year=2025&demo=1')
