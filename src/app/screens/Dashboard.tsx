@@ -33,7 +33,7 @@ interface DashboardProps {
 }
 
 export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo }: DashboardProps) {
-  const stats = useBlendedStats(baseStats, mode)
+  const { stats, allowLocalUsage } = useBlendedStats(baseStats, mode)
   const showYears = hasYearsSection(stats)
   const [theater, setTheater] = useState(() => openVideo ?? (mode !== 'demo' && shouldOpenTheater()))
   const closeTheater = useCallback(() => {
@@ -54,7 +54,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo
     </>,
     <>
       <CopilotSection stats={stats} />
-      <CopilotCliSection year={stats.year} blended={stats.localCopilot !== undefined} />
+      {allowLocalUsage && <CopilotCliSection year={stats.year} blended={stats.localCopilot !== undefined} />}
     </>,
     <>
       <ArchetypeSection stats={stats} />

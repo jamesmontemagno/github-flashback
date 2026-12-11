@@ -7,6 +7,7 @@ import {
 } from "../hooks.ts";
 import { routeHref, type Navigate } from "../router.ts";
 import { UsernameForm } from "../components/UsernameForm.tsx";
+import { isOwnProfile } from "../username.ts";
 import { MoreStatsDialog, type SavedChoice } from "../components/MoreStatsDialog.tsx";
 import { findSavedComparison, findSavedProfile, findSavedRepo, type SavedCopy } from "../savedCopy.ts";
 import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh } from "../refreshIntent.ts";
@@ -18,8 +19,8 @@ import { Icon } from "../components/icons.tsx";
 import { reportKinds, type ReportKind } from "../reportKinds.ts";
 import { brandConfig } from "../../brand/brand.config.ts";
 import {
-  getBoostToken,
   getIncludePrivate,
+  getTokenLogin,
   setIncludePrivate,
   useHasBoostToken,
   useIncludePrivate,
@@ -32,7 +33,7 @@ import {
 import { getPublicBrokerUrl, isSignInEnabled } from "../../auth/config.ts";
 import { SignInPanel } from "../../auth/SignIn.tsx";
 import { LandingImport } from "../../copilotCli/LandingImport.tsx";
-import { getCopilotCliState, useCopilotCliUsage } from "../../copilotCli/store.ts";
+import { getCopilotCliState } from "../../copilotCli/store.ts";
 import { currentYear, yearOptions } from "../years.ts";
 import { CompareForm } from "../../compare/CompareForm.tsx";
 import { RepoForm } from "../../repo/RepoForm.tsx";
@@ -70,7 +71,6 @@ const savedChoice = (saved: SavedCopy | null): SavedChoice | null => (saved ? { 
 export function Landing({ navigate, initialKind = "profile", initialYear }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number }) {
   useDocumentTitle(brandConfig.productName);
   const year = currentYear();
-  const cli = useCopilotCliUsage();
   const kindId = useId();
   const [kind, setKind] = useState<WrapKind>(initialKind);
   const [suggestedYear, setSuggestedYear] = useState<
@@ -92,29 +92,28 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   const login = useTokenLogin();
   const includePrivate = useIncludePrivate();
   const phone = useMatchMedia(PHONE_MEDIA_QUERY);
-  const gated = signIn && !holding;
+  const gated = kind !== "ai" && signIn && !holding;
   // Only the latest submit may open the pop-up or navigate once its saved-copy lookup settles.
   const lookup = useRef(0);
   const unwrap = async (username: string, selected: number) => {
     const seq = ++lookup.current;
-    const cli = getCopilotCliState();
-    const imported =
-      cli.source === "file" || cli.source === "saved" ? cli.usage : null;
-    // The export is made on a computer, so phones never offer AI usage.
-    const missingCopilot = !phone && imported?.year !== selected;
-    const ownAccount =
-      !!getBoostToken() && login?.toLowerCase() === username.toLowerCase();
+    const ownAccount = isOwnProfile(username, getTokenLogin());
+    const cli = ownAccount && !phone ? getCopilotCliState() : null;
+    const importedYear = cli?.source === "file" || cli?.source === "saved" ? cli.usage?.year ?? null : null;
+    const missingCopilot = cli !== null && importedYear !== selected;
     // Signed in and wrapping their own account without private data: ask once in the power-ups.
     const offerPrivate = ownAccount && !getIncludePrivate();
     const saved = await findSavedProfile(username, selected, ownAccount && getIncludePrivate());
     if (seq !== lookup.current) return;
     const route = { name: "results", username, year: selected } as const;
     if (offerPrivate || missingCopilot || saved) {
+      // The header can request your profile while a different report type is selected.
+      setKind("profile");
       setPending({
         route,
         missingCopilot,
         offerPrivate,
-        importedYear: imported?.year ?? null,
+        importedYear,
         saved: savedChoice(saved),
       });
     } else {
@@ -171,61 +170,74 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
         <div className="wr-container wr-hero__inner">
           <div className="wr-hero__copy">
             <div className="fb-sleeve">
-              <Heading key={kind} as="h1" size="1" id="hero-title" tabIndex={-1} className="wr-hero__heading">
+              <Heading as="h1" size="1" id="hero-title" tabIndex={-1} className="wr-hero__heading">
                 {report.heading[0]} <span>{report.heading[1]}</span>
               </Heading>
-              <TapeArtwork year={selectedYear} kind={kind} />
               <p className="wr-hero__lead">{report.lead}</p>
+            </div>
+            <div className="wr-start-panel">
+              <div className="wr-start-panel__choice">
+                <Heading as="h2" size="3" id={kindId} className="wr-start-panel__heading">1. Choose a Flashback</Heading>
+                <ReportKindPicker value={kind} onChange={setKind} labelledBy={kindId} />
+              </div>
+              <div className="wr-start-panel__action" role="group" aria-labelledby={`${kindId}-action`}>
+                <Heading as="h2" size="3" id={`${kindId}-action`} className="wr-start-panel__heading">
+                  2. {gated ? "Sign in with GitHub" : report.actionHeading}
+                </Heading>
+                <div className="wr-lookup">
+                  <div className="wr-lookup__selectors">
+                    <FormControl id={`${kindId}-year`} fullWidth>
+                      <FormControl.Label>Year</FormControl.Label>
+                      <Select size="medium" fullWidth name="year" value={String(selectedYear)} onChange={(event) => setSelectedYear(Number(event.target.value))}>
+                        {[...new Set([selectedYear, ...yearOptions()])].map((item) => <Select.Option key={item} value={String(item)}>{item}</Select.Option>)}
+                      </Select>
+                    </FormControl>
+                  </div>
+                  {kind === "ai" && (
+                    <p className="wr-start-panel__hint">No sign-in needed. Choose a year for the export instructions.</p>
+                  )}
+                  {gated ? (
+                    <SignInPanel />
+                  ) : kind === "profile" ? (
+                    <UsernameForm
+                      key={`${login ?? ""}:${unwrapRequest}`}
+                      initialUsername={login ?? undefined}
+                      privateFor={login}
+                      ownProfileExtras={!phone && (
+                        <LandingImport
+                          year={selectedYear}
+                          openRequest={copilotOpenRequest}
+                          onYear={(y) => {
+                            setSuggestedYear({ year: y });
+                            setSelectedYear(y);
+                          }}
+                        />
+                      )}
+                      initialYear={initialYear ?? rememberedYear}
+                      selectedYear={selectedYear}
+                      suggestedYear={suggestedYear}
+                      onYearChange={setSelectedYear}
+                      onSubmit={(username, selected) => void unwrap(username, selected)}
+                    />
+                  ) : kind === "compare" ? (
+                    <CompareForm selectedYear={selectedYear} onSubmit={(a, b, selected) => void unwrapOther({ name: "compare", a, b, year: selected })} />
+                  ) : kind === "repo" ? (
+                    <RepoForm selectedYear={selectedYear}
+                      onSubmit={(owner, repo, selected) => void unwrapOther({ name: "repo", owner, repo, year: selected })} />
+                  ) : (
+                    <Suspense fallback={<p role="status">Loading AI usage import…</p>}>
+                      <AiUsageStart year={selectedYear} onUnwrap={(usageYear) => navigate({ name: "copilotReport", year: usageYear })} />
+                    </Suspense>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="wr-hero__art">
+              <TapeArtwork year={selectedYear} kind={kind} />
               <a className="fb-sleeve__sample" href={routeHref(report.sample(selectedYear))}>
                 View sample <Icon name="arrow-right" size={17} />
               </a>
             </div>
-            <p id={kindId} className="wr-sr-only">What do you want to flash back on?</p>
-            <ReportKindPicker value={kind} onChange={setKind} labelledBy={kindId} />
-            <div className="wr-lookup">
-              <div className="wr-lookup__selectors">
-                <FormControl id={`${kindId}-year`} fullWidth>
-                  <FormControl.Label>Year</FormControl.Label>
-                  <Select size="medium" fullWidth name="year" value={String(selectedYear)} onChange={(event) => setSelectedYear(Number(event.target.value))}>
-                    {[...new Set([selectedYear, ...yearOptions()])].map((item) => <Select.Option key={item} value={String(item)}>{item}</Select.Option>)}
-                  </Select>
-                </FormControl>
-              </div>
-              {kind !== "ai" && gated ? (
-                <SignInPanel compact />
-              ) : kind === "profile" ? (
-                <UsernameForm
-                  key={login ?? "anon"}
-                  initialUsername={login ?? undefined}
-                  privateFor={login}
-                  initialYear={initialYear ?? rememberedYear}
-                  selectedYear={selectedYear}
-                  suggestedYear={suggestedYear}
-                  onYearChange={setSelectedYear}
-                  onSubmit={(username, selected) => void unwrap(username, selected)}
-                />
-              ) : kind === "compare" ? (
-                <CompareForm selectedYear={selectedYear} onSubmit={(a, b, selected) => void unwrapOther({ name: "compare", a, b, year: selected })} />
-              ) : kind === "repo" ? (
-                <RepoForm selectedYear={selectedYear}
-                  onSubmit={(owner, repo, selected) => void unwrapOther({ name: "repo", owner, repo, year: selected })} />
-              ) : (
-                <Suspense fallback={<p role="status">Loading AI usage import…</p>}>
-                  <AiUsageStart year={selectedYear} onUnwrap={(usageYear) => navigate({ name: "copilotReport", year: usageYear })} />
-                </Suspense>
-              )}
-            </div>
-            {/* Phones can't make the export, and sign-in leaves the page (dropping an unsaved one): only offer it beside the username form on a computer. */}
-            {kind === "profile" && !phone && (!gated || cli.usage) && <div className="wr-hero__invite">
-              <LandingImport
-                year={selectedYear}
-                openRequest={copilotOpenRequest}
-                onYear={(y) => {
-                  setSuggestedYear({ year: y });
-                  setSelectedYear(y);
-                }}
-              />
-            </div>}
           </div>
         </div>
       </section>

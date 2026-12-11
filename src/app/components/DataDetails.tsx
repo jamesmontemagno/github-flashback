@@ -149,7 +149,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'code',
     title: 'Your Copilot history stays put',
-    text: 'If you add a Copilot export (app, CLI, or VS Code), you choose a JSON file on your own device. It is read inside this tab and never uploaded or sent anywhere.',
+    text: 'AI usage files are read in this tab and never uploaded. Choose AI usage to explore one without signing in. Adding it to a developer profile requires a matching GitHub sign-in.',
   },
   {
     icon: 'share',

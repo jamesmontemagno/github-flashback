@@ -57,7 +57,7 @@ test.describe('brand accessibility', () => {
   test('every report type block selection has no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./')
-    const kinds = page.getByRole('radiogroup', { name: 'What do you want to flash back on?' })
+    const kinds = page.getByRole('radiogroup', { name: '1. Choose a Flashback' })
     for (const kind of ['Developer profile', 'Head to head', 'Repository', 'AI usage']) {
       await kinds.getByRole('radio', { name: kind }).click()
       await expect(kinds.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'true')
@@ -131,7 +131,7 @@ test.describe('brand accessibility', () => {
 
   test('AI import tracks support Escape and preserve the file and paste controls', async ({ page }) => {
     await mockNetwork(page)
-    await page.goto('./')
+    await page.goto('./harness/signed-in.html')
     const optional = page.getByTestId('landing-copilot')
     const summary = optional.locator('summary')
     await summary.press('Space')

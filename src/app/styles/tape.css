@@ -39,7 +39,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .fb-tape {
     animation: fb-load-tape 680ms var(--ease-out) backwards;
-    transition: transform 420ms var(--ease-out);
   }
 
   .fb-tape__spool {
@@ -51,10 +50,6 @@
   }
 
   @media (hover: hover) {
-    .fb-sleeve__art:hover .fb-tape {
-      transform: rotate(-5deg) translateY(-2%);
-    }
-
     .fb-sleeve__art:hover .fb-tape__spool {
       animation: fb-spin 1.4s var(--ease-out) backwards;
     }
