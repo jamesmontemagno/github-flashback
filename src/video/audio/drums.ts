@@ -58,18 +58,28 @@ export function playClap(graph: SynthGraph, t: number, vel: number): void {
   band.frequency.value = 1500
   band.Q.value = 0.9
   const amp = ctx.createGain()
-  const peak = 0.34 * vel
+  const peak = 0.29 * vel
   amp.gain.setValueAtTime(0.0001, t)
   for (let n = 0; n < 3; n++) {
     const at = t + n * 0.011
     amp.gain.linearRampToValueAtTime(peak, at + 0.001)
     amp.gain.exponentialRampToValueAtTime(peak * 0.25, at + 0.009)
   }
-  amp.gain.linearRampToValueAtTime(peak * 0.9, t + 0.036)
-  amp.gain.exponentialRampToValueAtTime(0.0001, t + 0.26)
+  // A short gated noise tail over a falling drum tone gives the backbeat its tape-era snare sound.
+  amp.gain.linearRampToValueAtTime(peak * 0.8, t + 0.036)
+  amp.gain.exponentialRampToValueAtTime(peak * 0.24, t + 0.135)
+  amp.gain.linearRampToValueAtTime(0.0001, t + 0.155)
   source.connect(band)
   band.connect(amp)
-  connectVoice(graph, amp, { bus: 'drums', until: t + 0.32, reverb: 0.35 })
+  connectVoice(graph, amp, { bus: 'drums', until: t + 0.32, reverb: 0.18 })
+
+  const skin = oscillator(ctx, 'triangle', 235, t, t + 0.28)
+  skin.frequency.setValueAtTime(235, t)
+  skin.frequency.exponentialRampToValueAtTime(165, t + 0.09)
+  const tone = ctx.createGain()
+  decayEnvelope(tone.gain, t, 0.26 * vel, 0.003, 0.25)
+  skin.connect(tone)
+  connectVoice(graph, tone, { bus: 'drums', until: t + 0.28, reverb: 0.12 })
 }
 
 export function playCrash(graph: SynthGraph, t: number, vel: number): void {

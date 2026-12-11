@@ -3,7 +3,7 @@ import { pick } from '../../util/rng.ts'
 import type { Rng } from '../../util/rng.ts'
 
 export type ScaleMode = 'major' | 'mixolydian'
-export type ChordQuality = 'maj' | 'min' | 'dom7'
+export type ChordQuality = 'maj' | 'maj7' | 'min' | 'dom7'
 
 export const MAJOR_SCALE: readonly number[] = [0, 2, 4, 5, 7, 9, 11]
 export const MIXOLYDIAN_SCALE: readonly number[] = [0, 2, 4, 5, 7, 9, 10]
@@ -63,11 +63,12 @@ export interface ChordSpec {
 
 const QUALITY_TONES: Record<ChordQuality, readonly number[]> = {
   maj: [0, 2, 4, 7], // add9
+  maj7: [0, 4, 7, 11],
   min: [0, 3, 7, 10], // m7
   dom7: [0, 4, 7, 10],
 }
 
-const QUALITY_SUFFIX: Record<ChordQuality, string> = { maj: 'add9', min: 'm7', dom7: '7' }
+const QUALITY_SUFFIX: Record<ChordQuality, string> = { maj: 'add9', maj7: 'maj7', min: 'm7', dom7: '7' }
 
 export function buildChord(rootPc: number, quality: ChordQuality): ChordSpec {
   const pc = mod12(rootPc)
@@ -150,6 +151,30 @@ export const PROGRESSIONS: readonly ProgressionTemplate[] = [
       { semis: 10, quality: 'maj' },
       { semis: 5, quality: 'maj' },
       { semis: 0, quality: 'maj' },
+    ],
+  },
+  {
+    id: 'sunset',
+    mode: 'major',
+    steps: [
+      { semis: 0, quality: 'maj7' },
+      { semis: 4, quality: 'min' },
+      { semis: 9, quality: 'min' },
+      { semis: 5, quality: 'maj7' },
+      { semis: 0, quality: 'maj' },
+      { semis: 2, quality: 'min' },
+      { semis: 5, quality: 'maj7' },
+      { semis: 7, quality: 'dom7' },
+    ],
+  },
+  {
+    id: 'skyline',
+    mode: 'mixolydian',
+    steps: [
+      { semis: 0, quality: 'maj' },
+      { semis: 7, quality: 'min' },
+      { semis: 8, quality: 'maj7' },
+      { semis: 10, quality: 'maj' },
     ],
   },
   {

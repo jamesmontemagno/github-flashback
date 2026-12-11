@@ -4,7 +4,7 @@ import { playDrum, playSweep } from './drums.ts'
 import { createGraph } from './graph.ts'
 import { planIntensityAt } from './plan.ts'
 import type { SoundtrackPlan } from './planTypes.ts'
-import { playBass, playGlint, playPad, playPluck } from './voices.ts'
+import { playBass, playGlint, playLead, playPad, playPluck } from './voices.ts'
 
 /** One voice to instantiate: `run` builds its nodes, all of which start at or after `t`. */
 export interface VoiceJob {
@@ -27,6 +27,7 @@ export function buildVoiceJobs(ctx: BaseAudioContext, plan: SoundtrackPlan): Sou
   const graph = createGraph(ctx, plan)
   const jobs: VoiceJob[] = []
   for (const pad of plan.pads) jobs.push({ t: pad.t, run: () => playPad(graph, pad) })
+  for (const note of plan.lead) jobs.push({ t: note.t, run: () => playLead(graph, note) })
   for (const note of plan.arp) jobs.push({ t: note.t, run: () => playPluck(graph, note, planIntensityAt(plan, note.t)) })
   for (const note of plan.sparkle) jobs.push({ t: note.t, run: () => playGlint(graph, note) })
   for (const note of plan.bass) jobs.push({ t: note.t, run: () => playBass(graph, note) })

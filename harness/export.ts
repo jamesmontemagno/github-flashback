@@ -12,7 +12,7 @@ import { createGraph } from '../src/video/audio/graph.ts'
 import type { SynthGraph } from '../src/video/audio/graph.ts'
 import { measureLoudness, samplePeak, toDb } from '../src/video/audio/loudness.ts'
 import { planIntensityAt } from '../src/video/audio/plan.ts'
-import { playBass, playPad, playPluck } from '../src/video/audio/voices.ts'
+import { playBass, playLead, playPad, playPluck } from '../src/video/audio/voices.ts'
 import { renderJustInTime } from '../src/video/audio/schedule.ts'
 import type { VoiceJob } from '../src/video/audio/schedule.ts'
 import { detectExportSupport, exportVideo } from '../src/video/export/index.ts'
@@ -221,6 +221,7 @@ function layerJobs(plan: ReturnType<typeof planSoundtrack>): Record<string, (g: 
   return {
     graphOnly: () => [],
     pads: (g) => jobsOf(plan.pads, (e) => playPad(g, e)),
+    lead: (g) => jobsOf(plan.lead, (e) => playLead(g, e)),
     arp: (g) => jobsOf(plan.arp, (e) => playPluck(g, e, planIntensityAt(plan, e.t))),
     bass: (g) => jobsOf(plan.bass, (e) => playBass(g, e)),
     drums: (g) => jobsOf(plan.drums, (e) => playDrum(g, e)),

@@ -251,7 +251,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
     scenes,
     cues: repoVideoCues(scenes),
     seed,
-    musicStyle: 'daily-driver',
+    musicStyle: kind === 'thanks' ? 'victory-lap' : 'city-drive',
     preload,
     renderFrame: (ctx, t) => render(ctx, t, paint),
   }

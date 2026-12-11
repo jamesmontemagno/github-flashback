@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { AudioCue, SoundtrackInput, VideoScene } from '../types.ts'
+import { sampleStatsWithLocalCopilot } from '../../copilotCli/sample.ts'
+import { demoRepoStats } from '../../repo/demo.ts'
+import { buildRepoVideoProject } from '../../repo/video.ts'
+import { buildVideoProject } from '../timeline/index.ts'
+import { LATCH_AT, soundtrackInputFor, type AudioCue, type SoundtrackInput, type VideoScene } from '../types.ts'
 import { realisticSoundtrackInput } from '../export/testProject.ts'
 import {
   TEMPO_RANGE,
@@ -7,12 +11,14 @@ import {
   beatPhaseError,
   buildDuckEnvelope,
   chooseTempo,
+  chordAtTime,
   describeSoundtrack,
   findAnchor,
   planSoundtrack,
   resolveCues,
 } from './plan.ts'
 import { MUSIC_STYLES } from './styles.ts'
+import { chordPitchClasses, mod12 } from './theory.ts'
 
 const scene = (id: string, start: number, end: number): VideoScene => ({ id, title: id, start, end })
 
@@ -112,7 +118,7 @@ describe('planSoundtrack', () => {
   })
 
   it('keeps every event inside the piece and sorted by time', () => {
-    const lists = [plan.pads, plan.arp, plan.sparkle, plan.bass, plan.drums, plan.sweeps]
+    const lists = [plan.pads, plan.lead, plan.arp, plan.sparkle, plan.bass, plan.drums, plan.sweeps]
     for (const list of lists) {
       for (let i = 0; i < list.length; i++) {
         const event = list[i]!
@@ -165,6 +171,44 @@ describe('planSoundtrack', () => {
   })
 })
 
+describe('sunset drive scores', () => {
+  it('keeps the profile archetype and gives each other cut its own arrangement, from latch to closing chord', () => {
+    const stats = sampleStatsWithLocalCopilot()
+    const repo = demoRepoStats(2024)
+    const projects = [
+      buildVideoProject(stats, { aspect: 'landscape' }),
+      buildVideoProject(stats, { aspect: 'landscape', kind: 'copilot' }),
+      buildRepoVideoProject(repo, { aspect: 'landscape', kind: 'recap' }),
+      buildRepoVideoProject(repo, { aspect: 'landscape', kind: 'thanks' }),
+    ]
+    const plans = projects.map((project) => planSoundtrack(soundtrackInputFor(project)))
+    expect(plans[0].style).toBe(stats.archetype.id)
+    expect(new Set(plans.map((plan) => plan.style)).size).toBe(projects.length)
+    for (const plan of plans) {
+      expect(plan.lead.length).toBeGreaterThan(0)
+      const notes = [...plan.lead, ...plan.arp, ...plan.sparkle, ...plan.bass]
+      expect(notes.every((note) => note.t > LATCH_AT && note.t < plan.anchorT)).toBe(true)
+      expect(plan.drums.every((hit) => hit.t > LATCH_AT && hit.t <= plan.anchorT)).toBe(true)
+      const hold = plan.pads.at(-1)!
+      expect(hold.t).toBeCloseTo(plan.anchorT)
+      expect(hold.t + hold.dur).toBeCloseTo(plan.duration)
+    }
+  })
+
+  it('alternates bass octaves without filling the sixteenth-note rests at maximum intensity', () => {
+    const plan = planSoundtrack({
+      seed: 4, duration: 16, style: 'city-drive', scenes: [scene('outro', 0, 16)], cues: [{ kind: 'finale', t: 13 }],
+    })
+    const bar = plan.bars.find((b) => b.start > 0)!
+    const notes = plan.bass.filter((n) => n.t >= bar.start && n.t < bar.start + plan.barDuration - 1e-6)
+    expect(notes).toHaveLength(8)
+    notes.forEach((note, i) => {
+      expect(note.t).toBeCloseTo(bar.start + i * plan.beat / 2)
+      expect(note.midi).toBe(bar.bassMidi + (i % 2) * 12)
+    })
+  })
+})
+
 describe('describeSoundtrack', () => {
   it('summarises sections and layers as plain data', () => {
     const input = realisticSoundtrackInput(42)
@@ -194,6 +238,11 @@ describe('archetype music styles', () => {
       expect(plan.bpm).toBeGreaterThanOrEqual(style.tempo.min)
       expect(plan.bpm).toBeLessThanOrEqual(style.tempo.max)
       expect(style.progressions).toContain(plan.progressionId)
+      expect(plan.lead.length).toBeGreaterThan(0)
+      for (const note of plan.lead) {
+        expect(chordPitchClasses(chordAtTime(plan, note.t))).toContain(mod12(note.midi))
+        expect(note.t + note.dur).toBeLessThanOrEqual(plan.anchorT - 2 * plan.beat + 1e-6)
+      }
     }
   })
 

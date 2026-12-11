@@ -184,7 +184,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   }, [ready, project, draw, stopAudio])
 
   const ensureAudio = useCallback(async (): Promise<AudioBuffer | null> => {
-    const key = `${project.seed}:${project.duration}:${project.cues.length}`
+    const key = `${project.musicStyle}:${project.seed}:${project.duration}:${project.cues.length}`
     if (audioBufferRef.current && audioKeyRef.current === key) return audioBufferRef.current
     if (audioJobRef.current?.key === key) return audioJobRef.current.promise
     setAudioState('loading')

@@ -6,7 +6,7 @@ import { mulberry32 } from '../../util/rng.ts'
 import type { Rng } from '../../util/rng.ts'
 import type { AudioCue, AudioCueKind, SoundtrackInput } from '../types.ts'
 import { intensityAt, sceneAt, sceneIntensities } from './intensity.ts'
-import { SPARKLE_STEPS, STEPS_PER_BAR, buildBassPattern, buildMotif } from './motif.ts'
+import { DRIVE_HOOK, SPARKLE_STEPS, STEPS_PER_BAR, buildBassPattern, buildMotif } from './motif.ts'
 import type {
   BarPlan,
   DrumEvent,
@@ -37,6 +37,7 @@ export const LAYER = {
   bass: 0.32,
   kickHalf: 0.3,
   kickFull: 0.45,
+  lead: 0.46,
   hatOffbeat: 0.38,
   hatOpen: 0.5,
   fill: 0.55,
@@ -99,7 +100,7 @@ export function beatPhaseError(dt: number, beat: number): number {
 }
 
 /**
- * Tempo from the seed, nudged toward whichever tempo in 100..120 bpm lands scene cuts closest to beats
+ * Tempo from the seed, nudged toward whichever tempo in the style's range lands scene cuts closest to beats
  * (measured against the anchor downbeat), so musical changes line up with visual ones.
  */
 export function chooseTempo(
@@ -207,56 +208,71 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
   const rngSparkle = layerStream(input.seed, 7)
 
   const pads: PadEvent[] = []
+  const lead: NoteEvent[] = []
   const arp: NoteEvent[] = []
   const sparkle: NoteEvent[] = []
   const bass: NoteEvent[] = []
   const drums: DrumEvent[] = []
 
-  const breakStart = anchorT - 2 * beat
-  const hasBreak = anchorT > 8 * beat
+  const latch = cues.find((c) => c.kind === 'latch')
+  const playAt = latch ? latch.t + 0.12 : 0
+  const hasFinale = cues.some((c) => c.kind === 'finale')
+  const breakStart = anchorT > 8 * beat ? anchorT - 2 * beat : anchorT
   const eps = 1e-6
 
   for (const bar of bars) {
-    const barEnd = bar.start + barDuration
+    // Sustain the last chord as the coupe disappears rather than starting another loop over the stinger.
+    const finale = hasFinale && bar.index === anchorBar
+    const barEnd = finale ? duration : bar.start + barDuration
     const padStart = Math.max(0, bar.start)
     if (barEnd - padStart >= 0.25) {
       const level = intensity((padStart + barEnd) / 2)
       pads.push({
         t: padStart,
-        dur: barEnd - padStart + 0.5,
+        dur: barEnd - padStart + (finale ? 0 : 0.5),
         notes: bar.voicing,
         level: 0.7 + 0.3 * level,
         brightness: level,
       })
     }
 
+    if (finale) break
+
     const ladder = chordLadder(bar.chord, 8, style.arpLow)
-    const sparkleLadder = chordLadder(bar.chord, 12, 72)
-    const phraseBar = mod(bar.index - anchorBar, 4)
+    const sparkleLadder = chordLadder(bar.chord, 7, 67)
+    const phraseBar = mod(bar.index - anchorBar, DRIVE_HOOK.length)
     const bassSteps: { t: number; step: number }[] = []
 
+    // Follow the moving pad voices an octave up. The same hook reharmonizes in each seeded score.
+    let hasLead = false
+    for (const [step, voice, length] of DRIVE_HOOK[phraseBar]) {
+      const t = bar.start + step * stepDur
+      const level = intensity(t)
+      const dur = Math.min(length * stepDur, breakStart - t)
+      if (t < playAt || level < LAYER.lead || dur < stepDur) continue
+      lead.push({ t, dur, midi: bar.voicing[voice] + 12, vel: 0.52 + 0.32 * level, pan: phraseBar === 1 ? 0.14 : -0.12 })
+      hasLead = true
+    }
     for (let s = 0; s < STEPS_PER_BAR; s++) {
       const t = bar.start + s * stepDur + (s % 2 === 1 ? style.swing * stepDur : 0)
-      if (t < -eps || t >= duration) continue
-      const i = intensity(t)
-      const inBreak = hasBreak && t >= breakStart - eps && t < anchorT - eps
+      if (t < playAt - eps || t >= duration) continue
+      const i = latch && t < scenes[0]?.end ? Math.max(0.34, intensity(t)) : intensity(t)
+      const inBreak = t >= breakStart - eps && t < anchorT - eps
       const beatStep = s % 4 === 0
       const beatIndex = Math.floor(s / 4)
 
-      // Arpeggio pluck: more of the motif's steps join in as intensity rises.
-      const density = clamp(0.1 + i * 1.1, 0, 1)
-      if ((motif.priority[s] as number) <= density) {
-        const idx = motif.ladderIndex[s] as number
-        const vel = (beatStep ? 0.9 : 0.7) * (0.5 + 0.5 * i) * (0.9 + rngHuman() * 0.2)
+      // Pull the plucks back under the hook; save the sixteenth-note fills for its rests.
+      const density = Math.min(hasLead ? 0.65 : 0.89, 0.1 + i)
+      if (!inBreak && motif.priority[s] <= density) {
+        const idx = motif.ladderIndex[s]
+        const vel = (beatStep ? 0.8 : 0.6) * (0.5 + 0.5 * i) * (0.9 + rngHuman() * 0.2) * (hasLead ? 0.58 : 1)
         const pan = clamp((idx / 7) * 1.1 - 0.55 + (rngHuman() - 0.5) * 0.2, -0.8, 0.8)
-        const tt = Math.max(0, t + (rngHuman() - 0.5) * 0.008)
-        arp.push({ t: tt, dur: stepDur * (beatStep ? 2.4 : 1.6), midi: ladder[idx] as number, vel, pan })
-        if (i >= 0.85 && beatStep) {
-          arp.push({ t: tt, dur: stepDur * 2, midi: (ladder[idx] as number) + 12, vel: vel * 0.4, pan: -pan })
-        }
+        const tt = Math.max(playAt, t + (rngHuman() - 0.5) * 0.008)
+        if (tt < duration) arp.push({ t: tt, dur: stepDur * (beatStep ? 2.4 : 1.6), midi: ladder[idx], vel, pan })
       }
 
-      if (i >= LAYER.bass && !inBreak && (bassPattern[s]?.priority ?? 1) <= clamp(0.25 + (i - LAYER.bass) * 1.3, 0, 1)) {
+      // Priority 1 is a rest, even at peak intensity.
+      if (i >= LAYER.bass && !inBreak && bassPattern[s].priority < Math.min(1, 0.25 + (i - LAYER.bass) * 1.3)) {
         bassSteps.push({ t, step: s })
       }
 
@@ -296,13 +312,13 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
       }
 
       const scene = sceneAt(scenes, t)
-      if (scene && isCopilot(scene.id) && SPARKLE_STEPS.includes(s)) {
+      if (!inBreak && scene && isCopilot(scene.id) && SPARKLE_STEPS.includes(s)) {
         const idx = mod(s * 3 + bar.index, sparkleLadder.length)
         sparkle.push({
           t,
           dur: 0.3,
           midi: sparkleLadder[idx] as number,
-          vel: 0.4 + rngSparkle() * 0.25,
+          vel: 0.3 + rngSparkle() * 0.2,
           pan: s % 2 === 0 ? -0.55 : 0.55,
         })
       }
@@ -355,6 +371,7 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
     progressionId: template.id,
     bars,
     pads: pads.sort(byTime),
+    lead: lead.sort(byTime),
     arp: arp.sort(byTime),
     sparkle: sparkle.sort(byTime),
     bass: bass.sort(byTime),
@@ -408,16 +425,19 @@ export function describeSoundtrack(input: SoundtrackInput): SoundtrackDescriptio
     anchorT: plan.anchorT,
     sections: plan.scenes.map((scene, idx) => {
       const mid = (scene.start + scene.end) / 2
+      const layers = styleLayers(style, planIntensityAt(plan, mid), isCopilot(scene.id))
+      if (plan.lead.some((note) => note.t >= scene.start && note.t < scene.end)) layers.push('lead')
       return {
         id: scene.id,
         start: scene.start,
         end: scene.end,
         intensity: plan.sceneLevels[idx] as number,
-        layers: styleLayers(style, planIntensityAt(plan, mid), isCopilot(scene.id)),
+        layers,
       }
     }),
     counts: {
       pads: plan.pads.length,
+      lead: plan.lead.length,
       arp: plan.arp.length,
       sparkle: plan.sparkle.length,
       bass: plan.bass.length,

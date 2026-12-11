@@ -44,7 +44,20 @@ export function createGraph(ctx: BaseAudioContext, plan: SoundtrackPlan): SynthG
   buses.music.gain.value = 1
   buses.drums.gain.value = 0.75
   buses.fx.gain.value = 0.7
-  for (const bus of Object.values(buses)) bus.connect(premaster)
+  buses.drums.connect(premaster)
+  buses.fx.connect(premaster)
+  const latch = plan.cues.find((cue) => cue.kind === 'latch')
+  if (latch) {
+    // The music comes into focus as the cassette seats. Keep the mechanical clicks on the dry FX bus.
+    const deck = createFilter(ctx)
+    deck.type = 'lowpass'
+    deck.frequency.setValueAtTime(420, 0)
+    deck.frequency.setValueAtTime(420, latch.t)
+    deck.frequency.exponentialRampToValueAtTime(Math.min(sampleRate / 2, 14000), latch.t + 0.5)
+    buses.music.connect(deck).connect(premaster)
+  } else {
+    buses.music.connect(premaster)
+  }
 
   applyDucking(buses.music.gain, plan)
 

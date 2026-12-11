@@ -47,7 +47,7 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
     scenes,
     cues,
     seed,
-    musicStyle: stats.archetype?.id,
+    musicStyle: kind === 'copilot' ? 'afterglow' : stats.archetype?.id,
     preload,
     renderFrame: (ctx, t) => drive(ctx, t, (frame) => SCENE_DRAW[ids[frame.index]]({ ...frame, stats, weekly, avatar, kind })),
   }

@@ -40,6 +40,16 @@ export function buildMotif(rng: Rng): Motif {
   return { ladderIndex, priority }
 }
 
+/** [16th step, pad voice, length in 16ths]. Leave the third bar open for the arpeggio to answer. */
+export const DRIVE_HOOK = [
+  [[0, 1, 5], [6, 2, 2], [8, 3, 6]],
+  [[0, 2, 7], [10, 1, 4]],
+  [],
+  [[2, 0, 3], [6, 1, 2], [8, 2, 6]],
+] as const
+
+const OCTAVE_PULSE = [0, 1, 0.15, 1, 0.1, 1, 0.32, 1, 0, 1, 0.15, 1, 0.1, 1, 0.35, 1]
+
 /** Candidate bass rhythms: priority per 16th step (1 = never). */
 const BASS_RHYTHMS: readonly (readonly number[])[] = [
   // offbeat bounce (house)
@@ -48,6 +58,7 @@ const BASS_RHYTHMS: readonly (readonly number[])[] = [
   [0.1, 1, 0.3, 1, 0.2, 1, 0.35, 1, 0.1, 1, 0.3, 1, 0.2, 1, 0.5, 1],
   // syncopated
   [0, 1, 1, 0.2, 1, 1, 0.1, 1, 0.5, 1, 0.15, 1, 0.3, 1, 0.45, 1],
+  OCTAVE_PULSE,
 ]
 
 export interface BassStep {
@@ -60,6 +71,7 @@ export function buildBassPattern(rng: Rng, rhythms?: readonly number[]): BassSte
   const allowed = (rhythms ?? []).map((i) => BASS_RHYTHMS[i]).filter((r): r is readonly number[] => r !== undefined)
   const rhythm = pick(rng, allowed.length > 0 ? allowed : BASS_RHYTHMS)
   return rhythm.map((priority, step) => {
+    if (rhythm === OCTAVE_PULSE) return { priority, interval: step % 4 === 2 ? 12 : 0 }
     const roll = rng()
     const interval = step >= 8 && roll < 0.28 ? 12 : step === 14 && roll > 0.8 ? 7 : 0
     return { priority, interval }
