@@ -22,6 +22,7 @@ import {
 } from './__fixtures__/mockGitHub.ts'
 import repoFixtures from './__fixtures__/repos.json'
 import { createBoostFake, DEFAULT_EXPECTED, type BoostFakeOptions } from './__fixtures__/boostGraphql.ts'
+import { profileGraphBody } from './__fixtures__/profileGraph.ts'
 
 const NOW = '2026-03-12T12:00:00Z'
 const query = (call: RecordedCall) => call.url.searchParams.get('q') ?? ''
@@ -207,7 +208,7 @@ describe('collectAll: date range', () => {
 })
 
 describe('collectAll: calendar', () => {
-  it('only ever talks to api.github.com, and says the anonymous calendar is estimated', async () => {
+  it('only talks to api.github.com for past years, and says the anonymous calendar is estimated', async () => {
     const { collect, github } = setup()
     const { calendar, warnings, history } = await collect()
 
@@ -234,6 +235,30 @@ describe('collectAll: calendar', () => {
     ])
     expect(active.every((day) => day.level >= 1 && day.level <= 4)).toBe(true)
     expect(calendar.days.filter((day) => day.count === 0).every((day) => day.level === 0)).toBe(true)
+  })
+
+  it('uses the graph on the GitHub profile for the current year, read from github.com without the token', async () => {
+    const profileGraph = profileGraphBody('2026-03-12', { '2025-12-30': 500, '2026-01-05': 40, '2026-03-12': 2 })
+    // Someone else's token: Boost is ignored for this profile, so only the public graph can make the calendar exact.
+    const { collect, github } = setupBoost({ viewer: 'other-person' }, { options: { year: 2026 }, mock: { graphql: true, profileGraph } })
+    const { calendar } = await collect({ token: 'ghp_profile_secret', viewer: 'other-person' })
+
+    expect(calendar.source).toBe('profile')
+    expect(calendar.days).toHaveLength(71)
+    expect(calendar.days.reduce((sum, day) => sum + day.count, 0)).toBe(42)
+    const graphCalls = github.calls.filter((call) => call.url.hostname === 'github.com')
+    // The profile's own login, not what was typed.
+    expect(graphCalls.map((call) => call.url.href)).toEqual(['https://github.com/MonaLisa.contribs'])
+    expect(graphCalls[0].headers.has('authorization')).toBe(false)
+  })
+
+  it('keeps the estimate when the profile graph cannot be read', async () => {
+    const { collect, github } = setup({ options: { year: 2026 } })
+    const { calendar, warnings } = await collect()
+
+    expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(true)
+    expect(calendar.source).toBe('search-fallback')
+    expect(warnings).toEqual([])
   })
 })
 

@@ -51,6 +51,10 @@ export function computeNotes(input: NotesInput): string[] {
     notes.push(
       'Daily activity is estimated from public GitHub search results, so quiet days may be understated and private contributions are left out.',
     )
+  } else if (calendar.source === 'profile') {
+    notes.push(
+      'Contributions and daily activity match the graph on the GitHub profile, which also counts private contributions when the profile shows them. Commits, pull requests, issues, and reviews only count public work, so they can add up to less.',
+    )
   } else if (calendar.days.length === 0) {
     notes.push('The contribution calendar could not be loaded, so calendar-based stats are empty.')
   }

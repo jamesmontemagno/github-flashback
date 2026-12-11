@@ -57,4 +57,8 @@ export async function mockNetwork(page, mode = 'ok', opts = {}) {
   await page.route('https://avatars.githubusercontent.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#8250df"/></svg>' }),
   )
+  // So does the public profile graph; without it the calendar is the search estimate.
+  await page.route('https://github.com/*.contribs', (route) =>
+    route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' }),
+  )
 }

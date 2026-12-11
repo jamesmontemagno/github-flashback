@@ -42,6 +42,8 @@ export interface MockOptions {
   graphql?: boolean
   /** Starred repos GraphQL reports as private (REST's public star list never includes them). */
   privateStars?: string[]
+  /** Body of `github.com/<user>.contribs`, the profile graph. Without it that request 404s (no API budget is spent). */
+  profileGraph?: unknown
 }
 
 export const USERNAME = 'monalisa'
@@ -237,6 +239,11 @@ export function createMockGitHub(options: MockOptions = {}): MockGitHub {
   const route = (call: RecordedCall): Response => {
     const url = call.url
     const path = url.pathname.toLowerCase()
+    if (url.hostname === 'github.com') {
+      return path === `/${USERNAME}.contribs` && options.profileGraph !== undefined
+        ? jsonResponse(options.profileGraph)
+        : jsonResponse({ error: 'Not Found' }, { status: 404 })
+    }
     if (options.graphql && path === '/graphql') {
       const { headers } = spend('graphql')
       const answer = graphqlRoute(call.body, options.privateStars ?? [])

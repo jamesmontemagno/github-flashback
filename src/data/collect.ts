@@ -2,8 +2,9 @@
  * `collectAll`: gathers everything the Flashback stats need from public GitHub data, entirely in the browser.
  *
  * Flow: validate -> (usable saved result and no refresh? done) -> profile (fails fast, saves search budget) -> fan out the
- * repos/orgs, stars, and the Search plan concurrently -> assemble `CollectedData`. The calendar is rebuilt from the
- * dated search results unless a token's GraphQL calendar is available. Every request goes to api.github.com.
+ * repos/orgs, stars, and the Search plan concurrently -> assemble `CollectedData`. The calendar is a token's GraphQL
+ * calendar when there is one, else the graph on the GitHub profile when it covers the year, else rebuilt from the dated
+ * search results. Every request goes to api.github.com, except that one profile graph read from github.com.
  *
  * Failure policy: only an unknown user, an unsupported account, a bad token, cancellation, or a rate limit that
  * hits before anything useful was fetched rejects. Every other problem degrades the affected stat
@@ -27,6 +28,7 @@ import { collectCopilot } from './collectors/copilot.ts'
 import { fetchYearHistory } from './collectors/history.ts'
 import { collectRepoLanguages } from './collectors/languages.ts'
 import { fetchOrgs, fetchProfile } from './collectors/profile.ts'
+import { fetchProfileGraph, graphCanCover, type ProfileGraph } from './collectors/profileGraph.ts'
 import { fetchRepos } from './collectors/repos.ts'
 import { fetchStarsGiven } from './collectors/starred.ts'
 import { throughFor, yearStart } from './dates.ts'
@@ -167,6 +169,10 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       })),
     )
     const starsWork = tracked('stars', bundle ? bundle.starsGiven(ctx) : fetchStarsGiven(ctx))
+    // The profile graph only reaches back about a year, so older years skip the request.
+    const graphWork: Promise<ProfileGraph | null> = graphCanCover(span, now.toISOString().slice(0, 10))
+      ? fetchProfileGraph(deps.fetch ?? ((input, init) => globalThis.fetch(input, init)), profile.login, span, signal)
+      : Promise.resolve(null)
     const repoLanguagesWork = Promise.all([commitsWork, prsWork, issuesWork]).then(async ([commits, prs, issues]) => {
       const samples: CollectedData['samples'] = {
         commits: commits.sample,
@@ -186,7 +192,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       return languages
     })
 
-    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven, repoLanguages] =
+    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven, repoLanguages, graph] =
       await Promise.all([
         commitsWork,
         prsWork,
@@ -199,17 +205,20 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
         reposWork,
         starsWork,
         repoLanguagesWork,
+        graphWork,
       ])
 
     if (repoBundle.listed && !repoBundle.listed.complete) {
       ctx.warn(`You have more than ${MAX_LISTED_REPOS} public repositories; repository stats use the ${MAX_LISTED_REPOS} most recently pushed.`)
     }
 
-    // Boost's exact calendar replaces the estimate rebuilt from search results.
+    // Boost's exact calendar, or else the public profile graph, replaces the estimate rebuilt from search results.
     const exact = reconcileBoost(boost)
     let calendar: CollectedData['calendar']
     if (exact.calendar) {
       calendar = exact.calendar
+    } else if (graph) {
+      calendar = { days: graph.days, source: 'profile', previousYearTotal: null }
     } else {
       const observed = [
         ...commits.sample.map((commit) => commit.authoredAt),

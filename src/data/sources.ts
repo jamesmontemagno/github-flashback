@@ -39,11 +39,15 @@ export const dataSources: DataSourceNote[] = [
     id: 'calendar',
     stat: 'Contribution calendar: total, active days, streaks, peak dates, and quiet stretches',
     source:
-      'By default, GitHub\'s own APIs: the dates of the commits, pull requests, and issues GitHub Search returns for you. ' +
+      'For this year, the contribution graph on the GitHub profile, which anyone can see without signing in. ' +
+      'For earlier years, GitHub\'s own APIs: the dates of the commits, pull requests, and issues GitHub Search returns for you. ' +
       'When you sign in, GitHub\'s GraphQL contribution calendar, the data behind the graph on your profile.',
-    query: 'GET /search/commits, /search/issues (default); GraphQL contributionsCollection.contributionCalendar (Boost)',
+    query:
+      'GET github.com/{user}.contribs (this year); GET /search/commits, /search/issues (earlier years); GraphQL contributionsCollection.contributionCalendar (Boost)',
     caveat:
-      'The default calendar is an estimate and a lower bound: GitHub Search skips some activity (reviews, other branches, and repositories it does not index), ' +
+      'The profile graph only covers about the last 12 months, so it is used for the current year. It matches the total on the profile, including private contributions when the profile shows them. ' +
+      'It is not an official API, so if GitHub changes or blocks it, Flashback goes back to the estimate. ' +
+      'The estimate is a lower bound: GitHub Search skips some activity (reviews, other branches, and repositories it does not index), ' +
       'so days can look quieter than they really were, and Flashback says so wherever it shows these numbers. ' +
       'The Boost calendar is exact: it counts commits, pull requests, issues, and reviews the way your profile does, though its total can differ slightly from the number on your profile page. ' +
       `${PRIVATE_NOTE} The Boost calendar follows your own GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile.`,

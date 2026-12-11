@@ -49,7 +49,7 @@ function hiddenPrivateNote(stats: WrappedStats): string | null {
   const hidden = stats.boost?.restrictedContributions ?? 0
   if (hidden <= 0) return null
   const one = hidden === 1
-  const counted = stats.calendar.source === 'graphql' ? ` ${one ? 'It still counts' : 'They still count'} toward Contributions.` : ''
+  const counted = stats.calendar.source !== 'search-fallback' ? ` ${one ? 'It still counts' : 'They still count'} toward Contributions.` : ''
   return `Commits, pull requests, issues, and reviews leave out ${formatInt(hidden)} private ${plural(hidden, 'contribution')} in ${one ? 'a repository' : 'repositories'} Flashback can’t access.${counted}`
 }
 

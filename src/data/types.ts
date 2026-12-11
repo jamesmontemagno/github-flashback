@@ -232,7 +232,8 @@ export interface CollectedData {
   calendar: {
     /** every day Jan 1..through */
     days: DayCount[]
-    source: 'search-fallback' | 'graphql'
+    /** `profile`: the public graph on the GitHub profile (github.com/<login>.contribs), only when it covers the year. */
+    source: 'search-fallback' | 'graphql' | 'profile'
     /** total for year-1 (full year) when available, for year-over-year */
     previousYearTotal: number | null
   }

@@ -19,6 +19,7 @@ import {
 const COMMITS_NOTE = 'Search only sees default-branch commits'
 const BOOST_NOTE = 'Exact count from GitHub'
 const STRICT_CALENDAR_NOTE = "Exact count from GitHub's contribution calendar"
+const PROFILE_NOTE = 'The total on the contribution graph of the GitHub profile'
 const LOWER_BOUND_NOTE =
   "The larger of GitHub's contribution count and its search results. Each misses some activity, so the real number may be higher"
 const MERGE_MISMATCH_NOTE = 'GitHub search returned more merged pull requests than opened ones, so the merge rate is left out'
@@ -32,6 +33,7 @@ function contributionsStat(data: CollectedData, calendar: CalendarStats): Stat<n
   if (calendar.source === 'search-fallback') {
     return estimatedStat(calendar.total, 'Estimated from public GitHub search results, so this is a lower bound')
   }
+  if (calendar.source === 'profile') return exactStat(calendar.total, PROFILE_NOTE)
   return exactStat(calendar.total)
 }
 

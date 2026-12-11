@@ -76,6 +76,11 @@ describe('computeStats: provenance mapping', () => {
 
     const missing = compute(makeCollectedData({ calendar: { days: [] } }))
     expect(missing.totals.contributions).toMatchObject({ value: 0, provenance: 'unavailable' })
+
+    const profile = compute(makeCollectedData({ calendar: { source: 'profile' } }))
+    expect(profile.totals.contributions).toMatchObject({ value: profile.calendar.total, provenance: 'exact' })
+    expect(profile.totals.contributions.note).toMatch(/contribution graph of the GitHub profile/)
+    expect(profile.notes.join(' ')).toMatch(/match the graph on the GitHub profile/)
   })
 
   it('computes merge rate as merged / opened, null without PRs, unavailable when a count failed', () => {

@@ -80,7 +80,7 @@ const legend: {
     icon: 'check',
     chip: 'Exact',
     title: 'Straight from GitHub',
-    text: 'A real total that GitHub or its exact contribution calendar reports. If you check it yourself, it matches. The default calendar is an estimate until you choose the exact one.',
+    text: 'A real total that GitHub, its exact contribution calendar, or the graph on a profile reports. If you check it yourself, it matches. Calendars for earlier years are estimates until you choose the exact one.',
   },
   {
     tone: 'soft',
@@ -119,12 +119,12 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'globe',
     title: 'Who sees your username',
-    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. Ordinary results links contain your username and year, not a copy of your report.',
+    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity, and to github.com to read the contribution graph on your profile. Ordinary results links contain your username and year, not a copy of your report.',
   },
   {
     icon: 'users',
     title: 'Compare and Repository Flashback',
-    text: 'Compare loads two public profiles exactly the way a single Flashback does, so both usernames go to api.github.com. Repository Flashback reads the public data of the repository you enter from api.github.com. Both run in your browser and are not included in public Flashback snapshots.',
+    text: 'Compare loads two public profiles exactly the way a single Flashback does, so both usernames go to GitHub. Repository Flashback reads the public data of the repository you enter from api.github.com. Both run in your browser and are not included in public Flashback snapshots.',
   },
   {
     icon: 'clock',
@@ -134,7 +134,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'user',
     title: 'Public data by default',
-    text: 'We only read what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Flashback is built from, and it needs no sign-in. The daily calendar is an estimate built from public search results and is labelled that way.',
+    text: 'We only read what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Flashback is built from, and it needs no sign-in. This year’s daily calendar matches the contribution graph on your profile; earlier years are estimates built from public search results and are labelled that way.',
   },
   {
     icon: 'bolt',
@@ -167,7 +167,7 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Public data by default': {
     title: 'Public data unless it is your own account',
-    text: 'For anyone else’s profile we only read what anyone can see publicly, using GitHub’s own APIs. That is what most of Flashback is built from. The daily calendar is then an estimate built from public search results and is labelled that way. For your own account, signing in turns it into GitHub’s exact contribution calendar.',
+    text: 'For anyone else’s profile we only read what anyone can see publicly, using GitHub’s own APIs. That is what most of Flashback is built from. This year’s daily calendar then matches the contribution graph on their profile; earlier years are estimates built from public search results and are labelled that way. For your own account, signing in turns it into GitHub’s exact contribution calendar.',
   },
   'Boost: exact numbers for your own account': {
     title: 'Boost: exact numbers for your own account',
