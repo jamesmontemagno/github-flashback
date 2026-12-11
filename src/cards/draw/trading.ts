@@ -1,4 +1,4 @@
-import { type Layout, type Rect, type RenderEnv, drawAvatar, drawChip, drawGlow, drawText, drawTextBlock, fillRoundRect, roundRect, withAlpha } from '../../render/index.ts'
+import { type Layout, type Rect, type RenderEnv, drawAvatar, drawChip, drawGlow, drawText, drawTextBlock, fillRoundRect, insetRect, isAnalogPrint, roundRect, withAlpha } from '../../render/index.ts'
 import { hashSeed } from '../../util/rng.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { cachedAvatar } from '../assets.ts'
@@ -164,7 +164,7 @@ function drawGhosts(env: RenderEnv, rect: Rect, theme: Frame['theme']): void {
 
 /** Landscape: the card runs the full height on the left, brand + archetype + stat bars fill the right column. */
 function drawTradingLandscape(env: RenderEnv, stats: WrappedStats, L: Layout): void {
-  const { safe } = L
+  const safe = isAnalogPrint(env.theme) ? insetRect(L.safe, { top: 63, bottom: 61 }) : L.safe
   const h = safe.h
   const w = (h * 5) / 7
   const rect: Rect = { x: safe.x + h * 0.06, y: safe.y, w, h }

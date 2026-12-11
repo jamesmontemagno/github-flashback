@@ -1,4 +1,4 @@
-import { type Layout, type Rect, type RenderEnv, drawText, formatNumber, isSunsetPrint, weeklyContributions, withAlpha } from '../../render/index.ts'
+import { type Layout, type Rect, type RenderEnv, drawText, formatNumber, isAnalogPrint, isSunsetPrint, weeklyContributions, withAlpha } from '../../render/index.ts'
 import { equalizer, speedType } from '../../render/sunset.ts'
 import { formatStatNumber } from '../../stats/copy.ts'
 import { formatWeekdayDate } from '../../stats/format.ts'
@@ -79,9 +79,13 @@ function drawSleeve(fr: Frame, [lead, ...more]: Metric[]) {
 }
 
 export function drawSummary(env: RenderEnv, stats: WrappedStats, L: Layout): void {
+  const metrics = metricsOf(stats)
+  if (isAnalogPrint(env.theme)) {
+    beginFrame(env, stats, L, { cover: metrics.map(({ label, stat }) => ({ label, value: formatStatNumber(stat) })) })
+    return
+  }
   const fr = beginFrame(env, stats, L, { openHorizon: L.orientation === 'landscape' })
   const { body, f } = fr
-  const metrics = metricsOf(stats)
   if (isSunsetPrint(fr.theme)) return drawSleeve(fr, metrics)
 
   if (fr.landscape) {

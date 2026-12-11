@@ -18,6 +18,8 @@ export interface TextStyle {
   weight?: number
   /** 'sans' (Geist, default), 'mono' (Geist Mono), or a full CSS family stack. */
   family?: string
+  /** Tracking in logical pixels, applied to both measuring and drawing. */
+  letterSpacing?: number
   /** Fill colour / gradient (default `theme.text`). */
   color?: string | CanvasGradient | CanvasPattern
   align?: 'left' | 'center' | 'right'
@@ -49,14 +51,14 @@ function familyOf(style: Pick<TextStyle, 'family'>): string {
   return style.family === 'mono' ? MONO : style.family
 }
 
-/** Applies font/alignment/direction to the context (no letter-spacing, default kerning). */
+/** Applies font, alignment, tracking, and direction to the context. */
 function applyStyle(ctx: Ctx2D, style: TextStyle, size: number): void {
   ctx.font = font(style.weight ?? 600, size, familyOf(style))
   ctx.textAlign = style.align ?? 'left'
   ctx.textBaseline = style.baseline ?? 'alphabetic'
   ctx.direction = 'ltr'
   ctx.fontKerning = 'normal'
-  ctx.letterSpacing = '0px'
+  ctx.letterSpacing = `${style.letterSpacing ?? 0}px`
 }
 
 /** Width px of `text` in `style` at `style.size` (sanitised to a single line). */

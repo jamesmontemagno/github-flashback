@@ -151,45 +151,42 @@ export const themes: Record<ThemeId, Theme> = {
     chart: twilightInks,
     logo: 'white',
   },
-  // Flashback looks: tape, instant photo, and dusk. Neon colours are for display numbers and marks; text stays legible.
+  // The content sits on the cassette shell or inside the photograph, not on its cream paper caption.
   vhs: {
     id: 'vhs',
     label: 'VHS',
     fx: 'vhs',
     dark: true,
     bg: flashback.night,
-    glows: [
-      { x: 0.05, y: 0.08, r: 0.75, color: flashback.magenta, alpha: 0.28 },
-      { x: 0.98, y: 0.92, r: 0.75, color: flashback.cyan, alpha: 0.24 },
-    ],
+    glows: [],
     gradient: null,
-    text: '#FFFFFF',
+    text: flashback.paper,
     textMuted: gray[3],
-    card: 'rgba(14,17,18,0.72)',
-    cardBorder: 'rgba(255,255,255,0.22)',
+    card: flashback.base,
+    cardBorder: gray[5],
     accent: flashback.cyan,
-    accentSoft: flashback.magenta,
-    heat: ['rgba(255,255,255,0.08)', green[5], green[4], green[3], green[2]],
-    chart: [flashback.cyan, flashback.magenta, flashback.yellow, green[3]],
+    accentSoft: flashback.pink,
+    heat: [gray[5], drive.teal, flashback.sky, flashback.cyan, green[1]],
+    chart: [flashback.cyan, flashback.pink, flashback.gold, flashback.mint, flashback.lilac, flashback.coral, flashback.sky, flashback.cream],
     logo: 'white',
   },
   polaroid: {
     id: 'polaroid',
     label: 'Polaroid',
     fx: 'polaroid',
-    dark: false,
-    bg: flashback.cream,
+    dark: true,
+    bg: green[6],
     glows: [],
     gradient: null,
-    text: flashback.ink,
-    textMuted: flashback.inkMuted,
-    card: '#FFFFFF',
-    cardBorder: '#D9CDB4',
-    accent: flashback.deepGreen,
-    accentSoft: flashback.deepOrange,
-    heat: ['#E8DFC9', green[2], green[3], green[4], green[5]],
-    chart: [flashback.deepGreen, flashback.deepMagenta, flashback.deepCyan, flashback.deepOrange],
-    logo: 'black',
+    text: flashback.paper,
+    textMuted: flashback.cream,
+    card: green[6],
+    cardBorder: flashback.deepCyan,
+    accent: flashback.gold,
+    accentSoft: drive.peach,
+    heat: [flashback.deepCyan, flashback.sky, flashback.mint, flashback.gold, flashback.paper],
+    chart: [flashback.gold, drive.peach, flashback.mint, flashback.sky, flashback.pink, flashback.lilac, flashback.cyan, flashback.cream],
+    logo: 'white',
   },
   sunset: {
     id: 'sunset',
@@ -219,11 +216,12 @@ const seriesLight = [green[5], spectrum.blue[3], spectrum.purple[3], spectrum.pi
  * Mirrors the site's `.rp-langs` palette; light themes get deeper steps for contrast.
  */
 export function seriesColors(theme: Theme): readonly string[] {
-  if (isSunsetPrint(theme)) return theme.chart
+  if (isSunsetPrint(theme) || isAnalogPrint(theme)) return theme.chart
   return theme.dark ? seriesDark : seriesLight
 }
 
 export const isSunsetPrint = (theme: Theme) => theme.id === 'sunset' || theme.id === 'pearl'
+export const isAnalogPrint = (theme: Theme) => theme.id === 'vhs' || theme.id === 'polaroid'
 export const defaultCardTheme = 'sunset' as const
 
 /** User-selectable themes for image cards (Pearl is auto-applied to Copilot cards). */

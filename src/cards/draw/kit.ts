@@ -14,8 +14,10 @@ import {
   drawCardLockup,
   drawText,
   fillRoundRect,
+  isAnalogPrint,
   isSunsetPrint,
   measureText,
+  weeklyContributions,
   withAlpha,
   withState,
   createSurface,
@@ -24,6 +26,7 @@ import {
 import { drawSunsetPrint } from '../../render/sunset.ts'
 import { formatStatNumber, provenanceLabel } from '../../stats/copy.ts'
 import { cachedAvatar } from '../assets.ts'
+import { drawAnalogFrame, type CoverMetric } from '../analog.ts'
 import { formatShortDate } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 
@@ -88,6 +91,8 @@ export interface FrameOptions {
   glow?: number
   /** The layout leaves the lower-right corner free for an unobscured sunset. */
   openHorizon?: boolean
+  /** Summary metrics printed directly on the VHS label or instant photo. */
+  cover?: CoverMetric[]
   /** Skip the brand header/footer (the trading card draws its own). */
   bare?: boolean
   /** Confine header, footer, and body to a horizontal column of the safe area. */
@@ -102,6 +107,23 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
   const landscape = L.orientation === 'landscape'
   const k = landscape ? 1.55 : 1
   const f = (units: number): number => L.s(units * k)
+  const safe = { ...L.safe, x: opts.column?.x ?? L.safe.x, w: opts.column?.w ?? L.safe.w }
+  const logoH = f(36)
+  const chipSize = f(24)
+  const footerSize = f(26)
+  const footerY = safe.y + safe.h
+  const top = safe.y + (opts.bare ? 0 : logoH + f(30))
+  const bottom = footerY - footerSize * 1.25 - f(20)
+  const body: Rect = { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
+  const frame = { env, stats, L, theme, body, f, landscape, tall: L.tall }
+  if (isAnalogPrint(theme)) {
+    drawAnalogFrame(env, L, {
+      subject: `@${stats.username}`, year: stats.year, through: stats.isPartialYear ? stats.through : undefined,
+      activity: stats.totals.contributions.provenance === 'unavailable' ? [] : weeklyContributions(stats.calendar.days),
+    }, opts.cover)
+    if (L.tall && theme.id === 'polaroid') body.h -= f(59)
+    return frame
+  }
   if (isSunsetPrint(theme)) {
     drawSunsetPrint(env, opts.openHorizon)
   } else {
@@ -111,11 +133,6 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
       glow: opts.glow ?? 0,
     })
   }
-  const { safe: fullSafe } = L
-  const safe = { ...fullSafe, x: opts.column?.x ?? fullSafe.x, w: opts.column?.w ?? fullSafe.w }
-  const logoH = f(36)
-  const chipSize = f(24)
-  const footerSize = f(26)
   drawCardLockup(env, safe, logoH, stats.isPartialYear)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
   const year = drawChip(env, opts.chip ?? `Year in review ${stats.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
@@ -129,7 +146,6 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
       maxWidth: safe.w * 0.4,
     })
   }
-  const footerY = safe.y + safe.h
   const faceR = footerSize * 0.72
   const faceW = faceR * 2 + f(12)
   drawAvatar(env, cachedAvatar(stats.profile.avatarUrl), safe.x + faceR, footerY - footerSize * 0.35, faceR, { monogram: stats.username })
@@ -138,10 +154,7 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
     size: footerSize,
     bounds: { ...safe, x: safe.x + faceW, w: safe.w - faceW },
   })
-  const top = safe.y + (opts.bare ? 0 : logoH + f(30))
-  const bottom = footerY - footerSize * 1.25 - f(20)
-  const body: Rect = { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
-  return { env, stats, L, theme, body, f, landscape, tall: L.tall }
+  return frame
 }
 
 export function eyebrow(fr: Frame, text: string, x: number, y: number, maxWidth?: number): Rect {

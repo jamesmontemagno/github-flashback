@@ -238,16 +238,16 @@ export interface PolaroidGeometry {
 }
 
 /** Geometry of a Polaroid frame inside `rect`: even margins with a deeper bottom strip. */
-export function polaroidGeometry(rect: Rect): PolaroidGeometry {
-  const side = Math.min(rect.w, rect.h) * 0.055
-  const bottom = Math.min(rect.w, rect.h) * 0.17
+export function polaroidGeometry(rect: Rect, opts: { side?: number; bottom?: number } = {}): PolaroidGeometry {
+  const side = opts.side ?? Math.min(rect.w, rect.h) * 0.055
+  const bottom = opts.bottom ?? Math.min(rect.w, rect.h) * 0.17
   const photo: Rect = { x: rect.x + side, y: rect.y + side, w: rect.w - side * 2, h: rect.h - side - bottom }
   return { paper: rect, photo, caption: { x: photo.x, y: photo.y + photo.h, w: photo.w, h: bottom } }
 }
 
 /** Cream Polaroid paper with a hairline edge. The caller paints the picture into `photo`. */
-export function drawPolaroidFrame(env: DrawEnv, rect: Rect, opts: { paper?: string; edge?: string } = {}): PolaroidGeometry {
-  const g = polaroidGeometry(rect)
+export function drawPolaroidFrame(env: DrawEnv, rect: Rect, opts: { paper?: string | CanvasGradient; edge?: string; side?: number; bottom?: number } = {}): PolaroidGeometry {
+  const g = polaroidGeometry(rect, opts)
   const { ctx } = env
   withState(ctx, () => {
     ctx.fillStyle = opts.paper ?? flashback.cream
@@ -467,7 +467,9 @@ export function fxSeedFor(...parts: (string | number)[]): number {
 }
 
 export interface ThemeFxOptions {
-  /** Date burned into the stamp (e.g. 31 Dec of the card's year). Defaults to a seed-derived date. */
+  /** Physical cards place the counter and caption on their stock, before the texture pass. */
+  stamps?: boolean
+  /** Date burned into the stamp. Defaults to a seed-derived date. */
   date?: Date
 }
 
@@ -489,7 +491,7 @@ const FX_LEAK_CORNERS: readonly LightLeakCorner[] = ['tr', 'bl', 'tl', 'br']
 export function drawThemeFx(env: DrawEnv, rect: Rect, t: number, seed: number, opts: ThemeFxOptions = {}): void {
   const fx = env.theme.fx
   if (!fx) return
-  const { ctx, theme } = env
+  const { ctx } = env
   const short = Math.min(rect.w, rect.h)
   const edge = short * 0.065
   const size = clamp(short * 0.022, 13, 24)
@@ -500,14 +502,16 @@ export function drawThemeFx(env: DrawEnv, rect: Rect, t: number, seed: number, o
   const date = opts.date ?? stillDate(seed)
   withState(ctx, () => {
     if (fx === 'vhs') {
-      drawScanlines(env, rect, { pitch: Math.max(3, Math.round(short / 270)), alpha: 0.09, t })
-      drawTrackingBand(env, rect, t, { seed, alpha: 0.05 })
-      drawTapeHud(env, { right, baseline: topBaseline, size, seconds: stillTimecodeSeconds(seed) + t, alpha: 0.85 })
-      drawDateStamp(env, date, left, bottomBaseline, { size, alpha: 0.9 })
+      drawScanlines(env, rect, { pitch: Math.max(3, Math.round(short / 270)), alpha: 0.035, t })
+      drawTrackingBand(env, rect, t, { seed, alpha: 0.025 })
+      if (opts.stamps !== false) {
+        drawTapeHud(env, { right, baseline: topBaseline, size, seconds: stillTimecodeSeconds(seed) + t, alpha: 0.85 })
+        drawDateStamp(env, date, left, bottomBaseline, { size, alpha: 0.9 })
+      }
     } else if (fx === 'polaroid') {
       drawVignette(env, rect, { color: flashback.sepia, alpha: 0.14, inner: 0.5 })
       drawGrain(env, rect, { seed, alpha: 0.05, light: '#FFFFFF', dark: flashback.sepia })
-      drawDateStamp(env, date, rect.x + rect.w / 2, bottomBaseline, { size, align: 'center', color: theme.accentSoft, alpha: 0.9 })
+      if (opts.stamps !== false) drawDateStamp(env, date, rect.x + rect.w / 2, bottomBaseline, { size, align: 'center', color: flashback.deepOrange, alpha: 0.9 })
     } else {
       const corner = FX_LEAK_CORNERS[(Math.floor(seed) >>> 0) % FX_LEAK_CORNERS.length]
       drawLightLeak(env, rect, { t, seed, corner, alpha: 0.3 })

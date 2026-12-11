@@ -1,5 +1,4 @@
 import { type ImageSizeId, type ThemeId, createSurface, defaultCardTheme, imageSizes, loadFonts, makeLayout, surfaceEnv } from '../render/index.ts'
-import { stampDateFor } from '../render/flashback.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { prepareCardAssets } from './assets.ts'
 import { altFor, getCard, resolveTheme } from './registry.ts'
@@ -33,9 +32,7 @@ function paint(opts: RenderCardOptions, scale: number, dom: boolean): PaintedCar
   // The theme is resolved first, so a card that forces its own look (Copilot's pearl) never inherits another fx.
   const env = surfaceEnv(surface, resolveTheme(def, opts.theme ?? defaultCardTheme, opts.stats))
   def.draw(env, opts.stats, makeLayout(env.size))
-  return withThemeFx(surface.canvas, env, [opts.stats.username, opts.stats.year, def.kind], {
-    date: stampDateFor(opts.stats.year, opts.stats.generatedAt),
-  })
+  return withThemeFx(surface.canvas, env, [opts.stats.username, opts.stats.year, def.kind])
 }
 
 /** Async prep (fonts, avatar) first; drawing itself is synchronous. */

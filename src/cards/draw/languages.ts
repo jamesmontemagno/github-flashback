@@ -50,7 +50,7 @@ export function drawLanguages(env: RenderEnv, stats: WrappedStats, L: Layout): v
   const fr = beginFrame(env, stats, L)
   const { body, f, theme } = fr
   const mix = shown(stats)
-  if (theme.id === 'sunset') mix.list = mix.list.map((language, i) => ({ ...language, color: theme.chart[i % theme.chart.length] }))
+  if (theme.fx) mix.list = mix.list.map((language, i) => ({ ...language, color: theme.chart[i % theme.chart.length] }))
   const { list } = mix
   const top = list[0]
   const heroName = top?.name ?? 'No languages yet'

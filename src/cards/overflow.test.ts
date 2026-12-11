@@ -79,7 +79,7 @@ function renderTexts(kind: (typeof cardKinds)[number], size: ImageSizeId, data: 
 
 describe('card text stays inside the canvas and never prints NaN/undefined', () => {
   for (const data of edgeDatasetNames) {
-    it.each([defaultCardTheme, 'dark'] as const)(`${data}, %s: all ${cardKinds.length} cards x 4 sizes`, (theme) => {
+    it.each([defaultCardTheme, 'dark', 'vhs', 'polaroid'] as const)(`${data}, %s: all ${cardKinds.length} cards x 4 sizes`, (theme) => {
       const problems: string[] = []
       for (const kind of cardKinds) {
         for (const size of sizes) {
@@ -183,6 +183,22 @@ describe('years and boost cards', () => {
 })
 
 describe('theme coverage', () => {
+  it.each(['vhs', 'polaroid'] as const)('prints the actual cutoff and qualified totals on the %s cover', (theme) => {
+    const stats = edgeDataset('partial-year')
+    stats.totals.contributions = { value: 123, provenance: 'estimated' }
+    stats.totals.reviews = { value: 0, provenance: 'unavailable' }
+    for (const size of sizes) {
+      const { ctx, texts } = recordingCtx()
+      const env = { ctx, size: imageSizes[size], theme: themes[theme], dpr: 1 }
+      getCard('summary').draw(env, stats, makeLayout(env.size))
+      const labels = texts.map((item) => item.text)
+      expect(labels).toContain('≈123')
+      expect(labels).toContain('n/a')
+      expect(labels.join(' ')).toMatch(/Through Mar 9/)
+      expect(labels.join(' ')).not.toMatch(/DEC 31/)
+    }
+  })
+
   it('repos without star count or language render no "0" star badge', () => {
     for (const size of sizes) {
       const { texts } = renderTexts('repos', size, 'unknown-repos')

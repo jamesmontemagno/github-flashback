@@ -60,7 +60,7 @@ export function drawRepos(env: RenderEnv, stats: WrappedStats, L: Layout): void 
     label: r.fullName,
     value: `≈${formatNumber(r.activity)}`,
     frac: r.activity / maxA,
-    color: theme.id === 'sunset' ? theme.chart[i + 1] : theme.chart[r.isOwn ? 0 : 2] ?? theme.accent,
+    color: theme.fx ? theme.chart[i + 1] : theme.chart[r.isOwn ? 0 : 2] ?? theme.accent,
   })
   const rest = repos.slice(1)
   if (fr.landscape) {

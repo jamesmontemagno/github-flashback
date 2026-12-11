@@ -14,7 +14,7 @@ function chartPanel(fr: Frame, rect: Rect, title: string, sub: string, values: n
   const top = rect.y + pad + ts * 3.6
   const area: Rect = { x: rect.x + pad, y: top, w: rect.w - pad * 2, h: rect.y + rect.h - pad - top }
   const narrow = area.w / values.length < f(60)
-  const printed = isSunsetPrint(theme)
+  const printed = isSunsetPrint(theme) || !!theme.fx
   drawBars(
     env,
     values.map((v, i) => ({ label: narrow ? (labels[i] ?? '').slice(0, 1) : (labels[i] ?? ''), value: v, color: i === hi ? theme.accent : undefined })),

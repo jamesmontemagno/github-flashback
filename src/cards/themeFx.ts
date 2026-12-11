@@ -3,7 +3,7 @@
  * theme's Flashback overlay, because denoising would smooth the scanlines and grain away again.
  */
 import type { DrawEnv } from '../render/env.ts'
-import { drawThemeFxFrame, fxSeedFor, type ThemeFxOptions } from '../render/flashback.ts'
+import { drawThemeFxFrame, fxSeedFor } from '../render/flashback.ts'
 import type { Size } from '../render/types.ts'
 import { denoiseSmoothRegions } from './denoise.ts'
 import { canvasToPng } from './png.ts'
@@ -16,15 +16,14 @@ export interface PaintedCard {
   hasFx: boolean
 }
 
-/** Binds a finished card to its overlay. `seedParts` identify the card so each one gets its own fixed timecode. */
+/** Bind a printed card to its deterministic finishing texture. */
 export function withThemeFx(
   canvas: PaintedCard['canvas'],
   env: DrawEnv & { size: Size },
   seedParts: (string | number)[],
-  fx: ThemeFxOptions = {},
 ): PaintedCard {
   const seed = fxSeedFor(...seedParts)
-  return { canvas, applyFx: () => drawThemeFxFrame(env, seed, fx), hasFx: env.theme.fx !== undefined }
+  return { canvas, applyFx: () => drawThemeFxFrame(env, seed, { stamps: false }), hasFx: env.theme.fx !== undefined }
 }
 
 /**

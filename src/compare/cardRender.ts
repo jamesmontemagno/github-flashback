@@ -4,7 +4,7 @@
  */
 import { type PaintedCard, cardBlob, withThemeFx } from '../cards/themeFx.ts'
 import { brandConfig } from '../brand/brand.config.ts'
-import { stampDateFor } from '../render/flashback.ts'
+import { drawAnalogFrame } from '../cards/analog.ts'
 import {
   type ImageSizeId,
   type ImageSource,
@@ -26,6 +26,7 @@ import {
   drawTextBlock,
   fillRoundRect,
   imageSizes,
+  isAnalogPrint,
   loadAvatar,
   loadFonts,
   loadLogo,
@@ -33,6 +34,7 @@ import {
   type Size,
   surfaceEnv,
   themes,
+  weeklyContributions,
   withAlpha,
   withState,
   wrapText,
@@ -276,6 +278,19 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
   const logoH = f(HEADER.logo)
   const chipSize = f(24)
   const footerSize = f(HEADER.footer)
+  const top = safe.y + logoH + f(HEADER.below)
+  const bottom = safe.y + safe.h - footerSize * 1.25 - f(HEADER.above)
+  const body = { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
+  const subject = `@${a.username} vs @${b.username}`
+  if (isAnalogPrint(theme)) {
+    const weeks = [a, b].map((s) => s.totals.contributions.provenance === 'unavailable' ? [] : weeklyContributions(s.calendar.days))
+    drawAnalogFrame(env, L, {
+      subject, year: a.year, edition: 'Head to head', through: a.isPartialYear ? a.through : b.isPartialYear ? b.through : undefined,
+      activity: Array.from({ length: Math.max(weeks[0].length, weeks[1].length) }, (_, i) => (weeks[0][i] ?? 0) + (weeks[1][i] ?? 0)),
+    })
+    return body
+  }
+  drawSmoothBackground(env, { x: env.size.width * 0.9, y: env.size.height * 0.08 })
   drawCardLockup(env, safe, logoH, a.isPartialYear || b.isPartialYear)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
   const year = drawChip(env, `Head to head ${a.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
@@ -289,11 +304,8 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
       maxWidth: safe.w * 0.4,
     })
   }
-  const footerY = safe.y + safe.h
-  drawBrandFooter(env, L, { left: `@${a.username} vs @${b.username}`, size: footerSize })
-  const top = safe.y + logoH + f(HEADER.below)
-  const bottom = footerY - footerSize * 1.25 - f(HEADER.above)
-  return { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
+  drawBrandFooter(env, L, { left: subject, size: footerSize })
+  return body
 }
 
 function drawProfile(env: RenderEnv, stats: WrappedStats, name: string, img: ImageSource | null, side: Side, body: Rect, cy: number, m: Metrics): void {
@@ -462,7 +474,6 @@ export function drawCompareCard(env: RenderEnv, a: WrappedStats, b: WrappedStats
   const L = makeLayout(env.size, { ignoreSocialSafeAreas: true })
   const m = metricsFor(size)
   const palette = paletteFor(env.theme)
-  drawSmoothBackground(env, { x: env.size.width * 0.9, y: env.size.height * 0.08 })
   const body = drawHeader(env, L, a, b, m)
 
   const stripCy = body.y + m.stripH / 2
@@ -513,9 +524,7 @@ function paint(opts: CompareCardOptions, verdict: Verdict, assets: CompareCardAs
   const surface = createSurface(width, height, { dpr: scale, opaque: true, dom })
   const env = surfaceEnv(surface, themes[opts.theme ?? defaultCardTheme])
   drawCompareCard(env, opts.a, opts.b, verdict, assets, opts.size)
-  return withThemeFx(surface.canvas, env, [opts.a.username, opts.b.username, opts.a.year, 'compare'], {
-    date: stampDateFor(opts.a.year, opts.a.generatedAt),
-  })
+  return withThemeFx(surface.canvas, env, [opts.a.username, opts.b.username, opts.a.year, 'compare'])
 }
 
 export async function renderCompareCard(opts: CompareCardOptions): Promise<RenderedCompareCard> {
