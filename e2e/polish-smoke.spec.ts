@@ -26,10 +26,46 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test.describe("crawlable homepage", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("serves an introduction and consistent discovery metadata without JavaScript", async ({ page, request }) => {
+    await page.goto("./");
+    const title = "GitHub Flashback | Your GitHub Year in Review";
+    await expect(page).toHaveTitle(title);
+    await expect(page.getByRole("heading", { level: 1, name: /GitHub Year in Review/ })).toBeVisible();
+    await expect(page.getByText(/independent, unofficial project/)).toBeVisible();
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title);
+    const description = await page.locator('meta[name="description"]').getAttribute("content");
+    expect(description).toContain("GitHub year in review");
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", description!);
+
+    const canonical = (await page.locator('link[rel="canonical"]').getAttribute("href"))!;
+    expect(new URL(canonical).hash).toBe("");
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", canonical);
+    expect(JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)).toMatchObject({
+      "@type": "WebSite",
+      name: "GitHub Flashback",
+      url: canonical,
+    });
+
+    const robots = await request.get("./robots.txt");
+    expect(robots.ok()).toBe(true);
+    expect(await robots.text()).toContain(`Sitemap: ${new URL("sitemap.xml", canonical).href}\n`);
+    const sitemap = await request.get("./sitemap.xml");
+    expect(sitemap.ok()).toBe(true);
+    const urls = await page.evaluate((xml) => {
+      const doc = new DOMParser().parseFromString(xml, "application/xml");
+      return [...doc.getElementsByTagNameNS("http://www.sitemaps.org/schemas/sitemap/0.9", "loc")].map((loc) => loc.textContent);
+    }, await sitemap.text());
+    expect(urls).toEqual([canonical]);
+  });
+});
+
 test("landing offers all report types from one form", async ({ page }) => {
   await page.goto("./#/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle(/GitHub Flashback/);
+  await expect(page.getByRole("heading", { level: 1, name: "Your year on rewind." })).toBeVisible();
+  await expect(page).toHaveTitle("GitHub Flashback | Your GitHub Year in Review");
   await expect(page.getByTestId("open-saved")).toHaveCount(0);
   const kinds = page.getByRole("radiogroup", { name: "1. Choose a Flashback" });
   await expect(kinds.getByRole("radio")).toHaveText([
@@ -209,7 +245,7 @@ test("share-card preview preserves the image ratio across viewport sizes", async
 test("about sub-routes are linkable", async ({ page }) => {
   await page.goto("./#/about/privacy");
   const privacy = page.locator("#wrapped-data-details");
-  await expect(page).toHaveTitle("GitHub Flashback");
+  await expect(page).toHaveTitle("GitHub Flashback | Your GitHub Year in Review");
   await expect(privacy).toHaveJSProperty("open", true);
   await expect(privacy.getByRole("button", { name: "Clear cached data" })).toBeVisible();
 });

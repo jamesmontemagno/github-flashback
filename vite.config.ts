@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vitest/config'
-import { publicSite } from './src/brand/site.ts'
+import { homeDescription, homeTitle, publicSite, siteName } from './src/brand/site.ts'
 
 const cspFor = (connectExtra: string[]) =>
   [
@@ -26,10 +26,8 @@ function brokerOrigin(url: string | undefined): string[] {
   return [parsed.origin]
 }
 
-const SITE_DESCRIPTION =
-  'Rewind your year on GitHub. Stats, a video, and shareable cards generated entirely in your browser. An independent, unofficial project.'
-
-const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+const escapeMarkup = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /**
  * HTML hardening and metadata. The CSP and referrer metas go right after `<meta charset>` (which must stay within
@@ -48,24 +46,50 @@ const htmlPlugin = (): Plugin => {
       order: 'pre',
       handler(html, ctx) {
         const image = `${siteUrl}og-image.png`
-        const social = [
-          `<link rel="canonical" href="${escapeAttr(siteUrl)}" />`,
-          `<meta property="og:url" content="${escapeAttr(siteUrl)}" />`,
-          '<meta property="og:site_name" content="GitHub Flashback" />',
-          `<meta property="og:image" content="${escapeAttr(image)}" />`,
+        const title = escapeMarkup(homeTitle)
+        const description = escapeMarkup(homeDescription)
+        const imageAlt = `${siteName}, an unofficial year in review, illustrated by a striped cassette tape.`
+        const website = JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: siteName, url: siteUrl })
+          .replace(/</g, '\\u003c')
+        const metadata = [
+          `<title>${title}</title>`,
+          `<meta name="description" content="${description}" />`,
+          `<link rel="canonical" href="${escapeMarkup(siteUrl)}" />`,
+          '<meta property="og:type" content="website" />',
+          `<meta property="og:title" content="${title}" />`,
+          `<meta property="og:description" content="${description}" />`,
+          `<meta property="og:url" content="${escapeMarkup(siteUrl)}" />`,
+          `<meta property="og:site_name" content="${escapeMarkup(siteName)}" />`,
+          `<meta property="og:image" content="${escapeMarkup(image)}" />`,
           '<meta property="og:image:width" content="1200" />',
           '<meta property="og:image:height" content="630" />',
-          '<meta property="og:image:alt" content="GitHub Flashback, an unofficial year in review, illustrated by a striped cassette tape." />',
+          `<meta property="og:image:alt" content="${escapeMarkup(imageAlt)}" />`,
           '<meta name="twitter:card" content="summary_large_image" />',
-          '<meta name="twitter:title" content="GitHub Flashback" />',
-          `<meta name="twitter:description" content="${escapeAttr(SITE_DESCRIPTION)}" />`,
-          `<meta name="twitter:image" content="${escapeAttr(image)}" />`,
+          `<meta name="twitter:title" content="${title}" />`,
+          `<meta name="twitter:description" content="${description}" />`,
+          `<meta name="twitter:image" content="${escapeMarkup(image)}" />`,
+          `<meta name="twitter:image:alt" content="${escapeMarkup(imageAlt)}" />`,
+          `<script type="application/ld+json">${website}</script>`,
         ].join('\n    ')
         const hardening = ctx.server
           ? ''
-          : `\n    <meta http-equiv="Content-Security-Policy" content="${escapeAttr(csp)}" />\n    <meta name="referrer" content="no-referrer" />`
-        return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />${hardening}`).replace('<!--SOCIAL_META-->', social)
+          : `\n    <meta http-equiv="Content-Security-Policy" content="${escapeMarkup(csp)}" />\n    <meta name="referrer" content="no-referrer" />`
+        return html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />${hardening}`)
+          .replace('<!--SITE_META-->', () => metadata)
       },
+    },
+    generateBundle() {
+      // Hash routes are client views, not separate crawlable pages.
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sitemap.xml',
+        source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${escapeMarkup(siteUrl)}</loc></url>\n</urlset>\n`,
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'robots.txt',
+        source: `User-agent: *\nAllow: /\nSitemap: ${siteUrl}sitemap.xml\n`,
+      })
     },
   }
 }

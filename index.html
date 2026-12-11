@@ -25,27 +25,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101017" />
     <meta name="color-scheme" content="dark" />
-    <meta
-      name="description"
-      content="Rewind your year on GitHub. Enter a username to flash back on your stats, a video, and shareable cards, all generated in your browser. An independent, unofficial project."
-    />
-    <meta property="og:title" content="GitHub Flashback" />
-    <meta
-      property="og:description"
-      content="Rewind your year on GitHub. Stats, a video, and shareable cards generated entirely in your browser. An independent, unofficial project."
-    />
-    <meta property="og:type" content="website" />
-    <!--SOCIAL_META-->
-    <title>GitHub Flashback</title>
+    <!--SITE_META-->
     <style>
       html {
         background: #101017;
         color-scheme: dark;
       }
+      .wr-static-intro {
+        max-width: 42rem;
+        margin: 3rem auto;
+        padding: 0 1.25rem;
+        color: CanvasText;
+        font: 1rem/1.6 system-ui, sans-serif;
+      }
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="wr-static-intro">
+        <h1>GitHub Flashback: Your GitHub Year in Review</h1>
+        <p>Revisit a developer's GitHub activity, compare two developers, see what shipped in a public repository, or review your AI coding usage.</p>
+        <p>Explore commits, pull requests, code reviews, and streaks, then share cards and highlight videos. Reports are generated in your browser.</p>
+        <p>GitHub Flashback is an independent, unofficial project and is not affiliated with GitHub, Inc.</p>
+        <noscript><p>Enable JavaScript to create a Flashback or view a sample report.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
