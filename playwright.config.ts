@@ -22,7 +22,7 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+        command: `npm run build -- --config e2e/vite.config.ts && npm run preview -- --config e2e/vite.config.ts --port ${PORT} --strictPort`,
         url: baseURL,
         reuseExistingServer: true,
         timeout: 180_000,

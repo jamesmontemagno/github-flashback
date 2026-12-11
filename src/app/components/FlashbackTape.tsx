@@ -20,7 +20,7 @@ export function TapeArtwork({ year, kind }: TapeProps) {
             stroke={`var(--fb-${color})`} strokeWidth="17" transform={`translate(${i * 9} ${i * 19})`} />
         ))}
       </svg>
-      <FlashbackTape key={`${kind}-${year}`} year={year} kind={kind} />
+      <FlashbackTape year={year} kind={kind} />
     </div>
   )
 }

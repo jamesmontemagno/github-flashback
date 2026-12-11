@@ -1,6 +1,12 @@
 /** GitHub username parsing + validation. Accepts `octocat`, `@octocat`, and pasted profile URLs. */
+import { sameLogin } from '../stats/compute/shared.ts'
 
 export const USERNAME_MAX = 39
+
+/** Compare a parsed profile name to the verified login, never an anonymous visitor. */
+export function isOwnProfile(username: string, login: string | null): boolean {
+  return !!login && sameLogin(username, login)
+}
 
 /** 1-39 chars, alphanumeric or single hyphens, no leading/trailing hyphen. */
 const USERNAME_RE = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i

@@ -116,8 +116,8 @@ export function MoreStatsDialog({
       onDrop={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return
         event.preventDefault()
-        // The landing page's drop handler still reads the file and displays validation errors.
-        finish(() => onAdd())
+        // Only an eligible profile has an import area listening for this drop.
+        if (copilotOption) finish(onAdd)
       }}
     >
       <button type="button" className="wr-extras__close" aria-label="Close and return to setup" onClick={() => finish(onDismiss)}>

@@ -46,8 +46,8 @@
 
 .fb-kinds {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
   width: 100%;
 }
 
@@ -57,11 +57,11 @@
   display: grid;
   grid-template-rows: subgrid;
   grid-row: span 3;
-  gap: var(--space-4);
+  gap: var(--space-2);
   min-width: 0;
-  padding: clamp(1rem, 1.5vw, 1.25rem);
+  padding: var(--space-3);
   border: 1px solid var(--border-subtle);
-  border-radius: 0.75rem;
+  border-radius: var(--brand-borderRadius-medium);
   background: var(--surface-raised);
   color: var(--text-default);
   text-align: start;
@@ -69,12 +69,12 @@
 }
 
 .fb-kind:hover {
-  border-color: var(--kind-from);
+  border-color: var(--border-default);
 }
 
 .fb-kind[aria-checked="true"] {
   border-color: var(--kind-from);
-  background: color-mix(in srgb, var(--kind-from) 9%, var(--surface-raised));
+  background: color-mix(in srgb, var(--kind-from) 12%, var(--surface-raised));
   box-shadow: inset 0 0 0 1px var(--kind-from);
 }
 
@@ -94,7 +94,7 @@
   flex: 1 1 auto;
   min-width: 0;
   color: var(--text-strong);
-  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+  font-size: var(--fs-body);
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.2;
@@ -121,29 +121,25 @@
 .fb-kind__art {
   color: var(--kind-from);
   width: 100%;
-  height: clamp(2rem, 3.5vw, 3rem);
+  height: 1.5rem;
   align-self: center;
+  opacity: 0.72;
 }
 
 .fb-kind__stats {
   color: var(--text-muted);
-  font-size: var(--fs-small);
+  font-size: 0.8125rem;
   line-height: 1.4;
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 58rem) {
-  .fb-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
 @media (max-width: 36rem) {
-  .fb-kinds { gap: var(--space-2); }
-  .fb-kind { padding: var(--space-3); gap: var(--space-2); }
+  .fb-kind { padding: var(--space-2); }
   .fb-kind__head { gap: var(--space-1); }
   .fb-kind__title { font-size: 0.9375rem; }
   .fb-kind__check { width: 16px; height: 16px; }
-  .fb-kind__art { height: 1.75rem; }
+  .fb-kind__art { height: 1.25rem; }
   .fb-kind__stats { font-size: var(--fs-micro); }
 }
 
@@ -158,9 +154,8 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .fb-kind {
-    transition: border-color var(--dur), background-color var(--dur), transform var(--dur-fast) var(--ease-out);
+    transition: border-color var(--dur), background-color var(--dur);
   }
 
-  .fb-kind:is(:hover, :focus-visible) { transform: translateY(-3px); }
-  .fb-kind:active { transform: translateY(1px); }
+  .fb-kind:active { background-color: var(--surface-page); }
 }

@@ -31,7 +31,7 @@ test("landing offers all report types from one form", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page).toHaveTitle(/GitHub Flashback/);
   await expect(page.getByTestId("open-saved")).toHaveCount(0);
-  const kinds = page.getByRole("radiogroup", { name: "What do you want to flash back on?" });
+  const kinds = page.getByRole("radiogroup", { name: "1. Choose a Flashback" });
   await expect(kinds.getByRole("radio")).toHaveText([
     /Developer profile/,
     /Head to head/,
@@ -46,9 +46,69 @@ test("landing offers all report types from one form", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "AI usage on rewind." })).toBeVisible();
 });
 
+test("the desktop cassette stays in place when the year, report, or form height changes", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./");
+  const tape = page.locator(".wr-hero .fb-tape");
+  await tape.evaluate(async (element) => {
+    await document.fonts.ready;
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+  const tapeTop = () => tape.evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+  const initial = await tapeTop();
+  const [year] = await page.getByRole("combobox", { name: "Year", exact: true }).selectOption({ index: 1 });
+  await expect(tape.locator(".fb-tape__year")).toHaveText(year);
+  expect(await tapeTop()).toBeCloseTo(initial, 0);
+
+  await expect(page.getByTestId("landing-copilot")).toHaveCount(0);
+  await page.getByRole("radio", { name: "AI usage" }).click();
+  await expect(page.getByRole("button", { name: "Choose usage files" })).toBeVisible();
+  expect(await tapeTop()).toBeCloseTo(initial, 0);
+
+  const panel = page.locator(".wr-start-panel");
+  const collapsedHeight = (await panel.boundingBox())!.height;
+  await page.getByRole("heading", { name: "Export your usage" }).click();
+  await expect(page.getByRole("combobox", { name: "Export method" })).toBeVisible();
+  await expect.poll(async () => (await panel.boundingBox())!.height).toBeGreaterThan(collapsedHeight);
+  expect(await tapeTop()).toBeCloseTo(initial, 0);
+});
+
+test("desktop lookup fields line up with the year above a full-width action", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto("./");
+  const year = page.getByRole("combobox", { name: "Year", exact: true });
+  const form = page.locator(".wr-lookup form");
+  for (const name of ["Developer profile", "Head to head", "Repository"]) {
+    await page.getByRole("radio", { name }).click();
+    await year.click({ trial: true });
+    const selector = (await year.boundingBox())!;
+    const fields = form.getByRole("textbox");
+    await expect(fields).toHaveCount(name === "Head to head" ? 2 : 1);
+    for (const field of await fields.all()) {
+      const box = (await field.boundingBox())!;
+      expect(box.y).toBeCloseTo(selector.y, 0);
+      expect(box.width).toBeGreaterThan(selector.width);
+    }
+    const action = (await form.locator('button[type="submit"]').boundingBox())!;
+    expect(action.y).toBeGreaterThan(selector.y + selector.height);
+    expect(action.width).toBeCloseTo((await form.boundingBox())!.width, 0);
+  }
+});
+
+test("the Repository picker keeps its branch nodes round at different card widths", async ({ page }) => {
+  await page.goto("./");
+  const nodes = page.getByRole("radio", { name: "Repository" }).locator(".fb-kind__art circle");
+  await expect(nodes.first()).toBeVisible();
+  for (const width of [1440, 950, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const sizes = await nodes.evaluateAll((circles) => circles.map((circle) => circle.getBoundingClientRect()));
+    for (const size of sizes) expect(size.width).toBeCloseTo(size.height, 1);
+  }
+});
+
 test("report type blocks list their stats and are keyboard operable", async ({ page }) => {
   await page.goto("./#/");
-  const kinds = page.getByRole("radiogroup", { name: "What do you want to flash back on?" });
+  const kinds = page.getByRole("radiogroup", { name: "1. Choose a Flashback" });
   const profile = kinds.getByRole("radio", { name: "Developer profile" });
   await expect(profile).toHaveAttribute("aria-checked", "true");
   await expect(profile).toHaveAccessibleDescription(/Commits/);
@@ -188,7 +248,7 @@ test("the entry forms reflow with text spacing on a narrow screen", async ({
     content:
       "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
   });
-  const kinds = page.getByRole("radiogroup", { name: "What do you want to flash back on?" });
+  const kinds = page.getByRole("radiogroup", { name: "1. Choose a Flashback" });
   for (const option of ["Developer profile", "Head to head", "Repository", "AI usage"]) {
     await kinds.getByRole("radio", { name: option }).click();
     const overflow = await page.locator(".wr-hero__copy").evaluate((copy) => {
@@ -229,7 +289,7 @@ test("hero decoration does not keep animating beyond five seconds", async ({
 test("reduced motion drops the cold open and every tape effect", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./");
-  await expect(page.getByRole("radiogroup", { name: "What do you want to flash back on?" })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "1. Choose a Flashback" })).toBeVisible();
   const running = await page.evaluate(
     () => document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) > 50).length,
   );

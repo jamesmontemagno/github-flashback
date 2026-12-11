@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
-import { parseUsernameInput } from '../username.ts'
+import { isOwnProfile, parseUsernameInput } from '../username.ts'
 import { Icon } from './icons.tsx'
 import { setIncludePrivate, useIncludePrivate } from '../../boost/tokenStore.ts'
 import { currentYear, yearOptions } from '../years.ts'
@@ -16,8 +16,9 @@ interface UsernameFormProps {
   selectedYear?: number
   /** A fresh object each time the year should jump (for example when a Copilot export for another year loads). */
   suggestedYear?: { year: number }
-  /** The signed-in account: an "Include private contributions" choice appears while this username is typed. */
+  /** The signed-in account. Private contributions and personal extras only appear for this profile. */
   privateFor?: string | null
+  ownProfileExtras?: ReactNode
   onYearChange?: (year: number) => void
   onSubmit: (username: string, year: number) => void
 }
@@ -28,6 +29,7 @@ export function UsernameForm({
   selectedYear,
   suggestedYear,
   privateFor = null,
+  ownProfileExtras,
   onYearChange,
   onSubmit,
 }: UsernameFormProps) {
@@ -47,7 +49,7 @@ export function UsernameForm({
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]
   const includePrivate = useIncludePrivate()
   const typed = parseUsernameInput(value)
-  const ownAccount = privateFor !== null && typed.ok && typed.username.toLowerCase() === privateFor.toLowerCase()
+  const ownAccount = typed.ok && isOwnProfile(typed.username, privateFor)
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -61,7 +63,7 @@ export function UsernameForm({
     onSubmit(result.username, Number(year))
   }
 
-  return (
+  const form = (
     <form className="wr-form wr-form--username" onSubmit={handleSubmit} noValidate>
       <div className="wr-form__row">
         <div className="wr-form__user">
@@ -127,4 +129,6 @@ export function UsernameForm({
       </div>
     </form>
   )
+
+  return <>{form}{ownAccount && ownProfileExtras}</>
 }

@@ -116,7 +116,11 @@ it('keeps the home entry focused on report selection', async () => {
   expect(host.querySelector('.wr-trust, .wr-ways, .wr-wall, .wr-cta')).toBeNull()
   expect(host.querySelector('select:not([name="year"])')).toBeNull()
   const group = host.querySelector('[role="radiogroup"]')!
-  expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe('What do you want to flash back on?')
+  expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe('1. Choose a Flashback')
+  const action = hero.querySelector('[role="group"]')!
+  expect(document.getElementById(action.getAttribute('aria-labelledby')!)?.textContent).toBe('2. Sign in with GitHub')
+  expect(action.querySelector('select[name="year"]')).not.toBeNull()
+  expect(action.querySelector('.wr-signin__button')).not.toBeNull()
   expect([...group.querySelectorAll('[role="radio"]')].map((radio) => radio.getAttribute('data-kind'))).toEqual(['profile', 'compare', 'repo', 'ai'])
   expect([...group.querySelectorAll('.fb-kind__title')].map((title) => title.textContent)).toEqual(['Developer profile', 'Head to head', 'Repository', 'AI usage'])
 })
@@ -219,21 +223,24 @@ it('offers optional AI usage, collapsed, beside the Developer profile form only'
   }
 })
 
-it('keeps optional AI usage out of the sign-in prompt, which leaves the page', async () => {
+it('hides an already loaded export at the sign-in prompt', async () => {
+  loadCopilotCliText(JSON.stringify(buildExampleExport(2025)))
   await act(async () => root.render(<Landing navigate={vi.fn()} />))
   expect(host.querySelector('.wr-signin__button')).not.toBeNull()
+  expect(host.querySelector('.wr-signin__status:not(.wr-sr-only)')?.textContent).toContain('Read-only access')
   expect(host.querySelector('[data-testid="landing-copilot"]')).toBeNull()
 })
 
 it.each([
-  ['compare', 'Compare two GitHub users', 'Compare'],
-  ['repo', null, 'Flash back on this repo'],
-])('switches the home form to %s without navigating', async (kind, formName, action) => {
+  ['compare', 'Compare two GitHub users', 'Compare', '2. Choose two developers'],
+  ['repo', null, 'Flash back on this repo', '2. Choose a repository'],
+])('switches the home form to %s without navigating', async (kind, formName, action, step) => {
   setAuthConfigForTests(null)
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
   await pickKind(kind)
   expect(navigate).not.toHaveBeenCalled()
+  expect(host.querySelector('.wr-start-panel__action h2')?.textContent).toBe(step)
   expect(host.querySelector('form')?.getAttribute('aria-label')).toBe(formName)
   expect(host.querySelector('button[type="submit"]')?.textContent).toBe(action)
   expect(host.querySelector('input[name="username"]')).toBeNull()
@@ -252,6 +259,8 @@ it('offers the agent prompt in AI usage without signing in', async () => {
     await vi.dynamicImportSettled()
   })
   await vi.waitFor(() => expect(host.querySelector('.wr-cli-intake')).not.toBeNull())
+  expect(host.querySelector('.wr-start-panel__action h2')?.textContent).toBe('2. Add your session data')
+  expect(host.querySelector('.wr-start-panel__hint')?.textContent).toContain('No sign-in needed')
   const exportSummary = host.querySelector<HTMLElement>('.wr-cli-intake summary')
   expect(exportSummary?.textContent).toContain('Export your usage')
   act(() => exportSummary?.click())
@@ -348,24 +357,49 @@ it('offers private contributions in the power-ups when a signed-in user wraps th
   expect(getIncludePrivate()).toBe(true)
 })
 
-it('does not offer private contributions for someone else', async () => {
-  setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
-  act(() => root.render(<Landing navigate={vi.fn()} />))
-  const input = host.querySelector<HTMLInputElement>('.wr-form input[name="username"]')!
-  act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'hubot')
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  })
+it('shows personal extras only while the parsed username matches the signed-in account', async () => {
+  setBoostToken('test-token', { login: 'mona' })
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} />))
+  const input = host.querySelector<HTMLInputElement>('input[name="username"]')!
+  const optional = () => host.querySelector('[data-testid="landing-copilot"]')
+  for (const value of ['', 'mona-', 'monalisa']) {
+    typeInto(input, value)
+    expect(optional()).toBeNull()
+    expect(host.querySelector('.wr-form__private')).toBeNull()
+  }
+  typeInto(input, ' @MONA ')
+  expect(optional()).not.toBeNull()
+  act(() => { loadCopilotCliText(JSON.stringify(buildExampleExport(2025))) })
+  typeInto(input, 'https://github.com/hubot')
+  expect(optional()).toBeNull()
   await submitForm()
-  expect(host.querySelector('[role="dialog"]')).not.toBeNull()
-  expect(host.querySelector('[data-testid="include-private"]')).toBeNull()
+  expect(host.querySelector('[role="dialog"]')).toBeNull()
+  expect(navigate).toHaveBeenCalledWith({ name: 'results', username: 'hubot', year: currentYear() })
+  typeInto(input, 'https://github.com/Mona/')
+  expect(optional()?.textContent).toContain('usage added')
+})
+
+it('never offers profile imports without a verified account, even with a file loaded', async () => {
+  setAuthConfigForTests(null)
+  loadCopilotCliText(JSON.stringify(buildExampleExport(2025)))
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} initialYear={2024} />))
+  typeInto(host.querySelector<HTMLInputElement>('input[name="username"]')!, 'mona')
+  expect(host.querySelector('[data-testid="landing-copilot"]')).toBeNull()
+  await submitForm()
+  expect(navigate).toHaveBeenCalledWith({ name: 'results', username: 'mona', year: 2024 })
+  expect(host.querySelector('[role="dialog"]')).toBeNull()
 })
 
 it('opens the power-ups when the header account link asks to wrap without private data', async () => {
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
+  typeInto(host.querySelector<HTMLInputElement>('input[name="username"]')!, 'hubot')
   await act(async () => requestUnwrap('mona'))
+  expect(host.querySelector<HTMLInputElement>('input[name="username"]')?.value).toBe('mona')
+  expect(host.querySelector('[data-testid="landing-copilot"]')).not.toBeNull()
   expect(navigate).not.toHaveBeenCalled()
   expect(host.querySelector('[data-testid="include-private"]')).not.toBeNull()
 })
@@ -416,15 +450,16 @@ const typeInto = (input: HTMLInputElement, value: string) =>
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 
-it('asks before reusing a saved copy and hands a refresh to the report when chosen', async () => {
-  actAsPhone()
-  setAuthConfigForTests(null)
+it('still asks about a saved copy for someone else without offering personal extras', async () => {
+  setBoostToken('test-token', { login: 'mona' })
   vi.mocked(findSavedProfile).mockResolvedValue({ storedAt: Date.now() - 3_600_000 })
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
   typeInto(host.querySelector<HTMLInputElement>('.wr-form input[name="username"]')!, 'octocat')
   await submitForm()
   expect(findSavedProfile).toHaveBeenCalledWith('octocat', currentYear(), false)
+  expect(host.querySelector('[role="dialog"]')?.textContent).not.toContain('Add Copilot JSON')
+  expect(host.querySelector('[data-testid="include-private"]')).toBeNull()
   expect(navigate).not.toHaveBeenCalled()
   const refresh = host.querySelector<HTMLButtonElement>('[data-testid="saved-refresh"]')!
   expect(refresh.dataset.refresh).toBe('false')

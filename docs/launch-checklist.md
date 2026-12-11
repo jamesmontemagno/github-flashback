@@ -7,7 +7,8 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] **Privacy** review of the About → Privacy text. Distinguish aggregate counts already visible on the public GitHub profile from private repository access, which is off by default.
 - [ ] **Accessibility** sign-off. Automated axe passes on all screens (1440 and 390) except the share-panel issue below; no independent audit has been done. Check the Flashback effects (scanlines, grain, glow, one-shot motion) with `prefers-reduced-motion` on, and confirm nothing flashes more than 3 times per second or loops for more than 5 seconds without a Pause control.
 - [ ] **Content:** Use Oxford commas in all English lists of three or more items (for example, “stats, a video, and share cards”). Check UI text, generated captions, alt text, and documentation. Keep two-item pairs comma-free.
-- [ ] **Flashback:** Change the report type and year. Check the cassette label, sample link, and form. In the profile, repository, and AI samples, scroll through the full report without changing tabs. The chapter bar stays below the site header, highlights the section being read, and keeps its active button in view on a phone. Click a chapter to jump beneath the bar; arrow keys, Home, and End work on its buttons. Use the arrow keys to read the monthly meters. With reduced motion on, artwork stays still.
+- [ ] **Flashback:** Change the report type and year. Check the cassette label, sample link, and form. On desktop, the cassette should stay in place even when you expand the AI instructions. Check that the year and account or repository fields line up above the primary action.
+- [ ] **Report navigation:** In the profile, repository, and AI samples, scroll through the full report without changing tabs. The chapter bar stays below the site header, highlights the section being read, and keeps its active button in view on a phone. Click a chapter to jump beneath the bar; arrow keys, Home, and End work on its buttons. Use the arrow keys to read the monthly meters. With reduced motion on, artwork stays still.
 - [ ] Takedown/contact path decided and published (About currently says "open an issue in the repository").
 
 ## Unofficial status
@@ -50,7 +51,7 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] Browser matrix: MP4 export is tested in Chromium (Edge) only; Firefox and Safari are untested.
 - [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Flashback "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
 - [ ] Boost: the non-empty Copilot premium-billing response shape is unverified (the test account has none); SAML-hidden activity is detected heuristically. Verified with a real token only for the author's own account.
-- [ ] Copilot export (app, CLI, and VS Code): the commands in `docs/copilot-export.md` and the app should download the same `scripts/export-copilot-usage.mjs` from `main`.
+- [ ] Copilot export (app, CLI, and VS Code): the commands in `docs/copilot-export.md` and the app should download the same `scripts/export-copilot-usage.mjs` from `main`. On desktop, check that only your signed-in profile offers the import and uses your local totals. Standalone AI usage should work without signing in.
 
 ## Measured performance (production preview, headless Chromium, local)
 

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-color-mode="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GitHub Flashback</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { setBoostToken } from '../src/boost/tokenStore.ts'
+
+      // Playwright mocks GitHub. The fixture already opted into private counts so only the AI choice remains.
+      setBoostToken('playwright-fixture', { login: 'monalisa', includePrivate: true })
+      await import('../src/main.tsx')
+    </script>
+  </body>
+</html>
