@@ -22,6 +22,12 @@ const MONTHS = [
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
 
 const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const listFormat = new Intl.ListFormat('en-US')
+
+/** English prose: “commits and PRs” or “commits, PRs, and reviews”. */
+export function formatList(items: readonly string[]): string {
+  return listFormat.format(items)
+}
 
 function finite(n: number): number {
   return Number.isFinite(n) ? n : 0

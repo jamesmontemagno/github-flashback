@@ -142,7 +142,7 @@ describe('languages card', () => {
       name: i === 9 ? 'Other' : `Lang ${i + 1}`, share: 0.1, color: '#808080', repoCount: 1,
     }))
     const alt = getCard('languages').alt(stats)
-    expect(alt).toContain('Lang 6 10%, Other 40%')
+    expect(alt).toContain('Lang 6 10%, and Other 40%')
     expect(alt).not.toContain('Lang 7')
   })
 })

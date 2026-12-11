@@ -30,7 +30,7 @@ const details: Record<Provenance, { chip: string; description: string; tone: Bad
   estimated: { chip: '≈ estimated', description: 'A modelled value, not a count from GitHub.', tone: 'soft' },
   unavailable: {
     chip: 'n/a',
-    description: 'GitHub would not give us this one (rate limit, private data or plan), so it is left blank.',
+    description: 'GitHub would not give us this one (rate limit, private data, or plan), so it is left blank.',
     tone: 'muted',
   },
 }

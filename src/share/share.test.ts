@@ -5,7 +5,7 @@ import { copyImage, detectCaps, nativeShare, pickStrategy, runPrimaryShare } fro
 import type { NavLike } from './flow.ts'
 
 const URL_ = 'https://example.github.io/wrapped/#/u/octocat?year=2026'
-const TEXT = `My #GitHubFlashback 2026: 1,234 commits, 56 PRs, busiest day March 3. Get yours: ${URL_}`
+const TEXT = `My #GitHubFlashback 2026: 1,234 commits, 56 PRs, and my busiest day on March 3. Get yours: ${URL_}`
 const decode = (href: string, key: string) => new URL(href).searchParams.get(key)
 
 describe('buildNetworkIntent', () => {
@@ -13,8 +13,8 @@ describe('buildNetworkIntent', () => {
     const x = buildNetworkIntent('x', { text: TEXT, url: URL_ })
     expect(x.href?.startsWith('https://x.com/intent/post?')).toBe(true)
     expect(decode(x.href as string, 'url')).toBe(URL_)
-    expect(decode(x.href as string, 'text')).    toBe('My #GitHubFlashback 2026: 1,234 commits, 56 PRs, busiest day March 3. Get yours:')
-        expect(x.href).toContain('%23GitHubFlashback')
+    expect(decode(x.href as string, 'text')).toBe('My #GitHubFlashback 2026: 1,234 commits, 56 PRs, and my busiest day on March 3. Get yours:')
+    expect(x.href).toContain('%23GitHubFlashback')
 
     const li = buildNetworkIntent('linkedin', { text: TEXT, url: URL_ })
     expect(li.href).toBe(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(URL_)}`)

@@ -21,13 +21,13 @@ type FeaturedDesign = Omit<FeaturedWrap, 'id'>
 
 // Octocat demo cards, rendered with `node harness/polish-assets.mjs featured`; keep replacement images ~480px tall WebP.
 const PLACEHOLDERS: FeaturedDesign[] = [
-  { kind: 'profile', label: '@octocat', src: profileCardPortrait, width: 384, height: 480, alt: 'Sample developer card for The Octocat: The Daily Driver, with commits, pull requests, reviews and streak bars.' },
+  { kind: 'profile', label: '@octocat', src: profileCardPortrait, width: 384, height: 480, alt: 'Sample developer card for The Octocat: The Daily Driver, with commits, pull requests, reviews, and streak bars.' },
   { kind: 'repo', label: 'octocat/Hello-World', src: repoCardGreen, width: 480, height: 480, alt: 'Sample Repo Flashback for octocat/Hello-World, with yearly activity and a language breakdown.' },
   { kind: 'profile', label: '@octocat', src: profileDailyDriverVhs, width: 914, height: 480, alt: 'Landscape sample developer card for The Octocat: The Daily Driver, in the VHS tape look.' },
   { kind: 'repo', label: 'octocat/Hello-World', src: repoCommitPulse, width: 914, height: 480, alt: 'Sample commit pulse for octocat/Hello-World, showing weekly commits and the busiest week.' },
   { kind: 'profile', label: '@octocat', src: profileContributionsLight, width: 480, height: 480, alt: 'Sample contribution calendar for The Octocat, showing contributions and streaks throughout 2025.' },
   { kind: 'repo', label: 'octocat/Hello-World', src: repoCardSunset, width: 480, height: 480, alt: 'Sample Repo Flashback for octocat/Hello-World in the Sunset look.' },
-  { kind: 'profile', label: '@octocat', src: profileCardPolaroid, width: 480, height: 480, alt: 'Square sample developer card for The Octocat in the Polaroid look, with commits, pull requests, reviews and streak bars.' },
+  { kind: 'profile', label: '@octocat', src: profileCardPolaroid, width: 480, height: 480, alt: 'Square sample developer card for The Octocat in the Polaroid look, with commits, pull requests, reviews, and streak bars.' },
 ]
 
 const FEATURED_COUNT = 20

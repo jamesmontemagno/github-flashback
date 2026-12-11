@@ -64,7 +64,7 @@ const ARCHETYPES: Record<CopilotArchetypeId, Omit<CopilotArchetype, 'id'>> = {
   },
   'surface-hopper': {
     title: 'The Surface Hopper',
-    tagline: 'App, terminal or editor: you meet Copilot wherever the work happens to be.',
+    tagline: 'App, terminal, or editor: you meet Copilot wherever the work happens to be.',
   },
   'agent-wrangler': {
     title: 'The Agent Wrangler',

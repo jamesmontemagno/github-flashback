@@ -4,6 +4,7 @@ import { brandConfig } from '../../brand/brand.config.ts'
 import { AccountControl } from '../../auth/SignIn.tsx'
 import { routeHref, type Route } from '../router.ts'
 import { FlashbackMark, Invertocat } from './Logo.tsx'
+import { Icon } from './icons.tsx'
 import '../styles/layout.css'
 
 const DataDetails = lazy(() => import('./DataDetails.tsx'))
@@ -44,6 +45,9 @@ export function SiteHeader() {
           </span>
         </a>
         <span className="wr-unofficial" title={brandConfig.unofficialNotice}>Unofficial</span>
+        <a className="wr-header__source" href={brandConfig.repoUrl} target="_blank" rel="noopener noreferrer">
+          View on GitHub <Icon name="arrow-up-right" size={16} />
+        </a>
         <div className="wr-header__account"><AccountControl /></div>
       </div>
     </header>

@@ -18,7 +18,7 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
               <strong id="heading-accuracy" className="wr-accuracy__title">
                 How accurate is this?
               </strong>
-              <span className="wr-accuracy__hint">Exact, estimated and detected numbers, and what we could not see.</span>
+              <span className="wr-accuracy__hint">Exact, estimated, and detected numbers, and what we could not see.</span>
             </span>
             <span className="wr-accuracy__chevron" aria-hidden="true">
               <Icon name="chevron" size={20} />

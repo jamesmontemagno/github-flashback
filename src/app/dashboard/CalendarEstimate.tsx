@@ -9,7 +9,7 @@ export function EstimateNote({ stats }: { stats: WrappedStats }) {
   if (!isEstimatedCalendar(stats)) return null
   return (
     <p className="wr-estimate-note">
-      ≈ Busiest day, streaks and active days are estimated from public GitHub search results, so quiet days may be
+      ≈ Busiest day, streaks, and active days are estimated from public GitHub search results, so quiet days may be
       understated.
     </p>
   )

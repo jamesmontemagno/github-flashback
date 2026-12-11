@@ -6,26 +6,27 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 
 - [ ] **Privacy** review of the About → Privacy text (it describes the opt-in third-party calendar and the private-contributions switch).
 - [ ] **Accessibility** sign-off. Automated axe passes on all screens (1440 and 390) except the share-panel issue below; no independent audit has been done. Check the Flashback effects (scanlines, grain, glow, one-shot motion) with `prefers-reduced-motion` on, and confirm nothing flashes more than 3 times per second or loops for more than 5 seconds without a Pause control.
-- [ ] **Content** review of the copy library and About text.
+- [ ] **Content:** Use Oxford commas in all English lists of three or more items (for example, “stats, a video, and share cards”). Check UI text, generated captions, alt text, and documentation. Keep two-item pairs comma-free.
+- [ ] **Flashback:** Change the report type and year. Check the cassette label, sample link, and form. In the profile, repository, and AI samples, use the arrow keys to read the monthly meters. With reduced motion on, artwork stays still.
 - [ ] Takedown/contact path decided and published (About currently says "open an issue in the repository").
 
 ## Unofficial status
 
-- [ ] The site, README, About and footer say the project is independent and unofficial (`unofficialNotice` in `src/brand/brand.config.ts`), with the GitHub trademark line (`trademarkNotice`) and "Made by James Montemagno · © 2026 Refractored LLC · Built with GitHub Copilot".
+- [ ] The site, README, About, and footer say the project is independent and unofficial (`unofficialNotice` in `src/brand/brand.config.ts`), with the GitHub trademark line (`trademarkNotice`) and "Made by James Montemagno · © 2026 Refractored LLC · Built with GitHub Copilot".
 - [ ] The GitHub App is renamed "GitHub Flashback (unofficial)" and its description says it is an independent project not affiliated with GitHub, Inc.; the sign-in consent text matches.
-- [ ] The GitHub App's logo is the Flashback mark (`public/brand/flashback-mark.svg`), never a GitHub logo. The unmodified Invertocat is used only on "Sign in with GitHub" / "View on GitHub" controls.
+- [ ] The GitHub App uses the Flashback rewind mark (`public/brand/github-app-logo.png`), never a GitHub logo. The unmodified Invertocat is used only on "Sign in with GitHub" / "View on GitHub" controls.
 - [ ] Copilot imagery is the Copilot octicon (`src/brand/copilotMark.ts`), used only to refer to Copilot. The Mona art slot (`monaDefault`) stays `null`.
 - [ ] Fonts are Geist and Geist Mono (`public/fonts/`, license in `GEIST-LICENSE.txt`); no Mona Sans files remain.
-- [ ] Trademark search done for "GitHub Flashback" before promoting the name. Plan B if it is challenged: **Flashback for GitHub** (change `productName`, `shortName`, `hashtag` and `fileSlug` in `brand.config.ts`; never rename storage keys, schema IDs, routes or URLs).
+- [ ] Trademark search done for "GitHub Flashback" before promoting the name. Plan B if it is challenged: **Flashback for GitHub** (change `productName`, `shortName`, `hashtag`, and `fileSlug` in `brand.config.ts`; never rename storage keys, schema IDs, routes, or URLs).
 - [ ] Optional custom domain `githubflashback.com`: it contains GitHub's mark, so it carries trademark and UDRP risk. Prefer a domain without "GitHub", or be ready to hand it over; if used, set `VITE_BASE=/` and `VITE_SITE_URL`, and update the GitHub App callback URLs and the broker's `ALLOWED_ORIGINS` / `ALLOWED_REDIRECT_URIS`.
 
 ## Hosting
 
 - [x] Published at <https://github.com/jamesmontemagno/wrapped> (public) and <https://jamesmontemagno.github.io/wrapped/>; Pages source is GitHub Actions (`pages.yml`).
 - [ ] Optional: move the repo to an account or organization you own (never GitHub's own org); set `VITE_SITE_URL` / `VITE_BASE` (repo variables) and update `siteUrl` in `brand.config.ts`.
-- [ ] Settings → Pages → Source: GitHub Actions. Custom domain: use `VITE_BASE=/`, add the domain and enforce HTTPS.
-- [ ] CSP is a `<meta>` tag only. GitHub Pages cannot send HTTP headers, so `frame-ancestors`, HSTS and `X-Content-Type-Options` are not enforced. Put a CDN/proxy in front if these are required.
-- [ ] Social preview: `og-image.png` is one generic image (static site, no per-user previews).
+- [ ] Settings → Pages → Source: GitHub Actions. Custom domain: use `VITE_BASE=/`, add the domain, and enforce HTTPS.
+- [ ] CSP is a `<meta>` tag only. GitHub Pages cannot send HTTP headers, so `frame-ancestors`, HSTS, and `X-Content-Type-Options` are not enforced. Put a CDN/proxy in front if these are required.
+- [ ] Social preview: refresh the cassette year, app mark, and icons with `node harness/polish-assets.mjs` (dev server on port 5210, or set `POLISH_BASE`). `og-image.png` is a single 1200 × 630 poster, never a user's report.
 - [ ] Auth broker: register the `Microsoft.App` resource provider once (`az provider register -n Microsoft.App --subscription <subscription-id>`), then run `azd provision` from `auth-broker/`. There is no Key Vault or VNet: the broker's only secret is `GITHUB_CLIENT_SECRET`, and requests reach it only through Front Door. Provisioning disables basic (publishing-credential) auth for scm and FTP, so deployments use Microsoft Entra ID.
 - [ ] `azd provision` leaves `GITHUB_CLIENT_SECRET` in the Function App's Azure Portal app settings untouched. Set the secret there for a new app and rotate it there, never in the frontend or in source control. Run `azd deploy`, then point the `VITE_AUTH_BROKER_URL` repo variable at the Front Door `AUTH_BROKER_URL` output and redeploy Pages (the function rejects direct traffic).
 - [ ] Leave `PUBLIC_SHARE_LINKS_ENABLED` (Function App) and `VITE_PUBLIC_SHARE_LINKS_ENABLED` (Pages build) unset or `false` unless published snapshots are intended. With both off, an old `#/share/` URL should show links are disabled, snapshot requests should return 404, and `/api/stats` should still return the totals.
@@ -37,7 +38,7 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 
 - [x] No third-party services: every request goes to `api.github.com`. Anonymous runs use a search-derived calendar (lower bound); token runs use the official GraphQL calendar and yearly totals.
 - [ ] Copilot usage: `GET /users/{u}/settings/billing/ai_credit/usage` is documented but empty for enterprise-managed seats; the non-empty response shape is unverified. The *Copilot Requests* PAT permission adds no stats and is deliberately never requested; the one Copilot-related permission to suggest is **Plan: read**.
-- [ ] Rate limits: unauthenticated is ~60 requests/hour/IP and 10 searches/minute; shared networks (offices, events) will hit it. Mitigations: result cache, cheaper search budget, and the optional token ("Boost"). Token runs also batch issue/PR/repository searches, profile, repositories, stars and languages into a few aliased GraphQL queries (REST stays the fallback), so only commit searches (no GraphQL equivalent) use the paced Search API. Anonymous runs stay on REST: GraphQL needs a token, and REST GETs keep ETag caching. Compare takes a couple of minutes for two users because of search pacing.
+- [ ] Rate limits: unauthenticated is ~60 requests/hour/IP and 10 searches/minute; shared networks (offices, events) will hit it. Mitigations: result cache, cheaper search budget, and the optional token ("Boost"). Token runs also batch issue/PR/repository searches, profile, repositories, stars, and languages into a few aliased GraphQL queries (REST stays the fallback), so only commit searches (no GraphQL equivalent) use the paced Search API. Anonymous runs stay on REST: GraphQL needs a token, and REST GETs keep ETag caching. Compare takes a couple of minutes for two users because of search pacing.
 - [ ] Browser matrix: MP4 export is tested in Chromium (Edge) only; Firefox and Safari are untested.
 - [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Flashback "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
 - [ ] Boost: the non-empty Copilot premium-billing response shape is unverified (the test account has none); SAML-hidden activity is detected heuristically. Verified with a real token only for the author's own account.
@@ -64,10 +65,10 @@ Before the layout-reservation fix, `#/demo` CLS was 0.22 to 0.74. Lazy panels no
 
 Automated parts: `POLISH_BASE=<site url> node e2e/live-smoke.mjs` (demo routes, fonts, no failed requests) and `POLISH_BASE=<site url> node e2e/live-lookup.mjs <user> <year>` (a real, unmocked lookup; needs unused unauthenticated API budget).
 
-- [ ] Open the live URL; landing renders, title and OG tags correct (`view-source`), the header shows the "Unofficial" pill, and the footer shows "Made by James Montemagno", "© 2026 Refractored LLC", "Built with GitHub Copilot" and the unofficial notice.
+- [ ] Open the live URL; landing renders, title and OG tags correct (`view-source`), the header shows the "Unofficial" pill, and the footer shows "Made by James Montemagno", "© 2026 Refractored LLC", "Built with GitHub Copilot", and the unofficial notice.
 - [ ] Look up a known user for the current and a past year; dashboard loads.
-- [ ] `#/demo`, `#/demo?variant=boost`, `#/compare/octocat/hubot?demo=1`, `#/repo/octocat/Hello-World?demo=1` and `#/about/privacy` load; "Clear cached data" works.
-- [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage or IndexedDB, and reloading drops it. With "Include private contributions" off (the default) no private counts appear anywhere; turn it on and they do.
+- [ ] `#/demo`, `#/demo?variant=boost`, `#/compare/octocat/hubot?demo=1`, `#/repo/octocat/Hello-World?demo=1`, and `#/about/privacy` load; "Clear cached data" works.
+- [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage, or IndexedDB, and reloading drops it. With "Include private contributions" off (the default) no private counts appear anywhere; turn it on and they do.
 - [ ] Anonymous run: the Network tab shows requests to `api.github.com` only, and the calendar is labelled as an estimate. With a token, the exact calendar and the Years chapter appear.
 - [ ] Play the video preview; export an MP4 in Chrome/Edge.
 - [ ] Download a PNG card; check the DevTools console for CSP violations.

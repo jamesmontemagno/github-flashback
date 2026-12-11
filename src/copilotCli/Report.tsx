@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
 import { surfaceShares, localHighlights, usageBrand } from './blend.ts'
 import {
@@ -289,7 +290,7 @@ export function ToolsCard({ usage }: { usage: CopilotCliUsage }) {
   return (
     <div className="wr-card wr-cli-panel">
       <Heading as="h3" size="6" className="wr-h3">Where {usageBrand(usage) === 'Copilot' ? 'Copilot' : 'your agents'} touched your files</Heading>
-      <p className="wr-muted wr-card__sub">How many times it edited, created or patched files for you. Counts only; no file names.</p>
+      <p className="wr-muted wr-card__sub">How many times it edited, created, or patched files for you. Counts only; no file names.</p>
       {usage.tools.length === 0 ? (
         <p className="wr-muted">No file edits recorded.</p>
       ) : (
@@ -381,7 +382,7 @@ export function Surfaces({ usage }: { usage: CopilotCliUsage }) {
       />
       {untracked.length > 0 && (
         <p className="wr-cli-note">
-          {untracked.map((r) => r.label).join(' and ')} {untracked.length === 1 ? 'does' : 'do'} not record premium requests, so{' '}
+          {formatList(untracked.map((r) => r.label))} {untracked.length === 1 ? 'does' : 'do'} not record premium requests, so{' '}
           {premiumAtLeast ? 'the premium total is “at least” that many' : 'there is no premium figure for it'}.
         </p>
       )}

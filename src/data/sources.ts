@@ -20,7 +20,7 @@ const PRIVATE_NOTE = 'Only public activity is visible without signing in, so pri
 export const dataSources: DataSourceNote[] = [
   {
     id: 'profile',
-    stat: 'Profile, join date and anniversary',
+    stat: 'Profile, join date, and anniversary',
     source: "GitHub REST API: the user's public profile.",
     query: 'GET /users/{user}',
     caveat:
@@ -35,15 +35,15 @@ export const dataSources: DataSourceNote[] = [
   },
   {
     id: 'calendar',
-    stat: 'Contribution calendar: total, active days, streaks, busiest day/week/month, quiet stretch',
+    stat: 'Contribution calendar: total, active days, streaks, peak dates, and quiet stretches',
     source:
-      'By default, GitHub\'s own APIs: the dates of the commits, pull requests and issues GitHub Search returns for you. ' +
+      'By default, GitHub\'s own APIs: the dates of the commits, pull requests, and issues GitHub Search returns for you. ' +
       'When you sign in, GitHub\'s GraphQL contribution calendar, which is the same graph your profile shows.',
     query: 'GET /search/commits, /search/issues (default); GraphQL contributionsCollection.contributionCalendar (Boost)',
     caveat:
-      'The default calendar is an estimate and a lower bound: GitHub Search skips some activity (reviews, other branches, repositories it does not index), ' +
+      'The default calendar is an estimate and a lower bound: GitHub Search skips some activity (reviews, other branches, and repositories it does not index), ' +
       'so days can look quieter than they really were, and Flashback says so wherever it shows these numbers. ' +
-      'The Boost calendar is exact: it counts commits, pull requests, issues and reviews the way your profile does. ' +
+      'The Boost calendar is exact: it counts commits, pull requests, issues, and reviews the way your profile does. ' +
       `${PRIVATE_NOTE} The Boost calendar follows your own GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile.`,
   },
   {
@@ -64,12 +64,12 @@ export const dataSources: DataSourceNote[] = [
     caveat:
       "GitHub only indexes commits on a repository's default branch, so work on feature branches that never merged is missing. Dates are the day the commit was written, not pushed. " +
       'The total is exact, but GitHub will only return 1,000 results per search, so everything derived from commit details ' +
-      '(timing, word cloud, top repositories) uses a sample of up to 300. ' +
+      '(timing, word cloud, and top repositories) uses a sample of up to 300. ' +
       PRIVATE_NOTE,
   },
   {
     id: 'timing',
-    stat: 'When you code: hour of day, day of the week, night owl or early bird',
+    stat: 'When you code: hour, weekday, and coding rhythm',
     source: 'The sampled commits above, read in the time zone each commit was written in.',
     caveat:
       'GitHub keeps each commit\'s own UTC offset, so a 23:15 commit from California counts as 23:15, not as the next morning in UTC. ' +
@@ -103,8 +103,8 @@ export const dataSources: DataSourceNote[] = [
   },
   {
     id: 'pr-speed',
-    stat: 'Fastest and slowest pull requests, time to merge, top repositories',
-    source: 'The sampled pull requests above, which carry their created, closed and merged timestamps.',
+    stat: 'Fastest and slowest pull requests, time to merge, and top repositories',
+    source: 'The sampled pull requests above, which carry their created, closed, and merged timestamps.',
     caveat: 'Based on up to 300 pull requests spread across the year. If you opened more than that, the extremes may sit outside the sample.',
   },
   {
@@ -134,7 +134,7 @@ export const dataSources: DataSourceNote[] = [
   },
   {
     id: 'commented-threads',
-    stat: 'Conversations joined, hottest thread, people you talk to most',
+    stat: 'Conversations joined, hottest thread, and people you talk to most',
     source: 'GitHub Search API: issues and pull requests by other people that you commented on.',
     query: 'GET /search/issues?q=commenter:{user} -author:{user} created:{range}',
     caveat:
@@ -219,11 +219,11 @@ export const dataSources: DataSourceNote[] = [
       'Flashback only looks at public data. If you do most of your work in private repositories, the numbers will understate it; ' +
       'the contribution calendar may still include private activity if your profile shows it. ' +
       'Signed in with that switch off, searches are limited to public repositories and nothing derived from private work is used. ' +
-      'With it on, private contribution counts, lines changed and review outcomes are added, and private repository names and pull request titles are still never shown.',
+      'With it on, private contribution counts, lines changed, and review outcomes are added, and private repository names and pull request titles are still never shown.',
   },
   {
     id: 'copilot-usage',
-    stat: 'Copilot premium requests, AI credits, tokens and cost (signed in only)',
+    stat: 'Copilot premium requests, AI credits, tokens, and cost (signed in only)',
     source:
       "GitHub's billing usage REST endpoints for the signed-in account.",
     query: 'GET /users/{user}/settings/billing/premium_request/usage; GET /users/{user}/settings/billing/ai_credit/usage',

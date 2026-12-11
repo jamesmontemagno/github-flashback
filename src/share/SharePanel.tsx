@@ -734,7 +734,7 @@ function VideoShare({
       <div className="sp-card sp-video" data-testid="share-video-unsupported">
         <Heading as="h3" size="6" className="sp-h">Share the video</Heading>
         <p className="sp-help">
-          Video export isn’t available in this browser. Open this page in a recent Chrome, Edge or Safari to make your MP4.
+          Video export isn’t available in this browser. Open this page in a recent Chrome, Edge, or Safari to make your MP4.
         </p>
       </div>
     )

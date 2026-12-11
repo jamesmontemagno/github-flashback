@@ -103,15 +103,17 @@ test.describe('phase 2 (demo data)', () => {
     expect((await download).suggestedFilename()).toBe('github-flashback-2024-octocat-vs-hubot-all-stats.png')
   })
 
-  test('repo demo renders a Repo Flashback and makes no network calls', async ({ page }) => {
+  test('the repository tape opens a labeled sample for the chosen year without GitHub requests', async ({ page }) => {
     const calls: string[] = []
     page.on('request', (r) => {
       if (/api\.github\.com/.test(r.url())) calls.push(r.url())
     })
     await mockNetwork(page, 'ok')
-    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello-World', { timeout: 30_000 })
-    await expect(page.getByText(/made-up/i).first()).toBeVisible()
+    await page.goto('./#/repo?year=2024')
+    await expect(page.locator('.fb-tape__year')).toHaveText('2024')
+    await page.getByRole('link', { name: 'View sample' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello-World, 2024 Flashback', { timeout: 30_000 })
+    await expect(page.getByText('Demo · sample data', { exact: true })).toBeVisible()
     expect(calls).toEqual([])
   })
 

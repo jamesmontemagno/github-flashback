@@ -72,7 +72,20 @@
   --gh-green-5: #088749;
   --gh-green-6: #0a2421;
 
-  /* Flashback accents: tape, film and sunset (keep in sync with `flashback` in src/brand/colors.ts) */
+  /* Cassette case, liner paper, and spot inks for the site. */
+  --fb-black: #07070c;
+  --fb-base: #101017;
+  --fb-panel: #1b1b26;
+  --fb-chassis: #343443;
+  --fb-rim: #918fa4;
+  --fb-paper: #fff9eb;
+  --fb-muted: #c1bfcd;
+  --fb-mint: #62efb0;
+  --fb-violet: #966eff;
+  --fb-pink: #ff6eb0;
+  --fb-gold: #ffdc74;
+
+  /* Flashback accents: tape, film, and sunset (keep in sync with `flashback` in src/brand/colors.ts) */
   --fb-night: #0e1112;
   --fb-magenta: #ff3fa4;
   --fb-cyan: #2fe3e8;
@@ -81,8 +94,8 @@
   --fb-sepia: #b98b5e;
   --fb-cream: #f6eedc;
   --fb-ink: #1a1512;
-  /* The report-kind colorway in effect: set by `.fb-kind--*` on a block, screen or card. */
-  --kind-from: var(--gh-green-4);
+  /* A report's two spot inks travel from its cover to its chapter controls. */
+  --kind-from: var(--fb-mint);
   --kind-to: var(--fb-cyan);
 
   /* Wider spectrum (accents for archetypes, charts) */
@@ -101,12 +114,12 @@
   --gh-red: #fa4549;
   --pearl-base: #0b1020;
 
-  /* Contribution calendar ramp: neutral base through Primer's green scale. */
-  --heat-0: var(--brand-color-canvas-subtle);
-  --heat-1: var(--base-color-scale-green-1);
-  --heat-2: var(--base-color-scale-green-2);
-  --heat-3: var(--base-color-scale-green-3);
-  --heat-4: var(--base-color-scale-green-5);
+  /* In both calendars, busier days are brighter. Zero stays visible against the panel. */
+  --heat-0: var(--brand-color-border-muted);
+  --heat-1: color-mix(in srgb, var(--gh-green-5) 75%, var(--gh-green-4));
+  --heat-2: var(--gh-green-4);
+  --heat-3: var(--fb-mint);
+  --heat-4: var(--fb-gold);
 
   /* Surfaces */
   --surface-page: var(--brand-color-canvas-default);
@@ -115,14 +128,14 @@
   --surface-hover: var(--brand-color-canvas-muted);
   --surface-overlay: var(--brand-color-canvas-overlay);
 
-  /* Continuous page gridlines */
+  /* Dividers */
   --border-subtle: var(--brand-color-border-muted);
   --border-default: var(--brand-color-border-default);
   --border-strong: var(--brand-color-border-default);
   --gridline: var(--border-subtle);
 
   /* Semantic text and states */
-  --text-strong: var(--brand-color-text-default);
+  --text-strong: var(--fb-paper);
   --text-default: var(--brand-color-text-default);
   --text-muted: var(--brand-color-text-muted);
   --text-subtle: var(--brand-color-text-subtle);
@@ -169,7 +182,7 @@
   --radius-pill: var(--brand-borderRadius-full);
   --container: 1240px;
   --gutter: clamp(1rem, 4vw, 2.5rem);
-  /* SubdomainNavBar: 64px title row, plus a 48px link row from 63.25rem up. */
+  /* SiteHeader measures its actual height for the sticky player controls. */
   --header-h: 64px;
 
   /* Motion */
@@ -209,6 +222,18 @@ html:root [data-color-mode="dark"] {
   --base-color-scale-green-9: #0a2421;
   --brand-color-success-muted: #0d302c99;
   --brand-color-success-subtle: #0e4238d9;
+  --brand-color-canvas-default: var(--fb-base);
+  --brand-color-canvas-inset: var(--fb-black);
+  --brand-color-canvas-subtle: var(--fb-panel);
+  --brand-color-canvas-muted: #272734;
+  --brand-color-canvas-overlay: #20202d;
+  --brand-color-border-muted: #31313e;
+  --brand-color-border-default: #505062;
+  --brand-color-text-default: #f8f6f2;
+  --brand-color-text-muted: var(--fb-muted);
+  --brand-color-text-subtle: #a19faf;
+  --brand-color-success-fg: var(--fb-mint);
+  --brand-color-focus: var(--fb-cyan);
 }
 
 .wrapped-theme {

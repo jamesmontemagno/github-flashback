@@ -1,7 +1,7 @@
 import { type Layout, type Rect, type RenderEnv, drawMascot, drawText, drawTextBlock, formatNumber, splitRect } from '../../render/index.ts'
 import { localCopilotLines, localHighlights } from '../../copilotCli/blend.ts'
 import { copilotLine } from '../../stats/copy.ts'
-import { formatCompact } from '../../stats/format.ts'
+import { formatCompact, formatList } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { type Frame, beginFrame, bigStat, eyebrow, known, panel, statLabel, tileHeader } from './kit.ts'
 
@@ -144,5 +144,5 @@ export function copilotAlt(stats: WrappedStats): string {
   if (!c.detected) return `Copilot card for @${stats.username} in ${stats.year}: ${copilotLine(stats)}`
   const parts = [`${formatNumber(c.codingAgentPrs.value)} coding agent pull requests`, `${formatNumber(c.reviewedByCopilot.value)} reviewed by Copilot`, `${formatNumber(c.coAuthoredCommits.value)} Copilot co-authored commits detected`]
   if (c.premium) parts.push(`${formatNumber(c.premium.totalRequests)} premium requests`)
-  return `Your year with Copilot for @${stats.username} in ${stats.year}: ${c.archetype.title}. ${c.archetype.tagline} ${parts.join(', ')}.`
+  return `Your year with Copilot for @${stats.username} in ${stats.year}: ${c.archetype.title}. ${c.archetype.tagline} ${formatList(parts)}.`
 }

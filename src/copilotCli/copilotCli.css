@@ -623,6 +623,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.wr-cli-report .wr-cli .wr-tiles .wr-tile:nth-child(3n+1) .wr-tile__value { color: var(--gh-purple-1); }
+.wr-cli-report .wr-cli .wr-tiles .wr-tile:nth-child(3n+2) .wr-tile__value { color: var(--gh-indigo-1); }
+.wr-cli-report .wr-cli .wr-tiles .wr-tile:nth-child(3n) .wr-tile__value { color: var(--gh-blue-1); }
+
 .wr-cli .wr-tiles .wr-tile__sub,
 .wr-cli-facts .wr-tile__sub {
   color: var(--text-muted);
@@ -894,7 +898,14 @@
   color: var(--text-strong);
 }
 
-/* Heat levels, shared by the hour grid, the legend and the calendar. */
+/* Heat levels, shared by the hour grid, the legend, and the calendar. */
+.wr-cli {
+  --heat-1: var(--gh-indigo-2);
+  --heat-2: var(--gh-purple-2);
+  --heat-3: var(--gh-purple-1);
+  --heat-4: var(--fb-paper);
+}
+
 .wr-cli-l0 {
   background: var(--heat-0);
   fill: var(--heat-0);

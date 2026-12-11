@@ -1,4 +1,5 @@
 import { type Layout, type Rect, type RenderEnv, drawBigNumber, drawChip, drawText, formatNumber, splitRect } from '../../render/index.ts'
+import { formatList } from '../../stats/format.ts'
 import type { TopRepo, WrappedStats } from '../../stats/types.ts'
 import { type ChipSpec, type Frame, type RankRow, beginFrame, drawRankRows, eyebrow, panel, starPath } from './kit.ts'
 
@@ -77,5 +78,6 @@ export function drawRepos(env: RenderEnv, stats: WrappedStats, L: Layout): void 
 export function reposAlt(stats: WrappedStats): string {
   const r = stats.topRepos.slice(0, 5)
   if (!r.length) return `Top repositories for @${stats.username} in ${stats.year}: none yet.`
-  return `Top repositories for @${stats.username} in ${stats.year}: ${r.map((x, i) => `${i + 1}. ${x.fullName} (${x.isOwn ? 'own' : 'open source'})`).join(', ')}.`
+  const repos = r.map((x, i) => `${i + 1}. ${x.fullName} (${x.isOwn ? 'own' : 'open source'})`)
+  return `Top repositories for @${stats.username} in ${stats.year}: ${formatList(repos)}.`
 }

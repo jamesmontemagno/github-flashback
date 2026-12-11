@@ -20,10 +20,10 @@ export const brandConfig = {
   repoUrl: 'https://github.com/jamesmontemagno/wrapped',
   /** Always shown on the site and in About: this project is independent of GitHub, Inc. */
   unofficialNotice:
-    'GitHub Flashback is an independent, unofficial community project. It is not affiliated with, endorsed by or sponsored by GitHub, Inc.',
+    'GitHub Flashback is an independent, unofficial community project. It is not affiliated with, endorsed by, or sponsored by GitHub, Inc.',
   /** Always shown in the footer and the Brand section of About. */
   trademarkNotice:
-    'GitHub, the Invertocat, Octocat and GitHub Copilot are trademarks of GitHub, Inc., used here only to refer to GitHub.',
+    'GitHub, the Invertocat, Octocat, and GitHub Copilot are trademarks of GitHub, Inc., used here only to refer to GitHub.',
   /** Public URL used in share text; overridden at build time via VITE_SITE_URL. */
   siteUrl: (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://jamesmontemagno.github.io/wrapped/',
   assets: {

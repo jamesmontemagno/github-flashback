@@ -38,11 +38,11 @@ test("landing offers all report types from one form", async ({ page }) => {
     /AI usage/,
   ]);
   await kinds.getByRole("radio", { name: "Head to head" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Head to head" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Two devs. One tape." })).toBeVisible();
   await kinds.getByRole("radio", { name: "Repository" }).click();
-  await expect(page.getByRole("heading", { name: "Flash back on a public repository" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your repo on replay." })).toBeVisible();
   await kinds.getByRole("radio", { name: "AI usage" }).click();
-  await expect(page.getByRole("heading", { name: "Your AI usage, flashed back" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI usage on rewind." })).toBeVisible();
 });
 
 test("report type blocks list their stats and are keyboard operable", async ({ page }) => {
@@ -69,7 +69,7 @@ test("header and footer say this is an unofficial project made by James Montemag
   );
   await expect(footer).toContainText("© 2026 Refractored LLC");
   await expect(footer).toContainText("Built with GitHub Copilot");
-  await expect(footer).toContainText(/not affiliated with, endorsed by or sponsored by GitHub/i);
+  await expect(footer).toContainText(/not affiliated with, endorsed by, or sponsored by GitHub/i);
 });
 
 test("the landing preload serves Geist and the primary action uses the site type", async ({ page }) => {
@@ -158,7 +158,7 @@ test("invalid username shows inline validation", async ({ page }) => {
     .first()
     .click();
   await expect(validation).toContainText(
-    "Usernames can only contain letters, numbers and single hyphens.",
+    "Usernames can only contain letters, numbers, and single hyphens.",
   );
   await expect(username).toBeFocused();
   await expect(username).toHaveAttribute(

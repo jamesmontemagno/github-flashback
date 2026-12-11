@@ -1,28 +1,22 @@
-/* Report-type blocks: the four things you can flash back on, each in its own tape colorway. */
-
-/* Per-kind colorways. Display accents only: body text always stays near-white. Pearl (indigo/lilac) is Copilot/AI. */
-.fb-kind--profile,
+/* Two spot inks per tape. The artwork is decorative; the stats are always real text. */
 .fb-kind-scope--profile {
-  --kind-from: var(--gh-green-4);
+  --kind-from: var(--fb-mint);
   --kind-to: var(--fb-cyan);
 }
 
-.fb-kind--compare,
 .fb-kind-scope--compare {
-  --kind-from: var(--fb-magenta);
+  --kind-from: var(--fb-pink);
   --kind-to: var(--fb-cyan);
 }
 
-.fb-kind--repo,
 .fb-kind-scope--repo {
   --kind-from: var(--fb-orange);
   --kind-to: var(--fb-yellow);
 }
 
-.fb-kind--ai,
 .fb-kind-scope--ai {
-  --kind-from: var(--gh-indigo-1);
-  --kind-to: var(--gh-purple-1);
+  --kind-from: var(--gh-purple-2);
+  --kind-to: var(--gh-indigo-1);
 }
 
 .fb-kinds {
@@ -36,48 +30,26 @@
   appearance: none;
   position: relative;
   display: grid;
-  align-content: start;
-  gap: var(--space-2);
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-4);
-  padding-block-start: calc(var(--space-4) + 4px);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
+  padding: clamp(1rem, 1.5vw, 1.25rem);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
   background: var(--surface-raised);
   color: var(--text-default);
-  font: inherit;
   text-align: start;
   cursor: pointer;
-  transition:
-    border-color var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
-}
-
-/* The colorway stripe: a tape label along the top edge. */
-.fb-kind::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: linear-gradient(90deg, var(--kind-from), var(--kind-to));
-  content: "";
-  opacity: 0.55;
-  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .fb-kind:hover {
   border-color: var(--kind-from);
-  background: var(--surface-hover);
-}
-
-.fb-kind:hover::before,
-.fb-kind[aria-checked="true"]::before {
-  opacity: 1;
 }
 
 .fb-kind[aria-checked="true"] {
   border-color: var(--kind-from);
-  background: color-mix(in srgb, var(--kind-from) 11%, var(--surface-raised));
+  background: color-mix(in srgb, var(--kind-from) 9%, var(--surface-raised));
   box-shadow: inset 0 0 0 1px var(--kind-from);
 }
 
@@ -93,34 +65,25 @@
   min-width: 0;
 }
 
-.fb-kind__icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border: 1px solid color-mix(in srgb, var(--kind-from) 55%, transparent);
-  background: color-mix(in srgb, var(--kind-from) 14%, transparent);
-  color: var(--kind-from);
-}
-
 .fb-kind__title {
   flex: 1 1 auto;
   min-width: 0;
   color: var(--text-strong);
-  font-size: var(--fs-lead);
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .fb-kind__check {
   display: grid;
   place-items: center;
   flex: none;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--border-default);
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fb-rim);
   color: transparent;
 }
 
@@ -130,48 +93,49 @@
   color: var(--fb-night);
 }
 
-.fb-kind__blurb {
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  line-height: 1.45;
-  text-wrap: pretty;
+.fb-kind__art {
+  color: var(--kind-from);
+  width: 100%;
+  height: clamp(2rem, 3.5vw, 3rem);
+  align-self: center;
 }
 
 .fb-kind__stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  margin-block-start: var(--space-1);
-}
-
-.fb-kind__stat {
-  padding: 0.15rem 0.5rem;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-page);
-  color: var(--text-default);
-  font-size: var(--fs-micro);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
   line-height: 1.4;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 1100px) {
-  .fb-kinds {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@media (max-width: 58rem) {
+  .fb-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 560px) {
-  .fb-kinds {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media (max-width: 36rem) {
+  .fb-kinds { gap: var(--space-2); }
+  .fb-kind { padding: var(--space-3); gap: var(--space-2); }
+  .fb-kind__head { gap: var(--space-1); }
+  .fb-kind__title { font-size: 0.9375rem; }
+  .fb-kind__check { width: 16px; height: 16px; }
+  .fb-kind__art { height: 1.75rem; }
+  .fb-kind__stats { font-size: var(--fs-micro); }
+}
 
-  /* Phones get the title and one line, not all six stats, so the form stays near the top. */
-  .fb-kind:not([aria-checked="true"]) .fb-kind__stats {
-    display: none;
-  }
+@container (width < 18rem) {
+  .fb-kinds { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (forced-colors: active) {
+  .fb-kind[aria-checked="true"] { outline: 2px solid Highlight; }
+  .fb-kind:not([aria-checked="true"]) .fb-kind__check svg { visibility: hidden; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .fb-kind:active {
-    transform: translateY(1px);
+  .fb-kind {
+    transition: border-color var(--dur), background-color var(--dur), transform var(--dur-fast) var(--ease-out);
   }
+
+  .fb-kind:is(:hover, :focus-visible) { transform: translateY(-3px); }
+  .fb-kind:active { transform: translateY(1px); }
 }

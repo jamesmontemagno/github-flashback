@@ -184,5 +184,5 @@ function drawTradingLandscape(env: RenderEnv, stats: WrappedStats, L: Layout): v
 }
 
 export function tradingAlt(stats: WrappedStats): string {
-  return `Developer trading card for @${stats.username}, ${stats.year}: ${stats.archetype.title}, ${rarityFor(stats.calendar.total)} rarity. ${formatNumber(stats.totals.commits.value)} commits, ${formatNumber(stats.totals.pullRequests.value)} pull requests, ${formatNumber(stats.totals.reviews.value)} reviews, longest streak ${formatNumber(stats.calendar.longestStreak.days)} days.`
+  return `Developer trading card for @${stats.username}, ${stats.year}: ${stats.archetype.title}, ${rarityFor(stats.calendar.total)} rarity. ${formatNumber(stats.totals.commits.value)} commits, ${formatNumber(stats.totals.pullRequests.value)} pull requests, ${formatNumber(stats.totals.reviews.value)} reviews, and a longest streak of ${formatNumber(stats.calendar.longestStreak.days)} days.`
 }

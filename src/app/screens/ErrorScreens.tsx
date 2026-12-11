@@ -62,7 +62,7 @@ export function UserNotFound({ username, year, navigate }: ScreenProps) {
       }
     >
       <p>
-        Check the spelling, or paste a link to their profile. GitHub usernames use letters, numbers and single hyphens.
+        Check the spelling, or paste a link to their profile. GitHub usernames use letters, numbers, and single hyphens.
       </p>
     </StatusPanel>
   )
@@ -88,7 +88,7 @@ export function UnsupportedAccount({ error, username, navigate }: ScreenProps) {
       }
     >
       <p>
-        A Flashback tells a <strong>personal</strong> story: commits, reviews and streaks. Organizations do not have those, but
+        A Flashback tells a <strong>personal</strong> story: commits, reviews, and streaks. Organizations do not have those, but
         the people who work there do.
       </p>
     </StatusPanel>

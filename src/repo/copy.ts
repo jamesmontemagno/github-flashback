@@ -3,6 +3,7 @@ import { brandConfig } from '../brand/brand.config.ts'
 import type { RepoCardTheme } from './card.ts'
 import { routeHref } from '../app/router.ts'
 import { formatDate, formatHours, formatInt, MONTH_NAMES, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import type { RepoStat, RepoStats } from './types.ts'
 import type { RepoDesign } from './highlights.ts'
 
@@ -67,7 +68,7 @@ export function repoAlt(stats: RepoStats): string {
   if (isKnown(totals.pullRequestsMerged)) figures.push(`${statText(totals.pullRequestsMerged)} merged pull ${plural(totals.pullRequestsMerged.value, 'request')}`)
   if (isKnown(totals.contributors)) figures.push(`${statText(totals.contributors)} ${plural(totals.contributors.value, 'contributor')}`)
   if (isKnown(totals.releases)) figures.push(`${statText(totals.releases)} ${plural(totals.releases.value, 'release')}`)
-  if (figures.length > 0) parts.push(`${figures.join(', ')}.`)
+  if (figures.length > 0) parts.push(`${formatList(figures)}.`)
   const month = activity.busiestMonth.value
   if (month && isKnown(activity.busiestMonth)) parts.push(`${MONTH_NAMES[month.month]} was the busiest month.`)
   parts.push(`Repository personality: ${stats.personality.name}. ${stats.personality.tagline}`)
@@ -81,7 +82,7 @@ export function repoShareText(stats: RepoStats): string {
   if (isKnown(totals.commits) && totals.commits.value > 0) bits.push(`${statText(totals.commits)} commits`)
   if (isKnown(totals.pullRequestsMerged) && totals.pullRequestsMerged.value > 0) bits.push(`${statText(totals.pullRequestsMerged)} merged PRs`)
   if (isKnown(totals.contributors) && totals.contributors.value > 0) bits.push(`${statText(totals.contributors)} contributors`)
-  const lead = `${stats.repo.fullName} in ${reportPeriod(stats)}${bits.length ? `: ${bits.join(', ')}` : ''}.`
+  const lead = `${stats.repo.fullName} in ${reportPeriod(stats)}${bits.length ? `: ${formatList(bits)}` : ''}.`
   return `${lead} We're ${personality.name}. Thank you to everyone who helped. ${brandConfig.hashtag}`
 }
 

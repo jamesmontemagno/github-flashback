@@ -7,6 +7,7 @@ import { brandConfig } from '../brand/brand.config.ts'
 import { localCopilotLines } from '../copilotCli/blend.ts'
 import {
   formatDurationHours,
+  formatList,
   formatLongDate,
   formatNumber,
   formatPercent,
@@ -259,7 +260,7 @@ export function copilotDetails(stats: WrappedStats): string[] {
 export function copilotLine(stats: WrappedStats): string {
   const { copilot } = stats
   if (!copilot.detected) {
-    return 'Copilot is waiting for you. Your first agent PR, review or pairing session is just a prompt away.'
+    return 'Copilot is waiting for you. Your first agent PR, review, or pairing session is just a prompt away.'
   }
   const [first] = copilotDetails(stats)
   const lead = first ?? copilot.archetype.tagline
@@ -281,12 +282,12 @@ export function buildShareText(stats: WrappedStats, url: string): string {
     optional.push({ key: 'prs', text: `${formatNumber(prs.value)} ${plural(prs.value, 'PR')}` })
   }
   if (stats.calendar.busiestDay) {
-    optional.push({ key: 'day', text: `busiest day ${formatLongDate(stats.calendar.busiestDay.date)}` })
+    optional.push({ key: 'day', text: `my busiest day on ${formatLongDate(stats.calendar.busiestDay.date)}` })
   }
 
   const render = (parts: readonly { text: string }[]): string =>
     parts.length > 0
-      ? `My ${brandConfig.hashtag} ${stats.year}: ${parts.map((p) => p.text).join(', ')}.${tail}`
+      ? `My ${brandConfig.hashtag} ${stats.year}: ${formatList(parts.map((p) => p.text))}.${tail}`
       : `My ${brandConfig.hashtag} ${stats.year}.${tail}`
 
   const dropOrder: readonly ('day' | 'prs' | 'commits')[] = ['day', 'prs', 'commits']
@@ -301,10 +302,7 @@ export function buildShareText(stats: WrappedStats, url: string): string {
 }
 
 function topLanguagesText(stats: WrappedStats): string {
-  return stats.languages
-    .slice(0, 4)
-    .map((l) => `${l.name} ${formatPercent(l.share)}`)
-    .join(', ')
+  return formatList(stats.languages.slice(0, 4).map((l) => `${l.name} ${formatPercent(l.share)}`))
 }
 
 /** Accessible description for an exported image. `cardKind` is matched loosely by keyword; unknown kinds get the overall summary. */
@@ -323,7 +321,7 @@ export function altTextSummary(stats: WrappedStats, cardKind = 'summary'): strin
   }
   if (kind.includes('repo')) {
     const names = stats.topRepos.slice(0, 3).map((r) => r.fullName)
-    return names.length > 0 ? `${lead}: most active repositories ${names.join(', ')}.` : `${lead}: no repository activity yet.`
+    return names.length > 0 ? `${lead}: most active repositories ${formatList(names)}.` : `${lead}: no repository activity yet.`
   }
   if (kind.includes('streak')) return `${lead}: ${streakLine(stats)}`
   if (kind.includes('heat') || kind.includes('calendar')) {
@@ -344,6 +342,6 @@ export function altTextSummary(stats: WrappedStats, cardKind = 'summary'): strin
     parts.push(`${formatStatNumber(totals.pullRequests)} pull ${plural(totals.pullRequests.value, 'request')}`)
   }
   if (calendar.activeDays > 0) parts.push(`${formatNumber(calendar.activeDays)} active ${plural(calendar.activeDays, 'day')}`)
-  const body = parts.length > 0 ? `${parts.join(', ')}.` : 'a fresh canvas with the whole year ahead.'
+  const body = parts.length > 0 ? `${formatList(parts)}.` : 'a fresh canvas with the whole year ahead.'
   return `${lead}: ${body} Developer archetype: ${stats.archetype.title}.`
 }

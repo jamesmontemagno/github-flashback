@@ -75,7 +75,7 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
         </div>}
       </div>
       <div className="wr-form__actions">
-        <Button type="submit" variant="primary" size="medium">
+        <Button type="submit" variant="primary" size="medium" block={selectedYear !== undefined}>
           Flash back on this repo
         </Button>
       </div>

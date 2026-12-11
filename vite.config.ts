@@ -58,7 +58,7 @@ const htmlPlugin = (base: string): Plugin => {
           `<meta property="og:image" content="${escapeAttr(image)}" />`,
           '<meta property="og:image:width" content="1200" />',
           '<meta property="og:image:height" content="630" />',
-          '<meta property="og:image:alt" content="GitHub Flashback: rewind your year on GitHub, in a video and a few shareable cards." />',
+          '<meta property="og:image:alt" content="GitHub Flashback, an unofficial year in review, illustrated by a striped cassette tape." />',
           '<meta name="twitter:card" content="summary_large_image" />',
           '<meta name="twitter:title" content="GitHub Flashback" />',
           `<meta name="twitter:description" content="${escapeAttr(SITE_DESCRIPTION)}" />`,

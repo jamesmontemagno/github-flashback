@@ -24,12 +24,15 @@ export const green = {
 export const brandGreen = green[4]
 
 /**
- * Flashback accents: tape, film and sunset colours for share artwork, the video and the decorative site layer.
- * Neon values suit large display text, borders and chart marks on near-black; body text stays near-white.
+ * Flashback accents: tape, film, and sunset colours for share artwork, the video, and the decorative site layer.
+ * Neon values suit large display text, borders, and chart marks on near-black; body text stays near-white.
  * The `deep*` variants are for the cream Polaroid theme, where the neon values would not be legible.
  */
 export const flashback = {
   night: '#0E1112',
+  base: '#101017',
+  mint: '#62EFB0',
+  pink: '#FF6EB0',
   magenta: '#FF3FA4',
   cyan: '#2FE3E8',
   orange: '#FF7A3D',
@@ -51,10 +54,10 @@ export const flashback = {
 
 /** The look of each report kind: one tape colourway per kind (Pearl is reserved for AI usage). */
 export const kindColorways = {
-  profile: { from: green[4], to: flashback.cyan },
-  compare: { from: flashback.magenta, to: flashback.cyan },
+  profile: { from: flashback.mint, to: flashback.cyan },
+  compare: { from: flashback.pink, to: flashback.cyan },
   repo: { from: flashback.orange, to: flashback.yellow },
-  ai: { from: '#B3C1FD', to: '#DBBFFD' },
+  ai: { from: '#C898FD', to: '#B3C1FD' },
 } as const
 
 /** Fixed campaign colours for the share-card canvas and metric blocks (identifier kept for compatibility). */

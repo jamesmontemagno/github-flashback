@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import { mockNetwork, showChapter, showRepoChapter } from './qa-mock.mjs'
 
-// Brand-guidance gate: every primary Primer Brand surface stays free of WCAG 2.2 AA violations.
+// Every primary Flashback surface stays free of WCAG 2.2 AA violations.
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 const pages: Array<[name: string, path: string]> = [
@@ -10,6 +10,7 @@ const pages: Array<[name: string, path: string]> = [
   ['about', './#/about'],
   ['snapshot link unavailable', './#/share/octocat?year=2025'],
   ['demo dashboard', './#/demo'],
+  ['head-to-head scoreboard', './#/compare/octocat/hubot?year=2024&demo=1'],
   ['repo start', './#/repo'],
   ['compare start', './#/compare'],
   ['AI usage start', './#/copilot'],
@@ -47,6 +48,30 @@ test.describe('brand accessibility', () => {
       await expect(kinds.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'true')
       const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
       expect(violations.map((v) => `${kind} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    }
+  })
+
+  test('a phone can open the illustrated samples and read monthly counts without motion', async ({ page }) => {
+    await mockNetwork(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('./')
+    await page.getByRole('radio', { name: 'Head to head' }).click()
+    await page.getByRole('link', { name: 'View sample' }).click()
+    await expect(page.getByRole('group', { name: /^Score:/ })).toBeVisible()
+    for (const [kind, measure] of [['Developer profile', 'contributions'], ['Repository', 'commits'], ['AI usage', 'prompts']]) {
+      await page.goto('./')
+      await page.getByRole('radio', { name: kind }).click()
+      await page.getByRole('link', { name: 'View sample' }).click()
+      const levels = page.getByRole('radiogroup', { name: `Monthly ${measure}` })
+      const january = levels.getByRole('radio', { name: /^January:/ })
+      await january.click()
+      await expect(january).toBeChecked()
+      await january.press('ArrowRight')
+      await expect(levels.getByRole('radio', { name: /^February:/ })).toBeChecked()
+      await expect(page.locator('.fb-mix__reading')).toContainText('February')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+      const { violations } = await new AxeBuilder({ page }).include('.fb-mix').withTags(tags).analyze()
+      expect(violations.map((v) => `${kind}: ${v.id}`)).toEqual([])
     }
   })
 

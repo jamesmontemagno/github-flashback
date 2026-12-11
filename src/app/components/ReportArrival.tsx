@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
 import { Icon } from './icons.tsx'
+import { FlashbackTape } from './FlashbackTape.tsx'
 import '../styles/status.css'
 import '../styles/motion.css'
 
@@ -20,6 +21,7 @@ interface ReportArrivalProps {
 export function ReportArrival({ kind, subject, year, reveal, canPlayVideo = true, onArrive, children }: ReportArrivalProps) {
   const [phase, setPhase] = useState<'ready' | 'video' | 'stats'>(() => reveal ? 'ready' : 'stats')
   const [requested] = useState(reveal)
+  const tape = kind === 'profile' ? 'profile' : kind === 'repository' ? 'repo' : 'ai'
   const host = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -40,15 +42,15 @@ export function ReportArrival({ kind, subject, year, reveal, canPlayVideo = true
   return (
     <div ref={host} className={requested && phase === 'stats' ? 'fb-arrive' : undefined}>
       {phase === 'ready' ? (
-        <section className="wr-ready wr-container" aria-labelledby="ready-title" data-testid="report-ready" data-kind={kind}>
-          <div className="wr-ready__seal" aria-hidden="true"><Icon name="check" size={40} /></div>
+        <section className={`wr-ready wr-container fb-kind-scope--${tape}`} aria-labelledby="ready-title" data-testid="report-ready" data-kind={kind}>
+          <FlashbackTape kind={tape} year={year} />
           <Heading as="h1" size="1" id="ready-title" tabIndex={-1} className="wr-h1 wr-ready__title">
             Your Flashback is <span>ready.</span>
           </Heading>
           <p className="wr-ready__subject">{subject} <span aria-hidden="true">/</span> {year}</p>
           {!canPlayVideo && <p className="wr-ready__copy">Your report is ready. Open it to explore the details.</p>}
           <div className="wr-ready__actions">
-            <Button variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />} onClick={() => open(canPlayVideo)}>
+            <Button variant="primary" size="large" leadingVisual={<Icon name="play" fill="currentColor" />} onClick={() => open(canPlayVideo)}>
               Press play
             </Button>
             {canPlayVideo && <Button variant="secondary" size="large" onClick={() => open(false)}>View stats instead</Button>}

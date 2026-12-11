@@ -6,6 +6,8 @@ import type { Navigate } from '../router.ts'
 import type { SampleVariant } from '../../stats/sample.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { ExternalLink, Face } from './common.tsx'
+import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { MonthlyMix } from './MonthlyMix.tsx'
 
 export const progressChapters = [
   { label: 'Overview' },
@@ -71,6 +73,10 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
           </div>
         )}
       </div>
+      {stats.totals.contributions.provenance !== 'unavailable' && (
+        <MonthlyMix key={variant} counts={stats.calendar.byMonth.slice(0, Number(stats.through.slice(5, 7)))}
+          metric="contribution" estimated={isEstimatedCalendar(stats)} />
+      )}
     </header>
   )
 }
@@ -105,6 +111,9 @@ export function ChapterProgress({ current, onChange, chapters = progressChapters
   return (
     <nav className="wr-chapter-progress" aria-label={label}>
       <div className="wr-chapter-progress__track" ref={trackRef} role="group" onKeyDown={handleKeyDown}>
+        <span className="wr-chapter-progress__position" aria-hidden="true">
+          {String(current + 1).padStart(2, '0')} / {String(chapters.length).padStart(2, '0')}
+        </span>
         {chapters.map(({ label }, index) => (
           <button
             key={label}

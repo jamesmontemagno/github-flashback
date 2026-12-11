@@ -4,6 +4,7 @@ import { Button, FAQ, FormControl, Heading, Select, Text } from '@primer/react-b
 import type { Navigate } from '../app/router.ts'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
+import { formatList } from '../stats/format.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { CopilotIcon } from '../app/components/CopilotIcon.tsx'
@@ -14,6 +15,7 @@ import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
+import { MonthlyMix } from '../app/dashboard/MonthlyMix.tsx'
 import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
@@ -27,7 +29,6 @@ const RepoTheater = lazy(() => import('./RepoTheater.tsx'))
 const WALL_LIMIT = 48
 const WELCOME_LIMIT = 12
 const RELEASE_LIMIT = 12
-const MONTH_INITIALS = MONTH_NAMES.map((m) => m.slice(0, 1))
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 interface Badge {
@@ -39,7 +40,7 @@ interface Badge {
 function badgeFor(stat: RepoStat<unknown>): Badge {
   const note = stat.note ? ` ${stat.note.replace(/\.$/, '')}.` : ''
   if (stat.provenance === 'unavailable') {
-    return { chip: 'n/a', tone: 'muted', description: `GitHub would not give us this one (still computing, too large or rate limited), so it is left blank.${note}` }
+    return { chip: 'n/a', tone: 'muted', description: `GitHub would not give us this one (still computing, too large, or rate limited), so it is left blank.${note}` }
   }
   if (stat.atLeast) return { chip: 'at least', tone: 'soft', description: `A lower bound: the real number is at least this high.${note}` }
   if (stat.provenance === 'sampled') {
@@ -258,7 +259,7 @@ function RepoControls({ stats, navigate, onRefresh }: {
 function Numbers({ stats }: { stats: RepoStats }) {
   const { totals, activity, repo, year } = stats
   const months = activity.months
-  const monthPeak = activity.busiestMonth.value?.month ?? -1
+  const counts = months.value.slice(0, Number(stats.through.slice(5, 7)))
   const newest = [...stats.releases.value].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
   const prSub = [
     isKnown(totals.pullRequestsOpened) ? `${statText(totals.pullRequestsOpened)} opened` : null,
@@ -275,13 +276,9 @@ function Numbers({ stats }: { stats: RepoStats }) {
           stat={totals.commits}
           sub={isKnown(activity.activeWeeks) ? `Landed across ${statText(activity.activeWeeks)} active ${plural(activity.activeWeeks.value, 'week')}.` : `Commits to ${repo.name} in ${year}.`}
         >
-          {isKnown(months) && months.value.some((v) => v > 0) && (
-            <MiniBars
-              values={months.value}
-              labels={MONTH_INITIALS}
-              highlight={monthPeak}
-              caption={`${months.provenance === 'sampled' || months.provenance === 'estimated' ? 'Estimated commits' : 'Commits'} by month. ${monthPeak >= 0 ? `${MONTH_NAMES[monthPeak]} was the busiest.` : ''}`}
-            />
+          {isKnown(months) && counts.some((v) => v > 0) && (
+            <MonthlyMix counts={counts} metric="commit" atLeast={months.atLeast}
+              estimated={months.provenance === 'sampled' || months.provenance === 'estimated'} />
           )}
         </Tile>
         <Tile label="Pull requests merged" icon="pr" stat={totals.pullRequestsMerged} sub={prSub.length > 0 ? prSub.join(' · ') : 'Ideas that made it in.'} />
@@ -582,7 +579,7 @@ function Speed({ stats }: { stats: RepoStats }) {
 function Languages({ stats }: { stats: RepoStats }) {
   const slices = stats.languages.value
   if (!isKnown(stats.languages) || slices.length === 0) return null
-  const summary = `Languages: ${slices.map((s) => `${s.name} ${formatPercent(s.share, s.share < 0.1 ? 1 : 0)}`).join(', ')}.`
+  const summary = `Languages: ${formatList(slices.map((s) => `${s.name} ${formatPercent(s.share, s.share < 0.1 ? 1 : 0)}`))}.`
   return (
     <div className="wr-card rp-langs">
       <div className="rp-chart-card__head">
@@ -762,7 +759,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
   }, [setReportFaqItem, stats])
 
   return (
-    <div className="wr-dashboard rp-results">
+    <div className="wr-dashboard rp-results fb-kind-scope--repo">
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
         <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
       </ErrorBoundary>}

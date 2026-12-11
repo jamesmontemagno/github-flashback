@@ -1,0 +1,94 @@
+/* A band of LEDs on the tape deck. Height is always proportional to the busiest reported month. */
+.fb-mix {
+  container-type: inline-size;
+  align-self: center;
+  min-width: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.fb-mix__reading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding-inline: 1%;
+  margin-block-end: var(--space-2);
+  color: var(--text-default);
+  font-size: var(--fs-small);
+}
+
+.fb-mix__reading strong {
+  color: var(--kind-from);
+  font-weight: 650;
+}
+
+.fb-mix__levels {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(24px, 1fr);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.fb-mix__month {
+  --led: var(--fb-mint);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  appearance: none;
+  background: none;
+  color: var(--text-muted);
+  font: 500 var(--fs-micro) var(--font-mono);
+  border: 0;
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+.fb-mix__month:nth-child(n + 3) { --led: var(--fb-cyan); }
+.fb-mix__month:nth-child(n + 5) { --led: var(--gh-purple-2); }
+.fb-mix__month:nth-child(n + 7) { --led: var(--fb-pink); }
+.fb-mix__month:nth-child(n + 9) { --led: var(--fb-orange); }
+.fb-mix__month:nth-child(n + 11) { --led: var(--fb-yellow); }
+
+.fb-mix__month:focus-visible { outline-offset: -2px; }
+
+.fb-mix__track {
+  display: flex;
+  align-items: end;
+  width: min(78%, 3.5rem);
+  height: 6rem;
+  background: var(--border-subtle);
+  mask-image: repeating-linear-gradient(to top, var(--fb-black) 0 6px, transparent 6px 8px);
+}
+
+.fb-mix__fill {
+  width: 100%;
+  background: var(--led);
+  transform-origin: bottom;
+}
+
+.fb-mix__month[data-active] .fb-mix__label {
+  color: var(--fb-black);
+  background: var(--led);
+  font-weight: 750;
+  border-radius: var(--radius-md);
+}
+
+.fb-mix__label { padding: 2px; text-transform: uppercase; }
+
+@container (max-width: 23rem) {
+  .fb-mix__label { padding-inline: 0.4em; }
+  .fb-mix__label span { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fb-mix__fill { animation: wr-grow-y 720ms var(--ease-out) backwards; }
+  .fb-mix__track { transition: transform 160ms var(--ease-out); }
+  .fb-mix__month[data-active] .fb-mix__track { transform: scaleX(1.12); }
+}
+
+@media (forced-colors: active) {
+  .fb-mix__fill { background: ButtonText; }
+  .fb-mix__month[data-active] .fb-mix__label { outline: 2px solid Highlight; }
+}

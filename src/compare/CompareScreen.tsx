@@ -103,7 +103,7 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
 
   if (!data.pair || !verdict || !target) return null
   return (
-    <section className="wr-section wr-cmp">
+    <section className="wr-section wr-cmp fb-kind-scope--compare">
       <div className="wr-container">
         <nav className="wr-cmp-toolbar" aria-label="Comparison options">
           <a className="wr-link-button" href={routeHref(emptyCompareRoute(year))}>

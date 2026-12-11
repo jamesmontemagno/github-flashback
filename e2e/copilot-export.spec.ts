@@ -66,7 +66,7 @@ test.describe('copilot export', () => {
     await mockNetwork(page, 'ok')
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('./#/copilot?year=2024')
-    await expect(page.getByRole('heading', { name: 'Your AI usage, flashed back' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'AI usage on rewind.' })).toBeVisible()
     const year = page.getByRole('combobox', { name: 'Year', exact: true })
     await expect(year).toHaveValue('2024')
     await year.selectOption('2025')

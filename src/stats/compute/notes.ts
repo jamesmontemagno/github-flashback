@@ -1,7 +1,7 @@
 /** Human-readable caveats for the Methodology page and card footnotes, derived from provenance and collector warnings. */
 import type { CollectedData } from '../../data/types.ts'
 import type { CalendarStats, CopilotStats, Totals, WrappedStats } from '../types.ts'
-import { formatLongDate, formatNumber } from '../format.ts'
+import { formatList, formatLongDate, formatNumber } from '../format.ts'
 
 export interface NotesInput {
   data: CollectedData
@@ -26,11 +26,6 @@ const TOTAL_LABELS: Record<keyof Totals, string> = {
   newRepos: 'new repos',
   starsEarned: 'stars earned',
   starsGiven: 'stars given',
-}
-
-function joinList(items: readonly string[]): string {
-  if (items.length <= 1) return items.join('')
-  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }
 
 function labelsWhere(totals: Totals, provenance: 'unavailable' | 'sampled'): string[] {
@@ -62,12 +57,12 @@ export function computeNotes(input: NotesInput): string[] {
 
   const unavailable = labelsWhere(totals, 'unavailable')
   if (unavailable.length > 0) {
-    notes.push(`Couldn't load ${joinList(unavailable)} (GitHub's rate limit or restricted data), so they are left out.`)
+    notes.push(`Couldn't load ${formatList(unavailable)} (GitHub's rate limit or restricted data), so they are left out.`)
   }
 
   const sampled = labelsWhere(totals, 'sampled')
   if (sampled.length > 0) {
-    notes.push(`GitHub search returns at most 1,000 results, so ${joinList(sampled)} may be higher than shown.`)
+    notes.push(`GitHub search returns at most 1,000 results, so ${formatList(sampled)} may be higher than shown.`)
   }
 
   const commits = totals.commits

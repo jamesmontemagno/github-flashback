@@ -4,7 +4,7 @@ Copy everything between the two lines below into the coding agent you use (Claud
 Copilot, Cursor, Gemini CLI, or anything else that keeps local history). The agent reads **only its own** history on
 your machine and writes `agent-usage.<harness>.jsonl` (for example `agent-usage.claude-code.jsonl`): one line per
 session per day, counts only. Drop that file on GitHub Flashback in the same place as `copilot-usage.json`. The site adds
-up the totals, streaks and charts in your browser.
+up the totals, streaks, and charts in your browser.
 
 **Use several agents?** Run this same prompt in each one. Each agent reads only its own history, so no single agent
 goes looking through the others' folders, and each writes its own file. Then either drop all the
@@ -25,14 +25,14 @@ local time zone**.
 
 ## Privacy rules (these override everything else)
 
-1. Read local log files **read-only**. Never modify, move or delete them. Make **no network requests** of any kind.
-2. The output may contain **only** the fields defined in the schema below. Never write, print, summarise or quote:
+1. Read local log files **read-only**. Never modify, move, or delete them. Make **no network requests** of any kind.
+2. The output may contain **only** the fields defined in the schema below. Never write, print, summarise, or quote:
    prompts, replies, reasoning, session titles or summaries, file names or paths, folder or project names, repository
    names, branch names, shell commands, URLs, environment variables, user or machine names, email addresses, API keys,
    tokens, credentials, or the real session ids from the logs.
-3. Do not paste raw log contents into this conversation. Write a small local script (Python, Node or PowerShell,
+3. Do not paste raw log contents into this conversation. Write a small local script (Python, Node, or PowerShell,
    whichever is installed) that streams the logs and prints only aggregates, run it, then delete the script. Read only
-   the keys you need: timestamps, roles or event types, model names, token-count fields and tool **names**.
+   the keys you need: timestamps, roles or event types, model names, token-count fields, and tool **names**.
 4. When you show me progress, show counts only (for example "found 412 session files"), never contents, and no paths
    beyond the top-level folder you searched.
 5. If something is unknown, write `null` or leave the field out. **Never guess or estimate a number.**
@@ -40,7 +40,7 @@ local time zone**.
 ## Step 1: find **your own** history, and nothing else
 
 Work out which harness you are (the program running you right now, not one you know about), and confirm where **you**
-keep your session history on this computer. Export only that history. Do **not** search for, open or include any other
+keep your session history on this computer. Export only that history. Do **not** search for, open, or include any other
 harness's logs, even if you know where they are or happen to see them: the user runs this prompt separately in each
 agent they want included.
 
@@ -57,7 +57,7 @@ variable) if it does not.
 | GitHub Copilot CLI or app | `copilot-cli` or `copilot-app` | `~/.copilot/session-store.db` (SQLite) and `~/.copilot/session-state/`. The CLI and the app share this store, so export it once and give each session `surface: "copilot-cli"` or `"copilot-app"`. The export script is better for Copilot. |
 | Copilot in VS Code | `copilot-vscode` | VS Code's `User/workspaceStorage/*/chatSessions/` and `User/globalStorage/emptyWindowChatSessions/`. The export script is better for Copilot. |
 | Cursor, OpenCode, Aider, Cline, Windsurf | `cursor`, `opencode`, `aider`, `cline`, `windsurf` | Find it in the tool's docs. |
-| Anything else | `other:<name>` | `<name>` is lowercase letters, digits, `.`, `_` or `-`, up to 32 characters, for example `other:my-harness`. |
+| Anything else | `other:<name>` | `<name>` is lowercase letters, digits, `.`, `_`, or `-`, up to 32 characters, for example `other:my-harness`. |
 
 If you cannot find your history, stop and ask me where it is. Do not look in other harnesses' folders instead, and do
 not invent data.
@@ -133,9 +133,9 @@ Example:
 ## Step 4: check and report
 
 1. Re-read the file and check: the first line is the header; every line parses as JSON; every key is in the schema;
-   no value contains a path separator, `@`, a URL, or any text other than model names, tool names and timestamps.
+   no value contains a path separator, `@`, a URL, or any text other than model names, tool names, and timestamps.
 2. Show me a short summary: your harness, sessions, active days, prompts, model calls, total tokens, top three
-   models and the date range. Then show me the first three lines of the file so I can see what it holds.
+   models, and the date range. Then show me the first three lines of the file so I can see what it holds.
 3. Tell me where the file is, and that I can drop it on GitHub Flashback (the "Add AI usage (optional)" drop zone on the
    landing page accepts it).
 4. End with this tip, word for word: "To include all your agents, run this same prompt in each one (Claude Code, Codex,
@@ -155,7 +155,7 @@ into any one agent, in the folder that holds the files:
 > files for a different `year` than the others, and a second file for a `harness` you already have (keep the one
 > with the newest `generatedAt`), and tell me which you skipped and why. Then write `agent-usage.jsonl` by joining the
 > kept files unchanged, one after another, each starting with its own header line, with no blank lines. Do not edit,
-> renumber or reorder any line. Show me the harnesses, session-line counts and date range, never line contents.
+> renumber, or reorder any line. Show me the harnesses, session-line counts, and date range, never line contents.
 
 A merged file is just the per-agent files joined, for example:
 

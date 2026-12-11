@@ -98,7 +98,7 @@ export function agentLogToExport(text: string): AgentLogResult {
     }
     const id = normalizeSurfaceId(own(header, 'harness'))
     if (id === null) {
-      errors.push(`${where}: "harness" in the header should be a known agent such as "claude-code", "codex" or "copilot-cli", or "other:<name>" in lowercase.`)
+      errors.push(`${where}: "harness" in the header should be a known agent such as "claude-code", "codex", or "copilot-cli", or "other:<name>" in lowercase.`)
       return false
     }
     if (harnesses.has(id)) {
@@ -169,7 +169,7 @@ export function agentLogToExport(text: string): AgentLogResult {
     const rawSession = own(line, 'session')
     const sessionId = typeof rawSession === 'number' && Number.isInteger(rawSession) && rawSession >= 0 ? String(rawSession) : rawSession
     if (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId)) {
-      errors.push(`${where}: "session" should be a short opaque id such as 1, 2, 3 (letters, digits, - and _ only).`)
+      errors.push(`${where}: "session" should be a short opaque id such as 1, 2, 3 (letters, digits, -, and _ only).`)
       continue
     }
     const session = `${section}:${sessionId}`

@@ -1,0 +1,62 @@
+.fb-tape {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  transform: rotate(-10deg);
+}
+
+.fb-tape__year {
+  font: 900 66px var(--font-sans);
+  letter-spacing: -0.075em;
+  font-variant-numeric: tabular-nums;
+}
+
+.fb-tape__label {
+  font: 800 14px var(--font-mono);
+  letter-spacing: 0.08em;
+}
+
+@keyframes fb-load-tape {
+  from { opacity: 0; transform: translate(17%, -8%) rotate(7deg) scale(0.84); }
+  65% { opacity: 1; transform: translate(-1%, 1%) rotate(-12deg) scale(1.02); }
+  to { transform: rotate(-10deg); }
+}
+
+@keyframes fb-wind {
+  from { transform: rotate(720deg); }
+  to { transform: none; }
+}
+
+@keyframes fb-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes fb-glint {
+  to { transform: translateX(700px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fb-tape {
+    animation: fb-load-tape 680ms var(--ease-out) backwards;
+    transition: transform 420ms var(--ease-out);
+  }
+
+  .fb-tape__spool {
+    animation: fb-wind 2.6s var(--ease-out) backwards;
+  }
+
+  .fb-tape__sheen {
+    animation: fb-glint 1.1s 400ms var(--ease-out) backwards;
+  }
+
+  @media (hover: hover) {
+    .fb-sleeve__art:hover .fb-tape {
+      transform: rotate(-5deg) translateY(-2%);
+    }
+
+    .fb-sleeve__art:hover .fb-tape__spool {
+      animation: fb-spin 1.4s var(--ease-out) backwards;
+    }
+  }
+}

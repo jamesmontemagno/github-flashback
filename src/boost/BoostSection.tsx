@@ -4,6 +4,7 @@ import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { ExternalLink, ProvChip, Quiet, Section } from '../app/dashboard/common.tsx'
 import { formatInt, formatPercent, plural } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
 import { routeHref } from '../app/router.ts'
 import type { Navigate } from '../app/router.ts'
@@ -262,7 +263,7 @@ function ReviewsPanel({ reviews }: { reviews: BoostStats['reviewOutcomes'] }) {
           <div
             className="wr-stack"
             role="img"
-            aria-label={outcomes.map((o) => `${formatInt(reviews[o.key])} ${o.label.toLowerCase()}`).join(', ')}
+            aria-label={formatList(outcomes.map((o) => `${formatInt(reviews[o.key])} ${o.label.toLowerCase()}`))}
           >
             {outcomes.map((o) =>
               reviews[o.key] > 0 ? <i key={o.key} style={{ ['--n' as string]: reviews[o.key], ['--c' as string]: o.color }} /> : null,

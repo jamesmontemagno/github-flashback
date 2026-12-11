@@ -20,8 +20,8 @@ const trust: { icon: IconName; text: string }[] = [
 
 const gets: { icon: IconName; title: string; body: string }[] = [
   { icon: 'comment', title: 'Sessions and prompts', body: 'How often you reached for Copilot or your agents, and how much you asked.' },
-  { icon: 'calendar', title: 'Your rhythm', body: 'Busiest day, longest streak and the hours you worked with it.' },
-  { icon: 'sparkle', title: 'Models and surfaces', body: 'Copilot in the app, the CLI and VS Code, Claude Code, Codex and more, and the models behind them.' },
+  { icon: 'calendar', title: 'Your rhythm', body: 'Busiest day, longest streak, and the hours you worked with it.' },
+  { icon: 'sparkle', title: 'Models and surfaces', body: 'The models you used in Copilot, Claude Code, Codex, and other tools.' },
   { icon: 'bolt', title: 'Tokens and premium requests', body: 'What your models read and wrote, estimated from your own history.' },
 ]
 
@@ -52,7 +52,7 @@ export default function CopilotScreen({ year, navigate }: { year: number; naviga
               Your {brand} usage, flashed back
             </Heading>
             <Text as="p" size="300" variant="muted" className="wr-hero__lead wr-rise" style={{ ['--i' as string]: 2 }}>
-              Explore sessions, prompts and models from the local history kept by Copilot, Claude Code, Codex and other
+              Explore sessions, prompts, and models from the local history kept by Copilot, Claude Code, Codex, and other
               agents. No sign-in, and your export is read in this tab.
             </Text>
             {!loaded && (
@@ -100,7 +100,7 @@ export default function CopilotScreen({ year, navigate }: { year: number; naviga
                   </li>
                 ))}
               </ul>
-              <p className="wr-muted rp-gets__budget">Counts and totals only: no prompts, replies or file names.</p>
+              <p className="wr-muted rp-gets__budget">Counts and totals only: no prompts, replies, or file names.</p>
             </div>
           </div>
         </div>

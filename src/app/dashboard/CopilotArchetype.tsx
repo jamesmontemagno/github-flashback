@@ -143,7 +143,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
       lead={
         hasLocalCopilot
           ? 'Agent pull requests and reviews from public GitHub data, plus your own Copilot history from the export you added.'
-          : 'Agent pull requests, code reviews and pairing sessions, as far as public GitHub data can tell.'
+          : 'Agent pull requests, code reviews, and pairing sessions, as far as public GitHub data can tell.'
       }
       className="wr-cop-section"
     >
@@ -269,7 +269,7 @@ export function CopilotSection({ stats }: { stats: WrappedStats }) {
           <div className="wr-cop__empty">
             <p>
               No Copilot activity showed up in {stats.year}, and that is completely fine. Copilot can pair with you in your
-              editor, review your pull requests and even take on issues as a coding agent.
+              editor, review your pull requests, and even take on issues as a coding agent.
             </p>
             <ExternalLink href="https://github.com/features/copilot" className="wr-button">
               Meet Copilot <Icon name="arrow-up-right" size={16} />
@@ -303,7 +303,7 @@ export function ArchetypeSection({ stats }: { stats: WrappedStats }) {
       id="you"
       eyebrow="The verdict"
       title="So… who were you this year?"
-      lead="Read from your calendar, clock and collaboration patterns. Think horoscope, but with data."
+      lead="Read from your calendar, clock, and collaboration patterns. Think horoscope, but with data."
     >
       <article
         className="wr-arch"

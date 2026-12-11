@@ -1,6 +1,7 @@
 import { copilotArchetypeFor } from '../stats/compute/copilot.ts'
 import type { CopilotArchetypeId, CopilotStats, WrappedStats } from '../stats/types.ts'
 import { formatCompact, formatInt, plural } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import { modelLabel } from './derive.ts'
 import { isCopilotSurface, surfaceLabel } from './types.ts'
 import type { CopilotCliUsage, CopilotSurfaceId, CopilotSurfaceUsage, SurfaceId } from './types.ts'
@@ -149,7 +150,7 @@ export function localCopilotLines(usage: CopilotCliUsage): string[] {
   const lines: string[] = []
   if (high.prompts > 0) {
     const names = high.surfaces.map((s) => s.label)
-    const where = names.length === 0 ? '' : names.length === 1 ? ` in ${names[0]}` : ` across ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+    const where = names.length === 0 ? '' : names.length === 1 ? ` in ${names[0]}` : ` across ${formatList(names)}`
     const brand = usageBrand(usage)
     lines.push(`${formatInt(high.prompts)} ${brand} ${plural(high.prompts, 'prompt')}${where}`)
   }

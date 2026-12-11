@@ -5,14 +5,16 @@ import {
   useDocumentTitle,
   useMatchMedia,
 } from "../hooks.ts";
-import type { Navigate } from "../router.ts";
+import { routeHref, type Navigate } from "../router.ts";
 import { UsernameForm } from "../components/UsernameForm.tsx";
 import { MoreStatsDialog, type SavedChoice } from "../components/MoreStatsDialog.tsx";
 import { findSavedComparison, findSavedProfile, findSavedRepo, type SavedCopy } from "../savedCopy.ts";
 import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh } from "../refreshIntent.ts";
 import { FeaturedWraps } from "../components/FeaturedWraps.tsx";
 import { ReportKindPicker } from "../components/ReportKindPicker.tsx";
-import { reportKindById, type ReportKind } from "../reportKinds.ts";
+import { TapeArtwork } from "../components/FlashbackTape.tsx";
+import { Icon } from "../components/icons.tsx";
+import { reportKinds, type ReportKind } from "../reportKinds.ts";
 import { brandConfig } from "../../brand/brand.config.ts";
 import {
   getBoostToken,
@@ -83,7 +85,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   const [selectedYear, setSelectedYear] = useState(initialYear ?? rememberedYear ?? year);
   const [pending, setPending] = useState<PendingWrapped | null>(null);
   const [copilotOpenRequest, setCopilotOpenRequest] = useState(0);
-  const heroRef = useRef<HTMLElement>(null);
+  const report = reportKinds[kind];
   const signIn = isSignInEnabled();
   const holding = useHasBoostToken();
   const login = useTokenLogin();
@@ -164,29 +166,29 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   }, [unwrapRequest]);
   return (
     <>
-      <section ref={heroRef} className={`wr-hero wr-hero--lookup fb-kind-scope--${kind}`} aria-labelledby="hero-title">
+      <section className={`wr-hero wr-hero--lookup fb-kind-scope--${kind}`} aria-labelledby="hero-title">
         <div className="wr-container wr-hero__inner">
           <div className="wr-hero__copy">
-            <Heading
-              as="h1"
-              size="1"
-              id="hero-title"
-              tabIndex={-1}
-              className="wr-hero__heading"
-            >
-              {reportKindById(kind).heading}
-            </Heading>
-            <p className="wr-hero__lead">{brandConfig.tagline} Pick what to flash back on, then press play: stats, a video and share cards, all made in your browser.</p>
-            <p id={kindId} className="wr-hero__pick">What do you want to flash back on?</p>
+            <div className="fb-sleeve">
+              <Heading key={kind} as="h1" size="1" id="hero-title" tabIndex={-1} className="wr-hero__heading">
+                {report.heading[0]} <span>{report.heading[1]}</span>
+              </Heading>
+              <TapeArtwork year={selectedYear} kind={kind} />
+              <p className="wr-hero__lead">{report.lead}</p>
+              <a className="fb-sleeve__sample" href={routeHref(report.sample(selectedYear))}>
+                View sample <Icon name="arrow-right" size={17} />
+              </a>
+            </div>
+            <p id={kindId} className="wr-sr-only">What do you want to flash back on?</p>
             <ReportKindPicker value={kind} onChange={setKind} labelledBy={kindId} />
             <div className="wr-lookup">
               <div className="wr-lookup__selectors">
-              <FormControl id={`${kindId}-year`} fullWidth>
-                <FormControl.Label>Year</FormControl.Label>
-                <Select size="medium" fullWidth name="year" value={String(selectedYear)} onChange={(event) => setSelectedYear(Number(event.target.value))}>
-                  {[...new Set([selectedYear, ...yearOptions()])].map((item) => <Select.Option key={item} value={String(item)}>{item}</Select.Option>)}
-                </Select>
-              </FormControl>
+                <FormControl id={`${kindId}-year`} fullWidth>
+                  <FormControl.Label>Year</FormControl.Label>
+                  <Select size="medium" fullWidth name="year" value={String(selectedYear)} onChange={(event) => setSelectedYear(Number(event.target.value))}>
+                    {[...new Set([selectedYear, ...yearOptions()])].map((item) => <Select.Option key={item} value={String(item)}>{item}</Select.Option>)}
+                  </Select>
+                </FormControl>
               </div>
               {kind !== "ai" && gated ? (
                 <SignInPanel compact />

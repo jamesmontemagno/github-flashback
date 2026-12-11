@@ -1,5 +1,5 @@
 import { type Layout, type Rect, type RenderEnv, drawBigNumber, drawText, fillRoundRect, formatNumber, splitRect, withAlpha } from '../../render/index.ts'
-import { formatPercent, plural } from '../../stats/format.ts'
+import { formatList, formatPercent, plural } from '../../stats/format.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { type YearsModel, yearsModel } from '../mediaModel.ts'
 import { drawYearsChart } from '../yearsChart.ts'
@@ -82,7 +82,7 @@ export function yearsAlt(stats: WrappedStats): string {
     `Contributions per year for @${stats.username}: ${m.count} ${plural(m.count, 'year')} on GitHub since ${m.firstYear}, ${formatNumber(m.lifetime)} contributions in total.`,
     `Biggest year: ${m.peak.year} with ${formatNumber(m.peak.total)}.`,
     here ? `${here.year}: ${formatNumber(here.total)}${m.delta ? `, ${signed(m.delta.pct)} versus ${m.delta.previousYear}` : ''}.` : '',
-    `Recent years: ${recent.join(', ')}.`,
+    `Recent years: ${formatList(recent)}.`,
   ]
   return parts.filter(Boolean).join(' ')
 }

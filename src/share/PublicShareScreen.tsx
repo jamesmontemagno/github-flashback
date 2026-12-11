@@ -93,7 +93,7 @@ const loadingCaptions = [
   'Rewinding the tape…',
   'Lighting up the contribution graph…',
   'Finding their busiest day…',
-  'Counting commits, pull requests and reviews…',
+  'Counting commits, pull requests, and reviews…',
   'Cueing up the soundtrack…',
 ]
 
@@ -200,7 +200,7 @@ export default function PublicShareScreen({ username, year }: { username: string
           <p className="wr-eyebrow">Link unavailable</p>
           <Heading as="h1" size="1" className="wr-h2">{publicSharing ? 'This Flashback is not public right now' : 'Public snapshot links are disabled'}</Heading>
           {publicSharing && <p className="wr-lead">The owner may not have published it, or may have unpublished it.</p>}
-          <p className="wr-muted">Meanwhile, see your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
+          <p className="wr-muted">Meanwhile, see your own year on GitHub: commits, pull requests, your busiest day, and your developer archetype.</p>
           <div className="public-wrap-cta-row" data-testid="public-wrap-missing-cta">
             <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
               Create your own Flashback
@@ -272,7 +272,7 @@ function YourTurn() {
   return (
     <div className="public-wrap-cta" data-testid="public-wrap-cta">
       <Heading as="h2" size="3" className="wr-h3">Your turn</Heading>
-      <p className="wr-muted">See your own year on GitHub: commits, pull requests, your busiest day and your developer archetype.</p>
+      <p className="wr-muted">See your own year on GitHub: commits, pull requests, your busiest day, and your developer archetype.</p>
       <div className="public-wrap-cta-row">
         <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
           Start my flashback

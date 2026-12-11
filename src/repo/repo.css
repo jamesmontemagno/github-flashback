@@ -62,7 +62,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .rp-steps__item.is-current .rp-steps__mark {
-    animation: rp-pulse 1.6s ease-in-out infinite;
+    animation: rp-pulse 1.6s ease-in-out 3 backwards;
   }
 }
 

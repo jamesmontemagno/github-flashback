@@ -87,6 +87,8 @@ await repoFaq.screenshot({ path: `${OUT}/repo-faq.png`, animations: 'disabled' }
 console.log('wrote repo-faq')
 
 const screenshotStyle = '.wr-header, .wr-chapter-progress { visibility: hidden !important; }'
+await page.locator('.rp-more').screenshot({ path: `${OUT}/repo-more.png`, style: screenshotStyle, animations: 'disabled' })
+console.log('wrote repo-more')
 await showRepoChapter(page, 'Releases')
 await page.getByRole('figure', { name: 'Releases by month' }).screenshot({ path: `${OUT}/repo-releases.png`, style: screenshotStyle, animations: 'disabled' })
 console.log('wrote repo-releases')

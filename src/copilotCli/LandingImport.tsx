@@ -3,6 +3,7 @@ import type { DragEvent } from "react";
 import { Accordion, Heading, Button } from '@primer/react-brand/esm'
 import { Icon } from "../app/components/icons.tsx";
 import { formatInt, plural } from "../app/fmt.ts";
+import { formatList } from "../stats/format.ts";
 import { surfaceShares, usageBrand } from "./blend.ts";
 import { ExportInstructions } from "./ExportInstructions.tsx";
 import { COPILOT_EXPORT_FILE, useCopilotImport } from "./useCopilotImport.ts";
@@ -123,11 +124,11 @@ export function LandingImport({
           <div className="wr-copbar__loaded">
             <p className="wr-cli-note">
               {formatInt(loaded.totals.turns)} {plural(loaded.totals.turns, "prompt")} in {loaded.year}
-              {surfaces.length > 0 ? ` across ${surfaces.join(", ")}` : ""}.
+              {surfaces.length > 0 ? ` across ${formatList(surfaces)}` : ""}.
             </p>
             <p className="wr-cli-note">
-              Blended into your {loaded.year} stats, video and cards. Counts and
-              totals only: no prompts, replies or file names.
+              Blended into your {loaded.year} stats, video, and cards. Counts and
+              totals only: no prompts, replies, or file names.
             </p>
             <div className="wr-copbar__actions">
               <label className="wr-cli-remember">

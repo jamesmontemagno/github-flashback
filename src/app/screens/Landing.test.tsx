@@ -119,15 +119,40 @@ it('keeps the home entry focused on report selection', () => {
 
 it('lists the stats each report tracks in its block and exposes them as the radio description', () => {
   act(() => root.render(<Landing navigate={vi.fn()} />))
-  for (const kind of ['profile', 'compare', 'repo', 'ai']) {
+  for (const [kind, stat] of [['profile', 'top languages'], ['compare', 'rounds won'], ['repo', 'contributors'], ['ai', 'tools']]) {
     const radio = kindRadio(kind)
-    const stats = [...radio.querySelectorAll('.fb-kind__stat')]
-    expect(stats.length).toBeGreaterThanOrEqual(5)
-    expect(document.getElementById(radio.getAttribute('aria-describedby')!)?.textContent).toBe(stats.map((stat) => stat.textContent).join(''))
+    const stats = document.getElementById(radio.getAttribute('aria-describedby')!)!
+    expect(radio.contains(stats)).toBe(true)
+    expect(stats.textContent).toContain(`, and ${stat}`)
   }
   expect(kindRadio('profile').getAttribute('aria-checked')).toBe('true')
   expect(kindRadio('profile').tabIndex).toBe(0)
   expect(kindRadio('compare').tabIndex).toBe(-1)
+})
+
+it('matches the tape and sample link to the selected report without submitting the form', async () => {
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} initialYear={2024} />))
+  const tape = () => host.querySelector('.fb-tape')
+  const sample = () => host.querySelector('.fb-sleeve__sample')?.getAttribute('href')
+  expect(tape()?.getAttribute('aria-hidden')).toBe('true')
+  expect(sample()).toBe('#/demo')
+  await pickKind('repo')
+  expect(tape()?.textContent).toContain('REPOSITORY')
+  expect(sample()).toBe('#/repo?year=2024&demo=1')
+  const year = host.querySelector<HTMLSelectElement>('select[name="year"]')!
+  const selected = String(currentYear())
+  act(() => {
+    year.value = selected
+    year.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(tape()?.textContent).toContain(selected)
+  expect(sample()).toBe(`#/repo?year=${selected}&demo=1`)
+  await pickKind('compare')
+  expect(sample()).toBe(`#/compare/octocat/hubot?year=${selected}&demo=1`)
+  await pickKind('ai')
+  expect(sample()).toBe(`#/copilot/report?year=${selected}&demo=1`)
+  expect(navigate).not.toHaveBeenCalled()
 })
 
 it('moves and selects with the arrow keys like a radio group', async () => {
@@ -145,7 +170,7 @@ it('moves and selects with the arrow keys like a radio group', async () => {
   expect(kindRadio('ai').getAttribute('aria-checked')).toBe('true')
   key('Home')
   expect(kindRadio('profile').getAttribute('aria-checked')).toBe('true')
-  expect(host.querySelector('h1')?.textContent).toBe('Flash back to your year')
+  expect(host.querySelector('h1')?.textContent).toBe('Your year on rewind.')
 })
 
 it('offers optional AI usage, collapsed, beside the Developer profile form only', async () => {
@@ -182,7 +207,7 @@ it.each([
 
 it('keeps selected live modes gated when sign-in is configured', () => {
   act(() => root.render(<Landing initialKind="compare" navigate={vi.fn()} />))
-  expect(host.querySelector('h1')?.textContent).toBe('Head to head')
+  expect(host.querySelector('h1')?.textContent).toBe('Two devs. One tape.')
   expect(host.querySelector('form')).toBeNull()
   expect(host.querySelector('.wr-signin__button')).not.toBeNull()
 })

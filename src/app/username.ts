@@ -95,7 +95,7 @@ export function parseUsernameInput(input: string): UsernameParse {
     return fail('too-long', `GitHub usernames are at most ${USERNAME_MAX} characters.`)
   }
   if (!/^[a-z\d-]+$/i.test(text)) {
-    return fail('invalid-chars', 'Usernames can only contain letters, numbers and single hyphens.')
+    return fail('invalid-chars', 'Usernames can only contain letters, numbers, and single hyphens.')
   }
   if (text.startsWith('-') || text.endsWith('-')) {
     return fail('edge-hyphen', 'Usernames cannot start or end with a hyphen.')

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { Button, Heading, Text } from '@primer/react-brand/esm'
+import { Button, Heading } from '@primer/react-brand/esm'
 import { arrangeFeatured, FEATURED_WRAPS, type FeaturedWrap } from '../featured.ts'
 import { useInView, useReducedMotion } from '../hooks.ts'
 import { Icon } from './icons.tsx'
@@ -21,10 +21,7 @@ export function FeaturedWraps({ items = FEATURED_WRAPS }: { items?: readonly Fea
   return (
     <section ref={ref} className={classes} aria-labelledby="featured-title" data-testid="featured-wraps">
       <div className="wr-container wr-featured__head">
-        <div className="wr-featured__intro">
-          <Heading as="h2" size="5" id="featured-title"           className="wr-featured__title">Featured Flashbacks</Heading>
-                    <Text as="p" size="200" variant="muted" className="wr-featured__lead">Sample profile and repository stories, flashed back.</Text>
-        </div>
+        <Heading as="h2" size="5" id="featured-title" className="wr-featured__title">Featured Flashbacks</Heading>
         {moving && (
           <Button type="button" variant="secondary" size="small" className="wr-featured__toggle"
             leadingVisual={<Icon name={paused ? 'play' : 'pause'} size={14} />} onClick={() => setPaused((p) => !p)}>

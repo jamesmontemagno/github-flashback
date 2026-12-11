@@ -47,7 +47,7 @@ param allowedOrigins string
 @description('Comma-separated redirect URIs the broker accepts. Each must also be a callback URL on the GitHub App.')
 param allowedRedirectUris string
 
-@description('Allow the snapshot API to read, publish and delete public shares. Does not affect activity counters.')
+@description('Allow the snapshot API to read, publish, and delete public shares. Does not affect activity counters.')
 @allowed(['true', 'false'])
 param publicShareLinksEnabled string = 'false'
 

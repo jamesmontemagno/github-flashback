@@ -2,7 +2,7 @@ import { type Layout, type Rect, type RenderEnv, drawBigNumber, drawChip, drawMa
 import { COPILOT_SURFACE_LABELS } from '../../copilotCli/types.ts'
 import { usageBrand } from '../../copilotCli/blend.ts'
 import { type MainCopilotSurface, type ModelRow, type ModelsModel, type SurfaceModel, MAIN_COPILOT_SURFACES, modelsModel, surfaceModel } from '../../copilotCli/mediaModel.ts'
-import { formatCompact, hourLabel, plural } from '../../stats/format.ts'
+import { formatCompact, formatList, hourLabel, plural } from '../../stats/format.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { type ChipSpec, type Frame, type RankRow, beginFrame, caption, drawRankRows, eyebrow, flowChips, panel } from './kit.ts'
 
@@ -166,7 +166,7 @@ export function copilotSurfaceAlt(id: MainCopilotSurface): (stats: WrappedStats)
     if (m.peakHour !== null) parts.push(`busiest around ${hourLabel(m.peakHour)}`)
     const top = m.models[0]
     if (top) parts.push(`most-used model ${top.label}`)
-    return `${label} for @${stats.username} in ${stats.year}: ${parts.join(', ')}.`
+    return `${label} for @${stats.username} in ${stats.year}: ${formatList(parts)}.`
   }
 }
 
@@ -214,7 +214,8 @@ export function copilotModelsAlt(stats: WrappedStats): string {
   if (!m) return `Models card for @${stats.username} in ${stats.year}: add your AI usage to see it.`
   const routing =
     m.fusionAutoPrompts > 0 ? ` Copilot Fusion and Auto chose the models for ${formatNumber(m.fusionAutoPrompts)} ${plural(m.fusionAutoPrompts, 'prompt')}.` : ''
-  return `Your ${usageBrand(stats.localCopilot)} models for @${stats.username} in ${stats.year}: ${m.rows.map((r, i) => `${i + 1}. ${r.label} (${pct(r.share)})`).join(', ')}.${routing}`
+  const models = m.rows.map((r, i) => `${i + 1}. ${r.label} (${pct(r.share)})`)
+  return `Your ${usageBrand(stats.localCopilot)} models for @${stats.username} in ${stats.year}: ${formatList(models)}.${routing}`
 }
 
 export { MAIN_COPILOT_SURFACES }

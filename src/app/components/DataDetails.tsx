@@ -83,7 +83,7 @@ const legend: {
     icon: 'info',
     chip: '≈ estimated',
     title: 'Worked out from a sample',
-    text: 'GitHub only lets us read the first 1,000 search results, so timing, word clouds and top repositories come from a sample of up to 300 items.',
+    text: 'GitHub only lets us read the first 1,000 search results, so timing, word clouds, and top repositories come from a sample of up to 300 items.',
   },
   {
     tone: 'soft',
@@ -110,7 +110,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'eye',
     title: 'Aggregate totals, not analytics',
-    text: 'No cookies, analytics scripts or ad pixels. When sign-in is configured, the site keeps four anonymous totals: authenticated fresh Flashbacks, completed Comparisons, Repository Flashbacks and newly published public profiles. The counter requests contain only the counter type; the broker briefly verifies your GitHub token but stores no login, lookup target or individual event. Totals are stored in Azure Table Storage and may be missed if the counter service is unavailable.',
+    text: 'No cookies, analytics scripts, or ad pixels. When sign-in is configured, the site keeps four anonymous totals: authenticated fresh Flashbacks, completed Comparisons, Repository Flashbacks, and newly published public profiles. The counter requests contain only the counter type; the broker briefly verifies your GitHub token but stores no login, lookup target, or individual event. Totals are stored in Azure Table Storage and may be missed if the counter service is unavailable.',
   },
   {
     icon: 'globe',
@@ -125,7 +125,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'clock',
     title: 'Cached in your browser',
-    text: 'To spare GitHub’s rate limit, finished Flashback, Compare and Repository Flashback results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
+    text: 'To spare GitHub’s rate limit, finished Flashback, Compare, and Repository Flashback results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
   },
   {
     icon: 'user',
@@ -135,7 +135,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'bolt',
     title: 'Boost: exact numbers for your own account',
-    text: 'Boost adds stats public data cannot provide, such as an exact contribution calendar, lines changed and eligible Copilot usage. It needs “Sign in with GitHub”, which this build does not have set up, so here Flashback shows public data only and never asks for a token.',
+    text: 'Boost adds stats public data cannot provide, such as an exact contribution calendar, lines changed, and eligible Copilot usage. It needs “Sign in with GitHub”, which this build does not have set up, so here Flashback shows public data only and never asks for a token.',
   },
   {
     icon: 'lock',
@@ -145,12 +145,12 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'code',
     title: 'Your Copilot history stays put',
-    text: 'If you add a Copilot export (app, CLI or VS Code), you choose a JSON file on your own device. It is read inside this tab and never uploaded or sent anywhere.',
+    text: 'If you add a Copilot export (app, CLI, or VS Code), you choose a JSON file on your own device. It is read inside this tab and never uploaded or sent anywhere.',
   },
   {
     icon: 'share',
     title: 'Sharing is your call',
-    text: 'Videos, images and the profile badge are generated locally in your browser. Sharing a regular results link does not upload a snapshot.',
+    text: 'Videos, images, and the profile badge are generated locally in your browser. Sharing a regular results link does not upload a snapshot.',
   },
 ]
 
@@ -159,7 +159,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
 const signInOverrides: Record<string, { title: string; text: string }> = {
   'Cached in your browser': {
     title: 'Cached in your browser',
-    text: 'To spare GitHub’s rate limit, finished Flashback, Compare and Repository Flashback results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
+    text: 'To spare GitHub’s rate limit, finished Flashback, Compare, and Repository Flashback results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
   },
   'Public data by default': {
     title: 'Public data unless it is your own account',
@@ -175,7 +175,7 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Why there is no “Sign in with GitHub”': {
     title: 'How “Sign in with GitHub” works',
-    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache or a log, and a reload forgets it. Signing out revokes it with GitHub. The stats counted while signed in stay saved in this browser for your account until you clear them (see “Cached in your browser”). Sign-in fills in your username, but you can still flash back on or compare anyone. Private contributions are only ever counted for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
+    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache, or a log, and a reload forgets it. Signing out revokes it with GitHub. The stats counted while signed in stay saved in this browser for your account until you clear them (see “Cached in your browser”). Sign-in fills in your username, but you can still flash back on or compare anyone. Private contributions are only ever counted for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
   },
 }
 
@@ -196,7 +196,7 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
             <Block id="about-unofficial" title="Is this an official GitHub product?">
               <div className="wr-legal">
                 <p>
-                  No. {brandConfig.unofficialNotice} GitHub did not make, review or endorse it. It is a community project by{' '}
+                  No. {brandConfig.unofficialNotice} GitHub did not make, review, or endorse it. It is a community project by{' '}
                   {brandConfig.author.name}, built with {brandConfig.builtWith.name}.
                 </p>
               </div>
@@ -217,8 +217,8 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
               title="Where every number comes from"
               lead={
                 isSignInEnabled()
-                  ? 'GitHub’s public APIs, plus its GraphQL API for your own account when you are signed in. Here is each stat, its source and the fine print.'
-                  : 'GitHub’s public APIs, reading public data only. Here is each stat, its source and the fine print.'
+                  ? 'GitHub’s public APIs, plus its GraphQL API for your own account when you are signed in. Here is each stat, its source, and the fine print.'
+                  : 'GitHub’s public APIs, reading public data only. Here is each stat, its source, and the fine print.'
               }
             >
               <ol className="wr-sources">
@@ -251,7 +251,7 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
                     <Heading as="h4" size="6" className="wr-privacy__title">Exact: agent and review activity</Heading>
                     <p className="wr-muted">
                       Pull requests opened by the Copilot coding agent that involve you, and your pull requests that Copilot code review looked
-                      at, are totals GitHub&rsquo;s search reports. &ldquo;Involves&rdquo; means assigned, mentioned or commented, so it is a
+                      at, are totals GitHub&rsquo;s search reports. &ldquo;Involves&rdquo; means assigned, mentioned, or commented, so it is a
                       good proxy for &ldquo;Copilot worked with me&rdquo;.
                     </p>
                   </div>
@@ -269,7 +269,7 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
                   <div>
                     <Heading as="h4" size="6" className="wr-privacy__title">Sampled and estimated</Heading>
                     <p className="wr-muted">
-                      Anything computed from up to 300 sampled items is marked ≈. Inline suggestions, chat and Copilot in your editor are not
+                      Anything computed from up to 300 sampled items is marked ≈. Inline suggestions, chat, and Copilot in your editor are not
                       visible from public data at all, so they are never counted. Your Copilot personality is a playful label based on the
                       signals above, not a measure of skill.
                     </p>
@@ -313,10 +313,9 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
             <Block id="about-accessibility" title="Made for everyone to enjoy" lead="We aim for WCAG 2.2 AA.">
               <div className="wr-legal">
                 <p>
-                  Everything works with a keyboard and has visible focus. Nothing plays by itself, and if your system asks for reduced motion,
-                  page animations and count-ups switch off and the video preview opens as still slides. We check pages with automated tools
-                  (axe) and keyboard walkthroughs. The contribution calendar and the hours chart carry text descriptions, and every shareable
-                  image comes with alt text you can copy.
+                  Use the arrow keys to choose a report, explore monthly totals, or move between chapters. Videos play only when you ask.
+                  With reduced motion on, the tape stays still, counts appear immediately, and the video preview opens as still slides.
+                  Charts include text descriptions, and shareable images come with alt text you can copy.
                 </p>
                 <p className="wr-muted">
                   This is a young project and we have not had an independent audit. Found something that gets in your way? Please open an issue

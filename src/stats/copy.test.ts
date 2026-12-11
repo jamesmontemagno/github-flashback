@@ -57,13 +57,13 @@ describe('buildShareText', () => {
     const prs = stats.totals.pullRequests.value
     expect(stats.calendar.busiestDay?.date).toBe('2025-03-14')
     expect(buildShareText(stats, URL)).toBe(
-      `My #GitHubFlashback 2025: ${formatNumber(commits)} commits, ${formatNumber(prs)} PRs, busiest day March 14. Get yours: ${URL}`,
+      `My #GitHubFlashback 2025: ${formatNumber(commits)} commits, ${formatNumber(prs)} PRs, and my busiest day on March 14. Get yours: ${URL}`,
     )
   })
 
   it('singularises counts', () => {
     const one = withTotals(stats, { commits: exact(1), pullRequests: exact(1) })
-    expect(buildShareText(one, URL)).toBe(`My #GitHubFlashback 2025: 1 commit, 1 PR, busiest day March 14. Get yours: ${URL}`)
+    expect(buildShareText(one, URL)).toBe(`My #GitHubFlashback 2025: 1 commit, 1 PR, and my busiest day on March 14. Get yours: ${URL}`)
   })
 
   it('omits parts that are zero or unavailable', () => {
@@ -72,7 +72,7 @@ describe('buildShareText', () => {
     const unavailable = withTotals(stats, { commits: { value: 0, provenance: 'unavailable' } })
     const text = buildShareText(unavailable, URL)
     expect(text).not.toMatch(/commit/)
-    expect(text).toMatch(/PRs, busiest day March 14\./)
+    expect(text).toMatch(/PRs and my busiest day on March 14\./)
     const noDay: WrappedStats = { ...stats, calendar: { ...stats.calendar, busiestDay: null } }
     expect(buildShareText(noDay, URL)).not.toMatch(/busiest day/)
   })

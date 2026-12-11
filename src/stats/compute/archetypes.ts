@@ -11,7 +11,7 @@
  *   titled "The Quiet Builder" for low-activity years, so everyone gets a flattering archetype.
  */
 import type { Archetype, ArchetypeId, AccentKey, WrappedStats } from '../types.ts'
-import { formatCompact, formatDurationHours, formatLongDate, formatNumber, formatPercent, plural, weekdayName } from '../format.ts'
+import { formatCompact, formatDurationHours, formatList, formatLongDate, formatNumber, formatPercent, plural, weekdayName } from '../format.ts'
 
 export type ArchetypeInput = Pick<
   WrappedStats,
@@ -90,7 +90,7 @@ const COPY: Record<Exclude<ArchetypeId, 'steady-builder'>, { title: string; tagl
     tagline: 'You roam from repo to repo, leaving things better than you found them.',
   },
   'the-pioneer': { title: 'The Pioneer', tagline: 'Always planting the next repo. Every great project starts with git init.' },
-  'the-maintainer': { title: 'The Maintainer', tagline: 'You keep the lights on: triaging, closing and tending the projects you own.' },
+  'the-maintainer': { title: 'The Maintainer', tagline: 'You keep the lights on: triaging, closing, and tending the projects you own.' },
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x))
@@ -251,7 +251,7 @@ function evidenceFor(id: ArchetypeId, input: ArchetypeInput, f: Facts): string[]
       const top = languages[0]
       if (top) out.push(`Your top language was ${top.name} at ${pct(top.share)}`)
       const names = f.strongLanguages.slice(0, 4).map((l) => l.name)
-      if (names.length > 1) out.push(`Fluent in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
+      if (names.length > 1) out.push(`Fluent in ${formatList(names)}`)
       break
     }
     case 'open-source-wanderer': {

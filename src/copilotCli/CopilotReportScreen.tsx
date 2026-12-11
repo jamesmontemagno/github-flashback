@@ -7,6 +7,7 @@ import { useContext, useEffect, useMemo, useRef } from 'react'
 import { Button, FAQ, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { formatDate } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
@@ -14,10 +15,11 @@ import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { Section } from '../app/dashboard/common.tsx'
 import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
+import { MonthlyMix } from '../app/dashboard/MonthlyMix.tsx'
 import { PearlOrb } from '../app/dashboard/CopilotArchetype.tsx'
 import { AiUsageStart } from './AiUsageStart.tsx'
 import { classifyLocalCopilot, hasCopilotActivity, localCopilotLines, surfaceShares, usageBrand } from './blend.ts'
-import { headline } from './derive.ts'
+import { headline, monthlyPrompts } from './derive.ts'
 import { exampleUsage } from './fixture.ts'
 import { HourHeatmap, ModelMix, Repos, Surfaces, Teamwork, ToolsCard, UsageNumbers, YearCalendar } from './Report.tsx'
 import { useCopilotCliUsage } from './store.ts'
@@ -56,7 +58,7 @@ export default function CopilotReportScreen({ year, demo = false, navigate, reve
 
   if (!usage) return <Missing year={year} navigate={navigate} />
   const source: CopilotCliSource = example ? 'example' : (cli.source ?? 'file')
-  const subject = surfaceShares(usage).map((s) => s.label).join(', ') || brand
+  const subject = formatList(surfaceShares(usage).map((s) => s.label)) || brand
   return (
     <ReportArrival kind={brand === 'Copilot' ? 'Copilot usage' : 'AI usage'} subject={subject} year={usage.year} reveal={reveal}
       canPlayVideo={false} onArrive={onArrive}>
@@ -180,7 +182,7 @@ function AiReport({ usage, source, remembered, notes, navigate }: AiReportProps)
   ]
 
   return (
-    <div className="wr-dashboard wr-cli-report">
+    <div className="wr-dashboard wr-cli-report fb-kind-scope--ai">
       <AiHeader usage={usage} source={source} />
       <ChapterCarousel key={`${usage.year}:${usage.generatedAt}:${source}`} id="ai-carousel-slide"
         label={`Your ${brand} usage Flashback story`} navigationLabel="AI usage Flashback chapters" chapters={chapters} />
@@ -208,9 +210,10 @@ function AiHeader({ usage, source }: { usage: CopilotCliUsage; source: CopilotCl
           {origin}
         </p>
         <p className="rp-head__lead">
-          {words.title} {words.lines.join(' ')}
+          {words.lines.slice(0, 2).join(' ')}
         </p>
       </div>
+      <MonthlyMix key={usage.year} counts={monthlyPrompts(usage.days)} metric="prompt" />
       <ul className="rp-facts" aria-label="Where this usage comes from">
         {isExample && <li className="wr-chip wr-chip--accent">Example · made-up data</li>}
         {surfaceShares(usage).map((s) => (
@@ -341,7 +344,7 @@ function AiMethodology({ brand, isExample, notes }: { brand: 'Copilot' | 'AI'; i
               : `Numbers come from the history your own ${brand === 'Copilot' ? 'Copilot' : 'agents'} keep on your machine, summarised by the export script or prompt and read in this tab. Nothing was uploaded.`}
           </Text>
           <Text as="p" size="200" variant="muted">
-            Counts and totals only: no prompts, replies or file names. Premium requests are an estimate, not a bill: each
+            Counts and totals only: no prompts, replies, or file names. Premium requests are an estimate, not a bill: each
             prompt once, times its model’s multiplier.
           </Text>
           {notes.length > 0 && (

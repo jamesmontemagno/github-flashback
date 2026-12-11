@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Button, Text } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { formatInt, plural } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import { surfaceShares, usageBrand } from './blend.ts'
 import { Intake } from './Intake.tsx'
 import { useCopilotCliUsage } from './store.ts'
@@ -38,7 +39,7 @@ export function AiUsageStart({ year, onUnwrap }: AiUsageStartProps) {
         <div className="wr-cli-start__ready">
           <Text as="p" size="200">
             Your {ready.year} {brand} usage is loaded: {formatInt(ready.totals.turns)} {plural(ready.totals.turns, 'prompt')}
-            {surfaces.length > 0 ? ` across ${surfaces.join(', ')}` : ''}.
+            {surfaces.length > 0 ? ` across ${formatList(surfaces)}` : ''}.
           </Text>
           <div className="wr-form__actions">
             <Button type="button" variant="primary" size="medium" trailingVisual={<Icon name="arrow-right" />} onClick={() => onUnwrap(ready.year)}>

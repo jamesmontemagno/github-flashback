@@ -29,7 +29,7 @@ export function Intake({ year, open, onToggle, onFile, onPaste, errors, dragging
     <div className={`wr-cli-intake ${dragging || over ? 'is-dragging' : ''}`}
       onDragEnter={() => setOver(true)} onDragLeave={() => setOver(false)} onDrop={() => setOver(false)}>
       <Text as="p" size="100" variant="muted">
-        Add totals from Copilot, Claude Code, Codex or another agent. The file stays in your browser.
+        Add totals from Copilot, Claude Code, Codex, or another agent. The file stays in your browser.
       </Text>
       <div className="wr-form__actions">
         <Button type="button" variant="primary" size="medium" aria-describedby={helpId} onClick={() => fileInput.current?.click()}>

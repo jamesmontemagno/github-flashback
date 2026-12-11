@@ -299,7 +299,7 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
           <Step title={`Add to your ${facts.login}/${facts.login} repo`}>
             <p className="bd-step__text">
               That repository’s README is what GitHub shows on your profile. Open it, choose <strong>Add file → Upload files</strong>,
-              drop the SVG files in and commit.
+              drop the SVG files in, and commit.
             </p>
             <div className="bd-links">
               <ExternalLink className="bd-btn" href={repoUrl}>

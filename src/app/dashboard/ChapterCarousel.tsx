@@ -9,7 +9,7 @@ export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label
   navigationLabel?: string
 }) {
   const [activeChapter, setActiveChapter] = useState(0)
-  const [scrubbed, setScrubbed] = useState(false)
+  const [seek, setSeek] = useState<'back' | 'forward'>()
   const [announcement, setAnnouncement] = useState('')
   const touchStart = useRef<{ x: number; y: number } | null>(null)
   const slideRef = useRef<HTMLDivElement>(null)
@@ -27,7 +27,7 @@ export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label
       return
     }
     jumpPending.current = true
-    setScrubbed(true)
+    setSeek(chapter < activeChapter ? 'back' : 'forward')
     setActiveChapter(chapter)
     setAnnouncement(`${chapters[chapter].label}, ${chapter + 1} of ${chapters.length}`)
   }, [activeChapter, chapters, revealChapterTop])
@@ -60,7 +60,7 @@ export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label
     <div className="wr-story" role="region" aria-roledescription="carousel" aria-label={label}>
       <ChapterProgress chapters={chapters} current={activeChapter} onChange={selectChapter} controls={id} label={navigationLabel} />
       <p className="wr-sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
-      <div id={id} key={activeChapter} ref={slideRef} className={`wr-story__slide${scrubbed ? ' is-scrubbed' : ''}`} role="group" aria-roledescription="slide"
+      <div id={id} key={activeChapter} ref={slideRef} className="wr-story__slide" data-seek={seek} role="group" aria-roledescription="slide"
         aria-label={`${chapters[activeChapter].label}, ${activeChapter + 1} of ${chapters.length}`}
         onTouchStartCapture={onTouchStart} onTouchEndCapture={onTouchEnd}>
         {chapters[activeChapter].content}

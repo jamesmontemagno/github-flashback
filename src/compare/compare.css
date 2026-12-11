@@ -417,13 +417,18 @@
   min-width: 0;
 }
 
-/* Face-off: two profiles and the score sit edge to edge inside one ruled frame. */
+/* Keep each player's ink consistent across the score, sticky labels, and all comparison bars. */
+.wr-cmp [data-side='a'] { --player: var(--kind-from); }
+.wr-cmp [data-side='b'] { --player: var(--kind-to); }
+
 .wr-cmp-faceoff {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 0;
   align-items: stretch;
   border: 1px solid var(--border-default);
+  border-radius: 0.75rem;
+  overflow: hidden;
 }
 
 .wr-cmp-faceoff > * + * {
@@ -439,14 +444,16 @@
   min-width: 0;
   padding: var(--space-6) var(--space-5);
   text-align: center;
-  background: var(--surface-raised);
-  border-radius: 0;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--player) 11%, var(--surface-raised)), var(--surface-raised));
   /* Lets the name scale with its own card, so long logins fit instead of breaking mid-word. */
   container-type: inline-size;
 }
 
-.wr-cmp-profile[data-lead] .wr-cmp-face {
-  border-color: var(--border-default);
+.wr-cmp-profile .wr-cmp-face { border-color: var(--player); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .wr-cmp-profile .wr-cmp-face { animation: wr-pop 480ms var(--ease-out) backwards; }
+  .wr-cmp-score__nums { animation: wr-rise 540ms 100ms var(--ease-out) backwards; }
 }
 
 .wr-cmp-profile__who {
@@ -534,9 +541,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.wr-cmp-score__nums [data-lead] {
-  color: var(--accent);
-}
+.wr-cmp-score__nums span:first-child,
+.wr-cmp-stickyhead__score span:first-child { color: var(--kind-from); }
+
+.wr-cmp-score__nums span:last-child,
+.wr-cmp-stickyhead__score span:last-child { color: var(--kind-to); }
 
 .wr-cmp-score__dash {
   color: var(--text-subtle);
@@ -587,9 +596,7 @@
   text-align: right;
 }
 
-.wr-cmp-stickyhead__name[data-lead] {
-  color: var(--text-strong);
-}
+.wr-cmp-stickyhead__name[data-side] { color: var(--player); }
 
 .wr-cmp-stickyhead__score {
   display: flex;
@@ -597,10 +604,6 @@
   gap: var(--space-2);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.wr-cmp-stickyhead__score [data-lead] {
-  color: var(--text-accent);
 }
 
 .wr-cmp-group {
@@ -759,8 +762,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--gh-gray-3) 55%, transparent);
-  animation: wr-cmp-grow 0.9s var(--ease-out) both;
+  background: var(--player);
 }
 
 .wr-cmp-cell[data-side='a'] .wr-cmp-bar__fill {
@@ -772,13 +774,8 @@
   transform-origin: left center;
 }
 
-.wr-cmp-cell[data-lead] .wr-cmp-bar__fill {
-  background: var(--gh-green-3);
-}
-
-.wr-cmp-cell[data-tie] .wr-cmp-bar__fill,
-.wr-cmp-row:not([data-scored]) .wr-cmp-cell[data-lead] .wr-cmp-bar__fill {
-  background: color-mix(in srgb, var(--gh-green-4) 58%, transparent);
+@media (prefers-reduced-motion: no-preference) {
+  .wr-cmp-bar__fill { animation: wr-cmp-grow 0.9s var(--ease-out) backwards; }
 }
 
 .wr-cmp-cell[data-na] .wr-cmp-bar {

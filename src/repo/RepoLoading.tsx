@@ -66,7 +66,7 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
   const label = progress?.label ?? 'Finding the repository'
 
   return (
-    <section className="wr-loading wr-container" aria-labelledby="loading-title" aria-busy="true">
+    <section className="wr-loading wr-container fb-kind-scope--repo" aria-labelledby="loading-title" aria-busy="true">
       <span className="wr-loading__who">
         {avatarOk && (
           <img src={`https://github.com/${encodeURIComponent(owner)}.png?size=64`} alt="" width={32} height={32} onError={() => setAvatarOk(false)} />

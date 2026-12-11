@@ -59,7 +59,7 @@ export class ExportError extends Error {
 
 // ───────── Arguments and paths ─────────
 
-export const HELP = `Export your GitHub Copilot usage (app, CLI and VS Code) as a small, private JSON summary for GitHub Flashback.
+export const HELP = `Export your GitHub Copilot usage (app, CLI, and VS Code) as a small, private JSON summary for GitHub Flashback.
 
 Usage:
   node export-copilot-usage.mjs [options]
@@ -1085,19 +1085,19 @@ export function summarize(usage) {
 export function privacyNotice(includeRepos) {
   const lines = [
     'What this file contains:',
-    '  Counts and totals only, split by Copilot app, Copilot CLI, VS Code and unlabeled app-or-CLI sessions: sessions, prompts, tokens, a premium-request',
+    '  Counts and totals only, split by Copilot app, Copilot CLI, VS Code, and unlabeled app-or-CLI sessions: sessions, prompts, tokens, a premium-request',
     '  estimate, activity per day, a weekday-by-hour histogram (in this computer\'s local time; the time zone itself is',
-    '  not saved), model names with their counts, file-edit tool counts, your longest streak, session and busiest day,',
-    '  and how many prompts HydraFusion, Copilot Fusion and Auto handled (per tier).',
+    '  not saved), model names with their counts, file-edit tool counts, your longest streak, session, and busiest day,',
+    '  and how many prompts HydraFusion, Copilot Fusion, and Auto handled (per tier).',
     'What it does NOT contain:',
     '  Your prompts, Copilot\'s replies, session titles or summaries, file names or paths, working folders,',
-    '  branch names, shell commands, tokens or credentials' + (includeRepos ? ', or repository paths.' : ', or repository names.'),
+    '  branch names, shell commands, tokens, credentials' + (includeRepos ? ', or repository paths.' : ', or repository names.'),
     'How the surfaces are told apart: one line (client_name) of each session\'s workspace.yaml (or, if missing, the',
     '"origin" field of vscode.metadata.json, then the id and session_type of the Copilot app\'s own data.db),',
     'and from VS Code chat logs',
-    'only each request\'s time, model name and token counts. Nothing else in those files is read.',
-    'HydraFusion, Copilot Fusion and Auto: only lines of each session\'s events.jsonl that start with a Fusion or',
-    'Auto event are parsed, keeping just their time, tier and model-call count. Every other line (prompts and replies',
+    'only each request\'s time, model name, and token counts. Nothing else in those files is read.',
+    'HydraFusion, Copilot Fusion, and Auto: only lines of each session\'s events.jsonl that start with a Fusion or',
+    'Auto event are parsed, keeping just their time, tier, and model-call count. Every other line (prompts and replies',
     'included) is skipped unparsed.',
     'It is only a file on your disk. This script makes no network requests. Open it in any text editor to check.',
   ]

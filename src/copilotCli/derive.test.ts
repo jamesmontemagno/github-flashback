@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarLayout, chronotype, formatMinutes, heatLevels, modelRows, peakSlot, shares, weekendShare } from './derive.ts'
+import { calendarLayout, chronotype, formatMinutes, heatLevels, modelRows, monthlyPrompts, peakSlot, shares, weekendShare } from './derive.ts'
 
 const empty = () => Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
 
@@ -58,6 +58,15 @@ describe('hour-of-week helpers', () => {
     expect(weekendShare(hours)).toBe(0.5)
     expect(weekendShare(empty())).toBe(0)
   })
+})
+
+it('totals prompts through the last recorded month, retaining quiet months within the export', () => {
+  expect(monthlyPrompts([])).toEqual([])
+  expect(monthlyPrompts([
+    { date: '2024-02-11', sessions: 1, turns: 5, tokens: 20 },
+    { date: '2024-02-29', sessions: 2, turns: 8, tokens: 40 },
+    { date: '2024-04-05', sessions: 1, turns: 7, tokens: 31 },
+  ])).toEqual([0, 13, 0, 7])
 })
 
 describe('calendarLayout', () => {

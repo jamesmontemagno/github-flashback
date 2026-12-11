@@ -97,8 +97,8 @@ describe('card + video theme contrast (WCAG)', () => {
 })
 
 describe('page chrome tokens (src/index.css)', () => {
-  const surfaceTokens = { page: gray[6], raised: '#151a17', overlay: '#1f2622', sunken: '#0b0f0c' }
-  const textTokens = { strong: gray[1], default: gray[2], muted: gray[3], subtle: gray[4], accent: green[3], danger: '#ff8d8a', focus: '#8dd6ff' }
+  const surfaceTokens = { page: flashback.base, raised: '#1b1b26', overlay: '#20202d', sunken: '#07070c' }
+  const textTokens = { strong: '#fff9eb', default: '#f8f6f2', muted: '#c1bfcd', subtle: '#a19faf', accent: flashback.mint, danger: '#ff8d8a', focus: flashback.cyan }
 
   it('text tokens meet 4.5:1 on every surface', () => {
     const failures: string[] = []
@@ -134,10 +134,12 @@ describe('Flashback palette (src/brand/colors.ts)', () => {
     expect(contrast(rgb(color), night)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('every colorway end meets 3:1 on night, so stripes, borders and chart marks stay visible', () => {
+  it('each tape ink is legible as link text and behind the dark action label', () => {
     for (const { from, to } of Object.values(kindColorways)) {
-      expect(contrast(rgb(from), night)).toBeGreaterThanOrEqual(3)
-      expect(contrast(rgb(to), night)).toBeGreaterThanOrEqual(3)
+      for (const ink of [from, to]) {
+        expect(contrast(rgb(ink), rgb(flashback.base))).toBeGreaterThanOrEqual(4.5)
+        expect(contrast(rgb(ink), rgb('#07070c'))).toBeGreaterThanOrEqual(4.5)
+      }
     }
   })
 
