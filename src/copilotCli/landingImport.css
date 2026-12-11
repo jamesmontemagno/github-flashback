@@ -1,7 +1,16 @@
-.wr-copbar {
-  width: 100%;
-  min-width: 0;
+.wr-copbar > .wr-track { --track: var(--fb-lilac); }
+.wr-copbar.is-on > .wr-track { --track: var(--fb-mint); }
+
+.wr-copbar .wr-copbar__how-title,
+.wr-copbar .wr-cli-drop svg { color: var(--track); }
+
+.wr-copbar.is-dragging > .wr-track,
+.wr-copbar .wr-cli-drop:is(:hover, .is-over) {
+  border-color: var(--track);
+  background: color-mix(in srgb, var(--track) 10%, var(--surface-sunken));
 }
+
+.wr-copbar .wr-cli-drop:focus-visible { outline-offset: -4px; }
 
 .wr-copbar__empty,
 .wr-copbar__loaded,

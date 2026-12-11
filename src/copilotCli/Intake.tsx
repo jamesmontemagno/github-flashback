@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react'
-import { Accordion, Button, FormControl, Text, Textarea } from '@primer/react-brand/esm'
+import { Button, FormControl, Text, Textarea } from '@primer/react-brand/esm'
+import { TrackDisclosure } from '../app/components/TrackDisclosure.tsx'
 import { ExternalLink } from '../app/dashboard/common.tsx'
 import { DOCS_URL } from './commands.ts'
 import { ExportInstructions } from './ExportInstructions.tsx'
@@ -61,31 +62,29 @@ export function Intake({ year, open, onToggle, onFile, onPaste, errors, dragging
         </div>
       )}
 
-      <Accordion open={open} handleOpen={(next) => { if (next !== open) onToggle() }}>
-        <Accordion.Heading as="h3">Export your usage</Accordion.Heading>
-        <Accordion.Content><ExportInstructions year={year} /></Accordion.Content>
-      </Accordion>
-      <Accordion>
-        <Accordion.Heading as="h3">Paste an export instead</Accordion.Heading>
-        <Accordion.Content>
+      <div className="wr-tracks">
+        <TrackDisclosure title="Export your usage" open={open} handleOpen={(next) => { if (next !== open) onToggle() }}>
+          <ExportInstructions year={year} />
+        </TrackDisclosure>
+        <TrackDisclosure title="Paste an export instead">
           <div className="wr-cli-paste-content">
             <FormControl id={`${uid}-paste`} fullWidth>
-                <FormControl.Label>JSON or JSONL export</FormControl.Label>
-                <Textarea fullWidth
-                  rows={6}
-                  spellCheck={false}
-                  autoComplete="off"
-                  value={pasted}
-                  onChange={(event) => setPasted(event.target.value)}
-                  placeholder={'{ "schema": "github-wrapped.copilot/2", … }'}
-                />
+              <FormControl.Label>JSON or JSONL export</FormControl.Label>
+              <Textarea fullWidth
+                rows={6}
+                spellCheck={false}
+                autoComplete="off"
+                value={pasted}
+                onChange={(event) => setPasted(event.target.value)}
+                placeholder={'{ "schema": "github-wrapped.copilot/2", … }'}
+              />
             </FormControl>
-                <Button variant="secondary" size="medium" type="button" className="wr-cli-btn--sm" disabled={pasted.trim() === ''} onClick={() => onPaste(pasted)}>
-                  Load pasted export
-                </Button>
+            <Button variant="secondary" size="medium" type="button" className="wr-cli-btn--sm" disabled={pasted.trim() === ''} onClick={() => onPaste(pasted)}>
+              Load pasted export
+            </Button>
           </div>
-        </Accordion.Content>
-      </Accordion>
+        </TrackDisclosure>
+      </div>
     </div>
   )
 }

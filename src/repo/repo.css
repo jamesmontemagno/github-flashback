@@ -259,20 +259,6 @@
   color: var(--text-strong);
 }
 
-.rp-chart__data {
-  font-size: var(--fs-small);
-}
-
-.rp-chart__data summary {
-  width: fit-content;
-  padding-block: 0.25rem;
-  cursor: pointer;
-  color: var(--text-accent);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .rp-chart__table {
   max-height: 280px;
   margin-top: var(--space-3);
@@ -834,18 +820,25 @@
   text-transform: uppercase;
 }
 
-/* ───────── Share ───────── */
+.rp-wall__note + .wr-track {
+  margin-block-start: var(--space-4);
+}
+
 .rp-video-credits {
   columns: 16rem;
+  margin: 0;
   padding-inline-start: 2.5rem;
   overflow-wrap: anywhere;
 }
+
+.rp-video-credits ::marker { color: var(--track); }
 
 .rp-video-credits li {
   break-inside: avoid;
   list-style: decimal;
 }
 
+/* ───────── Share ───────── */
 .rp-share__slide {
   position: relative;
 }

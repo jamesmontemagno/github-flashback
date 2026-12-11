@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
 import type { CSSProperties, ReactNode } from 'react'
 import { Icon } from '../app/components/icons.tsx'
+import { TrackDisclosure } from '../app/components/TrackDisclosure.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
 import { formatList } from '../stats/format.ts'
@@ -114,8 +115,7 @@ export function HourHeatmap({ hours }: { hours: number[][] }) {
       <p className="wr-cli-readout" aria-hidden="true">
         {hover ?? summary}
       </p>
-      <details className="wr-cli-details">
-        <summary>View as a table</summary>
+      <TrackDisclosure title="View as a table" as="h4" icon="clock">
         <div className="wr-cli-table" tabIndex={0} role="region" aria-label="Prompts by day and hour, as a table">
           <table>
             <caption className="wr-sr-only">Prompts by day of the week (rows) and hour of the day (columns, 24-hour clock)</caption>
@@ -141,7 +141,7 @@ export function HourHeatmap({ hours }: { hours: number[][] }) {
             </tbody>
           </table>
         </div>
-      </details>
+      </TrackDisclosure>
     </div>
   )
 }
@@ -202,14 +202,13 @@ export function YearCalendar({ usage }: { usage: CopilotCliUsage }) {
         </svg>
       </div>
       {best.length > 0 && (
-        <details className="wr-cli-details">
-          <summary>Your busiest days</summary>
+        <TrackDisclosure title="Your busiest days" as="h4" icon="calendar">
           <ol className="wr-cli-topdays">
             {best.map((d) => (
               <li key={d.date}>{describeDay(d)}</li>
             ))}
           </ol>
-        </details>
+        </TrackDisclosure>
       )}
     </div>
   )

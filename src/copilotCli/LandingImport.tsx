@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { Accordion, Heading, Button } from '@primer/react-brand/esm'
+import { Heading, Button } from "@primer/react-brand/esm";
 import { Icon } from "../app/components/icons.tsx";
+import { TrackDisclosure } from "../app/components/TrackDisclosure.tsx";
 import { formatInt, plural } from "../app/fmt.ts";
 import { formatList } from "../stats/format.ts";
 import { surfaceShares, usageBrand } from "./blend.ts";
@@ -114,12 +115,17 @@ export function LandingImport({
 
   return (
     <div
-      className={`wr-copbar ${loaded ? "is-on" : ""} ${dragging ? "is-dragging" : ""}`}
+      className={`wr-copbar wr-tracks ${loaded ? "is-on" : ""} ${dragging ? "is-dragging" : ""}`}
       data-testid="landing-copilot"
     >
-      <Accordion open={shown} handleOpen={setOpen}>
-        <Accordion.Heading as="h2">{loaded ? `${usageBrand(loaded)} usage added` : 'Add AI usage (optional)'}</Accordion.Heading>
-        <Accordion.Content id={panelId}>
+      <TrackDisclosure
+        as="h2"
+        title={loaded ? `${usageBrand(loaded)} usage added` : "Add AI usage (optional)"}
+        icon={loaded ? "check" : undefined}
+        open={shown}
+        handleOpen={setOpen}
+        panelId={panelId}
+      >
         {loaded ? (
           <div className="wr-copbar__loaded">
             <p className="wr-cli-note">
@@ -187,7 +193,7 @@ export function LandingImport({
               aria-labelledby={`${panelId}-how`}
             >
               <Heading
-                as="h2"
+                as="h3"
                 size="6"
                 id={`${panelId}-how`}
                 className="wr-copbar__how-title"
@@ -212,8 +218,7 @@ export function LandingImport({
             </div>
           </div>
         )}
-        </Accordion.Content>
-      </Accordion>
+      </TrackDisclosure>
 
       <input
         ref={picker}

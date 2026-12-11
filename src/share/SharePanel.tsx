@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { deepLinkFor } from './link.ts'
 import { Icon } from '../app/components/icons.tsx'
+import { TrackDisclosure } from '../app/components/TrackDisclosure.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { imageSizes, videoSizes } from '../render/types.ts'
 import { defaultCardTheme as THEME } from '../render/themes.ts'
@@ -635,12 +636,11 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
               : 'Your results link contains only your username and year. It opens the report in the viewer’s browser without uploading a snapshot.'}
             {' '}Images and videos are generated on your device.
           </p>
-          <details className="sp-more">
-            <summary>Why is my link preview generic?</summary>
+          <TrackDisclosure title="Why is my link preview generic?" icon="image">
             <p>
               This site is static, so there is no server to draw a personal preview image. Attach your card to the post for the full effect.
             </p>
-          </details>
+          </TrackDisclosure>
         </div>
       </div>
     </section>
@@ -659,8 +659,7 @@ function TextEditor({
   link: string
 }) {
   return (
-    <details className="sp-edit">
-      <summary>Edit text</summary>
+    <TrackDisclosure title="Edit text" icon="comment">
       <textarea
         className="sp-textarea"
         rows={4}
@@ -688,7 +687,7 @@ function TextEditor({
           Reset to default
         </button>
       )}
-    </details>
+    </TrackDisclosure>
   )
 }
 

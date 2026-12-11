@@ -202,7 +202,7 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
           </FAQ.Heading>
           <TapeSpines />
         </header>
-        <div className="wr-faq-tracks">
+        <div className="wr-tracks">
           {reportFaqItem}
           <FaqTrack id="about-unofficial" title="Is this an official GitHub product?">
             <div className="wr-legal">

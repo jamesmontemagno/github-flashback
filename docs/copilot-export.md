@@ -100,12 +100,13 @@ card and scenes lead with prompts, models, and tokens instead.
 
 ## Add it to GitHub Flashback
 
-1. On the landing page, with **Developer profile** selected, open **Add AI usage (optional)** under the username form.
+1. On a computer, select **Developer profile** and expand **Add AI usage (optional)** under the username form with the **+** or the Enter key.
 2. Drop your export on the drop zone, or click it to pick the file. You can also drop it anywhere on the page.
 3. Enter your username. If the file is for a different year, the year switches to match it.
 
-To see your AI usage on its own instead, choose **AI usage** under "What do you want to flash back on?". Loading the file there
-opens its own report at `#/copilot/report?year=`.
+To see your AI usage on its own, choose **AI usage**. Expand **Export your usage** for instructions or **Paste an export instead**
+to use the text directly. Press Escape to close a section without clearing the pasted text. Loading an export opens its own
+report at `#/copilot/report?year=`.
 
 No file handy? Choose **AI usage** and then **View sample** to explore a made-up report.
 
