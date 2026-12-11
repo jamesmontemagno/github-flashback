@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, FAQ, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
+import { Button, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
+import { FaqTrack } from '../app/components/FaqTrack.tsx'
 import type { Navigate } from '../app/router.ts'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
@@ -690,31 +691,28 @@ function RepoMethodology({ stats }: { stats: RepoStats }) {
   const requests = budget.requests
   const limit = budget.authenticated ? '5,000 requests an hour while signed in' : '60 requests an hour without signing in'
   return (
-    <FAQ.Item id="repo-methodology" name="repo-methodology">
-      <FAQ.Question as="h3">How these numbers were made</FAQ.Question>
-      <FAQ.Answer>
-        <div className="rp-notes">
-          <Text as="p" size="200" variant="muted">
-            {stats.demo ? 'Sample data: no requests were made to GitHub.' : (
-              <>
-                This report used {formatInt(requests)} of GitHub's API {plural(requests, 'request')} ({limit}). Collected {formatDate(stats.generatedAt.slice(0, 10), 'long')}.{' '}
-                Complete reports are saved in this browser so a revisit costs no requests.
-              </>
-            )}
-          </Text>
-          <Text as="p" size="200" variant="muted">
-            ≈ marks an estimate or sample; + means at least that many.
-          </Text>
-          {notes.length > 0 && (
-            <ul className="rp-notes__list">
-              {notes.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
+    <FaqTrack id="repo-methodology" title="How these numbers were made">
+      <div className="rp-notes">
+        <Text as="p" size="200" variant="muted">
+          {stats.demo ? 'Sample data: no requests were made to GitHub.' : (
+            <>
+              This report used {formatInt(requests)} of GitHub's API {plural(requests, 'request')} ({limit}). Collected {formatDate(stats.generatedAt.slice(0, 10), 'long')}.{' '}
+              Complete reports are saved in this browser so a revisit costs no requests.
+            </>
           )}
-        </div>
-      </FAQ.Answer>
-    </FAQ.Item>
+        </Text>
+        <Text as="p" size="200" variant="muted">
+          ≈ marks an estimate or sample; + means at least that many.
+        </Text>
+        {notes.length > 0 && (
+          <ul className="rp-notes__list">
+            {notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </FaqTrack>
   )
 }
 

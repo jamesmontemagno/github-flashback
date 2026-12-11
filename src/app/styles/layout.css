@@ -244,8 +244,8 @@
 }
 
 .wr-data-details {
-  padding-block: var(--base-size-64) var(--base-size-80);
-  max-width: calc(44rem + 2 * var(--gutter));
+  container-type: inline-size;
+  padding-block: clamp(2.5rem, 6vw, 5rem);
 }
 
 .wr-footer__bar {

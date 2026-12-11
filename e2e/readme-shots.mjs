@@ -84,12 +84,15 @@ await open('#/repo/octocat/Hello-World?year=2024&demo=1')
 await page.waitForTimeout(2500)
 await page.screenshot({ path: `${OUT}/repo.png`, fullPage: false })
 console.log('wrote repo')
+const screenshotStyle = '.wr-header, .wr-chapter-progress { visibility: hidden !important; }'
 const repoFaq = page.locator('.wr-data-faq')
 await repoFaq.getByText('How these numbers were made', { exact: true }).click()
-await repoFaq.screenshot({ path: `${OUT}/repo-faq.png`, animations: 'disabled' })
+await repoFaq.screenshot({
+  path: `${OUT}/repo-faq.png`, animations: 'disabled',
+  style: `${screenshotStyle} .wr-faq-cover { position: static !important; }`,
+})
 console.log('wrote repo-faq')
 
-const screenshotStyle = '.wr-header, .wr-chapter-progress { visibility: hidden !important; }'
 await page.locator('.rp-more').screenshot({ path: `${OUT}/repo-more.png`, style: screenshotStyle, animations: 'disabled' })
 console.log('wrote repo-more')
 await showRepoChapter(page, 'Releases')

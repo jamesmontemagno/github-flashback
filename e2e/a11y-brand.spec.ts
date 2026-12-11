@@ -114,6 +114,33 @@ test.describe('brand accessibility', () => {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   })
 
+  test('FAQ tracks keep focus on the question and fit long answers on a phone', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.setViewportSize({ width: 320, height: 780 })
+    await page.goto('./')
+    const faq = page.getByRole('region', { name: 'Frequently asked questions' })
+    const privacy = faq.locator('#wrapped-data-details')
+    const question = privacy.locator('summary')
+    await question.press('Space')
+    await expect(question).toBeFocused()
+    await expect(question).toHaveCSS('outline-style', 'solid')
+    const clear = privacy.getByRole('button', { name: 'Clear cached data' })
+    await expect(clear).toBeVisible()
+    await clear.press('Escape')
+    await expect(question).toBeFocused()
+    await expect(clear).toBeHidden()
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await faq.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+    const sources = faq.locator('#about-methodology')
+    await sources.locator('summary').press('Enter')
+    await expect(sources.locator('code').first()).toBeVisible()
+    expect(await sources.locator('section').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const { violations } = await new AxeBuilder({ page }).include('.wr-data-faq').withTags(tags).analyze()
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  })
+
   test('repo methodology opens from the footer FAQ with no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')

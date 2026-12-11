@@ -4,7 +4,8 @@
  * without touching the import), so nothing is fetched or uploaded. Without a loaded export it offers the import again.
  */
 import { useContext, useEffect, useMemo, useRef } from 'react'
-import { Button, FAQ, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
+import { Button, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
+import { FaqTrack } from '../app/components/FaqTrack.tsx'
 import type { Navigate } from '../app/router.ts'
 import { formatDate } from '../app/fmt.ts'
 import { formatList } from '../stats/format.ts'
@@ -336,28 +337,25 @@ function AiControls({ usage, isExample, remembered, navigate }: { usage: Copilot
 
 function AiMethodology({ brand, isExample, notes }: { brand: 'Copilot' | 'AI'; isExample: boolean; notes: string[] }) {
   return (
-    <FAQ.Item id="ai-methodology" name="ai-methodology">
-      <FAQ.Question as="h3">How these numbers were made</FAQ.Question>
-      <FAQ.Answer>
-        <div className="rp-notes">
-          <Text as="p" size="200" variant="muted">
-            {isExample
-              ? 'Made-up example data, generated in your browser. None of it is yours.'
-              : `Numbers come from the history your own ${brand === 'Copilot' ? 'Copilot' : 'agents'} keep on your machine, summarised by the export script or prompt and read in this tab. Nothing was uploaded.`}
-          </Text>
-          <Text as="p" size="200" variant="muted">
-            Counts and totals only: no prompts, replies, or file names. Premium requests are an estimate, not a bill: each
-            prompt once, times its model’s multiplier.
-          </Text>
-          {notes.length > 0 && (
-            <ul className="rp-notes__list">
-              {notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </FAQ.Answer>
-    </FAQ.Item>
+    <FaqTrack id="ai-methodology" title="How these numbers were made">
+      <div className="rp-notes">
+        <Text as="p" size="200" variant="muted">
+          {isExample
+            ? 'Made-up example data, generated in your browser. None of it is yours.'
+            : `Numbers come from the history your own ${brand === 'Copilot' ? 'Copilot' : 'agents'} keep on your machine, summarised by the export script or prompt and read in this tab. Nothing was uploaded.`}
+        </Text>
+        <Text as="p" size="200" variant="muted">
+          Counts and totals only: no prompts, replies, or file names. Premium requests are an estimate, not a bill: each
+          prompt once, times its model’s multiplier.
+        </Text>
+        {notes.length > 0 && (
+          <ul className="rp-notes__list">
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </FaqTrack>
   )
 }
