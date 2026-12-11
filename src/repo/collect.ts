@@ -56,15 +56,9 @@ import type {
 } from './types.ts'
 import { commitActivityWindowStart, sundayOf } from './weeks.ts'
 
-export const REPO_REQUEST_BUDGET = {
-  /** Requests an anonymous typical report sends (core and search together). */
-  typical: 19,
-  /** Requests a typical token run sends after batching issue/PR searches. */
-  authenticatedTypical: 13,
-  /** The most a report can send. */
-  worst: 37,
-  search: 10,
-} as const
+import { REPO_REQUEST_BUDGET } from './budget.ts'
+
+export { REPO_REQUEST_BUDGET }
 
 const STAR_PAGES = 4
 const SAMPLE_SIZE = 100
