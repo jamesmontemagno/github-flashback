@@ -215,6 +215,41 @@ test("hero decoration does not keep animating beyond five seconds", async ({
   expect(longAnimations).toEqual([]);
 });
 
+test("reduced motion drops the cold open and every tape effect", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await expect(page.getByRole("radiogroup", { name: "What do you want to flash back on?" })).toBeVisible();
+  const running = await page.evaluate(
+    () => document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) > 50).length,
+  );
+  expect(running).toBe(0);
+});
+
+test("loading shows a decorative rewind counter next to the real progress bar", async ({ page }) => {
+  await page.route("https://api.github.com/**", () => {});
+  await page.route("https://github.com/*.png*", (route) => route.abort());
+  await page.goto("./#/u/monalisa?year=2025");
+  const counter = page.getByTestId("rewind-counter");
+  await expect(counter).toBeVisible();
+  await expect(counter).toHaveAttribute("aria-hidden", "true");
+  await expect(counter).toContainText("REW");
+  await expect(page.getByRole("progressbar", { name: "Loading progress" })).toBeVisible();
+});
+
+test("the featured lane is a film strip with a Pause control", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./");
+  const lane = page.getByTestId("featured-wraps");
+  await lane.scrollIntoViewIfNeeded();
+  await expect(lane.locator(".wr-featured__set").first()).toBeVisible();
+  const holes = await lane
+    .locator(".wr-featured__set")
+    .first()
+    .evaluate((set) => getComputedStyle(set, "::before").backgroundImage);
+  expect(holes).toContain("repeating-linear-gradient");
+  await expect(lane.getByRole("button", { name: /Pause/ })).toBeVisible();
+});
+
 test("hero and results titles scale and wrap at 200% text size", async ({
   page,
 }) => {

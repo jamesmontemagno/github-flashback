@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
 import { Icon } from './icons.tsx'
 import '../styles/status.css'
+import '../styles/motion.css'
 
 interface ReportArrivalProps {
   /** Which report is ready; exposed as `data-kind` for tests and styling hooks. The heading always reads “Your Flashback is ready.” */
@@ -37,7 +38,7 @@ export function ReportArrival({ kind, subject, year, reveal, canPlayVideo = true
   }
 
   return (
-    <div ref={host}>
+    <div ref={host} className={requested && phase === 'stats' ? 'fb-arrive' : undefined}>
       {phase === 'ready' ? (
         <section className="wr-ready wr-container" aria-labelledby="ready-title" data-testid="report-ready" data-kind={kind}>
           <div className="wr-ready__seal" aria-hidden="true"><Icon name="check" size={40} /></div>

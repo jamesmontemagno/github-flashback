@@ -107,9 +107,9 @@ async function og() {
   ctx.fillText('Flashback', 72, 420)
 
   ctx.fillStyle = gray[3]
-  ctx.font = font(500, 28)
-  ctx.fillText('Rewind your year on GitHub, with a video', 72, 490)
-  ctx.fillText('and a few shareable cards.', 72, 528)
+  ctx.font = font(500, 26)
+  ctx.fillText('Rewind your year on GitHub,', 72, 490)
+  ctx.fillText('with a video and shareable cards.', 72, 526)
 
   ctx.fillStyle = gray[4]
   ctx.font = `600 22px ${SANS}`
@@ -122,12 +122,12 @@ async function featured(): Promise<Record<string, string>> {
   const repo = demoRepoStats(2025)
   const renders = {
     'profile-card-portrait.webp': renderCard({ stats, kind: 'trading', size: 'portrait', theme: 'dark' }),
-    'profile-daily-driver-wide.webp': renderCard({ stats, kind: 'trading', size: 'landscape', theme: 'dark' }),
-    'profile-card-square.webp': renderCard({ stats, kind: 'trading', size: 'square', theme: 'dark' }),
+    'profile-daily-driver-vhs.webp': renderCard({ stats, kind: 'trading', size: 'landscape', theme: 'vhs' }),
+    'profile-card-polaroid.webp': renderCard({ stats, kind: 'trading', size: 'square', theme: 'polaroid' }),
     'profile-contributions-light.webp': renderCard({ stats, kind: 'heatmap', size: 'square', theme: 'light' }),
     'repo-card-green.webp': renderRepoCard({ stats: repo, size: 'square', theme: 'dark' }),
-    'repo-card-purple.webp': renderRepoCard({ stats: repo, size: 'square', theme: 'spectrum' }),
-    'repo-commit-pulse.webp': renderRepoCard({ stats: repo, size: 'landscape', design: 'pulse', theme: 'mona-purple' }),
+    'repo-card-sunset.webp': renderRepoCard({ stats: repo, size: 'square', theme: 'sunset' }),
+    'repo-commit-pulse.webp': renderRepoCard({ stats: repo, size: 'landscape', design: 'pulse', theme: 'dark' }),
   }
   return Object.fromEntries(await Promise.all(Object.entries(renders).map(async ([name, render]) => {
     const card = await render

@@ -3,12 +3,12 @@
  * Only brand-palette colours; slow flutter so nothing flickers faster than 3 Hz; cleans up after itself.
  * Loaded on demand by the easter eggs so it stays out of the main bundle.
  */
-import { green, spectrum } from '../brand/colors.ts'
+import { flashback, green, spectrum } from '../brand/colors.ts'
 import { mulberry32, pick, range } from '../util/rng.ts'
 import type { Rng } from '../util/rng.ts'
 
-export type ConfettiPreset = 'celebrate' | 'gentle'
-export type ParticleShape = 'rect' | 'ribbon' | 'dot'
+export type ConfettiPreset = 'celebrate' | 'gentle' | 'rewind'
+export type ParticleShape = 'rect' | 'ribbon' | 'dot' | 'polaroid' | 'film'
 
 export interface Particle {
   x: number
@@ -63,6 +63,16 @@ export const CONFETTI_PALETTE: readonly string[] = [
   spectrum.yellow[0],
 ]
 
+/** Photo colours for the Konami "rewind" burst: the Flashback neons, all from `src/brand/colors.ts`. */
+export const REWIND_PALETTE: readonly string[] = [
+  flashback.magenta,
+  flashback.cyan,
+  flashback.orange,
+  flashback.yellow,
+  green[4],
+  flashback.sepia,
+]
+
 const MAX_DT = 0.05
 const MAX_RUN_SECONDS = 8
 const FADE_SHARE = 0.3
@@ -82,7 +92,11 @@ interface PresetSpec {
   cannons: readonly Cannon[]
   rain: number
   ttl: readonly [number, number]
+  palette: readonly string[]
+  shapes: readonly ParticleShape[]
 }
+
+const CLASSIC_SHAPES: readonly ParticleShape[] = ['rect', 'rect', 'ribbon', 'dot']
 
 const PRESETS: Record<ConfettiPreset, PresetSpec> = {
   celebrate: {
@@ -92,31 +106,46 @@ const PRESETS: Record<ConfettiPreset, PresetSpec> = {
     ],
     rain: 50,
     ttl: [2.8, 4.4],
+    palette: CONFETTI_PALETTE,
+    shapes: CLASSIC_SHAPES,
   },
   gentle: {
     cannons: [{ x: 0.5, y: 1.02, angle: -90, spread: 36, count: 56, speed: [700, 1100] }],
     rain: 24,
     ttl: [2.4, 3.6],
+    palette: CONFETTI_PALETTE,
+    shapes: CLASSIC_SHAPES,
+  },
+  // Instant photos and film frames instead of paper: a rewind, not a party.
+  rewind: {
+    cannons: [
+      { x: 0.08, y: 1.02, angle: -62, spread: 20, count: 22, speed: [900, 1400] },
+      { x: 0.92, y: 1.02, angle: -118, spread: 20, count: 22, speed: [900, 1400] },
+    ],
+    rain: 18,
+    ttl: [3, 4.6],
+    palette: REWIND_PALETTE,
+    shapes: ['polaroid', 'polaroid', 'film'],
   },
 }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
-function makeParticle(rng: Rng, x: number, y: number, vx: number, vy: number, ttl: readonly [number, number], scale: number): Particle {
+function makeParticle(rng: Rng, spec: PresetSpec, x: number, y: number, vx: number, vy: number, scale: number): Particle {
   return {
     x,
     y,
     vx,
     vy,
-    size: range(rng, 7, 13) * scale,
+    size: range(rng, 7, 13) * scale * (spec.shapes === CLASSIC_SHAPES ? 1 : 1.9),
     rotation: range(rng, 0, Math.PI * 2),
     spin: range(rng, -5, 5),
     phase: range(rng, 0, Math.PI * 2),
     flutter: range(rng, 2.5, MAX_FLUTTER_RAD_PER_S),
     age: 0,
-    ttl: range(rng, ttl[0], ttl[1]),
-    color: pick(rng, CONFETTI_PALETTE),
-    shape: pick(rng, ['rect', 'rect', 'ribbon', 'dot'] as const),
+    ttl: range(rng, spec.ttl[0], spec.ttl[1]),
+    color: pick(rng, spec.palette),
+    shape: pick(rng, spec.shapes),
   }
 }
 
@@ -134,7 +163,7 @@ export function createBurst(rng: Rng, bounds: Bounds, preset: ConfettiPreset = '
       const angle = ((cannon.angle + range(rng, -cannon.spread, cannon.spread)) * Math.PI) / 180
       const speed = range(rng, cannon.speed[0], cannon.speed[1]) * reach
       particles.push(
-        makeParticle(rng, cannon.x * bounds.width, cannon.y * bounds.height, Math.cos(angle) * speed, Math.sin(angle) * speed, spec.ttl, scale),
+        makeParticle(rng, spec, cannon.x * bounds.width, cannon.y * bounds.height, Math.cos(angle) * speed, Math.sin(angle) * speed, scale),
       )
     }
   }
@@ -142,7 +171,7 @@ export function createBurst(rng: Rng, bounds: Bounds, preset: ConfettiPreset = '
   const rain = Math.round(spec.rain * crowd)
   for (let i = 0; i < rain; i++) {
     particles.push(
-      makeParticle(rng, range(rng, 0, bounds.width), -range(rng, 12, bounds.height * 0.5), range(rng, -30, 30), range(rng, 40, 160), spec.ttl, scale),
+      makeParticle(rng, spec, range(rng, 0, bounds.width), -range(rng, 12, bounds.height * 0.5), range(rng, -30, 30), range(rng, 40, 160), scale),
     )
   }
   return particles
@@ -194,7 +223,30 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: readonly
     ctx.globalAlpha = alpha
     ctx.fillStyle = p.color
     const flat = Math.max(MIN_FLAT, Math.abs(Math.cos(p.phase)))
-    if (p.shape === 'dot') {
+    if (p.shape === 'polaroid') {
+      // Cream paper, a coloured photo and a deeper bottom strip.
+      const w = p.size
+      const h = p.size * 1.2 * flat
+      ctx.fillStyle = flashback.cream
+      ctx.fillRect(-w / 2, -h / 2, w, h)
+      ctx.fillStyle = p.color
+      ctx.fillRect(-w * 0.42, -h * 0.44, w * 0.84, h * 0.6)
+    } else if (p.shape === 'film') {
+      // Dark stock with sprocket holes along both edges and a coloured frame between them.
+      const w = p.size * 1.7
+      const h = p.size * 1.1 * flat
+      ctx.fillStyle = flashback.night
+      ctx.fillRect(-w / 2, -h / 2, w, h)
+      ctx.fillStyle = flashback.yellow
+      const hole = Math.max(1, h * 0.1)
+      for (let i = 0; i < 5; i++) {
+        const x = -w * 0.4 + i * w * 0.2
+        ctx.fillRect(x, -h / 2 + hole * 0.6, hole, hole)
+        ctx.fillRect(x, h / 2 - hole * 1.6, hole, hole)
+      }
+      ctx.fillStyle = p.color
+      ctx.fillRect(-w * 0.4, -h * 0.28, w * 0.8, h * 0.56)
+    } else if (p.shape === 'dot') {
       ctx.beginPath()
       ctx.ellipse(0, 0, p.size * 0.4, p.size * 0.4 * flat, 0, 0, Math.PI * 2)
       ctx.fill()

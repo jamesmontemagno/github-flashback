@@ -62,6 +62,9 @@ export const SCENE_LENGTH: Record<SceneId, number> = {
 /** The full video aims for this many seconds, whatever the number of scenes. */
 export const TARGET_DURATION = 75
 
+/** Total cross-dissolve centred on every scene boundary, in seconds. The tape scrub and its rewind cue use the same window. */
+export const TRANSITION = 0.5
+
 /** Bookends keep their own length; the content scenes between them stretch or shrink to fill the budget. */
 const FIXED_SCENES: ReadonlySet<SceneId> = new Set(['intro', 'outro', 'copilotOpen'])
 /** How far content scenes may be squeezed or stretched to hit the budget (short cuts stay short). */
@@ -265,8 +268,13 @@ export function sceneCues(id: SceneId, start: number, end: number): AudioCue[] {
   }
 }
 
+/** One downward tape-rewind sweep centred on every scene boundary, so the sound lands on the scrub transition. */
+export function rewindCues(scenes: readonly VideoScene[]): AudioCue[] {
+  return scenes.slice(1).map((s) => ({ t: round(s.start - TRANSITION / 2), kind: 'rewind', duration: TRANSITION, intensity: 0.5 }))
+}
+
 export function buildCues(_stats: WrappedStats, scenes: readonly VideoScene[]): AudioCue[] {
-  const cues = scenes.flatMap((s) => sceneCues(s.id as SceneId, s.start, s.end))
+  const cues = [...scenes.flatMap((s) => sceneCues(s.id as SceneId, s.start, s.end)), ...rewindCues(scenes)]
   const duration = scenes.length ? scenes[scenes.length - 1].end : 0
   return cues
     .map((c) => ({ ...c, t: Math.max(0, Math.min(duration - 0.02, c.t)) }))

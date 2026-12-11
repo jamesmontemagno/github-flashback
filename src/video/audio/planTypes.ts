@@ -57,6 +57,10 @@ export interface SweepEvent {
   dur: number
   /** 0..1 */
   level: number
+  /** 'up' (default) is the rising scene-transition noise sweep; 'down' is the tape-rewind sweep. */
+  direction?: 'up' | 'down'
+  /** Seeds the jitter and noise position of a 'down' sweep so each one differs but renders stay repeatable. */
+  seed?: number
 }
 
 export interface DuckPoint {

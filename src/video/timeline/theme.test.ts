@@ -29,7 +29,11 @@ it('keeps general, archetype and AI chapters on the same neutral campaign canvas
   const stats = sampleStats('heavy')
   stats.archetype = { ...stats.archetype, accent: 'purple' }
   const project = buildVideoProject(stats, { aspect: 'vertical' })
-  const ctx = { save() {}, restore() {}, drawImage() {}, translate() {}, fillRect() {} } as unknown as Ctx2D
+  const noop = () => undefined
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get: (target, key) => (key in target ? target[key as string] : key === 'measureText' ? () => ({ width: 10 }) : noop),
+    set: (target, key, value) => ((target[key as string] = value), true),
+  }) as unknown as Ctx2D
   for (const id of ['intro', 'archetype', 'copilot'] as const) {
     const scene = project.scenes.find((s) => s.id === id)!
     project.renderFrame(ctx, (scene.start + scene.end) / 2)

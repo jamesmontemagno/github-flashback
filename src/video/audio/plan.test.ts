@@ -31,6 +31,11 @@ describe('resolveCues', () => {
     expect(resolved[1]?.intensity).toBe(0.7)
     expect(resolved[1]?.duration).toBeGreaterThan(0)
   })
+
+  it('keeps the tape-rewind cue short and quiet by default', () => {
+    const [rewind] = resolveCues([{ t: 3, kind: 'rewind' }], 10)
+    expect(rewind).toMatchObject({ t: 3, kind: 'rewind', duration: 0.5 })
+  })
 })
 
 describe('findAnchor', () => {

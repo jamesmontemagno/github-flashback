@@ -157,7 +157,7 @@ test.describe('phase 2 (demo data)', () => {
     for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
       await page.keyboard.press(key)
     }
-    await expect(page.getByText('You found the Konami code. Merge conflict resolved.').first()).toBeAttached({ timeout: 10_000 })
+    await expect(page.getByText('Rewind! You found the Konami code. Merge conflict resolved.').first()).toBeAttached({ timeout: 10_000 })
   })
 })
 

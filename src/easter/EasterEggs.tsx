@@ -80,7 +80,7 @@ export function EasterEggs(_props: { route: Route }) {
     setAnnouncement({ id, text: monaAnnouncement })
   }, [dismiss])
 
-  useKonami(() => celebrate(konamiCopy, 'celebrate'))
+  useKonami(() => celebrate(konamiCopy, 'rewind'))
   useKeySequence(MONA_SEQUENCE, showMona)
   useSecretClicks(FOOTER_MARK_SELECTOR, showMona)
 

@@ -58,6 +58,21 @@ it('opens stats directly when the viewer skips the video', () => {
   expect(onArrive).toHaveBeenCalledOnce()
 })
 
+it('develops the stats in only after an explicit lookup, never on links or when playing the video', () => {
+  render()
+  click('View stats instead')
+  expect(host.firstElementChild?.classList.contains('fb-arrive')).toBe(true)
+  act(() => root.unmount())
+  root = createRoot(host)
+  render(false)
+  expect(host.firstElementChild?.classList.contains('fb-arrive')).toBe(false)
+  act(() => root.unmount())
+  root = createRoot(host)
+  render()
+  click('Press play')
+  expect(host.firstElementChild?.classList.contains('fb-arrive')).toBe(false)
+})
+
 it('bypasses the ready screen on links, reloads and refreshes', () => {
   render(false)
   expect(host.querySelector('[data-testid="report-ready"]')).toBeNull()

@@ -2,9 +2,9 @@
  * The compare card: two people, one scoreboard, one playful verdict. Drawn with the same render primitives and themes
  * as the single-profile cards, but with its own frame because `beginFrame` is built around one profile.
  */
-import { canvasToPng } from '../cards/png.ts'
-import { denoiseSmoothRegions } from '../cards/denoise.ts'
+import { type PaintedCard, cardBlob, withThemeFx } from '../cards/themeFx.ts'
 import { brandConfig } from '../brand/brand.config.ts'
+import { stampDateFor } from '../render/flashback.ts'
 import {
   type ImageSizeId,
   type ImageSource,
@@ -511,28 +511,28 @@ async function loadCardAssets(a: WrappedStats, b: WrappedStats): Promise<Compare
   return { a: ia, b: ib }
 }
 
-function paint(opts: CompareCardOptions, verdict: Verdict, assets: CompareCardAssets, scale: number, dom: boolean): HTMLCanvasElement | OffscreenCanvas {
+function paint(opts: CompareCardOptions, verdict: Verdict, assets: CompareCardAssets, scale: number, dom: boolean): PaintedCard {
   const { width, height } = compareCardDims(opts.size, verdict)
   const surface = createSurface(width, height, { dpr: scale, opaque: true, dom })
-  drawCompareCard(surfaceEnv(surface, themes[opts.theme]), opts.a, opts.b, verdict, assets, opts.size)
-  return surface.canvas
+  const env = surfaceEnv(surface, themes[opts.theme])
+  drawCompareCard(env, opts.a, opts.b, verdict, assets, opts.size)
+  return withThemeFx(surface.canvas, env, [opts.a.username, opts.b.username, opts.a.year, 'compare'], {
+    date: stampDateFor(opts.a.year, opts.a.generatedAt),
+  })
 }
 
 export async function renderCompareCard(opts: CompareCardOptions): Promise<RenderedCompareCard> {
   const verdict = opts.verdict ?? compareVerdict(opts.a, opts.b)
   const assets = await loadCardAssets(opts.a, opts.b)
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1
-  const canvas = paint(opts, verdict, assets, scale, opts.dom ?? false)
+  const shown = paint(opts, verdict, assets, scale, opts.dom ?? false)
+  shown.applyFx()
   const { width, height } = compareCardDims(opts.size, verdict)
   return {
-    canvas,
+    canvas: shown.canvas,
     width,
     height,
     alt: compareAlt(verdict, opts.a.year, compareCardRows(opts.size, verdict)),
-    blob: async () => {
-      const full = scale === 1 ? canvas : paint(opts, verdict, assets, 1, false)
-      denoiseSmoothRegions(full)
-      return canvasToPng(full)
-    },
+    blob: cardBlob(shown, scale, () => paint(opts, verdict, assets, 1, false)),
   }
 }

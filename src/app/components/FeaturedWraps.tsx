@@ -4,6 +4,7 @@ import { arrangeFeatured, FEATURED_WRAPS, type FeaturedWrap } from '../featured.
 import { useInView, useReducedMotion } from '../hooks.ts'
 import { Icon } from './icons.tsx'
 import '../styles/featured.css'
+import '../styles/motion.css'
 
 const ROWS = 2
 /** Seconds each card spends crossing the lane; the second lane runs a touch slower so the rows drift apart. */

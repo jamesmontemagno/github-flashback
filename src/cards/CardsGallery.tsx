@@ -18,6 +18,9 @@ const themeLabels: Partial<Record<ThemeId, string>> = {
   dark: 'Dark',
   light: 'Light',
   'high-contrast': 'High contrast',
+  vhs: 'VHS tape',
+  polaroid: 'Polaroid',
+  sunset: 'Sunset',
 }
 
 export default function CardsGallery({ stats }: { stats: WrappedStats }) {

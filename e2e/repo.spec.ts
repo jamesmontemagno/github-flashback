@@ -335,7 +335,7 @@ highDensity('browses six designs and downloads the selected theme, design and si
     return png.data[0]!
   }
   expect(await checkPng(/ship-landscape\.png$/, 1200, 630)).toBeLessThan(80)
-  await expect(themes.getByRole('radio')).toHaveCount(3)
+  await expect(themes.getByRole('radio')).toHaveCount(6)
   const dark = themes.getByRole('radio', { name: 'Dark', exact: true })
   await expect(dark).toBeChecked()
   await dark.press('ArrowRight')
@@ -346,6 +346,10 @@ highDensity('browses six designs and downloads the selected theme, design and si
   await themes.getByRole('radio', { name: 'High contrast', exact: true }).check()
   await expect.poll(corner).toBe(0)
   expect(await checkPng(/ship-landscape-high-contrast\.png$/, 1200, 630)).toBe(0)
+  await themes.getByRole('radio', { name: 'VHS', exact: true }).check()
+  expect(await checkPng(/ship-landscape-vhs\.png$/, 1200, 630)).toBeLessThan(80)
+  await themes.getByRole('radio', { name: 'Polaroid', exact: true }).check()
+  expect(await checkPng(/ship-landscape-polaroid\.png$/, 1200, 630)).toBeGreaterThan(200)
   await themes.getByRole('radio', { name: 'Light', exact: true }).check()
   await share.getByRole('button', { name: 'Next card', exact: true }).focus()
   await page.keyboard.press('Enter')

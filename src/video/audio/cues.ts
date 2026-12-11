@@ -1,5 +1,6 @@
 /** Synthesized sounds for every AudioCue kind. Each cue starts at `cue.t`; riser/finale shape themselves to `cue.duration`. */
 import { chimeMidi, finaleVoicing, sparkleMidis, tickMidi } from './cuePitches.ts'
+import { playSweep } from './drums.ts'
 import { connectVoice, decayEnvelope, noiseSource, oscillator } from './graph.ts'
 import type { SynthGraph } from './graph.ts'
 import { chordAtTime } from './plan.ts'
@@ -50,6 +51,17 @@ function whoosh(graph: SynthGraph, cue: ResolvedCue): void {
   band.connect(amp)
   amp.connect(pan)
   connectVoice(graph, pan, { bus: 'fx', until: end + 0.1, reverb: 0.3 })
+}
+
+/** Tape-scrub transition: the downward sweep from drums.ts, seeded by the soundtrack seed and the cue time. */
+function rewind(graph: SynthGraph, plan: SoundtrackPlan, cue: ResolvedCue): void {
+  playSweep(graph, {
+    t: cue.t,
+    dur: cue.duration,
+    level: 0.35 + 0.65 * cue.intensity,
+    direction: 'down',
+    seed: (plan.seed ^ Math.round(cue.t * 1000)) >>> 0,
+  })
 }
 
 function hit(graph: SynthGraph, cue: ResolvedCue): void {
@@ -232,6 +244,8 @@ export function playCue(graph: SynthGraph, plan: SoundtrackPlan, cue: ResolvedCu
   switch (cue.kind) {
     case 'whoosh':
       return whoosh(graph, cue)
+    case 'rewind':
+      return rewind(graph, plan, cue)
     case 'hit':
       return hit(graph, cue)
     case 'tick':

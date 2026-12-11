@@ -20,21 +20,21 @@
   font-synthesis: none;
 }
 
-/* Metric-matched fallbacks keep the layout from shifting when Geist swaps in. */
+/* Metric-matched fallbacks keep the layout from shifting when Geist swaps in (measured against Arial from the font files). */
 @font-face {
   font-family: "GeistFallback";
-  size-adjust: 104%;
-  ascent-override: 92%;
-  descent-override: 24%;
+  size-adjust: 105.8%;
+  ascent-override: 95%;
+  descent-override: 27.9%;
   line-gap-override: 0%;
   src: local(Arial);
 }
 
 @font-face {
   font-family: "GeistHeaderFallback";
-  size-adjust: 103%;
-  ascent-override: 92%;
-  descent-override: 24%;
+  size-adjust: 104.5%;
+  ascent-override: 96.2%;
+  descent-override: 28.2%;
   line-gap-override: 0%;
   src: local(Arial Bold);
 }

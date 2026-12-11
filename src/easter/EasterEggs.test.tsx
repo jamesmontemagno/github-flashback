@@ -92,7 +92,7 @@ describe('EasterEggs', () => {
     await typeKonami()
 
     expect(document.querySelector('[role="status"]')?.getAttribute('aria-live')).toBe('polite')
-    expect(status()).toBe('You found the Konami code. Merge conflict resolved.')
+    expect(status()).toBe('Rewind! You found the Konami code. Merge conflict resolved.')
     expect(toast()?.textContent).toContain('Merge conflict resolved.')
     const canvas = confettiCanvas() as HTMLCanvasElement
     expect(canvas).not.toBeNull()

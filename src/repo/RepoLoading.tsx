@@ -4,6 +4,7 @@ import { formatCountdown } from '../app/fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../app/hooks.ts'
 import { parseWaitSeconds, progressFraction } from '../app/wrappedState.ts'
 import { Icon } from '../app/components/icons.tsx'
+import { RewindCounter } from '../app/components/RewindCounter.tsx'
 import { useHasBoostToken, useTokenSource } from '../boost/tokenStore.ts'
 import { REPO_REQUEST_BUDGET, REPO_STEPS, type RepoProgress } from './collect.ts'
 
@@ -75,6 +76,8 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
       <Heading as="h1" size="1" id="loading-title" className="wr-h1 wr-loading__title">
         Flashing back on the repo’s year…
       </Heading>
+
+      <RewindCounter fraction={fraction} year={year} />
 
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">
         {cells.map((i) => (

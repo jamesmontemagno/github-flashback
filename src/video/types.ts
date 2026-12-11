@@ -12,6 +12,7 @@ export const VIDEO_FPS = 30
 
 export type AudioCueKind =
   | 'whoosh' // scene transition sweep
+  | 'rewind' // tape-scrub transition: short downward pitched sweep with filtered noise
   | 'hit' // big number slam / low impact
   | 'tick' // counting tick (use intensity 0..1 for pitch)
   | 'chime' // positive highlight

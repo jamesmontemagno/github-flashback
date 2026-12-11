@@ -1,0 +1,320 @@
+/*
+ * Flashback motion layer: tape, film and VCR touches for the site.
+ *
+ * Rules (WCAG 2.2 AA):
+ *  - every animation is wrapped in `prefers-reduced-motion: no-preference`; the static look is always complete
+ *  - nothing flashes (no luminance swings; effects are opacity, blur, offset and colour fringes)
+ *  - one-shot only: nothing here loops, except the featured lane which has its own Pause control
+ *  - fill mode is `backwards` so a finished animation never pins a transform over hover/active styles
+ * Neon colours are for display text, borders and marks; body text keeps the page's text tokens.
+ */
+
+/* ───────── Static looks ───────── */
+
+/* VCR counter on the loading screens. */
+.fb-rewind {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--fb-yellow) 55%, transparent);
+  color: var(--fb-yellow);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.fb-rewind__osd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 700;
+}
+
+.fb-rewind__date {
+  min-width: 6ch;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  text-align: start;
+}
+
+.fb-rewind__year {
+  color: var(--text-muted);
+}
+
+/* On-screen-display tag in the corner of a status panel ("NO SIGNAL"). */
+.fb-osd {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--fb-yellow) 55%, transparent);
+  color: var(--fb-yellow);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* Colour bars along the bottom edge of a status panel. */
+.wr-status__panel::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--fb-yellow) 0 16.66%,
+    var(--fb-cyan) 0 33.33%,
+    var(--gh-green-4) 0 50%,
+    var(--fb-magenta) 0 66.66%,
+    var(--fb-orange) 0 83.33%,
+    var(--gh-indigo-1) 0 100%
+  );
+  content: "";
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* Featured lane as a strip of film: dark stock, sprocket holes and frame numbers. */
+.wr-featured__set {
+  position: relative;
+  counter-reset: fb-frame;
+  padding-block: 30px;
+  background: var(--fb-night);
+}
+
+.wr-featured__set::before,
+.wr-featured__set::after {
+  position: absolute;
+  inset-inline: 0;
+  height: 8px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--fb-yellow) 70%, transparent) 0 8px,
+    transparent 8px 18px
+  );
+  content: "";
+  pointer-events: none;
+}
+
+.wr-featured__set::before {
+  inset-block-start: 7px;
+}
+
+.wr-featured__set::after {
+  inset-block-end: 7px;
+}
+
+.wr-featured__item {
+  position: relative;
+  counter-increment: fb-frame;
+}
+
+.wr-featured__item::before {
+  position: absolute;
+  inset-block-start: -16px;
+  inset-inline-start: 0;
+  color: color-mix(in srgb, var(--fb-yellow) 85%, transparent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  content: counter(fb-frame) "A";
+  content: counter(fb-frame) "A" / "";
+  pointer-events: none;
+}
+
+/* ───────── Keyframes ───────── */
+
+/* A photograph developing: sepia and blur resolve into colour, with a brief tape colour fringe on text. */
+@keyframes fb-develop {
+  from {
+    opacity: 0;
+    filter: sepia(1) saturate(2.4) blur(10px);
+    text-shadow: -6px 0 var(--fb-cyan), 6px 0 var(--fb-magenta);
+    transform: translateY(6px);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+    text-shadow: none;
+    transform: none;
+  }
+}
+
+@keyframes fb-develop-page {
+  from {
+    opacity: 0;
+    filter: sepia(0.9) saturate(1.6) blur(6px);
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+@keyframes fb-feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fb-stripe {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes fb-stat-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Chapter change: a quick head-switch jitter that settles. */
+@keyframes fb-scrub {
+  0% {
+    opacity: 0;
+    filter: blur(3px) saturate(1.8) hue-rotate(-18deg);
+    transform: translateX(-1.5%) skewX(-3deg);
+  }
+
+  35% {
+    opacity: 1;
+    filter: blur(1px) saturate(1.4) hue-rotate(10deg);
+    transform: translateX(1%) skewX(1.5deg);
+  }
+
+  70% {
+    filter: none;
+    transform: translateX(-0.3%) skewX(-0.4deg);
+  }
+
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes fb-osd-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ───────── Motion (opt-in) ───────── */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Landing cold open: the headline develops, the lead rises, the blocks feed in. Finishes within ~1.6 s. */
+  .wr-hero--lookup .wr-hero__heading {
+    animation: fb-develop 1.1s var(--ease-out) backwards;
+  }
+
+  .wr-hero--lookup .wr-hero__lead {
+    animation: wr-rise 0.7s var(--ease-out) 0.25s backwards;
+  }
+
+  .fb-kind {
+    animation: fb-feed-in 0.55s var(--ease-out) backwards;
+    animation-delay: calc(0.3s + var(--n, 0) * 80ms);
+  }
+
+  .fb-kind:nth-child(2) {
+    --n: 1;
+  }
+
+  .fb-kind:nth-child(3) {
+    --n: 2;
+  }
+
+  .fb-kind:nth-child(4) {
+    --n: 3;
+  }
+
+  /* Selecting a block lays its tape label and lists its stats in one at a time. */
+  .fb-kind[aria-checked="true"]::before {
+    transform-origin: left center;
+    animation: fb-stripe 0.5s var(--ease-out) backwards;
+  }
+
+  .fb-kind[aria-checked="true"] .fb-kind__stat {
+    animation: fb-stat-in 0.32s var(--ease-out) backwards;
+    animation-delay: calc(var(--s, 0) * 40ms);
+  }
+
+  .fb-kind__stat:nth-child(2) {
+    --s: 1;
+  }
+
+  .fb-kind__stat:nth-child(3) {
+    --s: 2;
+  }
+
+  .fb-kind__stat:nth-child(4) {
+    --s: 3;
+  }
+
+  .fb-kind__stat:nth-child(5) {
+    --s: 4;
+  }
+
+  .fb-kind__stat:nth-child(6) {
+    --s: 5;
+  }
+
+  /* "Your Flashback is ready": the title develops like a print. */
+  .wr-ready__title {
+    animation: fb-develop 0.9s var(--ease-out) 0.1s backwards;
+  }
+
+  .wr-ready__subject {
+    animation: wr-rise 0.6s var(--ease-out) 0.35s backwards;
+  }
+
+  /* After an explicit lookup the report itself develops in. */
+  .fb-arrive {
+    animation: fb-develop-page 0.9s var(--ease-out) backwards;
+  }
+
+  .wr-story__slide.is-scrubbed {
+    animation: fb-scrub 0.38s var(--ease-out) backwards;
+  }
+
+  .fb-osd {
+    animation: fb-osd-in 0.4s var(--ease-out) 0.2s backwards;
+  }
+}

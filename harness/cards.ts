@@ -2,7 +2,7 @@
  * Cards harness.
  *   ?kind=summary|...|all   (default all)
  *   ?size=landscape|square|portrait|story|all
- *   ?theme=dark|light|spectrum|mona-purple|high-contrast
+ *   ?theme=dark|light|spectrum|mona-purple|high-contrast|vhs|polaroid|sunset
  *   ?data=heavy|light|no-copilot|zero|huge|long|nopic|noname|partial
  *   ?scale=0.4
  *   ?test=blob   -> toBlob/avatar/zip checks, results in window.__testResult
@@ -71,7 +71,7 @@ export function dataset(name: string): WrappedStats {
 
 const sizes = (q.get('size') && q.get('size') !== 'all' ? [q.get('size')] : ['landscape', 'square', 'portrait', 'story']) as ImageSizeId[]
 const kinds = (q.get('kind') && q.get('kind') !== 'all' ? [q.get('kind')] : cardKinds) as CardKind[]
-const allThemes: ThemeId[] = ['dark', 'light', 'spectrum', 'mona-purple', 'high-contrast']
+const allThemes: ThemeId[] = ['dark', 'light', 'spectrum', 'mona-purple', 'high-contrast', 'vhs', 'polaroid', 'sunset']
 const themes = (q.get('theme') === 'all' ? allThemes : [q.get('theme') ?? 'dark']) as ThemeId[]
 const theme = themes[0] as ThemeId
 const scale = Number(q.get('scale') ?? (kinds.length * sizes.length > 1 ? 0.4 : 1))

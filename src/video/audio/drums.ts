@@ -1,4 +1,5 @@
-/** Percussion and noise-based voices: kick, hats, clap, crash and the quiet scene-transition sweeps. */
+/** Percussion and noise-based voices: kick, hats, clap, crash and the quiet scene-transition sweeps (rising noise, and the downward tape rewind). */
+import { mulberry32 } from '../../util/rng.ts'
 import type { DrumEvent, SweepEvent } from './planTypes.ts'
 import { connectVoice, decayEnvelope, noiseSource, oscillator } from './graph.ts'
 import type { SynthGraph } from './graph.ts'
@@ -103,7 +104,57 @@ export function playDrum(graph: SynthGraph, event: DrumEvent): void {
 }
 
 /** A quiet filtered-noise rise that peaks right as the next scene starts. */
+/** Tape rewind: a short pitched whine falling through a closing lowpass plus a thin band of noise sinking with it, kept well under the scene whooshes. */
+function playRewindSweep(graph: SynthGraph, event: SweepEvent): void {
+  const { ctx } = graph
+  const rng = mulberry32((event.seed ?? 0) >>> 0)
+  const end = event.t + event.dur
+  const stop = end + 0.08
+
+  const from = 1300 + rng() * 200
+  const to = 170 + rng() * 30
+  const whine = oscillator(ctx, 'triangle', from, event.t, stop)
+  whine.frequency.setValueAtTime(from, event.t)
+  whine.frequency.exponentialRampToValueAtTime(to, end)
+  const lowpass = ctx.createBiquadFilter()
+  lowpass.type = 'lowpass'
+  lowpass.Q.value = 1.2
+  lowpass.frequency.setValueAtTime(3200, event.t)
+  lowpass.frequency.exponentialRampToValueAtTime(500, end)
+  const whineAmp = ctx.createGain()
+  whineAmp.gain.setValueAtTime(0.0001, event.t)
+  whineAmp.gain.exponentialRampToValueAtTime(0.07 * event.level, event.t + event.dur * 0.15)
+  whineAmp.gain.exponentialRampToValueAtTime(0.0001, end)
+  whine.connect(lowpass)
+  lowpass.connect(whineAmp)
+  connectVoice(graph, whineAmp, { bus: 'fx', until: stop, reverb: 0.15 })
+
+  // Its own noise offset keeps the shared noise-offset stream, and so every other voice, untouched.
+  const hiss = ctx.createBufferSource()
+  hiss.buffer = graph.noise
+  hiss.loop = true
+  hiss.start(event.t, rng() * Math.max(0, graph.noise.duration - 3))
+  hiss.stop(stop)
+  const band = ctx.createBiquadFilter()
+  band.type = 'bandpass'
+  band.Q.value = 1.4
+  band.frequency.setValueAtTime(5200, event.t)
+  band.frequency.exponentialRampToValueAtTime(600, end)
+  const hissAmp = ctx.createGain()
+  hissAmp.gain.setValueAtTime(0.0001, event.t)
+  hissAmp.gain.exponentialRampToValueAtTime(0.12 * event.level, event.t + event.dur * 0.25)
+  hissAmp.gain.exponentialRampToValueAtTime(0.0001, end)
+  const pan = ctx.createStereoPanner()
+  pan.pan.setValueAtTime(0.4, event.t)
+  pan.pan.linearRampToValueAtTime(-0.4, end)
+  hiss.connect(band)
+  band.connect(hissAmp)
+  hissAmp.connect(pan)
+  connectVoice(graph, pan, { bus: 'fx', until: stop, reverb: 0.2 })
+}
+
 export function playSweep(graph: SynthGraph, event: SweepEvent): void {
+  if (event.direction === 'down') return playRewindSweep(graph, event)
   const { ctx } = graph
   const end = event.t + event.dur
   const source = noiseSource(graph, event.t, event.dur + 0.1)

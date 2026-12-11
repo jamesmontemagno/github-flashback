@@ -3,8 +3,8 @@
  * primitives and themes. The card is a celebration of the project: the headline number, a few friendly totals, the
  * year's rhythm, the repository's personality and its languages. It never ranks people.
  */
-import { canvasToPng } from '../cards/png.ts'
-import { denoiseSmoothRegions } from '../cards/denoise.ts'
+import { type PaintedCard, cardBlob, withThemeFx } from '../cards/themeFx.ts'
+import { stampDateFor } from '../render/flashback.ts'
 import {
   type ImageSizeId,
   type ImageSource,
@@ -51,12 +51,16 @@ export const repoCardSizes: readonly RepoCardSize[] = ['landscape', 'square']
 
 export const repoCardSizeLabels: Record<RepoCardSize, string> = { landscape: 'Landscape', square: 'Square' }
 
-export const repoCardThemes = ['dark', 'light', 'high-contrast'] as const satisfies readonly ThemeId[]
+export const repoCardThemes = ['dark', 'light', 'high-contrast', 'vhs', 'polaroid', 'sunset'] as const satisfies readonly ThemeId[]
 export type RepoCardTheme = (typeof repoCardThemes)[number]
 
+/** Every look except dark, which takes the repository's own accent. The Flashback looks carry their overlay (`fx`). */
 const repoPalettes = {
   light: themes.light,
   'high-contrast': themes['high-contrast'],
+  vhs: themes.vhs,
+  polaroid: themes.polaroid,
+  sunset: themes.sunset,
 }
 
 export interface RepoCardOptions {
@@ -359,21 +363,21 @@ export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRep
   ])
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1
   const { width, height } = imageSizes[size]
-  const paint = (dpr: number, dom: boolean) => {
+  const paint = (dpr: number, dom: boolean): PaintedCard => {
     const surface = createSurface(width, height, { dpr, opaque: true, dom })
-    drawRepoCard(surfaceEnv(surface, colors), stats, avatar, size, design, crew, images)
-    return surface.canvas
+    const env = surfaceEnv(surface, colors)
+    drawRepoCard(env, stats, avatar, size, design, crew, images)
+    return withThemeFx(surface.canvas, env, [stats.repo.fullName, stats.year, size, design], {
+      date: stampDateFor(stats.year, stats.generatedAt),
+    })
   }
-  const canvas = paint(scale, opts.dom ?? false)
+  const shown = paint(scale, opts.dom ?? false)
+  shown.applyFx()
   return {
-    canvas,
+    canvas: shown.canvas,
     width,
     height,
     alt: repoDesignCopy(stats, design).alt,
-    blob: async () => {
-      const full = scale === 1 ? canvas : paint(1, false)
-      denoiseSmoothRegions(full)
-      return canvasToPng(full)
-    },
+    blob: cardBlob(shown, scale, () => paint(1, false)),
   }
 }

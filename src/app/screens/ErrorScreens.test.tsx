@@ -19,6 +19,18 @@ afterEach(() => {
 })
 
 describe('error screens', () => {
+  it('tags each failure with a decorative VCR label that assistive tech skips', () => {
+    const cases: Array<[unknown, string]> = [
+      [new InvalidTokenError(), 'Tape ejected'],
+      [new RateLimitError(null, false), 'Buffering'],
+      [new TypeError('Failed to fetch'), 'No signal'],
+    ]
+    for (const [cause, label] of cases) {
+      const html = show(cause)
+      expect(html).toContain(`<span class="fb-osd" aria-hidden="true">${label}</span>`)
+    }
+  })
+
   it('treats a rejected token as an expired sign-in and never echoes one', () => {
     setBoostToken(TOKEN)
     const error = classifyError(new InvalidTokenError(), 'octocat')

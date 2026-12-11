@@ -36,6 +36,7 @@ import { RepoForm } from "../../repo/RepoForm.tsx";
 import "../../boost/boost.css";
 import "../../compare/compare.css";
 import "../styles/landing.css";
+import "../styles/motion.css";
 
 const AiUsageStart = lazy(() => import("../../copilotCli/AiUsageStart.tsx").then((module) => ({ default: module.AiUsageStart })));
 type WrapKind = ReportKind;

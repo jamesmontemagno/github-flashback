@@ -7,9 +7,14 @@ import type { AccentKey } from '../stats/types.ts'
 
 export type ThemeId = 'dark' | 'light' | 'spectrum' | 'mona-purple' | 'high-contrast' | 'pearl' | 'vhs' | 'polaroid' | 'sunset'
 
+/** Overlay look painted over finished cards by `drawThemeFx` (see flashback.ts). Themes without one are untouched. */
+export type ThemeFx = 'vhs' | 'polaroid' | 'sunset'
+
 export interface Theme {
   id: ThemeId
   label: string
+  /** Optional Flashback overlay (scanlines and OSD, paper grain, light leak) applied after the content is drawn. */
+  fx?: ThemeFx
   /** true when the background is dark (decides the white vs black mark). */
   dark: boolean
   bg: string
@@ -150,6 +155,7 @@ export const themes: Record<ThemeId, Theme> = {
   vhs: {
     id: 'vhs',
     label: 'VHS',
+    fx: 'vhs',
     dark: true,
     bg: flashback.night,
     glows: [
@@ -170,6 +176,7 @@ export const themes: Record<ThemeId, Theme> = {
   polaroid: {
     id: 'polaroid',
     label: 'Polaroid',
+    fx: 'polaroid',
     dark: false,
     bg: flashback.cream,
     glows: [],
@@ -187,6 +194,7 @@ export const themes: Record<ThemeId, Theme> = {
   sunset: {
     id: 'sunset',
     label: 'Sunset',
+    fx: 'sunset',
     dark: true,
     bg: flashback.dusk,
     glows: [{ x: 0.9, y: 0.95, r: 0.8, color: flashback.orange, alpha: 0.4 }],
@@ -215,7 +223,10 @@ export function seriesColors(theme: Theme): readonly string[] {
 }
 
 /** User-selectable themes for image cards (pearl is auto-applied to the Copilot card). */
-export const selectableThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast']
+export const selectableThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast', 'vhs', 'polaroid', 'sunset']
+
+/** The original three looks: what "every theme" bulk exports and defaults use, so ZIPs keep their size. */
+export const classicThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast']
 
 /** Video colour treatment follows the user's archetype accent over the dark brand base. */
 export function themeForAccent(accent: AccentKey): Theme {

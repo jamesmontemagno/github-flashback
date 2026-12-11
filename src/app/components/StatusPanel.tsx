@@ -2,6 +2,7 @@ import { Heading } from '@primer/react-brand/esm'
 /** Shared layout for loading, error and empty screens: pixel-glyph art made of contribution squares + copy + actions. */
 import type { ReactNode } from 'react'
 import '../styles/status.css'
+import '../styles/motion.css'
 
 export type Glyph = 'question' | 'bang' | 'hourglass' | 'cross' | 'building' | 'wave'
 
@@ -41,12 +42,15 @@ interface StatusPanelProps {
   footer?: ReactNode
   /** `alert` for failures so assistive tech announces them immediately. */
   role?: 'alert' | 'status'
+  /** Decorative VCR tag in the panel corner ("NO SIGNAL"); the eyebrow and title carry the real message. */
+  osd?: string
 }
 
-export function StatusPanel({ glyph, eyebrow, title, children, actions, footer, role }: StatusPanelProps) {
+export function StatusPanel({ glyph, eyebrow, title, children, actions, footer, role, osd }: StatusPanelProps) {
   return (
     <section className="wr-status wr-container" aria-labelledby="status-title">
       <div className="wr-status__panel" role={role}>
+        {osd && <span className="fb-osd" aria-hidden="true">{osd}</span>}
         <div className="wr-status__copy">
           <p className="wr-eyebrow">{eyebrow}</p>
           <Heading as="h1" size="1" id="status-title" className="wr-h1 wr-status__title">

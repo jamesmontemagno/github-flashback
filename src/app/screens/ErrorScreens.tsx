@@ -49,6 +49,7 @@ export function UserNotFound({ username, year, navigate }: ScreenProps) {
     <StatusPanel
       glyph="question"
       role="alert"
+      osd="No tape"
       eyebrow="Profile not found"
       title={`We couldn’t find @${username}.`}
       actions={
@@ -74,6 +75,7 @@ export function UnsupportedAccount({ error, username, navigate }: ScreenProps) {
     <StatusPanel
       glyph="building"
       role="alert"
+      osd="Wrong format"
       eyebrow={`${type} account`}
       title={`@${username} is ${type === 'Organization' ? 'an organization' : `a ${type.toLowerCase()}`}.`}
       actions={
@@ -103,6 +105,7 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
     <StatusPanel
       glyph="hourglass"
       role="alert"
+      osd="Buffering"
       eyebrow="Rate limit reached"
       title="GitHub needs a breather."
       actions={
@@ -163,6 +166,7 @@ export function NetworkProblem({ onRetry, navigate }: ScreenProps) {
     <StatusPanel
       glyph="cross"
       role="alert"
+      osd="No signal"
       eyebrow={offline ? 'You are offline' : 'Connection problem'}
       title="We can’t reach GitHub."
       actions={
@@ -191,6 +195,7 @@ export function InvalidToken({ navigate }: ScreenProps) {
     <StatusPanel
       glyph="bang"
       role="alert"
+      osd="Tape ejected"
       eyebrow="Signed out"
       title="Your GitHub sign-in has expired."
       actions={
@@ -222,6 +227,7 @@ export function GenericError({ error, onRetry, navigate }: ScreenProps) {
     <StatusPanel
       glyph="bang"
       role="alert"
+      osd="Tape jammed"
       eyebrow="Unexpected error"
       title="Something went sideways."
       actions={

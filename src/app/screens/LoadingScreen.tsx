@@ -5,6 +5,7 @@ import { formatCountdown } from '../fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../hooks.ts'
 import { progressFraction, parseWaitSeconds } from '../wrappedState.ts'
 import { Icon } from '../components/icons.tsx'
+import { RewindCounter } from '../components/RewindCounter.tsx'
 import { useHasBoostToken, useIncludePrivate, useTokenSource } from '../../boost/tokenStore.ts'
 import '../../boost/boost.css'
 import '../styles/status.css'
@@ -139,6 +140,8 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
       <Heading as="h1" size="1" id="loading-title" className="wr-h1 wr-loading__title">
         Rewinding your year
       </Heading>
+
+      <RewindCounter fraction={fraction} year={year} />
 
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">
         {cells.map((i) => (

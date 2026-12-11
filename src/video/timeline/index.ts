@@ -19,14 +19,12 @@ import { hashSeed } from '../../util/rng.ts'
 import { appd } from '../../brand/colors.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { VIDEO_FPS, type VideoProject } from '../types.ts'
-import { type SceneId, type VideoKind, buildCues, planScenes, resolveKind } from './cues.ts'
+import { TRANSITION, type SceneId, type VideoKind, buildCues, planScenes, resolveKind } from './cues.ts'
 import { type Assets, SCENE_DRAW } from './scenes.ts'
+import { createScrubber, drawVideoHud, scrubAt } from './tape.ts'
 
-export { buildCues, hasScene, planScenes, resolveKind, sceneLength } from './cues.ts'
+export { TRANSITION, buildCues, hasScene, planScenes, resolveKind, sceneLength } from './cues.ts'
 export type { SceneId, VideoKind } from './cues.ts'
-
-/** Total cross-dissolve centred on every scene boundary, in seconds. */
-export const TRANSITION = 0.5
 
 export interface BuildOptions {
   aspect: VideoAspectId
@@ -59,6 +57,8 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
   const seed = hashSeed(`${stats.username}:${stats.year}`)
   const layout = makeLayout(dims)
   const assets: Assets = { avatar: null }
+  const boundaries = scenes.slice(1).map((s) => s.start)
+  const scrub = createScrubber(dims, seed, layout.s)
 
   async function preload(): Promise<void> {
     await Promise.allSettled([
@@ -96,11 +96,15 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
       ctx.restore()
     })
 
+    const scrubbing = scrubAt(tt, boundaries)
+    if (scrubbing) scrub(ctx, baseTheme, scrubbing, tt)
+
     const env = { ctx, theme: baseTheme }
     drawLockup(env, layout.safe.x, layout.safe.y, layout.s(32))
     drawText(env, kind === 'copilot' ? 'AI usage' : 'Year in review', layout.safe.x + layout.safe.w, layout.safe.y + layout.s(24), {
       size: layout.s(28), weight: 500, color: baseTheme.textMuted, align: 'right',
     })
+    drawVideoHud(ctx, baseTheme, layout, tt, duration, VIDEO_FPS)
 
     const p = duration > 0 ? tt / duration : 0
     const h = layout.s(6)

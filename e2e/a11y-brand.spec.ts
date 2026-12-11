@@ -50,6 +50,26 @@ test.describe('brand accessibility', () => {
     }
   })
 
+  test('error and loading screens with the tape touches have no axe violations', async ({ page }) => {
+    await page.route('https://github.com/*.png*', (route) => route.abort())
+    for (const mode of ['notfound', 'ratelimit', 'offline'] as const) {
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.route('https://github.com/*.png*', (route) => route.abort())
+      await mockNetwork(page, mode)
+      await page.goto(`./#/u/${mode === 'notfound' ? 'nobody-here' : 'monalisa'}?year=2025`)
+      await expect(page.locator('.fb-osd')).toBeVisible({ timeout: 30_000 })
+      const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
+      expect(violations.map((v) => `${mode} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    }
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await page.route('https://api.github.com/**', () => {})
+    await page.route('https://github.com/*.png*', (route) => route.abort())
+    await page.goto('./#/u/monalisa?year=2024')
+    await expect(page.getByTestId('rewind-counter')).toBeVisible()
+    const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
+    expect(violations.map((v) => `loading ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  })
+
   test('every AI usage report chapter has no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/copilot/report?year=2025&demo=1')

@@ -28,6 +28,9 @@ const matrix = [
   ['heatmap', 'story', 'pearl'],
   ['copilot', 'story', 'pearl'],
   ['archetype', 'story', 'spectrum'],
+  ['summary', 'story', 'vhs'],
+  ['heatmap', 'story', 'polaroid'],
+  ['archetype', 'story', 'sunset'],
 ]
 
 const MAX_DIFF_RATIO = 0.0005 // 0.05% of pixels
