@@ -158,14 +158,6 @@
   min-width: 0;
 }
 
-.wr-lookup > :is(.wr-form, .wr-cli-start),
-.wr-ready__actions {
-  --brand-button-primary-fgColor-rest: var(--fb-black);
-  --brand-button-primary-bgColor-rest: var(--kind-from);
-  --brand-button-primary-bgColor-hover: color-mix(in srgb, var(--kind-from) 75%, var(--fb-paper));
-  --brand-button-primary-bgColor-active: var(--kind-to);
-}
-
 .wr-hero--lookup .wr-lookup > .wr-form { max-width: none; }
 
 .wr-hero--lookup .wr-form {

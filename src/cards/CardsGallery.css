@@ -3,7 +3,7 @@
   --cg-muted: var(--text-muted);
   --cg-border: var(--border-subtle);
   --cg-surface: var(--surface-raised);
-  --cg-accent: var(--accent);
+  --cg-accent: var(--kind-from);
   display: grid;
   gap: var(--space-4);
   color: var(--cg-fg);
@@ -64,6 +64,10 @@
   border-radius: 0;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .cg-canvas, .wr-cmp-share__canvas { animation: fb-develop-page 360ms var(--ease-out) backwards; }
+}
+
 .cg-pagination {
   display: flex;
   justify-content: center;
@@ -80,7 +84,7 @@
   padding: var(--space-4) var(--space-5);
   background: var(--cg-surface);
   border: 1px solid var(--cg-border);
-  border-radius: var(--radius-lg);
+  border-radius: 0.75rem;
 }
 
 .cg-share__nets {
@@ -161,14 +165,14 @@
 .cg-btn--primary {
   min-height: 52px;
   padding-inline: 1.4rem;
-  color: var(--text-on-green);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--brand-button-primary-fgColor-rest);
+  background: var(--brand-button-primary-bgColor-rest);
+  border-color: var(--brand-button-primary-bgColor-rest);
 }
 
 .cg-btn--primary:hover:not(:disabled) {
-  background: var(--gh-green-3);
-  border-color: var(--gh-green-3);
+  background: var(--brand-button-primary-bgColor-hover);
+  border-color: var(--brand-button-primary-bgColor-hover);
 }
 
 @media (max-width: 520px) {

@@ -80,7 +80,7 @@ function App() {
           <Suspense fallback={<PageFallback />}>
             {route.name === 'landing' && <Landing navigate={openReport} />}
             {route.name === 'about' && <Landing navigate={navigate} />}
-            {route.name === 'demo' && <DemoScreen variant={route.variant} navigate={navigate} />}
+            {route.name === 'demo' && <DemoScreen variant={route.variant} year={route.year} navigate={navigate} />}
             {route.name === 'copilot' && <Landing key="ai" navigate={openReport} initialKind="ai" initialYear={route.year} />}
             {route.name === 'copilotReport' && (
               <ReportFaqItemContext value={setReportFaqItem}>

@@ -1,6 +1,6 @@
 /**
  * Tiny hash router: `#/`, `#/u/<user>?year=YYYY`, `#/compare[/<a>/<b>]?year=`, `#/repo[/<owner>/<name>]?year=`,
- * `#/copilot?year=`, `#/copilot/report?year=&demo=1`, `#/demo?variant=`, `#/about`. Unknown hashes fall back to landing.
+ * `#/copilot?year=`, `#/copilot/report?year=&demo=1`, `#/demo?variant=&year=`, `#/about`. Unknown hashes fall back to landing.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SampleVariant } from '../stats/sample.ts'
@@ -26,7 +26,7 @@ export type Route =
   | { name: 'copilot'; year: number }
   /** The loaded AI usage export as its own report. `demo` shows the made-up example without touching the import. */
   | { name: 'copilotReport'; year: number; demo?: boolean }
-  | { name: 'demo'; variant: SampleVariant }
+  | { name: 'demo'; variant: SampleVariant; year?: number }
   | { name: 'about'; section?: AboutSection }
 
 /** Sub-routes of `#/about`, e.g. `#/about/privacy`. */
@@ -95,7 +95,7 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
   if (head === 'copilot' && segments.length === 2 && segments[1] === 'report') return { name: 'copilotReport', year, ...(demo ? { demo } : {}) }
   if (head === 'demo' && segments.length === 1) {
     const variant = query.get('variant')
-    return { name: 'demo', variant: isVariant(variant) ? variant : 'heavy' }
+    return { name: 'demo', variant: isVariant(variant) ? variant : 'heavy', ...(query.has('year') ? { year } : {}) }
   }
   if (head === 'about' && segments.length === 1) return { name: 'about' }
   if (head === 'about' && segments.length === 2) {
@@ -125,8 +125,12 @@ export function routeHref(route: Route): string {
       return `#/copilot?year=${route.year}`
     case 'copilotReport':
       return `#/copilot/report?year=${route.year}${route.demo ? '&demo=1' : ''}`
-    case 'demo':
-      return route.variant === 'heavy' ? '#/demo' : `#/demo?variant=${route.variant}`
+    case 'demo': {
+      const params = new URLSearchParams()
+      if (route.variant !== 'heavy') params.set('variant', route.variant)
+      if (route.year !== undefined) params.set('year', String(route.year))
+      return params.size ? `#/demo?${params}` : '#/demo'
+    }
     case 'about':
       return route.section ? `#/about/${route.section}` : '#/about'
   }
@@ -148,7 +152,7 @@ export function routeKey(route: Route): string {
     case 'copilotReport':
       return `copilot-report:${route.year}:${route.demo ? 'demo' : ''}`
     case 'demo':
-      return 'demo'
+      return route.year === undefined ? 'demo' : `demo:${route.year}`
     default:
       return route.name
   }

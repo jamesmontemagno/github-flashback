@@ -136,7 +136,7 @@ it('matches the tape and sample link to the selected report without submitting t
   const tape = () => host.querySelector('.fb-tape')
   const sample = () => host.querySelector('.fb-sleeve__sample')?.getAttribute('href')
   expect(tape()?.getAttribute('aria-hidden')).toBe('true')
-  expect(sample()).toBe('#/demo')
+  expect(sample()).toBe('#/demo?year=2024')
   await pickKind('repo')
   expect(tape()?.textContent).toContain('REPOSITORY')
   expect(sample()).toBe('#/repo?year=2024&demo=1')

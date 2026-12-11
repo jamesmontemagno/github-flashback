@@ -96,7 +96,9 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
   const add = (data: SceneData, title: string, seconds: number) => {
     const start = frame / VIDEO_FPS
     frame += Math.round(seconds * VIDEO_FPS)
-    scenes.push({ ...data, id: data.kind === 'credits' ? `credits-${data.page}` : data.kind, title, start, end: frame / VIDEO_FPS })
+    const scene: RepoVideoScene = { ...data, id: data.kind === 'credits' ? `credits-${data.page}` : data.kind, title, start, end: frame / VIDEO_FPS }
+    if (scene.kind === 'outro' && scene.total) scene.alt = `${scene.total}. ${title}.`
+    scenes.push(scene)
   }
   add({ kind: 'intro' }, `${stats.repo.fullName} · ${stats.year} Flashback`, 3)
   if (kind === 'recap') {

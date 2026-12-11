@@ -17,7 +17,7 @@ export const reportKinds: Record<ReportKind, ReportKindInfo> = {
     heading: ['Your year', 'on rewind.'],
     lead: 'Your GitHub stats, a highlight reel, and cards to share.',
     stats: ['Commits', 'PRs', 'reviews', 'streaks', 'top languages'],
-    sample: () => ({ name: 'demo', variant: 'heavy' }),
+    sample: (year) => ({ name: 'demo', variant: 'heavy', year }),
   },
   compare: {
     label: 'Head to head',

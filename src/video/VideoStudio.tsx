@@ -351,6 +351,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
 
   const found = project.scenes.findIndex((s) => time >= s.start && time < s.end)
   const sceneIdx = found < 0 ? project.scenes.length - 1 : found
+  const scene = project.scenes[sceneIdx]
 
   const [support, setSupport] = useState<ExportSupport | null>(null)
   const [progress, setProgress] = useState<ExportProgress | null>(null)
@@ -482,14 +483,14 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
             ref={canvasRef}
             className="vp-canvas"
             role="img"
-            aria-label={`${label}, scene ${project.scenes[sceneIdx]?.title ?? ''}`}
+            aria-label={`${label}, scene ${scene?.alt ?? scene?.title ?? ''}`}
             data-testid="video-canvas"
             onClick={() => mode === 'video' && toggle()}
           />
           {!ready && <div className="vp-loading" role={loadError ? 'alert' : 'status'}>{loadError ?? 'Loading your story…'}</div>}
           {ready && mode === 'video' && !playing && time === 0 && (
             <button type="button" className="vp-bigplay" aria-label="Play video" onClick={play}>
-              <Icon name="play" size={32} />
+              <Icon name="play" size={32} fill="currentColor" />
             </button>
           )}
         </div>
@@ -532,23 +533,24 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
 
         {mode === 'video' && (
           <div className="vp-scrub">
-          <input
-            type="range"
-            className="vp-range"
-            min={0}
-            max={project.duration}
-            step={0.05}
-            value={time}
-            aria-label="Seek"
-            aria-valuetext={`${fmt(time)} of ${fmt(project.duration)}`}
-            onChange={(e) => seek(Number(e.target.value))}
-            disabled={!ready}
-          />
-          <div className="vp-markers" aria-hidden="true">
-            {project.scenes.map((s, i) => (
-              <span key={s.id} className="vp-marker" data-current={i === sceneIdx} style={{ left: `${(s.start / project.duration) * 100}%` }} title={s.title} />
-            ))}
-          </div>
+            <input
+              type="range"
+              className="vp-range"
+              min={0}
+              max={project.duration}
+              step={0.05}
+              value={time}
+              aria-label="Seek"
+              aria-valuetext={`${fmt(time)} of ${fmt(project.duration)} · ${scene?.title ?? ''}`}
+              onChange={(e) => seek(Number(e.target.value))}
+              disabled={!ready}
+            />
+            <div className="vp-markers" aria-hidden="true">
+              {project.scenes.map((s, i) => (
+                <span key={s.id} className="vp-marker" data-current={i === sceneIdx} data-played={i < sceneIdx}
+                  style={{ flexGrow: s.end - s.start }} />
+              ))}
+            </div>
           </div>
         )}
         {fullscreen.error && <p className="vp-error" role="alert">{fullscreen.error}</p>}

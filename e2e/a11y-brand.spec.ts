@@ -61,7 +61,10 @@ test.describe('brand accessibility', () => {
     for (const [kind, measure] of [['Developer profile', 'contributions'], ['Repository', 'commits'], ['AI usage', 'prompts']]) {
       await page.goto('./')
       await page.getByRole('radio', { name: kind }).click()
+      const years = page.getByRole('combobox', { name: 'Year', exact: true })
+      const [year] = await years.selectOption({ index: 1 })
       await page.getByRole('link', { name: 'View sample' }).click()
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(`${year} Flashback`)
       const levels = page.getByRole('radiogroup', { name: `Monthly ${measure}` })
       const january = levels.getByRole('radio', { name: /^January:/ })
       await january.click()

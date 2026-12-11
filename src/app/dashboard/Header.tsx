@@ -65,7 +65,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
                 type="button"
                 className="wr-seg"
                 aria-pressed={variant === v}
-                onClick={() => navigate({ name: 'demo', variant: v }, { replace: true })}
+                onClick={() => navigate({ name: 'demo', variant: v, year: stats.year }, { replace: true })}
               >
                 {variantLabels[v]}
               </button>
@@ -74,7 +74,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
         )}
       </div>
       {stats.totals.contributions.provenance !== 'unavailable' && (
-        <MonthlyMix key={variant} counts={stats.calendar.byMonth.slice(0, Number(stats.through.slice(5, 7)))}
+        <MonthlyMix key={`${stats.year}:${variant}`} counts={stats.calendar.byMonth.slice(0, Number(stats.through.slice(5, 7)))}
           metric="contribution" estimated={isEstimatedCalendar(stats)} />
       )}
     </header>

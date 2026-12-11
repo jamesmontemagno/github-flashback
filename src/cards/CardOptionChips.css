@@ -56,14 +56,25 @@ legend.cg-field__label {
   cursor: pointer;
 }
 
-.cg-chip:hover {
-  border-color: var(--accent-line);
+.cg-chip:has(input[value='vhs']) { --swatch: linear-gradient(135deg, var(--fb-pink) 50%, var(--fb-cyan) 50%); }
+.cg-chip:has(input[value='polaroid']) { --swatch: var(--fb-cream); }
+.cg-chip:has(input[value='sunset']) { --swatch: linear-gradient(var(--fb-gold), var(--fb-orange), var(--fb-magenta)); }
+
+.cg-chip:has(input:is([value='vhs'], [value='polaroid'], [value='sunset']))::before {
+  content: '';
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-inline-end: var(--space-2);
+  border-radius: 50%;
+  background: var(--swatch);
 }
 
+.cg-chip:hover { border-color: var(--kind-from); }
+
 .cg-chip:has(input:checked) {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--text-strong);
+  background: color-mix(in srgb, var(--kind-from) 10%, var(--surface-raised));
+  border-color: var(--kind-from);
+  color: var(--kind-from);
 }
 
 .cg-chip:has(input:focus-visible) {

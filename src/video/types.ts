@@ -34,6 +34,8 @@ export interface AudioCue {
 export interface VideoScene {
   id: string // 'intro' | 'totals' | 'busiest' | 'rhythm' | 'languages' | 'repos' | 'streak' | 'copilot' | 'archetype' | 'outro' ...
   title: string
+  /** Spoken description when the short timeline title omits data visible on the frame. */
+  alt?: string
   /** seconds */
   start: number
   end: number

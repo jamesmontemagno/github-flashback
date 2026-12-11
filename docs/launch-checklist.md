@@ -58,7 +58,7 @@ Before the layout-reservation fix, `#/demo` CLS was 0.22 to 0.74. Lazy panels no
 
 ## Known gaps (for owners of those areas)
 
-- Touch targets under 44 px in video panel chips/buttons/seek range, card gallery swatches and chips, share panel `summary` elements.
+- Check touch targets in the video player, card gallery, and share panel at small widths. Play, seek, and format controls should be at least 44 px tall.
 - Share panel buttons: `aria-label` does not start with the visible text ("Copy image", "Download PNG"), flagged by axe `label-content-name-mismatch`.
 
 ## Post-launch smoke

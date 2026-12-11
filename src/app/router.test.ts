@@ -166,6 +166,8 @@ describe('routeHref / routeKey', () => {
       { name: 'about' },
       { name: 'about', section: 'privacy' },
       { name: 'demo', variant: 'light' },
+      { name: 'demo', variant: 'heavy', year: 2024 },
+      { name: 'demo', variant: 'no-copilot', year: 2025 },
       { name: 'results', username: 'octocat', year: 2023 },
       { name: 'shared', username: 'octocat', year: 2025 },
       { name: 'demo', variant: 'boost' },

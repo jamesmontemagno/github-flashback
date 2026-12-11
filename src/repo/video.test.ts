@@ -75,7 +75,11 @@ describe('repository video cuts', () => {
     const [first, second] = scenes.filter((s) => s.kind === 'credits')
     expect(first!.people.at(-1)).toMatchObject({ login: 'member-07', rank: 8 })
     expect(second!.people.slice(0, 2)).toMatchObject([{ login: 'member-08', rank: 8 }, { login: 'member-09', rank: 10 }])
-    expect(scenes.at(-1)).toMatchObject({ total: '30+ contributors in total', people: [{ login: 'member-16' }, { login: 'member-17' }] })
+    expect(scenes.at(-1)).toMatchObject({
+      total: '30+ contributors in total',
+      alt: '30+ contributors in total. Thank you to all contributors.',
+      people: [{ login: 'member-16' }, { login: 'member-17' }],
+    })
     expect(creditNote(partial)).toContain('partial list')
     const lifetime = { ...partial, people: { ...partial.people, scope: 'all-time' as const } }
     expect(planRepoVideo(lifetime, 'thanks', 'vertical').scenes.at(-1)).toMatchObject({ total: '18 identified all-time contributors' })

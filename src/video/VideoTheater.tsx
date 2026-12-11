@@ -279,6 +279,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
   };
 
   const { width: w, height: h } = project.size;
+  const scene = project.scenes[sceneIndexAt(time)];
 
   return (
     <dialog
@@ -307,7 +308,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
           className="vt-canvas"
           style={{ aspectRatio: `${w} / ${h}` }}
           role="img"
-          aria-label={label}
+          aria-label={scene ? `${label}, scene ${scene.alt ?? scene.title}` : label}
         />
         {!ready && (
           <div className="vt-overlay" role="status">
