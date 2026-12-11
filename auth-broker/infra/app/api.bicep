@@ -10,7 +10,6 @@ param runtimeVersion string
 param serviceName string = 'api'
 param storageAccountName string
 param deploymentStorageContainerName string
-param virtualNetworkSubnetId string?
 // 2 GB = 1 vCPU per instance. Each instance counts against the region's Flex Consumption core quota (250 by default),
 // so 500 × 2 GB needs a quota increase.
 param instanceMemoryMB int = 2048
@@ -54,9 +53,6 @@ module api 'br/public:avm/res/web/site:0.15.1' = {
       systemAssigned: false
       userAssignedResourceIds: [identityId]
     }
-    // Key Vault references resolve with the user-assigned identity.
-    keyVaultAccessIdentityResourceId: identityId
-    virtualNetworkSubnetId: virtualNetworkSubnetId
     httpsOnly: true
     functionAppConfig: {
       deployment: {
@@ -103,12 +99,36 @@ module api 'br/public:avm/res/web/site:0.15.1' = {
               }
             }
           ]
-      // Deployments (azd deploy) go through the scm site, which keeps its own unrestricted rules.
+      // Deployments (azd deploy) go through the scm site, which keeps its own network rules.
+      // Basic auth is disabled below, so scm only accepts Microsoft Entra tokens with RBAC on the app.
       scmIpSecurityRestrictionsUseMain: false
     }
     // AVM merges existing settings, preserving a portal-managed secret when omitted.
     appSettingsKeyValuePairs: union(appSettings, baseAppSettings)
   }
+}
+
+resource site 'Microsoft.Web/sites@2024-04-01' existing = {
+  name: name
+}
+
+// GH.25.13: no publishing usernames/passwords for scm or FTP.
+resource scmBasicAuth 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2024-04-01' = {
+  parent: site
+  name: 'scm'
+  properties: {
+    allow: false
+  }
+  dependsOn: [api]
+}
+
+resource ftpBasicAuth 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2024-04-01' = {
+  parent: site
+  name: 'ftp'
+  properties: {
+    allow: false
+  }
+  dependsOn: [api]
 }
 
 output SERVICE_API_NAME string = api.outputs.name
