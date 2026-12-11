@@ -4,6 +4,47 @@ import { mockNetwork, showChapter, showRepoChapter } from './qa-mock.mjs'
 
 test.use({ deviceScaleFactor: 2 })
 
+test('soundtrack starts with the opening frame and is reused across video formats', async ({ page }) => {
+  await mockNetwork(page)
+  await page.addInitScript(() => {
+    let release!: () => void
+    const released = new Promise<void>((resolve) => { release = resolve })
+    window.addEventListener('test:release-audio', () => release())
+    const render = OfflineAudioContext.prototype.startRendering
+    OfflineAudioContext.prototype.startRendering = async function () {
+      document.documentElement.dataset.audioRenders = String(Number(document.documentElement.dataset.audioRenders ?? 0) + 1)
+      const buffer = await render.call(this)
+      document.documentElement.dataset.audioRendered = 'true'
+      await released
+      return buffer
+    }
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.context instanceof AudioContext) {
+        document.documentElement.dataset.audioOffset = String(args[1] ?? 0)
+      }
+      return Reflect.apply(start, this, args)
+    }
+  })
+  await page.goto('./#/demo')
+  await showChapter(page, 'Video')
+  const panel = page.getByTestId('video-panel')
+  const seek = panel.getByRole('slider', { name: 'Seek', exact: true })
+  await panel.getByRole('button', { name: 'Play video', exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('data-audio-rendered', 'true')
+  await expect(seek).toHaveValue('0')
+  await expect(page.locator('html')).not.toHaveAttribute('data-audio-offset')
+  await page.evaluate(() => window.dispatchEvent(new Event('test:release-audio')))
+  await expect(page.locator('html')).toHaveAttribute('data-audio-offset', '0')
+  await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThan(0)
+  await panel.getByRole('button', { name: 'Pause', exact: true }).click()
+  await panel.getByRole('radio', { name: '1:1', exact: true }).click()
+  await panel.getByRole('button', { name: 'Play video', exact: true }).click()
+  await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThan(0)
+  await expect(page.locator('html')).toHaveAttribute('data-audio-renders', '1')
+})
+
 async function expectSharpCanvas(canvas: Locator, source = { width: 1920, height: 1080 }) {
   await expect.poll(() => canvas.evaluate((el: HTMLCanvasElement, size) => {
     const box = el.getBoundingClientRect()

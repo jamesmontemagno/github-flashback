@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import VideoTheater, { ProjectTheater } from "./VideoTheater.tsx";
 import { sampleStats } from "../stats/sample.ts";
 import { buildVideoProject } from "./timeline/index.ts";
+import { prepareSoundtrack } from "./audio/prepare.ts";
+import { playSoundtrack } from "./audio/playback.ts";
 
 const renderFrame = vi.fn();
 vi.mock("./timeline/index.ts", () => ({
@@ -22,8 +24,10 @@ vi.mock("./timeline/index.ts", () => ({
     renderFrame,
   })),
 }));
-vi.mock("./audio/index.ts", () => ({
-  renderSoundtrack: vi.fn(async () => null),
+vi.mock("./audio/prepare.ts", () => ({
+  prepareSoundtrack: vi.fn(async () => null),
+}));
+vi.mock("./audio/playback.ts", () => ({
   playSoundtrack: vi.fn(),
 }));
 const detectExportSupport = vi.fn(async () => ({
@@ -42,6 +46,12 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  vi.mocked(prepareSoundtrack).mockReset().mockRejectedValue(new Error("Audio unavailable"));
+  vi.mocked(playSoundtrack).mockReset().mockImplementation((buffer) => ({
+    stop: vi.fn(), setMuted: vi.fn(), currentTime: 0, running: false,
+    ready: Promise.resolve(buffer).then((value) => { if (!value) throw new Error("Audio unavailable"); }),
+    ended: new Promise(() => {}),
+  }));
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   vi.stubGlobal(
     "requestAnimationFrame",
@@ -62,6 +72,26 @@ afterEach(async () => {
 });
 
 describe("video theater", () => {
+  it("holds the opening frame during synthesis and cancels pending audio on close", async () => {
+    let resolve!: (buffer: AudioBuffer) => void;
+    const pending = new Promise<AudioBuffer>((done) => { resolve = done; });
+    vi.mocked(prepareSoundtrack).mockReturnValue(pending);
+    await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />));
+    expect(prepareSoundtrack).toHaveBeenCalledOnce();
+    await act(async () => host.querySelector<HTMLButtonElement>(".vt-play")!.click());
+    expect(playSoundtrack).toHaveBeenCalledWith(expect.any(Promise), { offset: 0, muted: false });
+    const frame = vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0];
+    await act(async () => { for (let i = 1; i <= 60; i++) frame(i * 100); });
+    expect(host.querySelector<HTMLInputElement>(".vt-progress")?.value).toBe("0");
+    const playback = vi.mocked(playSoundtrack).mock.results[0].value;
+    await act(async () => {
+      [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Back to my stats"))!.click();
+    });
+    expect(playback.stop).toHaveBeenCalledOnce();
+    await act(async () => resolve({} as AudioBuffer));
+    expect(playSoundtrack).toHaveBeenCalledOnce();
+  });
+
   it("opens full screen with the local badge, a play button, and a skip to the stats", async () => {
     const onClose = vi.fn();
     await act(async () =>

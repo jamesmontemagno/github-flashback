@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { WrappedStats } from "../stats/types.ts";
 import { soundtrackInputFor, type VideoProject } from "./types.ts";
+import { prepareSoundtrack } from "./audio/prepare.ts";
+import { playSoundtrack } from "./audio/playback.ts";
 import { theaterAspect } from "./theaterPrefs.ts";
 import { buildVideoProject } from "./timeline/index.ts";
 import { nextPlayhead, type AudioClock } from "./clock.ts";
@@ -55,11 +57,12 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
   );
   const [time, setTime] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [audioStatus, setAudioStatus] = useState<{ project: VideoProject; state: "ready" | "unavailable" } | null>(null);
+  const audioState = audioStatus?.project === project ? audioStatus.state : "loading";
   const tRef = useRef(0);
   const playingRef = useRef(false);
   const mutedRef = useRef(false);
   const lastRef = useRef(0);
-  const audioRef = useRef<Promise<AudioBuffer | null> | null>(null);
   const playbackRef = useRef<Playback | null>(null);
 
   const draw = useCallback(
@@ -86,11 +89,17 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
   }, []);
 
   const loadAudio = useCallback(() => {
-    audioRef.current ??= import("./audio/index.ts")
-      .then((m) => m.renderSoundtrack(soundtrackInputFor(project)))
-      .catch(() => null);
-    return audioRef.current;
+    return prepareSoundtrack(soundtrackInputFor(project)).catch(() => null);
   }, [project]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadAudio().then((buffer) => {
+      if (!cancelled) setAudioStatus((current) => current?.project === project && current.state === "unavailable"
+        ? current : { project, state: buffer ? "ready" : "unavailable" });
+    });
+    return () => { cancelled = true; };
+  }, [loadAudio, project]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -121,7 +130,6 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
         if (cancelled) return;
         setReady(true);
         draw(POSTER_T);
-        void loadAudio();
       },
       () => {
         if (cancelled) return;
@@ -132,9 +140,9 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
     return () => {
       cancelled = true;
     };
-  }, [project, draw, loadAudio, onClose, repo]);
+  }, [project, draw, onClose, repo]);
 
-  useEffect(() => () => stopAudio(), [stopAudio]);
+  useEffect(() => () => stopAudio(), [project, stopAudio]);
 
   useEffect(() => {
     if (!ready) return;
@@ -162,22 +170,26 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
     return () => cancelAnimationFrame(raf);
   }, [ready, project, draw, stopAudio]);
 
-  const audioRunRef = useRef(0);
   const startAudio = useCallback(() => {
     stopAudio();
-    const run = ++audioRunRef.current;
-    void (async () => {
-      const buf = await loadAudio();
-      if (!buf || !playingRef.current || run !== audioRunRef.current) return;
-      const mod = await import("./audio/index.ts");
-      if (!playingRef.current || run !== audioRunRef.current) return;
-      stopAudio();
-      playbackRef.current = mod.playSoundtrack(buf, {
+    try {
+      setAudioStatus(null);
+      const playback = playSoundtrack(loadAudio(), {
         offset: tRef.current,
         muted: mutedRef.current,
       });
-    })();
-  }, [loadAudio, stopAudio]);
+      playbackRef.current = playback;
+      void playback.ready.then(() => {
+        if (playbackRef.current === playback) setAudioStatus({ project, state: "ready" });
+      }).catch(() => {
+        if (playbackRef.current !== playback) return;
+        playbackRef.current = null;
+        setAudioStatus({ project, state: "unavailable" });
+      });
+    } catch {
+      setAudioStatus({ project, state: "unavailable" });
+    }
+  }, [loadAudio, stopAudio, project]);
 
   const play = useCallback(() => {
     if (!ready) return;
@@ -340,6 +352,9 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
       </div>
 
       {phase !== "ended" && <div className="vt-controls">
+        {audioState !== "ready" && <span role="status">
+          {audioState === "loading" ? "Preparing audio…" : "Audio unavailable"}
+        </span>}
         <Button variant="secondary" size="medium"
           type="button"
           className="vt-btn"

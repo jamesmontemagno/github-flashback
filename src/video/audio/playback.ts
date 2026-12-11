@@ -3,6 +3,8 @@
 export interface SoundtrackPlayback {
   stop(): void
   setMuted(muted: boolean): void
+  /** Resolves once the buffer and audio device are ready; rejects if audio is unavailable. */
+  readonly ready: Promise<void>
   /** Seconds of the soundtrack played so far (clamped to the buffer duration). */
   readonly currentTime: number
   /** True once the audio device is actually producing sound, so `currentTime` is a trustworthy clock. */
@@ -18,19 +20,17 @@ export interface PlaybackOptions {
   loop?: boolean
 }
 
-export function playSoundtrack(buffer: AudioBuffer, options: PlaybackOptions = {}): SoundtrackPlayback {
-  const ctx = new AudioContext({ sampleRate: buffer.sampleRate })
-  // Autoplay policy: resume() succeeds when this runs inside a user gesture; otherwise the context stays suspended.
-  void ctx.resume()
+export function playSoundtrack(buffer: AudioBuffer | Promise<AudioBuffer | null>, options: PlaybackOptions = {}): SoundtrackPlayback {
+  const ctx = new AudioContext({ sampleRate: 'sampleRate' in buffer ? buffer.sampleRate : 48000 })
+  // Unlock the device during the gesture, before waiting for synthesis.
+  const resumed = ctx.resume()
   const gain = ctx.createGain()
   gain.gain.value = options.muted ? 0 : 1
   gain.connect(ctx.destination)
-  const source = ctx.createBufferSource()
-  source.buffer = buffer
-  source.loop = options.loop ?? false
-  source.connect(gain)
-  const offset = Math.max(0, Math.min(buffer.duration, options.offset ?? 0))
-  source.start(0, offset)
+  let source: AudioBufferSourceNode | null = null
+  let duration = 0
+  let offset = 0
+  let startedAt: number | null = null
 
   let stopped = false
   let resolveEnded: () => void = () => {}
@@ -43,15 +43,31 @@ export function playSoundtrack(buffer: AudioBuffer, options: PlaybackOptions = {
     resolveEnded()
     if (ctx.state !== 'closed') void ctx.close()
   }
-  source.onended = finish
+  const ready = Promise.all([buffer, resumed]).then(([rendered]) => {
+    if (stopped) return
+    if (!rendered) throw new Error('The soundtrack could not be prepared.')
+    duration = rendered.duration
+    offset = Math.max(0, Math.min(duration, options.offset ?? 0))
+    source = ctx.createBufferSource()
+    source.buffer = rendered
+    source.loop = options.loop ?? false
+    source.connect(gain)
+    source.onended = finish
+    startedAt = ctx.currentTime
+    source.start(startedAt, offset)
+  }).catch((error: unknown) => {
+    finish()
+    throw error
+  })
 
   return {
+    ready,
     ended,
     get currentTime() {
-      return Math.min(buffer.duration, offset + ctx.currentTime)
+      return startedAt === null ? (options.offset ?? 0) : Math.min(duration, offset + ctx.currentTime - startedAt)
     },
     get running() {
-      return !stopped && ctx.state === 'running' && ctx.currentTime > 0
+      return !stopped && startedAt !== null && ctx.state === 'running' && ctx.currentTime > startedAt
     },
     setMuted(muted) {
       if (stopped) return
@@ -60,7 +76,7 @@ export function playSoundtrack(buffer: AudioBuffer, options: PlaybackOptions = {
     stop() {
       if (stopped) return
       try {
-        source.stop()
+        source?.stop()
       } catch {
         // already stopped
       }

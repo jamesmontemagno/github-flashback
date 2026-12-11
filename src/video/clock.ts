@@ -9,10 +9,10 @@ const MAX_FRAME_STEP = 0.1
 
 /**
  * Next playhead position for the picture. Once the soundtrack is audibly running it is the master clock: slow frames
- * catch up to the music instead of falling behind it, and if the picture got slightly ahead while the audio device
- * warmed up, it holds until the music catches up. Without running audio, the wall clock drives playback.
+ * catch up to the music instead of falling behind it. Hold the picture while a soundtrack is preparing or its
+ * audio device is suspended. Without a soundtrack, the wall clock drives playback.
  */
 export function nextPlayhead(current: number, elapsedSeconds: number, audio: AudioClock | null | undefined): number {
-  if (audio?.running) return Math.max(current, audio.currentTime)
+  if (audio) return Math.max(current, audio.currentTime)
   return current + Math.min(MAX_FRAME_STEP, Math.max(0, elapsedSeconds))
 }
