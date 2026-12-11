@@ -1,18 +1,20 @@
 import { formatInt, plural } from '../app/fmt.ts'
-import { drive, flashback as ink, sunsetInks } from '../brand/colors.ts'
+import { flashback as ink, sunsetInks } from '../brand/colors.ts'
 import {
+  band,
+  drawAvatar,
   drawConfetti,
   drawText,
   drawTextBlock,
   easeOutBack,
   easeOutCubic,
-  fillRoundRect,
+  gridRects,
   insetRect,
   loadAvatar,
   loadFonts,
   loadLogo,
+  measureText,
   progress,
-  splitRect,
   videoSizes,
   withAlpha,
   withState,
@@ -22,10 +24,10 @@ import {
 } from '../render/index.ts'
 import { drawMascot } from '../render/mascot.ts'
 import { hashSeed, mulberry32 } from '../util/rng.ts'
-import { speedType } from '../render/sunset.ts'
-import { band, createDrive, dials, enter, line, titleShot, trackTitle, type DriveFrame } from '../video/drive.ts'
+import { forest, signPrint } from '../render/instant.ts'
 import { VIDEO_FPS, type VideoProject } from '../video/types.ts'
-import { statText } from './copy.ts'
+import { createAlbum, line, photoPair, printStripes, tilt, type AlbumFrame } from './album.ts'
+import { isKnown, statText } from './copy.ts'
 import { drawFeatureArt, portrait } from './posters.ts'
 import {
   FINALE_CHORD_AT,
@@ -85,7 +87,10 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   const period = stats.isPartialYear ? `Through ${stats.through} UTC` : String(stats.year)
   const note = creditNote(stats)
   const label = `${stats.demo ? 'SAMPLE  /  ' : ''}${period}  /  ${stats.repo.fullName}`
-  const render = createDrive({ size, seed, scenes, year: stats.year, label, cassette: stats.repo.fullName, urban: true })
+  const activity = stats.activity
+  const weekly = isKnown(activity.weekly) ? activity.weekly.value.map((week) => week.commits) : []
+  const album = createAlbum(size, aspect, stats.year, label, scenes, weekly)
+  const newcomers = isKnown(stats.people.contributors) ? stats.people.contributors.value.filter((p) => p.firstTime) : []
   let owner: ImageSource | null = null
   const avatars = new Map<string, ImageSource | null>()
   let crowd: ReturnType<typeof crowdLayout> | undefined
@@ -103,56 +108,62 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
           avatars.set(p.login, img)
         }),
       ),
-    ]).then(() => undefined)
+    ]).then(album.preload)
     return loaded
   }
 
-  function creditPage(frame: DriveFrame, scene: Extract<RepoVideoScene, { kind: 'credits' }>) {
-    const { env, L } = frame
-    const b = trackTitle(frame, scene.title, ink.cyan)
-    const cols = Math.min(creditColumns(aspect), scene.slots),
-      rows = Math.ceil(scene.slots / cols)
-    const gridH = Math.min(b.h * 0.85, rows * 151)
-    const cells = L.grid(cols, rows, 9, { ...b, y: b.y + (b.h * 0.85 - gridH) / 2, h: gridH })
-    scene.people.forEach((person, i) =>
-      enter(
-        frame,
-        0.2 + i * 0.07,
-        () => {
-          const box = cells[i],
-            r = Math.min(box.h * 0.365, 45)
-          const color = sunsetInks[i % 6]
-          fillRoundRect(env.ctx, box, 8, withAlpha(drive.shadow, 0.76))
-          env.ctx.fillStyle = color
-          env.ctx.fillRect(box.x, box.y, 5, box.h)
-          portrait(env, person, avatars.get(person.login) ?? null, box.x + 19 + r, box.y + box.h / 2, r)
-          const left = 34 + 2 * r,
-            w = box.w - left - 12
-          drawTextBlock(
-            env,
-            creditName(person),
-            { x: box.x + left, y: box.y + box.h * 0.02, w, h: box.h * 0.59 },
-            { size: Math.min(38, box.h * 0.47), weight: 730 },
-            { minSize: 15, maxLines: 2, lineHeight: 1.04, valign: 'middle' },
-          )
-          drawText(
-            env,
-            `#${person.rank}  ·  ${formatInt(person.commits)} ${plural(person.commits, 'commit')}`,
-            box.x + left,
-            box.y + box.h * 0.78,
-            { size: Math.min(28, box.h * 0.3), weight: 650, baseline: 'middle', color },
-            { maxWidth: w },
-          )
-        },
-        0.34,
-      ),
-    )
-    line(frame, note, band(b, 0.89, 0.1), 27, drive.haze, 530)
+  function creditPage({ env, body, lt }: AlbumFrame, scene: Extract<RepoVideoScene, { kind: 'credits' }>) {
+    const { ctx } = env
+    const header = band(body, 0, 0.13)
+    signPrint(env, 'Contributors by commits', { ...header, w: header.w - 350 }, 61, ink.paper)
+    printStripes(ctx, { ...header, w: header.w - 150 })
+    drawText(env, `${scene.page + 1} / ${scene.pages}`, body.x + body.w, header.y + header.h * 0.66,
+      { family: 'mono', size: 36, align: 'right', color: ink.gold, weight: 790 })
+    const rows = Math.ceil(scene.slots / creditColumns(aspect))
+    const cols = Math.ceil(scene.slots / rows)
+    const space = band(body, 0.16, 0.74)
+    const h = Math.min(space.h, rows * 207)
+    const cells = gridRects({ ...space, y: space.y + (space.h - h) / 2, h }, cols, rows, 16)
+    scene.people.forEach((person, i) => {
+      const at = 0.2 + i * 0.07
+      const land = easeOutBack(progress(lt, at, at + 0.48), 1.1)
+      if (!land) return
+      const box = cells[i]
+      if (Math.floor(i / cols) === rows - 1) box.x += (cells.length - scene.people.length) * (box.w + 16) / 2
+      const side = Math.min(box.h - 20, box.w * 0.26, 152)
+      const r = side / 2
+      const x = box.x + 10 + r, y = box.y + box.h / 2
+      withState(ctx, () => {
+        const angle = i % 2 ? 1 : -1
+        ctx.translate(angle * (1 - land) * 95, 40 * (1 - land))
+        tilt(ctx, box, angle * (0.009 + 0.11 * (1 - land)), 0.65 + land * 0.35)
+        ctx.fillStyle = withAlpha(forest, 0.5)
+        ctx.fillRect(box.x + 5, box.y + 7, box.w, box.h)
+        ctx.fillStyle = ink.paper
+        ctx.fillRect(box.x, box.y, box.w, box.h)
+        ctx.fillStyle = forest
+        ctx.fillRect(x - r, y - r, side, side)
+        const develop = easeOutCubic(progress(lt, at, at + 0.63))
+        portrait(env, person, avatars.get(person.login) ?? null, x, y, r * 0.91)
+        ctx.fillStyle = withAlpha(ink.cream, 1 - develop)
+        ctx.fillRect(x - r, y - r, side, side)
+        const left = box.x + side + 27, w = box.x + box.w - left - 15
+        const name = creditName(person)
+        const lines = Math.min(3, Math.ceil(measureText(env, name, { size: 22, weight: 770 }) / w))
+        drawTextBlock(env, name, { x: left, y: box.y + box.h * 0.03, w, h: box.h * 0.6 },
+          { size: Math.min(42, box.h * 0.32), weight: 770, color: ink.ink },
+          { minSize: 12, maxLines: lines, lineHeight: 1.04, valign: 'middle' })
+        drawText(env, `#${person.rank} · ${formatInt(person.commits)} ${plural(person.commits, 'commit')}`,
+          left, box.y + box.h * 0.78, { size: Math.min(28, box.h * 0.245), weight: 700, baseline: 'middle',
+            family: 'mono', color: i % 2 ? ink.deepOrange : ink.deepCyan }, { maxWidth: w })
+      })
+    })
+    line(env, note, band(body, 0.925, 0.075), 27, ink.cream, 550)
   }
 
-  function finale(frame: DriveFrame, scene: Extract<RepoVideoScene, { kind: 'outro' }>) {
+  function finale(frame: AlbumFrame, scene: Extract<RepoVideoScene, { kind: 'outro' }>) {
     const { env, body: b, lt } = frame
-    const { banks, title, spots } = (crowd ??= crowdLayout(scene.people.length, band(b, 0, 0.9), seed))
+    const { banks, title, spots } = (crowd ??= crowdLayout(scene.people.length, band(b, 0.01, 0.89), seed))
     const { ctx } = env
     const cheer = Math.max(0, lt - FINALE_CHORD_AT)
     withState(ctx, () => {
@@ -170,33 +181,37 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
         // Let each portrait dance only in its own spare space, even at the peak of the bounce.
         const x = spot.x + Math.min(spot.w / 2 - r, spot.w * 0.08) * Math.sin(cheer * 2.3 + spot.phase)
         const y = spot.y - Math.min(spot.h / 2 - r, spot.h * 0.24) * wave
-        const rim = r * 0.09
-        ctx.beginPath()
-        ctx.arc(x, y, r - rim / 2, 0, Math.PI * 2)
-        ctx.fillStyle = drive.shadow
-        ctx.fill()
-        ctx.strokeStyle = spot.color
-        ctx.lineWidth = rim
-        ctx.stroke()
-        portrait(env, person, avatars.get(person.login) ?? null, x, y, r * 0.85)
+        const paper = { x: x - r * 0.8, y: y - r * 0.87, w: r * 1.6, h: r * 1.74 }
+        withState(ctx, () => {
+          tilt(ctx, paper, 0.13 * Math.sin(spot.phase + cheer * 1.38))
+          ctx.fillStyle = ink.paper
+          ctx.fillRect(paper.x, paper.y, paper.w, paper.h)
+          ctx.fillStyle = forest
+          ctx.fillRect(x - r * 0.71, y - r * 0.78, r * 1.42, r * 1.42)
+          ctx.fillStyle = spot.color
+          ctx.fillRect(x - r * 0.35, y + r * 0.69, r * 0.7, r * 0.1)
+          portrait(env, person, avatars.get(person.login) ?? null, x, y - r * 0.07, r * 0.676)
+        })
       })
     })
-    speedType(env, 'THANK YOU', band(title, 0, 0.31), Math.min(156, title.h * 0.34), ink.gold, true)
-    line(frame, 'to all contributors', band(title, 0.33, 0.19), 70, ink.paper, 770, 'center')
-    enter(frame, 0.53, () => line(frame, scene.total ?? 'Built together.', band(title, 0.55, 0.16), 46, ink.pink, 620, 'center'))
-    drawTextBlock(
-      env,
-      stats.repo.fullName,
-      band(title, 0.72, 0.28),
-      { size: Math.min(48, title.h * 0.2), weight: 690, color: ink.cyan, align: 'center', alpha: easeOutCubic(progress(lt, 0.91, FINALE_CHORD_AT)) },
-      { minSize: 16, maxLines: 4, lineHeight: 1.03, valign: 'middle' },
-    )
-    line(frame, note, band(b, 0.92, 0.08), 27, drive.haze, 530, 'center')
+    const message = insetRect(title, { left: title.w * 0.04, right: title.w * 0.04 })
+    frame.print(message, -0.013, scene.total ?? 'Built together.', (photo) => {
+      ctx.fillStyle = withAlpha(forest, 0.58)
+      ctx.fillRect(photo.x, photo.y, photo.w, photo.h)
+      const area = insetRect(photo, { left: 18, right: 18 })
+      const pulse = 1 + Math.sin(Math.PI * progress(cheer, 0, 0.7)) * 0.06
+      line(env, 'THANK YOU', band(area, 0.01, 0.39), 165 * pulse, ink.gold, 880)
+      line(env, 'to all contributors', band(area, 0.41, 0.2), 65, ink.paper, 750)
+      drawTextBlock(env, stats.repo.fullName, band(area, 0.64, 0.31),
+        { size: Math.min(48, title.h * 0.15), weight: 640, color: ink.paper, align: 'center', alpha: easeOutCubic(progress(lt, 0.55, 1.2)) },
+        { minSize: 15, maxLines: 4, lineHeight: 1.04, valign: 'middle' })
+    })
+    line(env, note, band(b, 0.92, 0.08), 27, ink.cream, 550)
   }
 
-  function paint(frame: DriveFrame) {
+  function paint(frame: AlbumFrame) {
     const sc = scenes[frame.index]
-    const { env, lt } = frame
+    const { env, body, lt } = frame
     switch (sc.kind) {
       case 'intro': {
         const sub =
@@ -205,41 +220,58 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
             : hero
               ? `${statText(hero.stat)} ${hero.label === 'PRs merged' ? hero.label : hero.label.toLowerCase()}`
               : 'A year built together.'
-        return titleShot(frame, { year: stats.year, title: stats.repo.name, avatar: owner, name: stats.repo.owner, sub, repo: true })
+        const caption = kind === 'thanks' ? `The ${stats.year} crew` : `${stats.year} Flashback`
+        return frame.print(insetRect(body, 30), -0.022, caption, (photo) => {
+          const { ctx } = env
+          const title = insetRect(photo, { left: 35, right: 35 })
+          const shade = ctx.createLinearGradient(0, photo.y, 0, photo.y + photo.h)
+          shade.addColorStop(0, withAlpha(forest, 0.75))
+          shade.addColorStop(0.44, withAlpha(forest, 0.72))
+          shade.addColorStop(0.59, withAlpha(forest, 0))
+          shade.addColorStop(0.86, withAlpha(forest, 0.12))
+          shade.addColorStop(1, withAlpha(forest, 0.9))
+          ctx.fillStyle = shade
+          ctx.fillRect(photo.x, photo.y, photo.w, photo.h)
+          const r = Math.min(49, title.h * 0.067)
+          drawAvatar(env, owner, title.x + r, title.y + r * 1.55, r, { monogram: stats.repo.owner, ringColor: ink.cream })
+          drawText(env, stats.repo.owner, title.x + 2 * r + 16, title.y + r * 1.55,
+            { size: 39, weight: 650, baseline: 'middle' }, { maxWidth: title.w - 2 * r - 26, minSize: 15 })
+          const lines = Math.min(4, Math.ceil(measureText(env, stats.repo.name, { size: 57, weight: 860 }) / title.w))
+          drawTextBlock(env, stats.repo.name, band(title, 0.195, 0.29),
+            { size: Math.min(162, title.h * 0.215), weight: 860, align: 'center' },
+            { minSize: 17, maxLines: lines, lineHeight: 1.04, valign: 'middle' })
+          line(env, sub, band(title, 0.81, 0.17), 62, ink.paper, 720)
+        })
       }
       case 'credits':
         return creditPage(frame, sc)
       case 'outro':
         return finale(frame, sc)
       case 'copilot': {
-        const b = trackTitle(frame, 'Built with Copilot', ink.lilac)
-        const [lead, mark] = splitRect(band(b, 0.06, 0.52), [2, 1], 20, 'x')
-        drawMascot(env, 'pearl', mark.x + mark.w / 2, mark.y + mark.h / 2, Math.min(mark.w, mark.h), { t: lt, glow: 0.16 })
         const [first, ...more] = copilot
-        if (first) {
-          speedType(env, statText(first.stat), band(lead, 0, 0.66), Math.min(206, lead.h * 0.72), ink.paper)
-          line(frame, first.label, band(lead, 0.71, 0.24), 53, ink.lilac, 720)
-        }
-        if (more.length)
-          dials(
-            frame,
-            more.map((m) => ({ value: statText(m.stat), label: m.label })),
-            band(b, 0.65, 0.29),
-            more.length,
-            0.85,
-          )
-        return
+        if (!first) return
+        return photoPair(frame, sc.title, 'GitHub Copilot', statText(first.stat), first.label, (art, p) => {
+          const { ctx } = env
+          ctx.fillStyle = withAlpha(ink.plum, 0.45)
+          ctx.fillRect(art.x, art.y, art.w, art.h)
+          const mark = band(art, 0, more.length ? 0.44 : 1)
+          drawMascot(env, 'pearl', art.x + art.w / 2, mark.y + mark.h / 2, mark.h * p, { t: lt, glow: 0.45 })
+          more.forEach(({ stat, label }, i) => {
+            const row = band(art, 0.45 + 0.55 * i / more.length, 0.55 / more.length)
+            const size = Math.min(31, row.h * 0.58)
+            const y = row.y + row.h / 2
+            drawText(env, label, row.x, y, { size, weight: 580, baseline: 'middle' }, { maxWidth: row.w * 0.67 })
+            drawText(env, statText(stat), row.x + row.w, y, { size, color: ink.lilac, weight: 800, align: 'right', baseline: 'middle' }, { maxWidth: row.w * 0.3 })
+          })
+        })
       }
       default: {
-        const design = sc.kind === 'totals' ? 'ship' : sc.kind === 'rhythm' ? 'pulse' : sc.kind === 'languages' ? 'stack' : 'spotlight'
-        const color = { ship: ink.gold, pulse: ink.cyan, stack: ink.lilac, spotlight: ink.pink }[design]
-        const b = trackTitle(frame, sc.title, color)
-        const wide = b.w / b.h > 2.1
-        const [type, art] = splitRect(b, [1, 0.92], 18, wide ? 'x' : 'y')
-        speedType(env, sc.fact.value, band(type, 0, 0.48), Math.min(type.h * 0.56, 204), ink.paper)
-        line(frame, sc.fact.label, band(type, 0.51, 0.24), 58, color, 780)
-        enter(frame, 0.69, () => line(frame, sc.fact.detail, band(type, 0.78, 0.2), 35))
-        enter(frame, 0.34, (p) => drawFeatureArt(env, stats, design, art, color, p), 1.51)
+        const design = sc.kind === 'spotlight' ? sc.fact.art : sc.kind === 'totals' ? 'ship' : sc.kind === 'rhythm' ? 'pulse' : 'stack'
+        const color = { ship: ink.gold, pulse: ink.cyan, stack: ink.lilac, spotlight: ink.pink, crew: ink.pink, pace: ink.coral }[design]
+        return photoPair(frame, sc.title, sc.fact.detail, sc.fact.value, sc.fact.label, (art, p) => {
+          const picture = design === 'crew' && !newcomers.length ? 'spotlight' : design
+          drawFeatureArt(env, stats, picture, art, color, p, newcomers, avatars)
+        })
       }
     }
   }
@@ -253,6 +285,6 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
     seed,
     musicStyle: kind === 'thanks' ? 'victory-lap' : 'city-drive',
     preload,
-    renderFrame: (ctx, t) => render(ctx, t, paint),
+    renderFrame: (ctx, t) => album.render(ctx, t, paint),
   }
 }

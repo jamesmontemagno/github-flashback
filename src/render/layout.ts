@@ -53,6 +53,11 @@ export function insetRect(r: Rect, by: number | Partial<Insets>): Rect {
   return { x: r.x + i.left, y: r.y + i.top, w: Math.max(0, r.w - i.left - i.right), h: Math.max(0, r.h - i.top - i.bottom) }
 }
 
+/** A horizontal band of a frame; top and height are fractions of the containing rect. */
+export function band(r: Rect, top: number, height: number): Rect {
+  return { ...r, y: r.y + r.h * top, h: r.h * height }
+}
+
 /** A w x h rect centred in `r` (clamped to r's size). */
 export function centerRect(r: Rect, w: number, h: number): Rect {
   const cw = Math.min(w, r.w)

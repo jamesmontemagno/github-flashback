@@ -171,8 +171,8 @@ describe('planSoundtrack', () => {
   })
 })
 
-describe('sunset drive scores', () => {
-  it('keeps the profile archetype and gives each other cut its own arrangement, from latch to closing chord', () => {
+describe('Flashback scores', () => {
+  it('keeps the profile archetype and gives each other cut its own arrangement, from first click to closing chord', () => {
     const stats = sampleStatsWithLocalCopilot()
     const repo = demoRepoStats(2024)
     const projects = [

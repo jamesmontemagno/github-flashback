@@ -19,10 +19,18 @@ describe('repository video cuts', () => {
     for (const cut of [recap, thanks]) expect(cut.scenes[0]).toMatchObject({ kind: 'intro', title: 'octocat/Hello-World · 2024 Flashback' })
     expect(recap.scenes.map((s) => s.kind)).toEqual(expect.arrayContaining(['totals', 'rhythm', 'languages', 'credits']))
     expect(thanks.scenes.every((s) => ['intro', 'credits', 'outro'].includes(s.kind))).toBe(true)
-    expect(recap.scenes.find((s) => s.kind === 'spotlight')).toMatchObject({ fact: { label: 'first-time contributors' } })
+    expect(recap.scenes.find((s) => s.kind === 'spotlight')).toMatchObject({ fact: { label: 'first-time contributors', art: 'crew' } })
     expect(thanks.duration).toBeLessThan(recap.duration)
     expect(recap.scenes.at(-2)?.kind).toBe('credits')
     expect(recap.scenes.at(-1)?.kind).toBe('outro')
+  })
+
+  it('matches the spotlight photo to the available fact without attributing unknown newcomers', () => {
+    const totals = { ...stats.totals, newContributors: unavailable(0), starsGained: atLeast(120) }
+    const spotlight = () => planRepoVideo({ ...stats, totals }, 'recap', 'square').scenes.find((s) => s.kind === 'spotlight')
+    expect(spotlight()).toMatchObject({ fact: { art: 'spotlight', value: '120+' }, alt: expect.stringContaining('120+ stars gained') })
+    totals.starsGained = unavailable(0)
+    expect(spotlight()).toMatchObject({ fact: { art: 'pace', label: 'median time to merge' } })
   })
 
   it('shows every identified profile once in the finale, including everyone from the ranked pages', () => {

@@ -9,11 +9,12 @@ import type { Ctx2D, Size, VideoAspectId } from '../render/types.ts'
 import type { MusicStyleId } from './audio/styles.ts'
 
 export const VIDEO_FPS = 30
-/** The audio click and the tape deck's PLAY indicator land together, in seconds. */
+/** Opening mechanical cue (deck latch or instant camera shutter), in seconds. */
 export const LATCH_AT = 1.1
 
 export type AudioCueKind =
   | 'latch' // cassette slipping into the deck
+  | 'shutter' // instant camera and print rollers
   | 'whoosh' // scene transition sweep
   | 'rewind' // tape-scrub transition: short downward pitched sweep with filtered noise
   | 'hit' // big number slam / low impact

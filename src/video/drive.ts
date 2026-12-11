@@ -1,6 +1,7 @@
 import { brandConfig } from '../brand/brand.config.ts'
 import { drive, flashback as ink, sunsetInks } from '../brand/colors.ts'
 import {
+  band,
   drawAvatar,
   drawLogo,
   drawText,
@@ -196,9 +197,7 @@ export function titleShot(
     )
 }
 
-export function band(b: Rect, top: number, height: number): Rect {
-  return { ...b, y: b.y + b.h * top, h: b.h * height }
-}
+export { band }
 
 export function line(
   { env }: DriveFrame,

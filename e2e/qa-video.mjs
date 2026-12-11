@@ -36,7 +36,9 @@ const cases = [
   { id: 'copilot-only-vertical', route: '#/demo', example: true, kind: /AI usage only/i, aspect: 'vertical' },
   { id: 'copilot-only-landscape', route: '#/demo', example: true, kind: /AI usage only/i, aspect: 'landscape' },
   { id: 'repo-recap-vertical', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'vertical' },
+  { id: 'repo-recap-square', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'square' },
   { id: 'repo-recap-landscape', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, aspect: 'landscape' },
+  { id: 'repo-thanks-vertical', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'vertical' },
   { id: 'repo-thanks-square', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'square' },
   { id: 'repo-thanks-landscape', route: '#/repo/octocat/Hello-World?year=2024&demo=1', repo: true, kind: /contributor thanks/i, aspect: 'landscape' },
 ].filter((c) => !only.length || only.includes(c.id))

@@ -1,7 +1,6 @@
 import { formatInt, plural } from '../app/fmt.ts'
 import type { VideoAspectId } from '../render/types.ts'
 import { LATCH_AT, VIDEO_FPS, type AudioCue, type VideoScene } from '../video/types.ts'
-import { rewindCues } from '../video/timeline/cues.ts'
 import { byContributorCommits, COPILOT_NAME, hasCopilot } from './compute.ts'
 import { isKnown, statText } from './copy.ts'
 import { pulseHighlight, repoHighlight, shippingHighlight, standout, type RepoHighlight } from './highlights.ts'
@@ -11,7 +10,8 @@ export type RepoVideoKind = 'recap' | 'thanks'
 interface RankedContributor extends Contributor { rank: number }
 type SceneData =
   | { kind: 'intro' | 'copilot' }
-  | { kind: 'totals' | 'rhythm' | 'languages' | 'spotlight'; fact: RepoHighlight }
+  | { kind: 'totals' | 'rhythm' | 'languages'; fact: RepoHighlight }
+  | { kind: 'spotlight'; fact: NonNullable<ReturnType<typeof standout>> }
   | { kind: 'credits'; people: RankedContributor[]; page: number; pages: number; slots: number }
   | { kind: 'outro'; people: Contributor[]; total: string | null }
 export type RepoVideoScene = VideoScene & SceneData
@@ -99,6 +99,7 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
     const start = frame / VIDEO_FPS
     frame += Math.round(seconds * VIDEO_FPS)
     const scene: RepoVideoScene = { ...data, id: data.kind === 'credits' ? `credits-${data.page}` : data.kind, title, start, end: frame / VIDEO_FPS }
+    if ('fact' in scene) scene.alt = `${title}: ${scene.fact.value} ${scene.fact.label}. ${scene.fact.detail}`.trim()
     if (scene.kind === 'outro' && scene.total) scene.alt = `${scene.total}. ${title}.`
     scenes.push(scene)
   }
@@ -130,11 +131,11 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
 }
 
 export function repoVideoCues(scenes: RepoVideoScene[]): AudioCue[] {
-  const cues: AudioCue[] = rewindCues(scenes)
+  const cues: AudioCue[] = []
   for (const scene of scenes) {
-    cues.push({ t: Math.max(0, scene.start - 0.1), kind: 'whoosh', intensity: 0.5 })
+    if (scene.kind !== 'intro') cues.push({ t: scene.start - 0.08, kind: 'whoosh', duration: 0.46, intensity: 0.34 })
     if (scene.kind === 'intro') {
-      cues.push({ t: scene.start + LATCH_AT, kind: 'latch', intensity: 0.9 }, { t: scene.start + 1.55, kind: 'hit', intensity: 0.7 })
+      cues.push({ t: scene.start + LATCH_AT, kind: 'shutter', intensity: 0.9 }, { t: scene.start + 1.76, kind: 'chime', intensity: 0.52 })
     } else if (scene.kind === 'credits') {
       scene.people.forEach((_, i) => cues.push({ t: scene.start + 0.2 + i * 0.07, kind: 'pop', intensity: 0.35 }))
     } else if (scene.kind === 'totals') {

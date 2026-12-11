@@ -51,6 +51,7 @@ export const DEFAULT_CUE_DURATION: Readonly<Record<AudioCueKind, number>> = {
   whoosh: 0.9,
   rewind: 0.5,
   latch: 0.22,
+  shutter: 0.66,
   hit: 1.6,
   tick: 0.1,
   chime: 1.8,
@@ -214,14 +215,14 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
   const bass: NoteEvent[] = []
   const drums: DrumEvent[] = []
 
-  const latch = cues.find((c) => c.kind === 'latch')
-  const playAt = latch ? latch.t + 0.12 : 0
+  const opening = cues.find((c) => c.kind === 'latch' || c.kind === 'shutter')
+  const playAt = opening ? opening.t + 0.12 : 0
   const hasFinale = cues.some((c) => c.kind === 'finale')
   const breakStart = anchorT > 8 * beat ? anchorT - 2 * beat : anchorT
   const eps = 1e-6
 
   for (const bar of bars) {
-    // Sustain the last chord as the coupe disappears rather than starting another loop over the stinger.
+    // Sustain the last chord under the closing shot rather than starting another loop over the stinger.
     const finale = hasFinale && bar.index === anchorBar
     const barEnd = finale ? duration : bar.start + barDuration
     const padStart = Math.max(0, bar.start)
@@ -256,7 +257,7 @@ export function planSoundtrack(input: SoundtrackInput): SoundtrackPlan {
     for (let s = 0; s < STEPS_PER_BAR; s++) {
       const t = bar.start + s * stepDur + (s % 2 === 1 ? style.swing * stepDur : 0)
       if (t < playAt - eps || t >= duration) continue
-      const i = latch && t < scenes[0]?.end ? Math.max(0.34, intensity(t)) : intensity(t)
+      const i = opening && t < scenes[0]?.end ? Math.max(0.34, intensity(t)) : intensity(t)
       const inBreak = t >= breakStart - eps && t < anchorT - eps
       const beatStep = s % 4 === 0
       const beatIndex = Math.floor(s / 4)

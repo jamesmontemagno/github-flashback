@@ -7,8 +7,8 @@ import { buildRepoVideoProject } from './video.ts'
 import { creditName, creditNote, rankedCredits, type RepoVideoKind } from './videoPlan.ts'
 
 const CUTS = [
-  { id: 'recap', label: 'Repo recap', hint: 'The year in code, ending with contributor thanks' },
-  { id: 'thanks', label: 'Contributor thanks', hint: 'A separate thank-you video for the community' },
+  { id: 'recap', label: 'Repo recap', hint: 'The year in instant photos, ending with contributor thanks' },
+  { id: 'thanks', label: 'Contributor thanks', hint: 'A photo album for the people who built it' },
 ] as const
 
 export default function RepoVideoPanel({ stats }: { stats: RepoStats }) {
@@ -24,7 +24,7 @@ export default function RepoVideoPanel({ stats }: { stats: RepoStats }) {
       />
       <p className="wr-muted rp-wall__note">
         {creditNote(stats)}. Up to two pages rank contributors by recorded commits; ties share a rank.
-        The finale shows everyone on the list with a photo or initial, plus the total when known. Bubble sizes are just for fun.
+        The group shot shows everyone on the list with a photo or initial, plus the total when known. Portrait sizes don’t reflect rank.
         GitHub Copilot is included when it helped; other bots are excluded. The recap is at most 45 seconds and the thank-you cut at most 20.
       </p>
       {people.length > 0 && (
