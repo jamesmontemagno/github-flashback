@@ -285,6 +285,12 @@
 }
 
 /* ───────── Dashboard chapters ───────── */
+.wr-story__next {
+  display: flex;
+  justify-content: center;
+  padding-block-end: var(--space-6);
+}
+
 .wr-dash-section {
   position: relative;
   padding-block: var(--space-6);

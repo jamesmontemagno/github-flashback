@@ -88,7 +88,7 @@ test.describe('brand accessibility', () => {
       await expect(levels.getByRole('radio', { name: /^February:/ })).toBeChecked()
       await expect(page.locator('.fb-mix__reading')).toContainText('February')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-      const { violations } = await new AxeBuilder({ page }).include('.fb-mix').withTags(tags).analyze()
+      const { violations } = await new AxeBuilder({ page }).include('.fb-mix').include('.wr-story__next').withTags(tags).analyze()
       expect(violations.map((v) => `${kind}: ${v.id}`)).toEqual([])
     }
   })
@@ -121,6 +121,7 @@ test.describe('brand accessibility', () => {
       await showChapter(page, chapter, 'AI usage Flashback chapters')
       const slide = page.locator('#ai-carousel-slide')
       await expect(slide).toHaveAttribute('aria-label', new RegExp(`^${chapter}, `))
+      if (chapter === 'Persona') await expect(slide.getByRole('button', { name: 'Back to Overview' })).toBeVisible()
       const { violations } = await new AxeBuilder({ page }).include('#ai-carousel-slide').withTags(tags).analyze()
       expect(violations.map((v) => `${chapter} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
     }
@@ -286,6 +287,7 @@ test.describe('brand accessibility', () => {
     await page.getByTestId('repo-share').getByRole('button', { name: 'Next card', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Shareable card: Ship Log' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-    expect((await new AxeBuilder({ page }).include('#section-share').withTags(tags).analyze()).violations).toEqual([])
+    await expect(page.locator('#repo-carousel-slide').getByRole('button', { name: 'Back to Overview' })).toBeVisible()
+    expect((await new AxeBuilder({ page }).include('#section-share').include('.wr-story__next').withTags(tags).analyze()).violations).toEqual([])
   })
 })

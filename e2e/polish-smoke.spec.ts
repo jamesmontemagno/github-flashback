@@ -345,6 +345,33 @@ test("tapping a chapter tab jumps to the top of that chapter", async ({ page }) 
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+test("the button below each tab advances through the report and returns to Overview", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./#/demo");
+  const slide = page.locator("#wrapped-carousel-slide");
+  const nav = page.getByRole("navigation", { name: "Your Flashback chapters" });
+  const underTabs = () => slide.evaluate((element) =>
+    element.getBoundingClientRect().top >= document.querySelector(".wr-chapter-progress")!.getBoundingClientRect().bottom - 1
+  );
+
+  const nextChapters = ["Activity", "Work", "AI", "Persona", "Video", "Share"];
+  for (const [index, chapter] of nextChapters.entries()) {
+    await slide.getByRole("button", { name: `Next: ${chapter}`, exact: true }).click();
+    await expect(slide).toHaveAccessibleName(`${chapter}, ${index + 2} of 7`);
+    await expect(slide).toBeFocused();
+    expect(await underTabs()).toBe(true);
+    await expect(nav.getByRole("button", { name: `Show ${chapter} chapter` })).toHaveAttribute("aria-current", "step");
+  }
+
+  await slide.getByRole("button", { name: "Back to Overview", exact: true }).press("Enter");
+  await expect(slide).toHaveAccessibleName("Overview, 1 of 7");
+  await expect(slide).toBeFocused();
+  await expect(slide.getByRole("heading", { level: 2 }).first()).toBeInViewport();
+  await expect(nav.getByRole("button", { name: "Show Overview chapter" })).toHaveAttribute("aria-current", "step");
+  await expect(page).toHaveURL(/#\/demo$/);
+});
+
 test("summary tiles remain readable at a narrow viewport with enlarged text", async ({
   page,
 }) => {

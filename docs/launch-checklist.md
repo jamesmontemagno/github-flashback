@@ -7,7 +7,7 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] **Privacy** review of the About → Privacy text (it describes the opt-in third-party calendar and the private-contributions switch).
 - [ ] **Accessibility** sign-off. Automated axe passes on all screens (1440 and 390) except the share-panel issue below; no independent audit has been done. Check the Flashback effects (scanlines, grain, glow, one-shot motion) with `prefers-reduced-motion` on, and confirm nothing flashes more than 3 times per second or loops for more than 5 seconds without a Pause control.
 - [ ] **Content:** Use Oxford commas in all English lists of three or more items (for example, “stats, a video, and share cards”). Check UI text, generated captions, alt text, and documentation. Keep two-item pairs comma-free.
-- [ ] **Flashback:** Change the report type and year. Check the cassette label, sample link, and form. In the profile, repository, and AI samples, use the arrow keys to read the monthly meters. With reduced motion on, artwork stays still.
+- [ ] **Flashback:** Change the report type and year. Check the cassette label, sample link, and form. In the profile, repository, and AI samples, use the arrow keys to read the monthly meters. Use **Next** below each chapter and **Back to Overview** below the last one. With reduced motion on, artwork stays still.
 - [ ] Takedown/contact path decided and published (About currently says "open an issue in the repository").
 
 ## Unofficial status
