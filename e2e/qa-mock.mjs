@@ -83,7 +83,8 @@ export async function showChapter(page, label, navigationLabel = 'Your Flashback
   const chapter = page
     .getByRole('navigation', { name: navigationLabel })
     .getByRole('button', { name: `Show ${label} chapter` })
-  if ((await chapter.getAttribute('aria-current')) !== 'step') await chapter.click()
+  await chapter.click()
+  await expect(chapter).toHaveAttribute('aria-current', 'step')
 }
 
 export async function showRepoChapter(page, label) {

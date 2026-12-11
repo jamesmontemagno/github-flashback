@@ -11,7 +11,7 @@ import { Accuracy } from '../dashboard/Accuracy.tsx'
 import { CalendarSection, RhythmSection } from '../dashboard/Charts.tsx'
 import { ArchetypeSection, CopilotSection } from '../dashboard/CopilotArchetype.tsx'
 import { DashboardHeader, progressChapters } from '../dashboard/Header.tsx'
-import { ChapterCarousel } from '../dashboard/ChapterCarousel.tsx'
+import { ReportChapters } from '../dashboard/ReportChapters.tsx'
 import { CardsSection, VideoSection } from '../dashboard/Panels.tsx'
 import { Summary } from '../dashboard/Summary.tsx'
 import { VoiceSection } from '../dashboard/Voice.tsx'
@@ -77,7 +77,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo
         </ErrorBoundary>
       )}
       <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
-      <ChapterCarousel key={`${stats.username}:${stats.year}:${mode}`}
+      <ReportChapters key={`${stats.username}:${stats.year}:${mode}`}
         chapters={progressChapters.map((chapter, index) => ({ ...chapter, content: chapters[index] }))} />
     </div>
   )

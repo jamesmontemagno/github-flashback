@@ -21,6 +21,7 @@ beforeEach(() => {
     removeEventListener() {},
   }))
   vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('scrollBy', vi.fn())
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -53,7 +54,10 @@ it('opens a loaded export as a chaptered report after the ready screen', () => {
   expect(host.querySelector('h1')?.textContent).toBe('Your Copilot usage, 2025 Flashback')
   expect(chapters()).toEqual(['Overview', 'Rhythm', 'Models', 'Teamwork', 'Persona'])
   expect(host.querySelector('#section-ai-numbers [aria-label="Copilot statistics"]')).not.toBeNull()
+  expect(host.querySelector('#section-ai-teamwork')?.textContent).toContain('Teamwork')
   click('Show Teamwork chapter')
+  expect(document.activeElement?.id).toBe('ai-chapters-3')
+  expect(host.querySelector('#section-ai-numbers')).not.toBeNull()
   expect(host.querySelector('#section-ai-teamwork')?.textContent).toContain('Teamwork')
   expect(host.querySelector('#ai-more-title')?.textContent).toBe('Flash back on more')
 })

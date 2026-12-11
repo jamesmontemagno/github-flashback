@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Heading, Text } from '@primer/react-brand/esm'
 import { demoVariants } from '../router.ts'
@@ -83,7 +83,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
   )
 }
 
-export function ChapterProgress({ current, onChange, chapters = progressChapters, controls = 'wrapped-carousel-slide', label = 'Your Flashback chapters' }: {
+export function ChapterProgress({ current, onChange, chapters = progressChapters, controls = 'report-chapters', label = 'Your Flashback chapters' }: {
   current: number
   onChange: (chapter: number) => void
   chapters?: readonly { label: string }[]
@@ -91,6 +91,24 @@ export function ChapterProgress({ current, onChange, chapters = progressChapters
   label?: string
 }) {
   const trackRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const track = trackRef.current
+    if (!track) return
+    const revealSelected = () => {
+      const selected = track.querySelector<HTMLButtonElement>('[aria-current="step"]')
+      if (!selected) return
+      const trackBounds = track.getBoundingClientRect()
+      const selectedBounds = selected.getBoundingClientRect()
+      const left = selectedBounds.left < trackBounds.left
+        ? selectedBounds.left - trackBounds.left
+        : Math.max(0, selectedBounds.right - trackBounds.right)
+      if (left) track.scrollBy({ left, behavior: 'instant' })
+    }
+    revealSelected()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealSelected)
+    observer?.observe(track)
+    return () => observer?.disconnect()
+  }, [current])
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!(event.target instanceof HTMLButtonElement)) return
     const index = Number(event.target.dataset.chapterIndex)
@@ -107,7 +125,7 @@ export function ChapterProgress({ current, onChange, chapters = progressChapters
     if (next === null) return
     event.preventDefault()
     onChange(next)
-    trackRef.current?.querySelector<HTMLButtonElement>(`[data-chapter-index="${next}"]`)?.focus()
+    trackRef.current?.querySelector<HTMLButtonElement>(`[data-chapter-index="${next}"]`)?.focus({ preventScroll: true })
   }
 
   return (
@@ -123,7 +141,7 @@ export function ChapterProgress({ current, onChange, chapters = progressChapters
             className="wr-chapter-progress__segment"
             aria-label={`Show ${label} chapter`}
             aria-current={index === current ? 'step' : undefined}
-            aria-controls={controls}
+            aria-controls={`${controls}-${index}`}
             data-chapter-index={index}
             onClick={() => onChange(index)}
           >

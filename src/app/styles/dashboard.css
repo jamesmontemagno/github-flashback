@@ -1,4 +1,4 @@
-/* Results dashboard: profile header, chapter carousel, numbers, calendar, and rhythm. */
+/* Results dashboard: profile header, chapter navigation, numbers, calendar, and rhythm. */
 
 .wr-dashboard {
   position: relative;
@@ -165,7 +165,7 @@
   &:nth-of-type(6n) { --spot: var(--fb-mint); }
 }
 
-/* ───────── Full-width, segmented carousel progress ───────── */
+/* ───────── Full-width, segmented chapter progress ───────── */
 .wr-chapter-progress {
   position: sticky;
   top: var(--header-h);
@@ -285,10 +285,8 @@
 }
 
 /* ───────── Dashboard chapters ───────── */
-.wr-story__next {
-  display: flex;
-  justify-content: center;
-  padding-block-end: var(--space-6);
+.wr-story__chapter {
+  display: flow-root;
 }
 
 .wr-dash-section {

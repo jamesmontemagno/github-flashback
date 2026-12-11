@@ -16,7 +16,7 @@ import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ReportSun } from '../app/components/ReportSun.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { Section } from '../app/dashboard/common.tsx'
-import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
+import { ReportChapters } from '../app/dashboard/ReportChapters.tsx'
 import { MonthlyMix } from '../app/dashboard/MonthlyMix.tsx'
 import { PearlOrb } from '../app/dashboard/CopilotArchetype.tsx'
 import { AiUsageStart } from './AiUsageStart.tsx'
@@ -186,7 +186,7 @@ function AiReport({ usage, source, remembered, notes, navigate }: AiReportProps)
   return (
     <div className="wr-dashboard wr-cli-report fb-kind-scope--ai">
       <AiHeader usage={usage} source={source} />
-      <ChapterCarousel key={`${usage.year}:${usage.generatedAt}:${source}`} id="ai-carousel-slide"
+      <ReportChapters key={`${usage.year}:${usage.generatedAt}:${source}`} id="ai-chapters"
         label={`Your ${brand} usage Flashback story`} navigationLabel="AI usage Flashback chapters" chapters={chapters} />
       <AiControls usage={usage} isExample={isExample} remembered={remembered} navigate={navigate} />
     </div>
