@@ -163,6 +163,11 @@ export interface RawBoost {
    */
   includesPrivate?: boolean
   privateContributions?: number
+  /**
+   * The part of `privateContributions` in repositories the token cannot read (GitHub's `restrictedContributionsCount`).
+   * GitHub only shares it as one total, so no commit, pull request, issue, or review count includes it.
+   */
+  restrictedContributions?: number
   linesAdded?: number
   linesDeleted?: number
   /** `isPrivate` is true when the PR lives in a private repository (keep its name off shareable surfaces). */
@@ -193,11 +198,13 @@ export interface RawBoost {
     cost: number
     byModel: { model: string; tokensIn: number; tokensOut: number; cost: number }[]
   } | null
-  /** Exact totals from GraphQL contributionsCollection that supersede the search counts. */
+  /**
+   * GraphQL contributionsCollection totals. Commits, issues, and reviews are compared with search and the larger is
+   * shown as a lower bound. Pull requests are not collected: search counts both opened and merged.
+   */
   exactCounts?: Partial<{
     contributions: number
     commits: number
-    pullRequests: number
     issues: number
     reviews: number
   }>

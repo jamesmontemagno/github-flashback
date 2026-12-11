@@ -55,7 +55,6 @@ const SUMMARY_QUERY = `query($login:String!,$from:DateTime!,$to:DateTime!,$pfrom
     contributionsCollection(from:$from,to:$to){
       totalCommitContributions
       totalIssueContributions
-      totalPullRequestContributions
       totalPullRequestReviewContributions
       contributionCalendar{ weeks{ contributionDays{ date contributionCount contributionLevel } } }
     }
@@ -225,7 +224,6 @@ interface Summary {
   viewer: string | null
   commits: number
   issues: number
-  pullRequests: number
   reviews: number
   days: Map<string, { count: number; level: number }>
   previousYearTotal: number | null
@@ -257,7 +255,6 @@ function parseSummary(data: unknown): Summary {
     viewer: str(dig(data, 'viewer', 'login')),
     commits: num(collection.totalCommitContributions),
     issues: num(collection.totalIssueContributions),
-    pullRequests: num(collection.totalPullRequestContributions),
     reviews: num(collection.totalPullRequestReviewContributions),
     days,
     previousYearTotal: typeof previous === 'number' ? previous : null,
@@ -286,12 +283,12 @@ function summaryPiece(summary: Summary, span: DateSpan, publicOnly: boolean): Pi
       calendarDays,
       ...(summary.previousYearTotal !== null ? { previousYearTotal: summary.previousYearTotal } : {}),
       // The per-type totals include private-repository work, so strictly public runs keep only the calendar total.
+      // Pull requests are left to search: GitHub's contribution count skips some PRs that the merged search finds.
       exactCounts: publicOnly
         ? { contributions }
         : {
             contributions,
             commits: summary.commits,
-            pullRequests: summary.pullRequests,
             issues: summary.issues,
             reviews: summary.reviews,
           },
@@ -350,7 +347,7 @@ async function collectPrivate(ctx: CollectContext): Promise<Piece> {
   const restricted = num(collection.restrictedContributionsCount)
   const partial = coverage(readable, total, true)
   return {
-    fragment: { privateContributions: privateCount + restricted },
+    fragment: { privateContributions: privateCount + restricted, restrictedContributions: restricted },
     ...(partial ? { partial: { privateContributions: partial } } : {}),
   }
 }

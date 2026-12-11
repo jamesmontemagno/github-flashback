@@ -76,6 +76,13 @@ export function computeNotes(input: NotesInput): string[] {
     notes.push("Commit counts come from GitHub search, which only sees commits on a repository's default branch.")
   }
 
+  const lowerBounds = (['commits', 'issuesOpened', 'reviews'] as const).filter((key) => totals[key].atLeast)
+  if (lowerBounds.length > 0) {
+    notes.push(
+      `${capitalise(formatList(lowerBounds.map((key) => TOTAL_LABELS[key])))} show the larger of GitHub's contribution count and its search results, because each misses some activity, so the real numbers may be higher.`,
+    )
+  }
+
   if (copilot.coAuthoredCommits.value > 0) {
     notes.push('Copilot co-authored commits are detected from commit message text, so they may under- or over-count.')
   }

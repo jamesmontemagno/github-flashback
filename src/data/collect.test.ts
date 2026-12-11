@@ -469,7 +469,7 @@ describe('collectAll: Boost', () => {
 
     expect(data.boost).toMatchObject({
       includesPrivate: true,
-      exactCounts: { commits: 50, issues: 6, pullRequests: 4, reviews: 5 },
+      exactCounts: { commits: 50, issues: 6, reviews: 5 },
       privateContributions: DEFAULT_EXPECTED.privateContributions,
       linesAdded: DEFAULT_EXPECTED.linesAdded,
       linesDeleted: DEFAULT_EXPECTED.linesDeleted,

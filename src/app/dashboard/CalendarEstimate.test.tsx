@@ -44,6 +44,22 @@ describe('calendar estimate', () => {
       expect(tiles[1]?.querySelector('.wr-tile__value')?.textContent).toBe('n/a')
       expect(host.querySelector('.wr-summary-more__grid > div:nth-child(2) dd')?.firstChild?.textContent).toBe('≈1,234')
     })
+
+    it('says how many private contributions the per-type counts leave out', () => {
+      const stats = sampleStats('heavy', 2025)
+      const render = (s: WrappedStats) => {
+        const host = document.createElement('div')
+        host.innerHTML = renderToStaticMarkup(<Summary stats={s} />)
+        return host.querySelector('.wr-summary__hidden')?.textContent ?? null
+      }
+      expect(render(stats)).toBeNull()
+      expect(render({ ...stats, boost: { restrictedContributions: 8312 }, calendar: { ...stats.calendar, source: 'graphql' } })).toBe(
+        'Commits, pull requests, issues, and reviews leave out 8,312 private contributions in repositories Flashback can’t access. They still count toward Contributions.',
+      )
+      expect(render({ ...stats, boost: { restrictedContributions: 1 }, calendar: { ...stats.calendar, source: 'search-fallback' } })).toBe(
+        'Commits, pull requests, issues, and reviews leave out 1 private contribution in a repository Flashback can’t access.',
+      )
+    })
   })
 
   function mount(node: React.ReactNode) {

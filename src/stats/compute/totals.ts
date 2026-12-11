@@ -1,4 +1,8 @@
-/** Headline totals with honest provenance. Search counts can be superseded by Boost's exact GraphQL counts. */
+/**
+ * Headline totals with honest provenance. Pull requests always come from search, so "merged" stays a subset of
+ * "opened". With private contributions on, commits, issues, and reviews show the larger of search and GitHub's
+ * contribution count as a lower bound, because each misses work the other sees.
+ */
 import type { CollectedData } from '../../data/types.ts'
 import type { CalendarStats, Stat, Totals } from '../types.ts'
 import {
@@ -14,7 +18,10 @@ import {
 
 const COMMITS_NOTE = 'Search only sees default-branch commits'
 const BOOST_NOTE = 'Exact count from GitHub'
-const STRICT_CALENDAR_NOTE = "Exact count from GitHub's contribution calendar, the same number your profile shows"
+const STRICT_CALENDAR_NOTE = "Exact count from GitHub's contribution calendar"
+const LOWER_BOUND_NOTE =
+  "The larger of GitHub's contribution count and its search results. Each misses some activity, so the real number may be higher"
+const MERGE_MISMATCH_NOTE = 'GitHub search returned more merged pull requests than opened ones, so the merge rate is left out'
 
 function contributionsStat(data: CollectedData, calendar: CalendarStats): Stat<number> {
   const boosted = data.boost?.exactCounts?.contributions
@@ -28,13 +35,23 @@ function contributionsStat(data: CollectedData, calendar: CalendarStats): Stat<n
   return exactStat(calendar.total)
 }
 
-/** merged / opened, clamped to 0..1. Null when there are no PRs or either input could not be loaded. */
+/** merged / opened. Null when there are no PRs, and unavailable when either input failed or they contradict. */
 function mergeRateStat(opened: Stat<number>, merged: Stat<number>): Stat<number | null> {
   const provenance = worstProvenance(opened.provenance, merged.provenance)
   if (provenance === 'unavailable') return unavailableStat(null)
   if (opened.value <= 0) return { value: null, provenance: 'exact' }
-  const value = Math.min(1, Math.max(0, merged.value / opened.value))
+  if (merged.value > opened.value) return unavailableStat(null, MERGE_MISMATCH_NOTE)
+  const value = Math.max(0, merged.value / opened.value)
   return provenance === 'exact' ? exactStat(value, 'Merged pull requests / opened pull requests') : { value, provenance }
+}
+
+/** The larger of a search total and GitHub's contribution count, as a lower bound. Search alone without the count. */
+function largerOf(search: Stat<number>, contributions: number | undefined): Stat<number> {
+  if (contributions === undefined) return search
+  if (search.provenance === 'unavailable' || contributions >= search.value) {
+    return { value: contributions, provenance: 'exact', atLeast: true, note: LOWER_BOUND_NOTE }
+  }
+  return { value: search.value, provenance: search.provenance, atLeast: true, note: LOWER_BOUND_NOTE }
 }
 
 function starsEarnedStat(data: CollectedData): Stat<number> {
@@ -57,11 +74,9 @@ function starsGivenStat(data: CollectedData): Stat<number> {
 
 export function computeTotals(data: CollectedData, calendar: CalendarStats): Totals {
   const exact = data.boost?.exactCounts ?? {}
-  const override = (value: number | undefined, fallback: Stat<number>): Stat<number> =>
-    value === undefined ? fallback : exactStat(value, BOOST_NOTE)
 
-  const commits = override(exact.commits, statFromCounted(data.counts.commits, COMMITS_NOTE))
-  const pullRequests = override(exact.pullRequests, statFromCounted(data.counts.pullRequests))
+  const commits = largerOf(statFromCounted(data.counts.commits, COMMITS_NOTE), exact.commits)
+  const pullRequests = statFromCounted(data.counts.pullRequests)
   const pullRequestsMerged = statFromCounted(data.counts.pullRequestsMerged)
 
   return {
@@ -70,9 +85,9 @@ export function computeTotals(data: CollectedData, calendar: CalendarStats): Tot
     pullRequests,
     pullRequestsMerged,
     mergeRate: mergeRateStat(pullRequests, pullRequestsMerged),
-    issuesOpened: override(exact.issues, statFromCounted(data.counts.issuesOpened)),
+    issuesOpened: largerOf(statFromCounted(data.counts.issuesOpened), exact.issues),
     issuesClosed: statFromCounted(data.counts.issuesClosed),
-    reviews: override(exact.reviews, statFromCounted(data.counts.reviews, 'Pull requests you reviewed')),
+    reviews: largerOf(statFromCounted(data.counts.reviews, 'Pull requests you reviewed'), exact.reviews),
     commentedThreads: statFromCounted(data.counts.commentedThreads, 'Issues and pull requests you joined the conversation on'),
     newRepos: statFromCounted(data.counts.newRepos),
     starsEarned: starsEarnedStat(data),

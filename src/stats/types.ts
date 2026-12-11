@@ -17,6 +17,8 @@ export type Provenance =
 export interface Stat<T> {
   value: T
   provenance: Provenance
+  /** A lower bound: the real number is at least `value`. Shown with a "+". */
+  atLeast?: boolean
   /** Short human note for footnotes, e.g. "Sampled 100 of 1,653 commits". */
   note?: string
 }
@@ -273,6 +275,8 @@ export interface BoostStats {
    */
   includesPrivate?: boolean
   privateContributions?: number
+  /** The part of `privateContributions` in repositories the sign-in cannot read, so no per-type count includes it. */
+  restrictedContributions?: number
   linesAdded?: number
   linesDeleted?: number
   biggestPr?: { title: string; repo: string; url: string; additions: number; deletions: number; changedFiles: number; isPrivate?: boolean }

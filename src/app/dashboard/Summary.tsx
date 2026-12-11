@@ -44,9 +44,19 @@ function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; 
   )
 }
 
+/** Private work GitHub only reports as one total, so it is in Contributions but in no per-type count. */
+function hiddenPrivateNote(stats: WrappedStats): string | null {
+  const hidden = stats.boost?.restrictedContributions ?? 0
+  if (hidden <= 0) return null
+  const one = hidden === 1
+  const counted = stats.calendar.source === 'graphql' ? ` ${one ? 'It still counts' : 'They still count'} toward Contributions.` : ''
+  return `Commits, pull requests, issues, and reviews leave out ${formatInt(hidden)} private ${plural(hidden, 'contribution')} in ${one ? 'a repository' : 'repositories'} Flashback can’t access.${counted}`
+}
+
 export function Summary({ stats }: { stats: WrappedStats }) {
   const { totals, yearOverYear } = stats
   const yoy = yearOverYear?.deltaPct ?? null
+  const hidden = hiddenPrivateNote(stats)
   return (
     <Section id="numbers" title="Here’s what you shipped" className="wr-summary">
       <ul className="wr-tiles wr-tiles--summary" aria-label="Summary statistics">
@@ -90,6 +100,7 @@ export function Summary({ stats }: { stats: WrappedStats }) {
         <MoreStat label="Reviews" stat={totals.reviews} />
         <MoreStat label={commentedThreadsLabel()} stat={totals.commentedThreads} />
       </dl>
+      {hidden && <p className="wr-summary__hidden">{hidden}</p>}
     </Section>
   )
 }

@@ -16,6 +16,8 @@ export interface DataSourceNote {
 }
 
 const PRIVATE_NOTE = 'Only public activity is visible without signing in, so private work is not counted.'
+const LARGER_NOTE =
+  "Signed in with private contributions on, Flashback compares this with GitHub's contribution count and shows the larger, marked with a +, because each one misses some activity."
 
 export const dataSources: DataSourceNote[] = [
   {
@@ -38,12 +40,12 @@ export const dataSources: DataSourceNote[] = [
     stat: 'Contribution calendar: total, active days, streaks, peak dates, and quiet stretches',
     source:
       'By default, GitHub\'s own APIs: the dates of the commits, pull requests, and issues GitHub Search returns for you. ' +
-      'When you sign in, GitHub\'s GraphQL contribution calendar, which is the same graph your profile shows.',
+      'When you sign in, GitHub\'s GraphQL contribution calendar, the data behind the graph on your profile.',
     query: 'GET /search/commits, /search/issues (default); GraphQL contributionsCollection.contributionCalendar (Boost)',
     caveat:
       'The default calendar is an estimate and a lower bound: GitHub Search skips some activity (reviews, other branches, and repositories it does not index), ' +
       'so days can look quieter than they really were, and Flashback says so wherever it shows these numbers. ' +
-      'The Boost calendar is exact: it counts commits, pull requests, issues, and reviews the way your profile does. ' +
+      'The Boost calendar is exact: it counts commits, pull requests, issues, and reviews the way your profile does, though its total can differ slightly from the number on your profile page. ' +
       `${PRIVATE_NOTE} The Boost calendar follows your own GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile.`,
   },
   {
@@ -65,7 +67,7 @@ export const dataSources: DataSourceNote[] = [
       "GitHub only indexes commits on a repository's default branch, so work on feature branches that never merged is missing. Dates are the day the commit was written, not pushed. " +
       'The total is exact, but GitHub will only return 1,000 results per search, so everything derived from commit details ' +
       '(timing, word cloud, and top repositories) uses a sample of up to 300. ' +
-      PRIVATE_NOTE,
+      `${PRIVATE_NOTE} ${LARGER_NOTE}`,
   },
   {
     id: 'timing',
@@ -89,7 +91,7 @@ export const dataSources: DataSourceNote[] = [
     query: 'GET /search/issues?q=type:pr author:{user} created:{range}',
     caveat:
       'Counted by the day the pull request was opened. Includes pull requests to other people\'s repositories and, as a result, ' +
-      'the ones you opened but never merged. ' +
+      'the ones you opened but never merged. Signed in, this stays a search count, so it always covers the same pull requests as "merged." ' +
       PRIVATE_NOTE,
   },
   {
@@ -112,7 +114,7 @@ export const dataSources: DataSourceNote[] = [
     stat: 'Issues opened',
     source: 'GitHub Search API: issue search, in two date ranges.',
     query: 'GET /search/issues?q=type:issue author:{user} created:{range}',
-    caveat: `Counted by the day the issue was opened. Titles come from a sample of up to 200. ${PRIVATE_NOTE}`,
+    caveat: `Counted by the day the issue was opened. Titles come from a sample of up to 200. ${PRIVATE_NOTE} ${LARGER_NOTE}`,
   },
   {
     id: 'issues-closed',
@@ -130,7 +132,8 @@ export const dataSources: DataSourceNote[] = [
     caveat:
       'Counts pull requests, not individual reviews: reviewing the same pull request three times counts once. ' +
       'Only pull requests opened this year are included, so reviews of older pull requests are missed. ' +
-      'The hottest-thread and collaborator highlights come from the 100 most-discussed of these.',
+      'The hottest-thread and collaborator highlights come from the 100 most-discussed of these. ' +
+      "Signed in with private contributions on, Flashback compares this with GitHub's count of reviews you submitted and shows the larger, marked with a +.",
   },
   {
     id: 'commented-threads',
@@ -222,6 +225,7 @@ export const dataSources: DataSourceNote[] = [
       'With it on, Flashback adds what your sign-in can read, and private repository names and pull request titles are still never shown. ' +
       'Signing in does not install the Flashback app, and GitHub only lets the app read private repositories on accounts and organizations where it is installed. ' +
       'Elsewhere, GitHub shares a single private total, and only when "Include private contributions on my profile" is on, so lines changed, review outcomes, and search totals stay public-only. ' +
+      'That total counts toward Contributions, but not toward commits, pull requests, issues, or reviews, and Flashback says how many it left out. ' +
       'Organizations that use SAML single sign-on may also need an active SSO session before you sign in, and Enterprise Managed User accounts are separate from your personal one.',
   },
   {

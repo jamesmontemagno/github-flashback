@@ -56,6 +56,7 @@ describe('computeBoost', () => {
 
   const mixed = {
     privateContributions: 22,
+    restrictedContributions: 15,
     linesAdded: 100,
     biggestPr: { title: 'Secret roadmap', repo: 'acme/secret', url: 'https://github.com/acme/secret/pull/1', additions: 10, deletions: 2, changedFiles: 3, isPrivate: true },
   }
@@ -63,6 +64,7 @@ describe('computeBoost', () => {
   it('keeps the private figures when private contributions are on', () => {
     const out = computeBoost({ ...mixed, includesPrivate: true })
     expect(out?.privateContributions).toBe(22)
+    expect(out?.restrictedContributions).toBe(15)
     expect(out?.biggestPr?.isPrivate).toBe(true)
     expect(out?.includesPrivate).toBe(true)
   })
@@ -70,6 +72,7 @@ describe('computeBoost', () => {
   it('drops the private figures and any private biggest PR when private contributions are off', () => {
     const out = computeBoost({ ...mixed, includesPrivate: false })
     expect(out).not.toHaveProperty('privateContributions')
+    expect(out).not.toHaveProperty('restrictedContributions')
     expect(out).not.toHaveProperty('biggestPr')
     expect(out?.linesAdded).toBe(100)
     expect(out?.includesPrivate).toBe(false)

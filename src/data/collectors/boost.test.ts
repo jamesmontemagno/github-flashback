@@ -99,7 +99,6 @@ describe('collectBoost: happy path', () => {
     expect(boost.exactCounts).toEqual({
       contributions: sumDays(boost),
       commits: 50,
-      pullRequests: 4,
       issues: 6,
       reviews: 5,
     })
@@ -255,6 +254,7 @@ describe('collectBoost: paging and honesty about partial data', () => {
     const { ctx } = setup({ restricted: 40 })
     const boost = await collectBoost(ctx)
     expect(boost.privateContributions).toBe(DEFAULT_EXPECTED.privateContributions + 40)
+    expect(boost.restrictedContributions).toBe(40)
     expect(boost.partial?.privateContributions).toBeUndefined()
   })
 })
@@ -269,7 +269,7 @@ describe('collectBoost: private contributions on or off', () => {
     expect(boost.biggestPr).toMatchObject({ title: 'Rewrite engine', isPrivate: true })
     expect(boost.reviewOutcomes).toEqual(DEFAULT_EXPECTED.reviewOutcomes)
     expect(boost.reactionsReceived).toBe(DEFAULT_EXPECTED.reactionsReceived)
-    expect(boost.exactCounts).toMatchObject({ commits: 50, pullRequests: 4, issues: 6, reviews: 5 })
+    expect(boost.exactCounts).toMatchObject({ commits: 50, issues: 6, reviews: 5 })
     expect(fake.ofDocument('private')).toHaveLength(1)
   })
 
