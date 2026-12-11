@@ -17,6 +17,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # This repository keeps its ID across renames. Forks have their own IDs and Pages URLs.
+      FLASHBACK_REPOSITORY_ID: '1482652865'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,13 +30,12 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      # Project pages live at https://<owner>.github.io/<repo>/. For a custom domain or a user/org site, set the
-      # repository variables VITE_BASE (e.g. "/") and VITE_SITE_URL (e.g. "https://wrapped.example.com/").
+      # Flashback lives at the apex. Forks retain their own project Pages path unless explicitly overridden.
       - run: npm run build
         env:
-          VITE_BASE: ${{ vars.VITE_BASE || format('/{0}/', github.event.repository.name) }}
-          VITE_SITE_URL: ${{ vars.VITE_SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
-          # "Sign in with GitHub": both must be set (repo variables) for sign-in to turn on; otherwise the PAT flow stays.
+          VITE_BASE: ${{ vars.VITE_BASE || (github.repository_id == env.FLASHBACK_REPOSITORY_ID && '/') || format('/{0}/', github.event.repository.name) }}
+          VITE_SITE_URL: ${{ vars.VITE_SITE_URL || (github.repository_id == env.FLASHBACK_REPOSITORY_ID && 'https://githubflashback.com/') || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
+          # Both variables are required for sign-in; otherwise the app reads public data only.
           VITE_GITHUB_APP_CLIENT_ID: ${{ vars.VITE_GITHUB_APP_CLIENT_ID }}
           VITE_AUTH_BROKER_URL: ${{ vars.VITE_AUTH_BROKER_URL }}
           VITE_PUBLIC_SHARE_LINKS_ENABLED: ${{ vars.VITE_PUBLIC_SHARE_LINKS_ENABLED }}

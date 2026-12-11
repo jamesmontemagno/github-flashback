@@ -6,8 +6,8 @@ import { ShardedActivityStatsStore, SHARD_COUNT, shardPartition, type CounterTab
 import { admitShareRoute, deleteShare, PUBLIC_CACHE_CONTROL, readShare, writeShare, type PublicSnapshot, type PublicSnapshotV1, type PublicSnapshotV2, type ShareStore } from './shares.js'
 import { decodeSnapshot, encodeSnapshot } from './shareStore.js'
 
-const ORIGIN = 'https://jamesmontemagno.github.io'
-const REDIRECT = 'https://jamesmontemagno.github.io/wrapped/'
+const ORIGIN = 'https://githubflashback.com'
+const REDIRECT = `${ORIGIN}/`
 const config = readConfig({
   GITHUB_CLIENT_ID: 'Iv23liClient',
   GITHUB_CLIENT_SECRET: 'shh-secret',

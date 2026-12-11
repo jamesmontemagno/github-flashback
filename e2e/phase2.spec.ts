@@ -41,7 +41,12 @@ test.describe('phase 2 (demo data)', () => {
     await badge.getByRole('button', { name: /^Download (dark|light) SVG$/ }).first().click()
     const file = await download
     expect(file.suggestedFilename()).toMatch(/^github-flashback-\d{4}-(dark|light)\.svg$/)
-    await expect(badge.getByText('<picture>').first()).toBeVisible()
+    const snippet = badge.getByRole('region', { name: 'HTML picture snippet' })
+    const site = await page.locator('link[rel="canonical"]').getAttribute('href')
+    await expect(snippet).toContainText(`<a href="${site}#/u/octocat?year=`)
+    await badge.getByRole('checkbox', { name: 'Link the badge to my Flashback page' }).uncheck()
+    await expect(snippet).toContainText('<picture>')
+    await expect(snippet).not.toContainText('<a href=')
   })
 
   test('Copilot CLI importer does not preload demo data as personal usage', async ({ page }) => {

@@ -8,7 +8,7 @@
     "TABLE_CONNECTION_STRING": "<Azurite or Azure Storage Table connection string>",
     "PUBLIC_SHARE_LINKS_ENABLED": "false",
     "ALLOWED_ORIGINS": "http://localhost:5173",
-    "ALLOWED_REDIRECT_URIS": "http://localhost:5173/wrapped/"
+    "ALLOWED_REDIRECT_URIS": "http://localhost:5173/"
   },
   "Host": {
     "CORS": "http://localhost:5173"

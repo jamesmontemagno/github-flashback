@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vitest/config'
+import { publicSite } from './src/brand/site.ts'
 
 const cspFor = (connectExtra: string[]) =>
   [
@@ -29,27 +30,22 @@ const SITE_DESCRIPTION =
 
 const escapeAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 
-/** `VITE_BASE` (path) and `VITE_SITE_URL` (absolute URL) are the only deployment knobs. */
-function resolveSiteUrl(base: string): string {
-  const url = process.env.VITE_SITE_URL ?? `https://jamesmontemagno.github.io${base}`
-  return url.endsWith('/') ? url : `${url}/`
-}
-
 /**
  * HTML hardening and metadata. The CSP and referrer metas go right after `<meta charset>` (which must stay within
  * the first 1024 bytes) in production builds only: Vite dev needs inline scripts for HMR.
  */
-const htmlPlugin = (base: string): Plugin => {
+const htmlPlugin = (): Plugin => {
   let csp = cspFor([])
+  let siteUrl: string
   return {
     name: 'wrapped-html',
     configResolved(config) {
+      siteUrl = publicSite(config.env.VITE_SITE_URL).siteUrl
       csp = cspFor(brokerOrigin(config.env.VITE_AUTH_BROKER_URL as string | undefined))
     },
     transformIndexHtml: {
       order: 'pre',
       handler(html, ctx) {
-        const siteUrl = resolveSiteUrl(base)
         const image = `${siteUrl}og-image.png`
         const social = [
           `<link rel="canonical" href="${escapeAttr(siteUrl)}" />`,
@@ -73,12 +69,9 @@ const htmlPlugin = (base: string): Plugin => {
   }
 }
 
-// https://vite.dev/config/
-const base = process.env.VITE_BASE ?? '/wrapped/'
-
 export default defineConfig({
-  base,
-  plugins: [react(), htmlPlugin(base)],
+  base: process.env.VITE_BASE || '/',
+  plugins: [react(), htmlPlugin()],
   server: {
     allowedHosts: ['.adcproxy.io'],
   },
@@ -103,7 +96,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     exclude: ['e2e/**', 'node_modules/**'],
     globals: false,
-    // A local .env with the sign-in settings must not change what the suite sees; auth tests opt in with setAuthConfigForTests.
-    env: { VITE_GITHUB_APP_CLIENT_ID: '', VITE_AUTH_BROKER_URL: '', VITE_PUBLIC_SHARE_LINKS_ENABLED: '' },
+    // Keep local deployment settings out of the suite; auth tests opt in with setAuthConfigForTests.
+    env: { VITE_SITE_URL: '', VITE_GITHUB_APP_CLIENT_ID: '', VITE_AUTH_BROKER_URL: '', VITE_PUBLIC_SHARE_LINKS_ENABLED: '' },
   },
 })

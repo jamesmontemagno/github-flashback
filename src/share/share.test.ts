@@ -1,12 +1,32 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { publicSite } from '../brand/site.ts'
+import { compareDeepLink } from '../compare/url.ts'
+import { repoLink } from '../repo/copy.ts'
+import { demoRepoStats } from '../repo/demo.ts'
+import { deepLinkFor } from './link.ts'
 import { buildNetworkIntent, graphemes, measure, networkIds, normalizeInstance } from './intents.ts'
 import { clear, getPrepared, setPrepared, subscribe, urlFor, videoKey } from './exportStore.ts'
 import { copyImage, detectCaps, nativeShare, pickStrategy, runPrimaryShare } from './flow.ts'
 import type { NavLike } from './flow.ts'
 
-const URL_ = 'https://example.github.io/wrapped/#/u/octocat?year=2026'
+const URL_ = deepLinkFor({ username: 'octocat', year: 2026 })
 const TEXT = `My #GitHubFlashback 2026: 1,234 commits, 56 PRs, and my busiest day on March 3. Get yours: ${URL_}`
 const decode = (href: string, key: string) => new URL(href).searchParams.get(key)
+
+describe('public destinations', () => {
+  it('shares the selected report and year at the root, independent of the browser location', () => {
+    expect(URL_).toBe('https://githubflashback.com/#/u/octocat?year=2026')
+    expect(repoLink(demoRepoStats(2024))).toBe('https://githubflashback.com/#/repo/octocat/Hello-World?year=2024')
+    expect(compareDeepLink('mona', 'hubot', 2025, true)).toBe('https://githubflashback.com/#/compare/mona/hubot?year=2025&demo=1')
+  })
+
+  it('normalizes deployment overrides for both links and printed addresses', () => {
+    expect(publicSite(' https://EXAMPLE.org/demo/// ')).toEqual({ siteUrl: 'https://example.org/demo/', siteLabel: 'example.org/demo' })
+    expect(publicSite('https://githubflashback.com').siteLabel).toBe('GitHubFlashback.com')
+    expect(() => publicSite('https://example.org/?year=2024')).toThrow('VITE_SITE_URL')
+    expect(() => publicSite('https://example.org/#/demo')).toThrow('VITE_SITE_URL')
+  })
+})
 
 describe('buildNetworkIntent', () => {
   it('builds each network URL with encoded params', () => {

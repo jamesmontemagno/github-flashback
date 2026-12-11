@@ -1,5 +1,5 @@
 // Real MP4 export through the production preview build in Edge, validated with ffprobe + ffmpeg.
-//   node e2e/qa-video.mjs [--url http://localhost:5213/wrapped/] [--only heavy-vertical,...] [--out _shots/qa-video]
+//   node e2e/qa-video.mjs [--url http://localhost:5213/] [--only heavy-vertical,...] [--out _shots/qa-video]
 // The Copilot cases use Node 24 to load the same TypeScript export fixture as the app.
 // Needs a running `vite preview` (see README of this script's header) and msedge (H.264/AAC).
 import { execFile } from 'node:child_process'
@@ -12,7 +12,7 @@ import { mockNetwork, showChapter, showRepoChapter, waitForMockedReport } from '
 const run = promisify(execFile)
 const args = process.argv.slice(2)
 const flag = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
-const base = flag('url', 'http://localhost:5213/wrapped/')
+const base = flag('url', 'http://localhost:5213/')
 const only = flag('only', '')?.split(',').filter(Boolean)
 const outDir = flag('out', join('_shots', 'qa-video'))
 mkdirSync(outDir, { recursive: true })

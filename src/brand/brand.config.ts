@@ -2,7 +2,10 @@
  * Swappable brand configuration. GitHub Flashback is an independent, unofficial project: everything that names the
  * product, its author, or its legal copy lives here so it can be changed in one place.
  */
+import { publicSite } from './site.ts'
+
 const BASE = import.meta.env.BASE_URL
+const REPOSITORY = 'jamesmontemagno/github-flashback'
 
 export const brandConfig = {
   productName: 'GitHub Flashback',
@@ -17,15 +20,15 @@ export const brandConfig = {
   copyrightYear: 2026,
   builtWith: { name: 'GitHub Copilot', url: 'https://github.com/features/copilot' },
   /** Where the source lives. Shown as a "View on GitHub" link, never as the product's own logo. */
-  repoUrl: 'https://github.com/jamesmontemagno/wrapped',
+  repoUrl: `https://github.com/${REPOSITORY}`,
+  rawRepoUrl: `https://raw.githubusercontent.com/${REPOSITORY}/main`,
   /** Always shown on the site and in About: this project is independent of GitHub, Inc. */
   unofficialNotice:
     'GitHub Flashback is an independent, unofficial community project. It is not affiliated with, endorsed by, or sponsored by GitHub, Inc.',
   /** Always shown in the footer and the Brand section of About. */
   trademarkNotice:
     'GitHub, the Invertocat, Octocat, and GitHub Copilot are trademarks of GitHub, Inc., used here only to refer to GitHub.',
-  /** Public URL used in share text; overridden at build time via VITE_SITE_URL. */
-  siteUrl: (import.meta.env.VITE_SITE_URL as string | undefined) ?? 'https://jamesmontemagno.github.io/wrapped/',
+  ...publicSite(import.meta.env.VITE_SITE_URL),
   assets: {
     /** The original Flashback rewind mark (the only logo this product owns). */
     mark: `${BASE}brand/flashback-mark.svg`,

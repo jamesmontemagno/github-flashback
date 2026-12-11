@@ -1,9 +1,9 @@
 // Post-deploy smoke check against the published site (no mocks).
-// Usage: POLISH_BASE=https://jamesmontemagno.github.io/wrapped/ node e2e/live-smoke.mjs
+// Usage: POLISH_BASE=https://githubflashback.com/ node e2e/live-smoke.mjs
 import { BASE, launch } from './polish-util.mjs'
 
 const routes = [
-  ['landing', '#/', /year|wrapped/i],
+  ['landing', '#/', /year|flashback/i],
   ['demo', '#/demo', /commits/i],
   ['demo boost', '#/demo?variant=boost', /exact|boost/i],
   ['compare demo', '#/compare/octocat/hubot?demo=1', /octocat/i],

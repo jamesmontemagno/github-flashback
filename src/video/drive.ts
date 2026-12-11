@@ -1,7 +1,8 @@
+import { brandConfig } from '../brand/brand.config.ts'
 import { drive, flashback as ink, sunsetInks } from '../brand/colors.ts'
 import {
   drawAvatar,
-  drawLockup,
+  drawLogo,
   drawText,
   drawTextBlock,
   easeInOutCubic,
@@ -103,7 +104,10 @@ export function createDrive({ size, seed, year, label, cassette, scenes, urban =
         })
       const cut = scrubAt(t, boundaries)
       if (cut) scrub(ctx, theme, cut, t)
-      drawLockup(env, left, safe.y, s(36))
+      const mark = drawLogo(env, left, safe.y, s(36))
+      const siteX = mark.clear.x + mark.clear.w + s(4)
+      drawText(env, brandConfig.siteLabel, siteX, safe.y + s(29),
+        { size: s(32), weight: 730, color: ink.paper }, { maxWidth: right - siteX - s(285), minSize: s(18) })
       drawText(
         env,
         index || urban ? label : 'DRIVE BACK',

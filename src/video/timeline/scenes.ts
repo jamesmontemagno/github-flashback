@@ -48,7 +48,6 @@ interface SceneCtx extends DriveFrame {
 const estimate = (stats: WrappedStats) => (stats.calendar.source === 'search-fallback' ? '≈' : '')
 const percent = (n: number) => formatPercent(n, n > 0 && n < 0.1 ? 1 : 0)
 const signed = (n: number) => `${n < 0 ? '−' : '+'}${formatPercent(Math.abs(n))}`
-const site = brandConfig.siteUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')
 
 function intro(c: SceneCtx) {
   const { stats, avatar, kind } = c
@@ -519,7 +518,7 @@ function outro(c: SceneCtx) {
         ]
   speedType(env, `${stats.year} Flashback`, band(b, 0, 0.24), Math.min(144, b.h * 0.28))
   dials(c, items, band(b, 0.29, 0.5), 2, 0.37)
-  enter(c, 1.38, () => line(c, `Get yours  /  ${site}`, band(b, 0.84, 0.13), 37, ink.cyan))
+  enter(c, 1.38, () => line(c, `Get yours  /  ${brandConfig.siteLabel}`, band(b, 0.84, 0.13), 37, ink.cyan))
 }
 
 export const SCENE_DRAW: Record<SceneId, (c: SceneCtx) => void> = {

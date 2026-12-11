@@ -5,15 +5,16 @@ import { setAuthConfigForTests } from '../auth/config.ts'
 import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { sampleStats } from '../stats/sample.ts'
 import { PublicLinkCard } from './PublicLinkCard.tsx'
+import { publicSnapshotFor, type PublicWrappedSnapshot } from './publicSnapshot.ts'
 
 const warm = vi.fn<(login: string, year: number) => Promise<{ url: string | null }>>()
-const fetchShare = vi.fn(async () => null)
+const fetchShare = vi.fn<() => Promise<PublicWrappedSnapshot | null>>(async () => null)
 const unpublish = vi.fn<(login: string, year: number) => Promise<void>>()
-vi.mock('./publicShareApi.ts', () => ({
+vi.mock('./publicShareApi.ts', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./publicShareApi.ts')>(),
   canPublishPublicShare: () => true,
   canPublishSnapshot: () => false,
   knownPublicShareLink: () => null,
-  publicShareHref: () => 'https://example.com/#/share/octocat?year=2025',
   prepareWrappedShare: async () => null,
   publishPublicShare: async () => 'https://example.com/#/share/octocat?year=2025',
   warmPublicShare: (login: string, year: number) => warm(login, year),
@@ -139,6 +140,21 @@ describe('PublicLinkPanel', () => {
 })
 
 describe('PublicShareScreen', () => {
+  it.each([1, 2])('copies the canonical snapshot link rather than the viewer URL (v%i)', async (version) => {
+    setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const stats = sampleStats('heavy', 2024)
+    fetchShare.mockResolvedValueOnce(version === 2 ? publicSnapshotFor(stats) : {
+      schemaVersion: 1, username: stats.username, year: stats.year, generatedAt: stats.generatedAt,
+      displayName: null, avatarUrl: stats.profile.avatarUrl, languages: [], archetype: stats.archetype,
+      totals: { contributions: 1, commits: 1, pullRequests: 0, issuesOpened: 0, activeDays: 1, longestStreakDays: 1 },
+    })
+    await act(async () => root.render(<PublicShareScreen username="Octocat" year={2024} />))
+    await act(async () => button('Copy this link')!.click())
+    expect(writeText).toHaveBeenCalledWith('https://githubflashback.com/#/share/octocat?year=2024')
+  })
+
   it('invites visitors to create their own when a link is unpublished', async () => {
     setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
     await act(async () => root.render(<PublicShareScreen username="octocat" year={2026} />))

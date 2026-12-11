@@ -7,7 +7,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const page = await browser.newPage({ viewport: { width: Number(width), height: 900 } })
 page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text()))
 page.on('pageerror', (e) => console.log('pageerror:', e.message))
-await page.goto(`http://localhost:5229/wrapped/harness/media2.html?${query}`)
+await page.goto(`http://localhost:5229/harness/media2.html?${query}`)
 await page.waitForFunction('window.__mediaReady === true', null, { timeout: 180000 })
 await page.waitForTimeout(300)
 console.log(await page.textContent('#status'))

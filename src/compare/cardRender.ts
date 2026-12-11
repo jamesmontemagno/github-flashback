@@ -18,6 +18,7 @@ import {
   defaultCardTheme,
   drawAvatar,
   drawBackground,
+  drawBrandFooter,
   drawCard,
   drawChip,
   drawCardLockup,
@@ -29,7 +30,6 @@ import {
   loadFonts,
   loadLogo,
   makeLayout,
-  measureText,
   type Size,
   surfaceEnv,
   themes,
@@ -290,17 +290,7 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
     })
   }
   const footerY = safe.y + safe.h
-  const tag = brandConfig.hashtag
-  const tagW = measureText(env, tag, { size: footerSize, weight: 600 })
-  drawText(env, tag, safe.x + safe.w, footerY, { size: footerSize, weight: 600, color: theme.textMuted, align: 'right' })
-  drawText(
-    env,
-    `@${a.username} vs @${b.username}`,
-    safe.x,
-    footerY,
-    { size: footerSize, weight: 650, color: theme.text, alpha: 0.9 },
-    { maxWidth: Math.max(0, safe.w - tagW - f(28)), minSize: footerSize * 0.7 },
-  )
+  drawBrandFooter(env, L, { left: `@${a.username} vs @${b.username}`, size: footerSize })
   const top = safe.y + logoH + f(HEADER.below)
   const bottom = footerY - footerSize * 1.25 - f(HEADER.above)
   return { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }

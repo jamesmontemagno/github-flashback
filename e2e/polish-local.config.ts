@@ -10,7 +10,7 @@ export default defineConfig({
   timeout: 90_000,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:5211/wrapped/',
+    baseURL: 'http://localhost:5211/',
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH ?? (existsSync(localShell) ? localShell : undefined),
     },

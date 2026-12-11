@@ -41,7 +41,7 @@ param location string
 @description('Client ID of the GitHub App that GitHub Flashback signs in with. Public value, not a secret.')
 param githubClientId string
 
-@description('Comma-separated browser origins allowed to call the broker, e.g. https://jamesmontemagno.github.io,http://localhost:5173')
+@description('Comma-separated browser origins allowed to call the broker, e.g. https://githubflashback.com')
 param allowedOrigins string
 
 @description('Comma-separated redirect URIs the broker accepts. Each must also be a callback URL on the GitHub App.')

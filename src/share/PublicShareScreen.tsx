@@ -1,10 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
-import type { PublicWrappedSnapshot, PublicWrappedSnapshotV1 } from './publicSnapshot.ts'
-import { fetchPublicShare } from './publicShareApi.ts'
+import type { PublicWrappedSnapshot, PublicWrappedSnapshotV1, PublicWrappedSnapshotV2 } from './publicSnapshot.ts'
+import { fetchPublicShare, publicShareHref } from './publicShareApi.ts'
 import { usePublicSharingEnabled } from './config.ts'
 import { formatDateWithYear, formatNumber, monthName } from '../stats/format.ts'
-import type { WrappedStats } from '../stats/types.ts'
 import { shouldOpenTheater } from '../video/theaterPrefs.ts'
 import { useDocumentTitle, useMatchMedia } from '../app/hooks.ts'
 import { routeHref } from '../app/router.ts'
@@ -227,7 +226,7 @@ export default function PublicShareScreen({ username, year }: { username: string
     )
   }
 
-  if (snapshot.schemaVersion === 2) return <FullPublicWrapped stats={snapshot.stats} name={ownerName(snapshot)} />
+  if (snapshot.schemaVersion === 2) return <FullPublicWrapped snapshot={snapshot} />
 
   return (
     <section className="wr-section public-wrap" aria-labelledby="public-wrap-title">
@@ -262,13 +261,13 @@ export default function PublicShareScreen({ username, year }: { username: string
         <p className="public-wrap-privacy">
           Shared by the account owner. This page contains only the public snapshot they chose to publish.
         </p>
-        <YourTurn />
+        <YourTurn snapshot={snapshot} />
       </div>
     </section>
   )
 }
 
-function YourTurn() {
+function YourTurn({ snapshot }: { snapshot: PublicWrappedSnapshot }) {
   return (
     <div className="public-wrap-cta" data-testid="public-wrap-cta">
       <Heading as="h2" size="3" className="wr-h3">Your turn</Heading>
@@ -277,14 +276,16 @@ function YourTurn() {
         <Button as="a" variant="primary" size="medium" href={routeHref({ name: 'landing' })}>
           Start my flashback
         </Button>
-        <CopyLinkButton />
+        <CopyLinkButton link={publicShareHref(snapshot.username, snapshot.year)} />
       </div>
     </div>
   )
 }
 
 /** Current public links: the full video first, then the owner's public highlights. */
-function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string }) {
+function FullPublicWrapped({ snapshot }: { snapshot: PublicWrappedSnapshotV2 }) {
+  const { stats } = snapshot
+  const name = ownerName(snapshot)
   const [theater, setTheater] = useState(shouldOpenTheater)
   const closeTheater = useCallback(() => setTheater(false), [])
   const { totals, calendar } = stats
@@ -365,7 +366,7 @@ function FullPublicWrapped({ stats, name }: { stats: WrappedStats; name: string 
         <p className="public-wrap-privacy">
           Shared by the account owner. Public activity only: private contributions are never included in public links.
         </p>
-        <YourTurn />
+        <YourTurn snapshot={snapshot} />
       </div>
     </section>
   )
@@ -390,13 +391,13 @@ function Stat({ label, value }: { label: string; value: number }) {
   )
 }
 
-function CopyLinkButton() {
+function CopyLinkButton({ link }: { link: string }) {
   const [copied, setCopied] = useState(false)
   return (
     <Button variant="secondary" size="medium"
       type="button"
       onClick={() => {
-        void copyPlainText(window.location.href).then((ok) => setCopied(ok))
+        void copyPlainText(link).then((ok) => setCopied(ok))
       }}
     >
       {copied ? 'Link copied' : 'Copy this link'}

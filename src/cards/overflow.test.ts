@@ -85,6 +85,7 @@ describe('card text stays inside the canvas and never prints NaN/undefined', () 
         for (const size of sizes) {
           const { texts, width } = renderTexts(kind, size, data, theme)
           expect(texts.length).toBeGreaterThan(3)
+          if (!texts.some((t) => t.text === 'GitHubFlashback.com')) problems.push(`${data}/${kind}/${size}: missing or truncated site address`)
           for (const t of texts) {
             const where = `${data}/${kind}/${size} "${t.text}"`
             if (BAD.test(t.text)) problems.push(`${where}: bad text`)
@@ -133,6 +134,7 @@ describe('languages card', () => {
 
       const { alt, width, height } = await renderRepoCard({ stats, size, design: 'crew', dom: true })
       expect(alt).toMatch(/130\+ contributors.*Partial contributor list.*92 identified profiles/)
+      expect(texts.map((t) => t.text)).toContain('GitHubFlashback.com')
       expect(texts.filter((t) => t.text === 'Q')).toHaveLength(people.length)
       expect(faces).toHaveLength(people.length)
       expect(faces.every(({ x, y, r }) => r >= 16 && x - r >= 0 && x + r <= width && y - r >= 0 && y + r <= height)).toBe(true)

@@ -16,7 +16,7 @@ async function begin(returnHash = '#/compare?year=2025', now = 1_000): Promise<U
 }
 
 function arriveWith(query: string) {
-  window.history.replaceState(null, '', `/wrapped/${query}`)
+  window.history.replaceState(null, '', `${import.meta.env.BASE_URL}${query}`)
 }
 
 describe('sign-in session', () => {
@@ -41,6 +41,7 @@ describe('sign-in session', () => {
     const url = await begin()
     expect(url.origin + url.pathname).toBe('https://github.com/login/oauth/authorize')
     expect(url.searchParams.get('client_id')).toBe(config.clientId)
+    expect(url.searchParams.get('redirect_uri')).toBe(new URL(import.meta.env.BASE_URL, window.location.origin).href)
     expect(url.searchParams.get('code_challenge_method')).toBe('S256')
     const pending = JSON.parse(sessionStorage.getItem('wrapped.auth.pending') ?? '{}')
     expect(url.searchParams.get('state')).toBe(pending.state)

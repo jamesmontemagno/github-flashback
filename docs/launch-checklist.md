@@ -17,22 +17,28 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] The GitHub App uses the Flashback rewind mark (`public/brand/github-app-logo.png`), never a GitHub logo. The unmodified Invertocat is used only on "Sign in with GitHub" / "View on GitHub" controls.
 - [ ] Copilot imagery is the Copilot octicon (`src/brand/copilotMark.ts`), used only to refer to Copilot. The Mona art slot (`monaDefault`) stays `null`.
 - [ ] Fonts are Geist and Geist Mono (`public/fonts/`, license in `GEIST-LICENSE.txt`); no Mona Sans files remain.
-- [ ] Trademark search done for "GitHub Flashback" before promoting the name. Plan B if it is challenged: **Flashback for GitHub** (change `productName`, `shortName`, `hashtag`, and `fileSlug` in `brand.config.ts`; never rename storage keys, schema IDs, routes, or URLs).
-- [ ] Optional custom domain `githubflashback.com`: it contains GitHub's mark, so it carries trademark and UDRP risk. Prefer a domain without "GitHub", or be ready to hand it over; if used, set `VITE_BASE=/` and `VITE_SITE_URL`, and update the GitHub App callback URLs and the broker's `ALLOWED_ORIGINS` / `ALLOWED_REDIRECT_URIS`.
+- [ ] Trademark search done for "GitHub Flashback" before promoting the name. Plan B if it is challenged: **Flashback for GitHub** (change `productName`, `shortName`, `hashtag`, and `fileSlug` in `brand.config.ts`; preserve storage keys, schema IDs, and hash routes).
+- [ ] Review the trademark and UDRP risk of using GitHub's mark in `githubflashback.com`. Domain registration does not imply GitHub endorsement.
+
+## Domain and repository cutover
+
+- [ ] Rename the repository to [jamesmontemagno/github-flashback](https://github.com/jamesmontemagno/github-flashback) before publishing the new links. Check the issue tracker, the prompt, the troubleshooting guide, and the raw export script on `main`. The Pages workflow identifies this repository by its stable ID, not its name.
+- [ ] Remind users that cached reports and saved AI totals stay with the old origin. Download any cards, badges, and videos you want to keep, and keep the original AI export for re-import. Card ZIPs contain images, not restorable reports.
+- [ ] Verify `githubflashback.com` in the owner's GitHub Pages settings. In the repository, select **Settings → Pages → GitHub Actions**, then save `githubflashback.com` as the custom domain **before** pointing DNS at Pages. An Actions deployment does not use a repository `CNAME` file.
+- [ ] At the DNS provider, configure the apex with an `ALIAS` or `ANAME` to `jamesmontemagno.github.io` or the [current GitHub Pages A records](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site). Do not include the repository path. After the certificate is issued, enable **Enforce HTTPS**.
+- [ ] Set the production GitHub App homepage and callback to `https://githubflashback.com/`. In the active `azd` environment, remove stale overrides or set `ALLOWED_ORIGINS=https://githubflashback.com` and `ALLOWED_REDIRECT_URIS=https://githubflashback.com/` before provisioning and deploying the broker. Only the callback ends in `/`. Reserve `http://localhost:5173` and `http://localhost:5173/` for local development.
+- [ ] Deploy Pages with `VITE_GITHUB_APP_CLIENT_ID` and `VITE_AUTH_BROKER_URL` configured for sign-in. The defaults are `VITE_BASE=/` and `VITE_SITE_URL=https://githubflashback.com/`. Clear conflicting repository variables. Forks default to their project Pages address; to host elsewhere, set both variables together (e.g. `/demo/` and `https://example.org/demo/`) and align the callback and broker allow-lists.
+- [ ] Check the live site's sign-in round trip, asset paths, canonical URL, and social image (`https://githubflashback.com/og-image.png`). Open copied profile, comparison, repository, and enabled snapshot links in a fresh browser and confirm the report and year survive.
 
 ## Hosting
 
-- [x] Published at <https://github.com/jamesmontemagno/wrapped> (public) and <https://jamesmontemagno.github.io/wrapped/>; Pages source is GitHub Actions (`pages.yml`).
-- [ ] Optional: move the repo to an account or organization you own (never GitHub's own org); set `VITE_SITE_URL` / `VITE_BASE` (repo variables) and update `siteUrl` in `brand.config.ts`.
-- [ ] Settings → Pages → Source: GitHub Actions. Custom domain: use `VITE_BASE=/`, add the domain, and enforce HTTPS.
 - [ ] CSP is a `<meta>` tag only. GitHub Pages cannot send HTTP headers, so `frame-ancestors`, HSTS, and `X-Content-Type-Options` are not enforced. Put a CDN/proxy in front if these are required.
-- [ ] Social preview: refresh the cassette year, app mark, and icons with `node harness/polish-assets.mjs` (dev server on port 5210, or set `POLISH_BASE`). `og-image.png` is a single 1200 × 630 poster, never a user's report.
+- [ ] With a dev server on port 5210 (or set `POLISH_BASE`), refresh the social poster and icons with `node harness/polish-assets.mjs` and the featured cards with `node harness/polish-assets.mjs featured`. Regenerate them for a different public address. `og-image.png` is a single 1200 × 630 poster, never a user's report.
 - [ ] Auth broker: register the `Microsoft.App` resource provider once (`az provider register -n Microsoft.App --subscription <subscription-id>`), then run `azd provision` from `auth-broker/`. There is no Key Vault or VNet: the broker's only secret is `GITHUB_CLIENT_SECRET`, and requests reach it only through Front Door. Provisioning disables basic (publishing-credential) auth for scm and FTP, so deployments use Microsoft Entra ID.
 - [ ] `azd provision` leaves `GITHUB_CLIENT_SECRET` in the Function App's Azure Portal app settings untouched. Set the secret there for a new app and rotate it there, never in the frontend or in source control. Run `azd deploy`, then point the `VITE_AUTH_BROKER_URL` repo variable at the Front Door `AUTH_BROKER_URL` output and redeploy Pages (the function rejects direct traffic).
 - [ ] Leave `PUBLIC_SHARE_LINKS_ENABLED` (Function App) and `VITE_PUBLIC_SHARE_LINKS_ENABLED` (Pages build) unset or `false` unless published snapshots are intended. With both off, an old `#/share/` URL should show links are disabled, snapshot requests should return 404, and `/api/stats` should still return the totals.
 - [ ] Request a Flex Consumption regional core quota increase if traffic may need more than ~250 × 2 GB instances (default quota 250 cores, 1 core per 2 GB instance).
 - [ ] Alerts: `azd env set ALERT_EMAIL <address>` (optionally `MONTHLY_BUDGET` and a fixed `BUDGET_START_DATE`, `yyyy-MM-01`), then `azd provision`.
-- [ ] Production origins: `ALLOWED_ORIGINS` / `ALLOWED_REDIRECT_URIS` list only the live site, and the GitHub App's callback URLs drop `http://localhost:5173/wrapped/`.
 
 ## Dependencies and limits
 
@@ -42,7 +48,7 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] Browser matrix: MP4 export is tested in Chromium (Edge) only; Firefox and Safari are untested.
 - [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Flashback "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
 - [ ] Boost: the non-empty Copilot premium-billing response shape is unverified (the test account has none); SAML-hidden activity is detected heuristically. Verified with a real token only for the author's own account.
-- [ ] Copilot export (app, CLI, VS Code): the one-liner in `docs/copilot-export.md` points at `scripts/export-copilot-usage.mjs` on `main`; update it if the repo moves.
+- [ ] Copilot export (app, CLI, and VS Code): the commands in `docs/copilot-export.md` and the app should download the same `scripts/export-copilot-usage.mjs` from `main`.
 
 ## Measured performance (production preview, headless Chromium, local)
 
@@ -72,4 +78,4 @@ Automated parts: `POLISH_BASE=<site url> node e2e/live-smoke.mjs` (demo routes, 
 - [ ] Anonymous run: the Network tab shows requests to `api.github.com` only, and the calendar is labelled as an estimate. With a token, the exact calendar and the Years chapter appear.
 - [ ] Start a profile video and a repository recap. Check the tape insertion, moving highway, and final sign-off. Seek between chapters, check the still slides, and export an MP4 in Chrome or Edge. Check the 45-second recap and 20-second contributor cut limits, including the contributor total and any partial-list note.
 - [ ] Open the profile, comparison, and repository galleries. Sunset starts selected. Check a PNG, the selected-size ZIP, and the separate Pearl AI set. Switch back to Dark and check the preview and download agree. Check the DevTools console for CSP violations.
-- [ ] Share a link in Slack/Teams and confirm the preview image.
+- [ ] Confirm `GitHubFlashback.com` is readable on cards, video frames, and SVG badges. PNGs and videos show the address as text; captions and README snippets carry the clickable link. Check that turning off the badge link removes the wrapper, and share a link in Slack or Teams to confirm the preview image.

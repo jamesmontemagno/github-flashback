@@ -63,6 +63,12 @@ test("header and footer say this is an unofficial project made by James Montemag
   await page.goto("./#/");
   await expect(page.locator(".wr-header .wr-unofficial")).toHaveText(/Unofficial/);
   const footer = page.locator("footer.wr-footer__bar");
+  for (const area of [page.getByRole("banner"), footer]) {
+    await expect(area.getByRole("link", { name: "View on GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/jamesmontemagno/github-flashback",
+    );
+  }
   await expect(footer.getByRole("link", { name: "James Montemagno" })).toHaveAttribute(
     "href",
     "https://github.com/jamesmontemagno",

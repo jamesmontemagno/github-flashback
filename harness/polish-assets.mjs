@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 const jobs = process.argv[2] ? [process.argv[2]] : ['og', 'icons']
 if (jobs.some((job) => !['og', 'icons', 'featured'].includes(job))) throw new Error('Expected og, icons, or featured')
-const base = process.env.POLISH_BASE ?? 'http://localhost:5210/wrapped/'
+const base = process.env.POLISH_BASE ?? 'http://localhost:5210/'
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROMIUM_PATH,

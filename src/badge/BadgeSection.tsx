@@ -162,7 +162,7 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
   const [format, setFormat] = useState<Format>('picture')
   const [copilot, setCopilot] = useState(true)
   const [animate, setAnimate] = useState(false)
-  const [link, setLink] = useState(false)
+  const [link, setLink] = useState(true)
   const [status, setStatus] = useState('')
   const [copied, setCopied] = useState(false)
   const tick = useRef(0)

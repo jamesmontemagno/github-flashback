@@ -84,8 +84,7 @@ function endpoint(username: string, year: number): string {
 }
 
 export function publicShareHref(username: string, year: number): string {
-  const base = brandConfig.siteUrl.endsWith('/') ? brandConfig.siteUrl : `${brandConfig.siteUrl}/`
-  return `${base}${routeHref({ name: 'shared', username, year })}`
+  return brandConfig.siteUrl + routeHref({ name: 'shared', username, year })
 }
 
 export function canPublishPublicShare(username: string): boolean {

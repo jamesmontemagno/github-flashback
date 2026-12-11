@@ -130,7 +130,7 @@ export function ShareCardPreview({
         </div>
         <div className="wr-sc__foot">
           {footer ?? <span>Make yours on {brandConfig.productName}</span>}
-          <span className="wr-sc__url">jamesmontemagno.github.io/wrapped</span>
+          <span className="wr-sc__url">{brandConfig.siteLabel}</span>
         </div>
       </div>
     </div>

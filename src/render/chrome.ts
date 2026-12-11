@@ -45,10 +45,12 @@ export function drawBrandHeader(env: DrawEnv, layout: Layout, opts: HeaderOption
 export interface FooterOptions {
   /** Left text (e.g. `@octocat`). */
   left?: string
-  /** Right text (default the product hashtag). */
+  /** Right text (default the public site address). */
   right?: string
-  /** Font size in design units (default 22). */
-  sizeUnits?: number
+  /** Override the layout's safe area for cards with an avatar or a separate illustration column. */
+  bounds?: Rect
+  /** Font size in pixels (default 22 design units). */
+  size?: number
   alpha?: number
 }
 
@@ -58,14 +60,15 @@ export interface FooterOptions {
  */
 export function drawBrandFooter(env: DrawEnv, layout: Layout, opts: FooterOptions = {}): Rect {
   const { theme } = env
-  const { safe, s } = layout
-  const size = s(opts.sizeUnits ?? 22)
-  const right = opts.right ?? brandConfig.hashtag
-  const rightW = right ? measureText(env, right, { size, weight: 600 }) : 0
+  const safe = opts.bounds ?? layout.safe
+  const size = opts.size ?? layout.s(22)
   const y = safe.y + safe.h
-  if (right) drawText(env, right, safe.x + safe.w, y, { size, weight: 600, color: theme.textMuted, align: 'right', alpha: opts.alpha })
+  const right = drawText(env, opts.right ?? brandConfig.siteLabel, safe.x + safe.w, y,
+    { size, weight: 700, color: theme.text, align: 'right', alpha: opts.alpha },
+    { maxWidth: safe.w * (opts.left ? 0.55 : 1), minSize: size * 0.65 })
   if (opts.left) {
-    drawText(env, opts.left, safe.x, y, { size, weight: 600, color: theme.textMuted, alpha: opts.alpha }, { maxWidth: Math.max(0, safe.w - rightW - s(24)), minSize: size * 0.7 })
+    drawText(env, opts.left, safe.x, y, { size, weight: 650, color: theme.text, alpha: (opts.alpha ?? 1) * 0.9 },
+      { maxWidth: Math.max(0, safe.w - right.width - size), minSize: size * 0.7 })
   }
   return { x: safe.x, y: y - size, w: safe.w, h: size * 1.25 }
 }

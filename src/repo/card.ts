@@ -16,6 +16,7 @@ import {
   drawAvatar,
   drawBackground,
   drawBigNumber,
+  drawBrandFooter,
   drawCard,
   drawChip,
   drawEyebrow,
@@ -37,7 +38,6 @@ import {
   withAlpha,
   withState,
 } from '../render/index.ts'
-import { brandConfig } from '../brand/brand.config.ts'
 import { seriesColors } from '../render/themes.ts'
 import { formatDate } from '../app/fmt.ts'
 import { isKnown, statText } from './copy.ts'
@@ -283,9 +283,7 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
 
   // Footer
   const footerY = safe.y + safe.h
-  const tagW = measureText(env, brandConfig.hashtag, { size: m.footer, weight: 600 })
-  drawText(env, brandConfig.hashtag, safe.x + safe.w, footerY, { size: m.footer, weight: 600, color: theme.textMuted, align: 'right' })
-  drawText(env, `github.com/${stats.repo.fullName}`, safe.x, footerY, { size: m.footer, weight: 650, alpha: 0.9 }, { maxWidth: Math.max(0, safe.w - tagW - m.gap), minSize: m.footer * 0.7 })
+  drawBrandFooter(env, L, { left: stats.repo.fullName, size: m.footer })
 
   if (design !== 'yearbook') {
     const fact = repoHighlight(stats, design)

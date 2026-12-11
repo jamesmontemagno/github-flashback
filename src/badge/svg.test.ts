@@ -76,7 +76,10 @@ describe('badge svg', () => {
       const svg = renderBadgeSvg(stats, { layout, theme: 'dark' })
       expect(svg).toContain(MARK_PATH)
       expect(svg).not.toMatch(/(^|[^\d.,])0 (commits|pull requests|contributions)/)
-      expect(textOf(svg)).not.toMatch(/\bNaN\b|undefined|null|Infinity/)
+      const printed = textOf(svg)
+      expect(printed).toContain('GitHubFlashback.com')
+      expect(printed).toContain('2025')
+      expect(printed).not.toMatch(/\bNaN\b|undefined|null|Infinity/)
     })
 
     it('card shows the Copilot line only when Copilot data exists', () => {

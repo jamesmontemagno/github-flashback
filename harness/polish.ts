@@ -56,6 +56,7 @@ function showPoster() {
   document.querySelector<HTMLImageElement>('#poster img')!.src = brandConfig.assets.mark
   document.querySelector('#poster h1 span')!.textContent = brandConfig.shortName
   document.querySelector('#poster p')!.textContent = brandConfig.tagline
+  document.querySelector('#poster .site')!.textContent = brandConfig.siteLabel
   createRoot(document.getElementById('art')!).render(createElement(TapeArtwork, { year: currentYear(), kind: 'profile' }))
 }
 

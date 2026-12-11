@@ -1,6 +1,6 @@
 # Copilot instructions for GitHub Flashback
 
-GitHub Flashback is an **independent, unofficial** project (not affiliated with GitHub, Inc.) by James Montemagno / Refractored LLC, built with GitHub Copilot. It is a static React 19 + Vite SPA (deployed to GitHub Pages at base `/wrapped/`) that collects a user's or repository's GitHub year **in the browser**, computes stats, and renders a dashboard, canvas share cards, and an MP4 video. A small Azure Functions app in `auth-broker/` handles GitHub App sign-in, public share snapshots, and anonymous counters.
+GitHub Flashback is an **independent, unofficial** project (not affiliated with GitHub, Inc.) by James Montemagno / Refractored LLC, built with GitHub Copilot. It is a static React 19 + Vite SPA (built for `https://githubflashback.com/` at the GitHub Pages root) that collects a user's or repository's GitHub year **in the browser**, computes stats, and renders a dashboard, canvas share cards, and an MP4 video. A small Azure Functions app in `auth-broker/` handles GitHub App sign-in, public share snapshots, and anonymous counters.
 
 Keep `README.md` a short, public-facing introduction: a brief description, a clear unofficial/independent notice, a link to the live app, one screenshot, and the "Made by / © / Built with" line. Put setup, deployment, and feature details in the relevant docs, and keep privacy and accuracy notes in the app's disclosures and FAQs. See `docs/launch-checklist.md` for deployment and `docs/copilot-export.md` for AI usage exports.
 
@@ -24,7 +24,7 @@ npx vitest run src/app/router.test.ts           # one file
 npx vitest run src/copilotCli                   # one folder
 npx vitest run src/app/router.test.ts -t "repo" # by test name
 npx playwright test e2e/repo.spec.ts --reporter=line
-E2E_BASE_URL=http://localhost:5173/wrapped/ npx playwright test e2e/repo.spec.ts  # reuse a running server
+E2E_BASE_URL=http://localhost:5173/ npx playwright test e2e/repo.spec.ts  # reuse a running server
 ```
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, test, build, then `npx playwright test e2e/polish-smoke.spec.ts`.
@@ -53,7 +53,7 @@ Data flows one way: **collect → compute → present (DOM / canvas cards / vide
 ## Key conventions
 
 - **Privacy invariants (enforced by tests):** the Boost token lives only in memory (`boost/tokenStore.ts`), read just-in-time in `pipeline.ts`, scrubbed from errors, never persisted, logged, or put in URLs. Token runs never touch the shared HTTP cache; Boost results are keyed by the token owner's login. Private contributions are off by default. Public share snapshots are allow-listed (`share/publicSnapshot.ts`, size-capped and mirrored by the broker). Copilot export data is aggregates-only.
-- **Compatibility:** the product is "GitHub Flashback" / `#GitHubFlashback` and new downloads use `github-flashback-…` names (`brandConfig.fileSlug`), but **never rename** storage keys (`wrapped:v1:`, IndexedDB `github-wrapped`), schema/format IDs (e.g. `github-wrapped.agent-usage/1`), hash routes, the legacy `wrapped.json` import path, or deployment URLs (repo `jamesmontemagno/wrapped`, Pages base `/wrapped/`). Bump `CACHE_VERSION` / schema versions instead of changing shapes silently.
+- **Compatibility:** the product is "GitHub Flashback" / `#GitHubFlashback` and new downloads use `github-flashback-…` names (`brandConfig.fileSlug`), but **never rename** storage keys (`wrapped:v1:`, IndexedDB `github-wrapped`), schema/format IDs (e.g. `github-wrapped.agent-usage/1`), hash routes, or the legacy `wrapped.json` import path. Source, issue, and export links target `jamesmontemagno/github-flashback` via `brandConfig.repoUrl` and `brandConfig.rawRepoUrl`. Use `brandConfig.siteUrl` for public links and `brandConfig.siteLabel` for the printed `GitHubFlashback.com` address. The production and local base is `/`; keep `VITE_BASE` and `VITE_SITE_URL` overrides for project Pages and forks. Bump `CACHE_VERSION` / schema versions instead of changing shapes silently.
 - **Provenance:** Copilot and estimate numbers carry labels (`exact`, `sampled`, `detected`, `estimated`); lower bounds keep a `+` suffix and unknowns are never shown as zero.
 - **Demo/offline paths:** every live feature has a no-network path (`#/demo?variant=heavy|light|no-copilot|boost` with optional `&year=`, `&demo=1` on compare/repo, `stats/sample.ts`, `data/__fixtures__`). Keep them working; e2e tests rely on them and on `e2e/qa-mock.mjs` network mocks.
 - **Tests:** colocated `*.test.ts(x)` next to source, vitest with `globals: false` (import `describe/it/expect`). The vitest env blanks the sign-in env vars; auth tests opt in with `setAuthConfigForTests`. Primer `Hero` calls `matchMedia`, so screen tests stub it. `tokenStore` hooks return server snapshots under `renderToStaticMarkup`; tests needing a held token render with `createRoot` + `act`.

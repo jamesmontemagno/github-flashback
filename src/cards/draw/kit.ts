@@ -1,4 +1,3 @@
-import { brandConfig } from '../../brand/brand.config.ts'
 import {
   type BigNumberOptions,
   type BigNumberResult,
@@ -9,6 +8,7 @@ import {
   drawBackground,
   drawAvatar,
   drawBigNumber,
+  drawBrandFooter,
   drawChip,
   drawEyebrow,
   drawCardLockup,
@@ -96,7 +96,7 @@ export interface FrameOptions {
   chip?: string
 }
 
-/** Background + brand header (lockup, year chip, partial-year badge) + footer (@user, hashtag). Returns the body. */
+/** Background, brand header, and footer with the username and public site. Returns the body. */
 export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts: FrameOptions = {}): Frame {
   const { theme, size } = env
   const landscape = L.orientation === 'landscape'
@@ -130,13 +130,14 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
     })
   }
   const footerY = safe.y + safe.h
-  const tag = brandConfig.hashtag
-  const tagW = measureText(env, tag, { size: footerSize, weight: 600 })
-  drawText(env, tag, safe.x + safe.w, footerY, { size: footerSize, weight: 600, color: theme.textMuted, align: 'right' })
   const faceR = footerSize * 0.72
   const faceW = faceR * 2 + f(12)
   drawAvatar(env, cachedAvatar(stats.profile.avatarUrl), safe.x + faceR, footerY - footerSize * 0.35, faceR, { monogram: stats.username })
-  drawText(env, `@${stats.username}`, safe.x + faceW, footerY, { size: footerSize, weight: 650, color: theme.text, alpha: 0.9 }, { maxWidth: Math.max(0, safe.w - tagW - faceW - f(28)), minSize: footerSize * 0.7 })
+  drawBrandFooter(env, L, {
+    left: `@${stats.username}`,
+    size: footerSize,
+    bounds: { ...safe, x: safe.x + faceW, w: safe.w - faceW },
+  })
   const top = safe.y + (opts.bare ? 0 : logoH + f(30))
   const bottom = footerY - footerSize * 1.25 - f(20)
   const body: Rect = { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }

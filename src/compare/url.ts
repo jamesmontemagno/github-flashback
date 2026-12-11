@@ -26,8 +26,7 @@ export function compareHref(a: string, b: string, year: number, demo = false): s
 
 /** Absolute, shareable page URL. It carries only the two usernames and the year. */
 export function compareDeepLink(a: string, b: string, year: number, demo = false): string {
-  const base = brandConfig.siteUrl.endsWith('/') ? brandConfig.siteUrl : `${brandConfig.siteUrl}/`
-  return `${base}${compareHref(a, b, year, demo)}`
+  return brandConfig.siteUrl + compareHref(a, b, year, demo)
 }
 
 export function sameUser(a: string, b: string): boolean {

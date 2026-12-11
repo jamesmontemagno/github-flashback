@@ -25,8 +25,7 @@ export const reportPeriod = (stats: RepoStats): string =>
 
 /** The page hash for this report, appended to the site URL. */
 export function repoLink(stats: Pick<RepoStats, 'repo' | 'year'>): string {
-  const base = brandConfig.siteUrl.endsWith('/') ? brandConfig.siteUrl : `${brandConfig.siteUrl}/`
-  return `${base}${routeHref({ name: 'repo', owner: stats.repo.owner, repo: stats.repo.name, year: stats.year })}`
+  return brandConfig.siteUrl + routeHref({ name: 'repo', owner: stats.repo.owner, repo: stats.repo.name, year: stats.year })
 }
 
 const safeSegment = (text: string): string => text.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')

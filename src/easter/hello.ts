@@ -1,7 +1,8 @@
 /** The one friendly line for curious people with DevTools open. Fires once per page load, never in tests. */
+import { brandConfig } from '../brand/brand.config.ts'
 import { gray, brandGreen } from '../brand/colors.ts'
 
-export const REPO_URL = 'https://github.com/jamesmontemagno/wrapped'
+export const REPO_URL = brandConfig.repoUrl
 
 const FLAG = Symbol.for('github-wrapped.easter.hello')
 

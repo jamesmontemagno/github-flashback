@@ -18,7 +18,7 @@ const flag = (name, fallback) => {
 const has = (name) => args.includes(`--${name}`)
 
 const browserName = flag('browser', 'shell')
-const url = flag('url', 'http://localhost:5205/wrapped/harness/export.html')
+const url = flag('url', 'http://localhost:5205/harness/export.html')
 const outDir = join('_shots', browserName)
 mkdirSync(outDir, { recursive: true })
 

@@ -17,7 +17,7 @@ for (const data of datasets) {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
     page.on('pageerror', (e) => report.push({ card: `${data}/${size}`, kind: 'pageerror', text: e.message, detail: '' }))
     await page.addStyleTag({ content: '' }).catch(() => {})
-    await page.goto(`http://localhost:${port}/wrapped/harness/qa-cards.html?data=${data}&size=${size}&theme=${theme}&scale=${scale[size]}`)
+    await page.goto(`http://localhost:${port}/harness/qa-cards.html?data=${data}&size=${size}&theme=${theme}&scale=${scale[size]}`)
     await page.addStyleTag({ content: `#root{grid-template-columns:repeat(${cols[size]},auto)!important}` })
     await page.waitForFunction('window.__qaReady === true', null, { timeout: 120000 })
     const issues = await page.evaluate('window.__qaIssues ?? []')

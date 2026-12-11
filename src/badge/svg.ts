@@ -11,6 +11,7 @@
  * Colours come only from src/brand/colors.ts (plus the one muted grey the image cards already use for light-mode
  * secondary text, which is what keeps small text above 4.5:1 contrast).
  */
+import { brandConfig } from '../brand/brand.config.ts'
 import { gray, green } from '../brand/colors.ts'
 import { MARK_H, MARK_PATH, MARK_STROKE, markWidth } from '../brand/flashbackMark.ts'
 import type { WrappedStats } from '../stats/types.ts'
@@ -230,9 +231,10 @@ function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
   const logoH = 30
   parts.push(logo(PAD, 15, logoH, p))
   const tx = PAD + logoWidth(logoH) + 11
-  parts.push(text(tx, 29.5, `GitHub Flashback ${f.year}`, 12, p.text, { weight: 700 }))
-  parts.push(text(tx, 43.5, fitText(`@${f.login}`, 11.5, 170), 11.5, p.muted))
   const listX = 240
+  const room = listX - tx - 10
+  parts.push(text(tx, 29.5, fitText(brandConfig.siteLabel, 12, room, true), 12, p.text, { weight: 700 }))
+  parts.push(text(tx, 43.5, fitText(`${f.year} · @${f.login}`, 11.5, room), 11.5, p.muted))
   parts.push(languageChip(f, listX, 34, 12, p, W - PAD - listX, 'start'))
 
   if (f.hero) {
@@ -283,11 +285,12 @@ function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
   const logoH = 44
   parts.push(logo(PAD, 24, logoH, p))
   const tx = PAD + logoWidth(logoH) + 16
-  parts.push(text(tx, 44, `GitHub Flashback ${f.year}`, 14, p.text, { weight: 700 }))
-  parts.push(text(tx, 64, fitText(`@${f.login}`, 13, 170), 13, p.muted))
+  const heroX = 276
+  const room = heroX - tx - 10
+  parts.push(text(tx, 44, fitText(brandConfig.siteLabel, 14, room, true), 14, p.text, { weight: 700 }))
+  parts.push(text(tx, 64, fitText(`${f.year} · @${f.login}`, 13, room), 13, p.muted))
   parts.push(languageChip(f, tx, 112, 12.5, p, 150, 'start'))
 
-  const heroX = 276
   if (f.hero) {
     parts.push(heroText(f.hero, heroX, 78, 46, 150, p))
     parts.push(text(heroX, 100, f.hero.label, 12.5, p.muted))
@@ -321,7 +324,7 @@ function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
 function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; width: number; height: number } {
   const H = BADGE_SIZES.pill.height
   const logoH = 22
-  const leftLabel = `Flashback ${f.year}`
+  const leftLabel = `${brandConfig.siteLabel} · ${f.year}`
   const textX = 14 + logoWidth(logoH) + 8
   const leftW = Math.ceil(textX + estimateWidth(leftLabel, 13, true) + 14)
 

@@ -1,5 +1,5 @@
 // Contact sheet of every video scene at its settled frame, straight from the dev server.
-//   node e2e/qa-scenes.mjs [--url http://localhost:5214/wrapped/] [--aspect vertical|square|landscape] [--variant heavy|light|no-copilot|boost|copilot-local|copilot-only|repo|repo-thanks|repo-long|repo-missing|repo-alltime] [--only copilot,archetype] [--thumb 540] [--out _shots/scenes.png]
+//   node e2e/qa-scenes.mjs [--url http://localhost:5214/] [--aspect vertical|square|landscape] [--variant heavy|light|no-copilot|boost|copilot-local|copilot-only|repo|repo-thanks|repo-long|repo-missing|repo-alltime] [--only copilot,archetype] [--thumb 540] [--out _shots/scenes.png]
 // Needs `vite` running (dev server, so /src modules are importable).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -7,7 +7,7 @@ import { chromium } from '@playwright/test'
 
 const args = process.argv.slice(2)
 const flag = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
-const base = flag('url', 'http://localhost:5214/wrapped/').replace(/\/?$/, '/')
+const base = flag('url', 'http://localhost:5214/').replace(/\/?$/, '/')
 const aspect = flag('aspect', 'vertical')
 const variant = flag('variant', 'heavy')
 const out = flag('out', `_shots/scenes-${variant}-${aspect}.png`)

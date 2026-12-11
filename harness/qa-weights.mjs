@@ -7,7 +7,7 @@ const port = process.argv[3] ?? '5212'
 const out = process.argv[4] ?? `_shots/qa-weights-${size}.json`
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? `${process.env.LOCALAPPDATA}/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe` })
 const page = await browser.newPage()
-await page.goto(`http://localhost:${port}/wrapped/harness/cards.html?test=weights&size=${size}&theme=all`)
+await page.goto(`http://localhost:${port}/harness/cards.html?test=weights&size=${size}&theme=all`)
 await page.waitForFunction('window.__cardsReady === true', null, { timeout: 600000 })
 const rows = await page.evaluate('window.__weights')
 await browser.close()

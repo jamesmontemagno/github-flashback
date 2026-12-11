@@ -15,10 +15,10 @@
       "value": "${GITHUB_CLIENT_ID}"
     },
     "allowedOrigins": {
-      "value": "${ALLOWED_ORIGINS=https://jamesmontemagno.github.io}"
+      "value": "${ALLOWED_ORIGINS=https://githubflashback.com}"
     },
     "allowedRedirectUris": {
-      "value": "${ALLOWED_REDIRECT_URIS=https://jamesmontemagno.github.io/wrapped/}"
+      "value": "${ALLOWED_REDIRECT_URIS=https://githubflashback.com/}"
     },
     "publicShareLinksEnabled": {
       "value": "${PUBLIC_SHARE_LINKS_ENABLED=false}"

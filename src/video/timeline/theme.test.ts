@@ -36,7 +36,11 @@ it.each(['vertical', 'square', 'landscape'] as const)(
       expect(poster.colors.map(parseColor)).toEqual(
         expect.arrayContaining([drive.sunset, flashback.yellow, flashback.magenta, flashback.cyan].map(parseColor)),
       )
-      expect(frameAt(project, project.duration).log).not.toEqual(poster.log)
+      const finale = frameAt(project, project.duration)
+      for (const frame of [opening, poster, finale]) {
+        expect(frame.texts.map((t) => t.text)).toContain('GitHubFlashback.com')
+      }
+      expect(finale.log).not.toEqual(poster.log)
       expect(frameAt(project, 2.2).log).toEqual(poster.log)
     }
     expect(frameAt(repo, repo.duration).texts.map((t) => t.text)).toEqual(
