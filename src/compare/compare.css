@@ -584,6 +584,7 @@
   background: var(--surface-page);
   border: 1px solid var(--border-default);
   border-bottom: 0;
+  border-radius: 0.75rem 0.75rem 0 0;
   font-weight: 700;
 }
 
@@ -620,6 +621,12 @@
 .wr-cmp-group + .wr-cmp-group {
   border-top: 0;
 }
+
+/* The ruled column shares the face-off's rounded frame: header on top, last section at the bottom. */
+.wr-cmp-group:last-of-type {
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
 .wr-cmp-group .wr-cmp-group__title {
   color: var(--fb-gold);
   letter-spacing: -0.035em;
@@ -778,6 +785,16 @@
   background: var(--player);
 }
 
+/* Full ink marks the round winner; the trailing side, ties and just-for-fun leads read quieter, like the share card. */
+.wr-cmp-cell:not([data-lead]) .wr-cmp-bar__fill {
+  background: color-mix(in srgb, var(--player) 38%, transparent);
+}
+
+.wr-cmp-cell[data-tie] .wr-cmp-bar__fill,
+.wr-cmp-row:not([data-scored]) .wr-cmp-cell[data-lead] .wr-cmp-bar__fill {
+  background: color-mix(in srgb, var(--player) 62%, transparent);
+}
+
 .wr-cmp-cell[data-side='a'] .wr-cmp-bar__fill {
   margin-left: auto;
   transform-origin: right center;
@@ -842,7 +859,7 @@
 
 .wr-cmp-share--wait {
   min-height: 24rem;
-  border-radius: 0;
+  border-radius: 0.75rem;
   background: var(--surface-raised);
   border: 1px solid var(--border-default);
 }
@@ -863,8 +880,8 @@
   position: relative;
   width: 100%;
   max-width: min(100%, 60rem);
-  margin-inline: 0;
-  border-radius: 0;
+  margin-inline: auto;
+  border-radius: 0.75rem;
   overflow: hidden;
   background: var(--surface-sunken);
   border: 1px solid var(--border-default);
@@ -995,9 +1012,28 @@
     height: 60px;
   }
 
-  .wr-cmp-score .fb-horizon,
   .wr-cmp-stickyhead {
     display: none;
+  }
+
+  /* Without the sticky header, the first section opens the rounded column. */
+  .wr-cmp-group:first-of-type {
+    border-radius: 0.75rem 0.75rem 0 0;
+  }
+
+  .wr-cmp-group:first-of-type:last-of-type {
+    border-radius: 0.75rem;
+  }
+
+  .wr-cmp-score .fb-horizon {
+    width: 4.5rem;
+  }
+
+  /* Stack the language chips so both profile cards wrap the same way. */
+  .wr-cmp-profile__langs {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   .wr-cmp-profile__langs .wr-chip:nth-child(n + 3) {

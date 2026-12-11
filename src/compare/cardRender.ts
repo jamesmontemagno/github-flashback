@@ -25,6 +25,7 @@ import {
   drawText,
   drawTextBlock,
   fillRoundRect,
+  fitText,
   imageSizes,
   isAnalogPrint,
   loadAvatar,
@@ -249,10 +250,10 @@ const metricsFor = (size: CompareCardSize): Metrics =>
       }
     : {
         landscape: false,
-        avatarR: 64,
+        avatarR: 54,
         nameSize: 46,
         loginSize: 27,
-        pillW: 232,
+        pillW: 216,
         pillH: 124,
         scoreSize: 58,
         captionSize: 19,
@@ -308,20 +309,37 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
   return body
 }
 
-function drawProfile(env: RenderEnv, stats: WrappedStats, name: string, img: ImageSource | null, side: Side, body: Rect, cy: number, m: Metrics): void {
+const NAME_MIN = 0.42
+
+function nameMaxWidth(body: Rect, m: Metrics): number {
+  return body.w / 2 - m.pillW / 2 - m.avatarR * 2 - m.gap * 2
+}
+
+function showsLogin(stats: WrappedStats, name: string): boolean {
+  // Skip the handle when the display name already is the login, and let the name use that space instead.
+  return name.replace(/^@/, '').toLowerCase() !== (stats.profile.login || stats.username).toLowerCase()
+}
+
+/** One shared name size so a long handle doesn't leave the two profiles visibly unbalanced. */
+function sharedNameSize(env: RenderEnv, names: readonly string[], body: Rect, m: Metrics): number {
+  const maxWidth = nameMaxWidth(body, m)
+  return Math.min(...names.map((n) => fitText(env, n, { size: m.nameSize, weight: 700 }, { maxWidth, minSize: m.nameSize * NAME_MIN }).size))
+}
+
+function drawProfile(env: RenderEnv, stats: WrappedStats, name: string, img: ImageSource | null, side: Side, body: Rect, cy: number, m: Metrics, nameSize: number): void {
   const { theme } = env
   const left = side === 'a'
   const cx = left ? body.x + m.avatarR : body.x + body.w - m.avatarR
   drawAvatar(env, img, cx, cy, m.avatarR, { monogram: stats.profile.name || stats.profile.login || stats.username,
     ringColor: theme.id === 'sunset' ? playerInk(theme, side) : undefined })
   const textX = left ? cx + m.avatarR + m.gap : cx - m.avatarR - m.gap
-  const maxW = body.w / 2 - m.pillW / 2 - m.avatarR * 2 - m.gap * 2
+  const maxW = nameMaxWidth(body, m)
   const login = `@${stats.profile.login || stats.username}`
-  const showLogin = name !== login
+  const showLogin = showsLogin(stats, name)
   const align = left ? 'left' : 'right'
-  drawText(env, name, textX, showLogin ? cy - m.nameSize * 0.32 : cy, { size: m.nameSize, weight: 700, align, baseline: 'middle' }, { maxWidth: maxW, minSize: m.nameSize * 0.6 })
+  drawText(env, name, textX, showLogin ? cy - nameSize * 0.32 : cy, { size: nameSize, weight: 700, align, baseline: 'middle' }, { maxWidth: maxW, minSize: m.nameSize * NAME_MIN })
   if (showLogin) {
-    drawText(env, login, textX, cy + m.nameSize * 0.62, { size: m.loginSize, weight: 550, family: 'mono', color: theme.textMuted, align, baseline: 'middle' }, { maxWidth: maxW, minSize: m.loginSize * 0.7 })
+    drawText(env, login, textX, cy + nameSize * 0.62, { size: m.loginSize, weight: 550, family: 'mono', color: theme.textMuted, align, baseline: 'middle' }, { maxWidth: maxW, minSize: m.loginSize * 0.7 })
   }
 }
 
@@ -477,8 +495,9 @@ export function drawCompareCard(env: RenderEnv, a: WrappedStats, b: WrappedStats
   const body = drawHeader(env, L, a, b, m)
 
   const stripCy = body.y + m.stripH / 2
-  drawProfile(env, a, verdict.names.a, assets.a, 'a', body, stripCy, m)
-  drawProfile(env, b, verdict.names.b, assets.b, 'b', body, stripCy, m)
+  const nameSize = sharedNameSize(env, [verdict.names.a, verdict.names.b], body, m)
+  drawProfile(env, a, verdict.names.a, assets.a, 'a', body, stripCy, m, nameSize)
+  drawProfile(env, b, verdict.names.b, assets.b, 'b', body, stripCy, m, nameSize)
   drawScore(env, verdict, body.x + body.w / 2, stripCy, m)
 
   const verdictY = body.y + m.stripH + m.gap
