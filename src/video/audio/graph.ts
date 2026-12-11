@@ -1,4 +1,4 @@
-/** Shared synth graph: buses, ducking, ping-pong delay, convolution reverb and the pre-mastering compressor/saturator. */
+/** Shared synth graph: buses, ducking, ping-pong delay, convolution reverb, and the pre-mastering compressor/saturator. */
 import { mulberry32 } from '../../util/rng.ts'
 import type { Rng } from '../../util/rng.ts'
 import { generateImpulse, generateNoise, saturationCurve } from './fx.ts'
@@ -44,7 +44,20 @@ export function createGraph(ctx: BaseAudioContext, plan: SoundtrackPlan): SynthG
   buses.music.gain.value = 1
   buses.drums.gain.value = 0.75
   buses.fx.gain.value = 0.7
-  for (const bus of Object.values(buses)) bus.connect(premaster)
+  buses.drums.connect(premaster)
+  buses.fx.connect(premaster)
+  const opening = plan.cues.find((cue) => cue.kind === 'latch' || cue.kind === 'shutter')
+  if (opening) {
+    // Bring the score into focus on the first click. Leave the mechanical sounds on the dry FX bus.
+    const filter = createFilter(ctx)
+    filter.type = 'lowpass'
+    filter.frequency.setValueAtTime(420, 0)
+    filter.frequency.setValueAtTime(420, opening.t)
+    filter.frequency.exponentialRampToValueAtTime(Math.min(sampleRate / 2, 14000), opening.t + 0.5)
+    buses.music.connect(filter).connect(premaster)
+  } else {
+    buses.music.connect(premaster)
+  }
 
   applyDucking(buses.music.gain, plan)
 

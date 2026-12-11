@@ -69,7 +69,7 @@ function Collaborators({ stats }: { stats: WrappedStats }) {
   return (
     <div className="wr-card wr-people">
       <Heading as="h3" size="6" className="wr-h3">Your people</Heading>
-      <p className="wr-muted wr-card__sub">The folks you reviewed, commented with and built alongside.</p>
+      <p className="wr-muted wr-card__sub">The folks you reviewed, commented with, and built alongside.</p>
       {people.length === 0 ? (
         <Quiet>No collaborators spotted yet. Reviews and shared PRs are how they show up.</Quiet>
       ) : (

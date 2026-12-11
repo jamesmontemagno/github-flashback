@@ -118,7 +118,7 @@ describe('sayHello', () => {
     expect(message).toContain(REPO_URL)
     expect(message).toContain('anonymous aggregate totals')
     expect(message).toContain('↑↑↓↓←→←→BA')
-    expect(badge).toContain('#0FBF3E')
+    expect(badge).toContain('#0FBF67')
   })
 
   it('is silent in the test environment, and by default', () => {

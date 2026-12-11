@@ -18,7 +18,7 @@ export interface SavedChoice {
 interface MoreStatsDialogProps {
   year: number
   missingCopilot: boolean
-  /** Offer private contributions: the visitor is signed in, wrapping their own account, and has not opted in yet. */
+  /** Offer private contributions: the visitor is signed in, flashing back on their own account, and has not opted in yet. */
   offerPrivate?: boolean
   includePrivate?: boolean
   onIncludePrivate?: (next: boolean) => void
@@ -62,9 +62,9 @@ export function MoreStatsDialog({
         ? `Both profiles were saved in this browser ${savedAge}.`
         : `Saved in this browser ${savedAge}. Using it costs no GitHub requests.`
   const title = saved && extras > 0
-    ? 'Before you unwrap'
+    ? 'Before you start'
     : extras > 1
-      ? 'Add more to your Unwrapped?'
+      ? 'Add more to your Flashback?'
       : copilotOption
         ? 'Add AI usage?'
         : offerPrivate
@@ -72,7 +72,7 @@ export function MoreStatsDialog({
           : 'Use the saved copy?'
   const yearMismatch = importedYear !== null && importedYear !== year
   const intro = both
-    ? 'Choose what goes into this Unwrapped.'
+    ? 'Choose what goes into this Flashback.'
     : copilotOption
       ? 'Your export is read in your browser and never uploaded.'
       : offerPrivate

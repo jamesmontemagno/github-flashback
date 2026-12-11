@@ -23,18 +23,19 @@ export function drawArchetype(env: RenderEnv, stats: WrappedStats, L: Layout): v
   const title = (x: number, y: number, w: number, size: number, h: number): number => {
     eyebrow(fr, `Your ${stats.year} archetype`, x, y + f(12), w)
     const t = drawTextBlock(env, a.title, { x, y: y + f(42), w, h }, { size, weight: 800 }, { lineHeight: 1.02, maxLines: 2, minSize: size * 0.5 })
-    const ty = Math.max(t.rect.y + t.rect.h, y + f(42) + size) + f(14)
-    drawTextBlock(env, a.tagline, { x, y: ty, w, h: f(130) }, { size: f(34), weight: 520, color: theme.textMuted }, { lineHeight: 1.3, maxLines: 3, minSize: f(20) })
-    return ty + f(130)
+    const ty = t.rect.y + t.rect.h + f(14)
+    const tag = drawTextBlock(env, a.tagline, { x, y: ty, w, h: f(100) }, { size: f(32), weight: 520, color: theme.textMuted }, { lineHeight: 1.25, maxLines: 3, minSize: f(20) })
+    return tag.rect.y + tag.rect.h + f(10)
   }
   if (fr.landscape) {
     const [l, r] = splitRect(body, [0.58, 0.42], f(30), 'x') as [Rect, Rect]
-    const bottom = title(l.x, l.y, l.w, f(104), f(240))
-    evidence(fr, a.evidence, { x: l.x, y: Math.max(bottom + f(6), l.y + l.h - f(190)), w: l.w, h: l.y + l.h - Math.max(bottom + f(6), l.y + l.h - f(190)) })
+    const bottom = title(l.x, l.y, l.w, f(83), f(169))
+    const y = Math.max(bottom + f(6), l.y + l.h - f(190))
+    evidence(fr, a.evidence, { x: l.x, y, w: l.w, h: Math.max(0, l.y + l.h - y) })
     drawArchetypeArt(fr, a.id, r, theme.accent)
     return
   }
-  const artH = body.h * (L.orientation === 'square' ? 0.36 : 0.36)
+  const artH = body.h * (L.orientation === 'square' ? 0.31 : 0.36)
   drawArchetypeArt(fr, a.id, { x: body.x, y: body.y, w: body.w, h: artH }, theme.accent)
   const top = body.y + artH + f(18)
   const bottom = title(body.x, top, body.w, f(L.orientation === 'square' ? 96 : 120), f(L.orientation === 'square' ? 200 : 260))

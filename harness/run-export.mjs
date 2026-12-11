@@ -18,7 +18,7 @@ const flag = (name, fallback) => {
 const has = (name) => args.includes(`--${name}`)
 
 const browserName = flag('browser', 'shell')
-const url = flag('url', 'http://localhost:5205/wrapped/harness/export.html')
+const url = flag('url', 'http://localhost:5205/harness/export.html')
 const outDir = join('_shots', browserName)
 mkdirSync(outDir, { recursive: true })
 
@@ -133,7 +133,7 @@ try {
     report.memory = report.memory.filter((_, i, a) => i % Math.max(1, Math.floor(a.length / 12)) === 0)
     console.log(JSON.stringify(report, null, 2))
     if (report.ok) {
-      const name = flag('name', report.fileName.replace(/^github-unwrapped-\d+-octocat-/, `t-${browserName}-`))
+      const name = flag('name', report.fileName.replace(/^github-flashback-\d+-octocat-/, `t-${browserName}-`))
       console.log('saved', await save('video', name))
     }
   } else {

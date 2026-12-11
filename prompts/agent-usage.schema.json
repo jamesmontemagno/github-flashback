@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jamesmontemagno/wrapped/blob/main/prompts/agent-usage.schema.json",
-  "title": "GitHub Unwrapped agent-usage log line (github-wrapped.agent-usage/1)",
-  "description": "One line of agent-usage.<harness>.jsonl. The first line is a header; every other line is one session on one local day. A merged agent-usage.jsonl is several such files joined, each starting with its own header. Counts only: no prompts, replies, titles, paths, repository names, commands or credentials.",
+  "title": "GitHub Flashback agent-usage log line (github-wrapped.agent-usage/1)",
+  "description": "One line of agent-usage.<harness>.jsonl. The first line is a header; every other line is one session on one local day. A merged agent-usage.jsonl is several such files joined, each starting with its own header. Counts only: no prompts, replies, titles, paths, repository names, commands, or credentials.",
   "oneOf": [{ "$ref": "#/$defs/header" }, { "$ref": "#/$defs/session" }],
   "$defs": {
     "harness": {

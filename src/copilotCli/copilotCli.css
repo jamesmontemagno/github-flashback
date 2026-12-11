@@ -289,6 +289,7 @@
 
 .wr-cli-code__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -385,34 +386,14 @@
 
 .wr-cli-drop:focus-visible,
 .wr-cli-copy:focus-visible,
-.wr-cli-paste summary:focus-visible,
-.wr-cli-details summary:focus-visible,
-.wr-cli-cal:focus-visible,
-.wr-cli-table:focus-visible {
+.wr-cli-cal:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
 
-.wr-cli-paste,
-.wr-cli-details {
-  font-size: var(--fs-small);
-}
+.wr-cli .wr-track { --track: var(--fb-lilac); }
+.wr-cli-intake .wr-tracks > .wr-track:nth-of-type(2) { --track: var(--fb-cyan); }
 
-.wr-cli-paste summary,
-.wr-cli-details summary {
-  width: fit-content;
-  padding-block: 0.25rem;
-  color: var(--text-accent);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.wr-cli-paste[open] {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.wr-cli-paste textarea,
 .wr-cli-prompt__fallback textarea {
   box-sizing: border-box;
   width: 100%;
@@ -426,14 +407,9 @@
   resize: vertical;
 }
 
-.wr-cli-paste textarea:focus-visible,
 .wr-cli-prompt__fallback textarea:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-}
-
-.wr-cli-paste .wr-button {
-  justify-self: start;
 }
 
 .wr-cli-btn--sm {
@@ -616,11 +592,17 @@
 
 .wr-cli .wr-tiles .wr-tile__value,
 .wr-cli-facts .wr-tile__value {
-  color: var(--text-strong);
+  color: var(--spot, var(--fb-lilac));
+  overflow-wrap: anywhere;
   font-family: var(--font-sans);
   font-weight: 800;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
+}
+
+.wr-cli .wr-tiles .wr-tile,
+.wr-cli-facts .wr-tile {
+  border-block-start: 3px solid var(--spot);
 }
 
 .wr-cli .wr-tiles .wr-tile__sub,
@@ -894,7 +876,15 @@
   color: var(--text-strong);
 }
 
-/* Heat levels, shared by the hour grid, the legend and the calendar. */
+/* Heat levels, shared by the hour grid, the legend, and the calendar. */
+.wr-cli {
+  --kind-from: var(--fb-lilac);
+  --heat-1: var(--fb-violet);
+  --heat-2: var(--fb-pink);
+  --heat-3: var(--fb-lilac);
+  --heat-4: var(--fb-cyan);
+}
+
 .wr-cli-l0 {
   background: var(--heat-0);
   fill: var(--heat-0);
@@ -988,7 +978,6 @@
 
 .wr-cli-table {
   max-width: 100%;
-  margin-top: var(--space-3);
   overflow-x: auto;
 }
 
@@ -1060,10 +1049,13 @@
 .wr-cli-topdays {
   display: grid;
   gap: var(--space-1);
-  margin: var(--space-3) 0 0;
-  padding-left: 1.4em;
+  margin: 0;
+  padding-inline-start: 1.4em;
+  list-style: decimal;
   color: var(--text-default);
 }
+
+.wr-cli-topdays ::marker { color: var(--track); }
 
 .wr-cli-trio {
   display: grid;
@@ -1135,6 +1127,7 @@
 
 .wr-cli-bars__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
@@ -1150,8 +1143,9 @@
 }
 
 .wr-cli-bars__value {
-  flex: none;
-  color: var(--text-default);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--spot, var(--fb-lilac));
   font-variant-numeric: tabular-nums;
 }
 
@@ -1176,15 +1170,15 @@
 }
 
 .wr-cli-seg--user {
-  background: var(--gh-green-3);
+  background: var(--fb-cyan);
 }
 
 .wr-cli-seg--agent {
-  background: var(--gh-blue-2);
+  background: var(--fb-lilac);
 }
 
 .wr-cli-seg--sub {
-  background: var(--gh-purple-2);
+  background: var(--fb-pink);
 }
 
 .wr-cli-seg--other {
@@ -1249,11 +1243,6 @@
 
   html .wr-cli-remember {
     min-height: 44px;
-  }
-
-  html .wr-cli-paste summary,
-  html .wr-cli-details summary {
-    padding-block: 0.75rem;
   }
 }
 

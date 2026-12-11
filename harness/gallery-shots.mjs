@@ -4,7 +4,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const page = await browser.newPage({ viewport: { width: Number(width), height: Number(height) } })
 page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text()))
 page.on('pageerror', (e) => console.log('pageerror:', e.message))
-await page.goto('http://localhost:5206/wrapped/harness/gallery.html')
+await page.goto('http://localhost:5206/harness/gallery.html')
 await page.waitForSelector('canvas.cg-canvas')
 await page.waitForTimeout(6000)
 await page.screenshot({ path: `_shots/${name}.png`, fullPage: true })

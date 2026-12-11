@@ -23,6 +23,8 @@ export interface SurfaceOptions {
   opaque?: boolean
   /** Force an HTMLCanvasElement (e.g. to attach to the DOM). */
   dom?: boolean
+  /** Keep a repeatedly sampled source on a stable raster backend. */
+  willReadFrequently?: boolean
 }
 
 /** Creates a surface of `width x height` logical px. Context state: origin top-left, scaled by `dpr`. */
@@ -32,6 +34,7 @@ export function createSurface(width: number, height: number, opts: SurfaceOption
   const ph = Math.max(1, Math.round(height * dpr))
   const useDom = opts.dom === true || typeof OffscreenCanvas === 'undefined'
   const attrs: CanvasRenderingContext2DSettings = { alpha: opts.opaque !== true }
+  if (opts.willReadFrequently) attrs.willReadFrequently = true
   let canvas: AnyCanvas
   let ctx: Ctx2D | null
   if (useDom) {

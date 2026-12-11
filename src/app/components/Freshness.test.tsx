@@ -24,7 +24,7 @@ afterEach(() => {
 })
 
 describe('Freshness', () => {
-  it('dates the data, keeps the age current and refreshes on request', () => {
+  it('dates the data, keeps the age current, and refreshes on request', () => {
     const onRefresh = vi.fn()
     act(() => root.render(<Freshness fetchedAt={NOW - 5 * 60_000} onRefresh={onRefresh} refreshName="Refresh these stats from GitHub" />))
     const time = host.querySelector('time')!

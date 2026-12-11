@@ -3,7 +3,8 @@
  * and a flush bento of colour-block metric tiles beside a neutral list tile.
  */
 import type { ReactNode } from "react";
-import { Invertocat } from "./Logo.tsx";
+import { FlashbackMark } from "./Logo.tsx";
+import { brandConfig } from "../../brand/brand.config.ts";
 import "../styles/sharecard.css";
 
 export type ShareFill = "pink" | "blue" | "indigo" | "green";
@@ -71,8 +72,8 @@ export function ShareCardPreview({
       <div className={`wr-sc ${className}`}>
         <div className="wr-sc__head">
           <span className="wr-sc__brand">
-            <Invertocat size={28} />
-            GitHub Unwrapped
+            <FlashbackMark height={22} />
+            {brandConfig.productName}
           </span>
           <span className="wr-sc__who">
             <span className="wr-sc__avatar">
@@ -128,8 +129,8 @@ export function ShareCardPreview({
           </ul>
         </div>
         <div className="wr-sc__foot">
-          {footer ?? <span>Make yours on GitHub Unwrapped</span>}
-          <span className="wr-sc__url">jamesmontemagno.github.io/wrapped</span>
+          {footer ?? <span>Make yours on {brandConfig.productName}</span>}
+          <span className="wr-sc__url">{brandConfig.siteLabel}</span>
         </div>
       </div>
     </div>

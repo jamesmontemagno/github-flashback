@@ -1,6 +1,6 @@
 import { accents, green } from '../../brand/colors.ts'
 import { type Layout, type Rect, type RenderEnv, type Theme, drawBigNumber, drawChip, drawText, drawTextBlock, fillRoundRect, formatNumber, measureText, splitRect, withAlpha } from '../../render/index.ts'
-import { plural } from '../../stats/format.ts'
+import { formatList, plural } from '../../stats/format.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { type BoostModel, boostModel } from '../mediaModel.ts'
 import { type Frame, type RankRow, beginFrame, drawRankRows, eyebrow, panel, tileHeader } from './kit.ts'
@@ -181,7 +181,7 @@ export function drawBoost(env: RenderEnv, stats: WrappedStats, L: Layout): void 
   const area: Rect = { x: body.x, y: body.y + f(64), w: body.w, h: Math.max(0, body.h - f(64)) }
   if (!m || m.sections === 0) {
     panel(fr, { x: area.x, y: area.y, w: area.w, h: Math.min(area.h, f(300)) })
-    drawTextBlock(env, 'Lines of code, your biggest pull request and review outcomes show up here in Boost mode.', { x: area.x + f(32), y: area.y + f(32), w: area.w - f(64), h: Math.min(area.h, f(300)) - f(64) }, { size: f(40), weight: 650, color: theme.textMuted }, { maxLines: 4, minSize: f(24), valign: 'middle' })
+    drawTextBlock(env, 'Lines of code, your biggest pull request, and review outcomes show up here in Boost mode.', { x: area.x + f(32), y: area.y + f(32), w: area.w - f(64), h: Math.min(area.h, f(300)) - f(64) }, { size: f(40), weight: 650, color: theme.textMuted }, { maxLines: 4, minSize: f(24), valign: 'middle' })
     return
   }
   const stat = (value: number, label: string, aside: string | null, hero: boolean, dot: string) => ({ w: 1, draw: (r: Rect) => statTile(fr, r, value, label, aside, hero, dot) })
@@ -239,7 +239,7 @@ export function boostAlt(stats: WrappedStats): string {
   if (m.lines) {
     const a = m.lines.added !== null ? `${formatNumber(m.lines.added)} lines added` : ''
     const d = m.lines.deleted !== null ? `${formatNumber(m.lines.deleted)} lines removed` : ''
-    parts.push([a, d].filter(Boolean).join(' and '))
+    parts.push(formatList([a, d].filter(Boolean)))
   }
   if (m.pr) parts.push(`biggest pull request “${m.pr.title}”${m.pr.repo ? ` in ${m.pr.repo}` : ''}, +${formatNumber(m.pr.additions)} −${formatNumber(m.pr.deletions)}${m.pr.changedFiles ? ` across ${formatNumber(m.pr.changedFiles)} files` : ''}`)
   if (m.reviews) {
@@ -248,11 +248,11 @@ export function boostAlt(stats: WrappedStats): string {
       m.reviews.changesRequested !== null ? `${formatNumber(m.reviews.changesRequested)} changes requested` : '',
       m.reviews.commented !== null ? `${formatNumber(m.reviews.commented)} commented` : '',
     ].filter(Boolean)
-    parts.push(`reviews: ${bits.join(', ')}`)
+    parts.push(`reviews: ${formatList(bits)}`)
   }
   if (m.discussions) {
     const bits = [m.discussions.started !== null ? `${formatNumber(m.discussions.started)} started` : '', m.discussions.answered !== null ? `${formatNumber(m.discussions.answered)} answered` : ''].filter(Boolean)
-    parts.push(`discussions: ${bits.join(', ')}`)
+    parts.push(`discussions: ${formatList(bits)}`)
   }
   if (m.reactions !== null) parts.push(`${formatNumber(m.reactions)} reactions received`)
   return `The exact numbers for @${stats.username} in ${stats.year}: ${parts.join('; ')}.`

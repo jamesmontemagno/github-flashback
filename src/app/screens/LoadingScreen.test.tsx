@@ -46,5 +46,5 @@ it('keeps the step heading clean and its supporting caption directly beneath it'
   expect(heading?.textContent).toBe('Sorting through your issues')
   expect(heading?.textContent).not.toMatch(/(?:\.{3}|…)\s*$/)
   expect(heading?.nextElementSibling?.classList.contains('wr-loading__caption')).toBe(true)
-  expect(host.querySelector('#loading-title')?.textContent).toBe('Unwrapping your year')
+  expect(host.querySelector('#loading-title')?.textContent).toBe('Rewinding your year')
 })

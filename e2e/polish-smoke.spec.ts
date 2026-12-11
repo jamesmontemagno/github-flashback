@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { showChapter } from "./qa-mock.mjs";
+import { mockActivityCounts, showChapter } from "./qa-mock.mjs";
 
 // Smoke tests for CI. Network is mocked: no request ever leaves the machine.
 const user = {
@@ -16,6 +16,7 @@ const user = {
 };
 
 test.beforeEach(async ({ page }) => {
+  await mockActivityCounts(page);
   await page.route("https://avatars.githubusercontent.com/**", (r) =>
     r.fulfill({
       status: 200,
@@ -28,38 +29,80 @@ test.beforeEach(async ({ page }) => {
 test("landing offers all report types from one form", async ({ page }) => {
   await page.goto("./#/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle(/GitHub Unwrapped/);
+  await expect(page).toHaveTitle(/GitHub Flashback/);
   await expect(page.getByTestId("open-saved")).toHaveCount(0);
-  const type = page.getByRole("combobox", { name: "What do you want unwrapped?" });
-  await expect(type.locator("option")).toHaveText(["GitHub Profile", "Compare", "Repo", "AI usage"]);
-  await type.selectOption("compare");
-  await expect(page.getByRole("heading", { name: "Head to head" })).toBeVisible();
-  await type.selectOption("repo");
-  await expect(page.getByRole("heading", { name: "Unwrap a public repository" })).toBeVisible();
-  await type.selectOption("ai");
-  await expect(page.getByRole("heading", { name: "Your Copilot usage, unwrapped" })).toBeVisible();
+  const kinds = page.getByRole("radiogroup", { name: "What do you want to flash back on?" });
+  await expect(kinds.getByRole("radio")).toHaveText([
+    /Developer profile/,
+    /Head to head/,
+    /Repository/,
+    /AI usage/,
+  ]);
+  await kinds.getByRole("radio", { name: "Head to head" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Two devs. One tape." })).toBeVisible();
+  await kinds.getByRole("radio", { name: "Repository" }).click();
+  await expect(page.getByRole("heading", { name: "Your repo on replay." })).toBeVisible();
+  await kinds.getByRole("radio", { name: "AI usage" }).click();
+  await expect(page.getByRole("heading", { name: "AI usage on rewind." })).toBeVisible();
 });
 
-test("the landing preload serves Mona Sans and the primary action uses the site type", async ({ page }) => {
+test("report type blocks list their stats and are keyboard operable", async ({ page }) => {
+  await page.goto("./#/");
+  const kinds = page.getByRole("radiogroup", { name: "What do you want to flash back on?" });
+  const profile = kinds.getByRole("radio", { name: "Developer profile" });
+  await expect(profile).toHaveAttribute("aria-checked", "true");
+  await expect(profile).toHaveAccessibleDescription(/Commits/);
+  await profile.focus();
+  await page.keyboard.press("ArrowRight");
+  const compare = kinds.getByRole("radio", { name: "Head to head" });
+  await expect(compare).toBeFocused();
+  await expect(compare).toHaveAttribute("aria-checked", "true");
+  await expect(profile).toHaveAttribute("aria-checked", "false");
+});
+
+test("header and footer say this is an unofficial project made by James Montemagno", async ({ page }) => {
+  await page.goto("./#/");
+  await expect(page.locator(".wr-header .wr-unofficial")).toHaveText(/Unofficial/);
+  const footer = page.locator("footer.wr-footer__bar");
+  for (const area of [page.getByRole("banner"), footer]) {
+    await expect(area.getByRole("link", { name: "View on GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/jamesmontemagno/github-flashback",
+    );
+  }
+  await expect(footer.getByRole("link", { name: "James Montemagno" })).toHaveAttribute(
+    "href",
+    "https://github.com/jamesmontemagno",
+  );
+  await expect(footer).toContainText("© 2026 Refractored LLC");
+  await expect(footer).toContainText("Built with GitHub Copilot");
+  await expect(footer).toContainText(/not affiliated with, endorsed by, or sponsored by GitHub/i);
+  const promise = page.getByRole("banner").getByText("No Ads. No Tracking. Just Stats", { exact: true });
+  await expect(promise).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(promise).toBeHidden();
+});
+
+test("the landing preload serves Geist and the primary action uses the site type", async ({ page }) => {
   const fontResponse = page.waitForResponse((response) =>
-    new URL(response.url()).pathname.endsWith("/MonaSansVF-wdth-wght-opsz.woff2"),
+    new URL(response.url()).pathname.endsWith("/Geist-Variable.woff2"),
   );
   await page.goto("./");
   const preload = page.locator('link[rel="preload"][as="font"]');
-  await expect(preload).toHaveAttribute("href", new URL("fonts/MonaSansVF-wdth-wght-opsz.woff2", page.url()).pathname);
+  await expect(preload).toHaveAttribute("href", new URL("fonts/Geist-Variable.woff2", page.url()).pathname);
   expect((await fontResponse).headers()["content-type"]).toContain("font/woff2");
   expect(await page.evaluate(async () => {
     await document.fonts.ready;
-    return [...document.fonts].some((face) => face.family === "Mona Sans" && face.status === "loaded");
+    return [...document.fonts].some((face) => face.family === "Geist" && face.status === "loaded");
   })).toBe(true);
 
-  const action = page.getByRole("button", { name: "Unwrap my year" });
+  const action = page.getByRole("button", { name: "Start my flashback" });
   await expect(action).toHaveCount(1);
   const style = await action.evaluate((button) => {
     const { backgroundColor, borderRadius, fontFamily } = getComputedStyle(button);
     return { backgroundColor, borderRadius, fontFamily };
   });
-  expect(style.fontFamily).toContain("Mona Sans");
+  expect(style.fontFamily).toContain("Geist");
   expect(parseFloat(style.borderRadius)).toBeGreaterThan(0);
 });
 
@@ -106,7 +149,7 @@ test("share-card preview preserves the image ratio across viewport sizes", async
 test("about sub-routes are linkable", async ({ page }) => {
   await page.goto("./#/about/privacy");
   const privacy = page.locator("#wrapped-data-details");
-  await expect(page).toHaveTitle("GitHub Unwrapped");
+  await expect(page).toHaveTitle("GitHub Flashback");
   await expect(privacy).toHaveJSProperty("open", true);
   await expect(privacy.getByRole("button", { name: "Clear cached data" })).toBeVisible();
 });
@@ -122,11 +165,11 @@ test("invalid username shows inline validation", async ({ page }) => {
   ).not.toBe("none");
   await username.fill("not a user!!");
   await page
-    .getByRole("button", { name: /unwrap my year/i })
+    .getByRole("button", { name: /start my flashback/i })
     .first()
     .click();
   await expect(validation).toContainText(
-    "Usernames can only contain letters, numbers and single hyphens.",
+    "Usernames can only contain letters, numbers, and single hyphens.",
   );
   await expect(username).toBeFocused();
   await expect(username).toHaveAttribute(
@@ -145,9 +188,9 @@ test("the entry forms reflow with text spacing on a narrow screen", async ({
     content:
       "* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }",
   });
-  const kind = page.getByRole("combobox", { name: "What do you want unwrapped?" });
-  for (const option of ["profile", "compare", "repo", "ai"]) {
-    await kind.selectOption(option);
+  const kinds = page.getByRole("radiogroup", { name: "What do you want to flash back on?" });
+  for (const option of ["Developer profile", "Head to head", "Repository", "AI usage"]) {
+    await kinds.getByRole("radio", { name: option }).click();
     const overflow = await page.locator(".wr-hero__copy").evaluate((copy) => {
       const elements = copy.querySelectorAll(".wr-hero__heading, form, input:not([type=file]), select, button");
       return [...elements]
@@ -183,6 +226,41 @@ test("hero decoration does not keep animating beyond five seconds", async ({
   expect(longAnimations).toEqual([]);
 });
 
+test("reduced motion drops the cold open and every tape effect", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./");
+  await expect(page.getByRole("radiogroup", { name: "What do you want to flash back on?" })).toBeVisible();
+  const running = await page.evaluate(
+    () => document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().endTime) > 50).length,
+  );
+  expect(running).toBe(0);
+});
+
+test("loading shows a decorative rewind counter next to the real progress bar", async ({ page }) => {
+  await page.route("https://api.github.com/**", () => {});
+  await page.route("https://github.com/*.png*", (route) => route.abort());
+  await page.goto("./#/u/monalisa?year=2025");
+  const counter = page.getByTestId("rewind-counter");
+  await expect(counter).toBeVisible();
+  await expect(counter).toHaveAttribute("aria-hidden", "true");
+  await expect(counter).toContainText("REW");
+  await expect(page.getByRole("progressbar", { name: "Loading progress" })).toBeVisible();
+});
+
+test("the featured lane is a film strip with a Pause control", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./");
+  const lane = page.getByTestId("featured-wraps");
+  await lane.scrollIntoViewIfNeeded();
+  await expect(lane.locator(".wr-featured__set").first()).toBeVisible();
+  const holes = await lane
+    .locator(".wr-featured__set")
+    .first()
+    .evaluate((set) => getComputedStyle(set, "::before").backgroundImage);
+  expect(holes).toContain("repeating-linear-gradient");
+  await expect(lane.getByRole("button", { name: /Pause/ })).toBeVisible();
+});
+
 test("hero and results titles scale and wrap at 200% text size", async ({
   page,
 }) => {
@@ -216,7 +294,7 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
   await page.setViewportSize({ width: 320, height: 256 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("./#/demo");
-  const nav = page.getByRole("navigation", { name: "Your Unwrapped chapters" });
+  const nav = page.getByRole("navigation", { name: "Your Flashback chapters" });
   const activity = nav.getByRole("button", { name: "Show Activity chapter" });
   await activity.click();
   await expect(activity).toHaveAttribute("aria-current", "step");
@@ -241,7 +319,7 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
 test("tapping a chapter tab jumps to the top of that chapter", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await page.goto("./#/demo");
-  const nav = page.getByRole("navigation", { name: "Your Unwrapped chapters" });
+  const nav = page.getByRole("navigation", { name: "Your Flashback chapters" });
   const slide = page.locator("#wrapped-carousel-slide");
   await expect(slide).toBeVisible();
   const gapUnderBar = () =>
@@ -350,7 +428,7 @@ test("summary tile text and provenance retain contrast and forced-color focus", 
   }
 
   const focusTarget = page
-    .getByRole("navigation", { name: "Your Unwrapped chapters" })
+    .getByRole("navigation", { name: "Your Flashback chapters" })
     .getByRole("button", { name: "Show Overview chapter" });
   await focusTarget.focus();
   const outline = await focusTarget.evaluate((element) => ({

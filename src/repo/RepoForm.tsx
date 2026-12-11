@@ -75,8 +75,8 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
         </div>}
       </div>
       <div className="wr-form__actions">
-        <Button type="submit" variant="primary" size="medium">
-          Unwrap this repo
+        <Button type="submit" variant="primary" size="medium" block={selectedYear !== undefined}>
+          Flash back on this repo
         </Button>
       </div>
       <p className="rp-budget">Uses about 19 of GitHub's 60 free requests.</p>

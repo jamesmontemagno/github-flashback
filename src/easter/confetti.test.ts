@@ -5,6 +5,7 @@ import {
   CONFETTI_PALETTE,
   DEFAULT_PHYSICS,
   MAX_FLUTTER_RAD_PER_S,
+  REWIND_PALETTE,
   createBurst,
   isAlive,
   particleAlpha,
@@ -36,7 +37,18 @@ describe('createBurst', () => {
     const used = new Set(createBurst(mulberry32(3), desktop).map((p) => p.color))
     expect(used.size).toBeGreaterThan(5)
     expect([...used].every((color) => brand.has(color))).toBe(true)
-    expect(used.has(palette.githubGreen)).toBe(true)
+    expect(used.has(palette.brandGreen)).toBe(true)
+  })
+
+  it('the rewind preset throws instant photos and film frames in Flashback colours, deterministically', () => {
+    const brand = new Set<string>([...Object.values(palette.flashback), palette.brandGreen])
+    const burst = createBurst(mulberry32(11), desktop, 'rewind')
+    expect(createBurst(mulberry32(11), desktop, 'rewind')).toEqual(burst)
+    expect(REWIND_PALETTE.every((color) => brand.has(color))).toBe(true)
+    expect(burst.every((p) => p.shape === 'polaroid' || p.shape === 'film')).toBe(true)
+    expect(new Set(burst.map((p) => p.shape)).size).toBe(2)
+    expect(burst.every((p) => REWIND_PALETTE.includes(p.color))).toBe(true)
+    expect(burst.length).toBeLessThan(createBurst(mulberry32(11), desktop, 'celebrate').length)
   })
 
   it('never flutters fast enough to flicker above 3 Hz', () => {
@@ -85,7 +97,7 @@ describe('stepParticle', () => {
     expect(stepParticle(p, 0.016).vy).toBeCloseTo(p.vy, 3)
   })
 
-  it('advances age, rotation and tilt', () => {
+  it('advances age, rotation, and tilt', () => {
     const next = stepParticle(particle, 0.5)
     expect(next.age).toBeCloseTo(particle.age + 0.5)
     expect(next.rotation).not.toBe(particle.rotation)
@@ -151,7 +163,7 @@ describe('runConfetti', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
-  it('stop() cleans up immediately, cancels the frame loop and is idempotent', async () => {
+  it('stop() cleans up immediately, cancels the frame loop, and is idempotent', async () => {
     const frames = stubAnimationFrames()
     const remove = vi.spyOn(window, 'removeEventListener')
     const onDone = vi.fn()

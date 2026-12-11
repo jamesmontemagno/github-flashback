@@ -1,4 +1,4 @@
-/** Pure DSP on Float32 channel data: ITU-R BS.1770 loudness, brickwall limiter, fades and mastering to a target. */
+/** Pure DSP on Float32 channel data: ITU-R BS.1770 loudness, brickwall limiter, fades, and mastering to a target. */
 
 export interface MasterOptions {
   /** Integrated loudness target in LUFS. */
@@ -213,7 +213,7 @@ export function limitPeaks(
   return -toDb(deepest)
 }
 
-/** Fade, normalise to the target loudness and brickwall-limit to the ceiling. Mutates the channel data. */
+/** Fade, normalise to the target loudness, and brickwall-limit to the ceiling. Mutates the channel data. */
 export function masterChannels(
   channels: readonly Float32Array[],
   sampleRate: number,

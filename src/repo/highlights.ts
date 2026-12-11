@@ -79,12 +79,16 @@ export function repoHighlight(stats: RepoStats, kind: RepoFeature): RepoHighligh
   }
 }
 
-export function standout(stats: RepoStats): RepoHighlight | null {
-  for (const [stat, label, caption] of [
-    [stats.totals.newContributors, 'first-time contributors', 'New faces on the team'],
-    [stats.totals.starsGained, 'stars gained', 'A little love from the community'],
-  ] as const) if (isKnown(stat) && stat.value > 0) return { ...count(stat, label), detail: caption }
-  return paceHighlight(stats)
+export function standout(stats: RepoStats): (RepoHighlight & { art: 'crew' | 'spotlight' | 'pace' }) | null {
+  const { newContributors, starsGained } = stats.totals
+  if (isKnown(newContributors) && newContributors.value > 0) {
+    return { ...count(newContributors, 'first-time contributors'), detail: 'New faces on the team', art: 'crew' }
+  }
+  if (isKnown(starsGained) && starsGained.value > 0) {
+    return { ...count(starsGained, 'stars gained'), detail: 'A little love from the community', art: 'spotlight' }
+  }
+  const pace = paceHighlight(stats)
+  return pace && { ...pace, art: 'pace' }
 }
 
 export function repoDesignCopy(stats: RepoStats, design: RepoDesign) {

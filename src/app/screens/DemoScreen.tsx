@@ -8,11 +8,12 @@ import { Dashboard } from './Dashboard.tsx'
 
 interface DemoScreenProps {
   variant: SampleVariant
+  year?: number
   navigate: Navigate
 }
 
-export default function DemoScreen({ variant, navigate }: DemoScreenProps) {
-  const stats = useMemo(() => sampleStats(variant, currentYear()), [variant])
-  useDocumentTitle('Demo · GitHub Unwrapped')
+export default function DemoScreen({ variant, year = currentYear(), navigate }: DemoScreenProps) {
+  const stats = useMemo(() => sampleStats(variant, year), [variant, year])
+  useDocumentTitle('Demo · GitHub Flashback')
   return <Dashboard stats={stats} mode="demo" navigate={navigate} variant={variant} />
 }

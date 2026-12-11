@@ -1,0 +1,305 @@
+/*
+ * Flashback motion layer: tape, film, and VCR touches for the site.
+ *
+ * Rules (WCAG 2.2 AA):
+ *  - every animation is wrapped in `prefers-reduced-motion: no-preference`; the static look is always complete
+ *  - nothing flashes (no luminance swings; effects are opacity, blur, offset, and colour fringes)
+ *  - one-shot only: nothing here loops, except the featured lane which has its own Pause control
+ *  - fill mode is `backwards` so a finished animation never pins a transform over hover/active styles
+ * Neon colours are for display text, borders, and marks; body text keeps the page's text tokens.
+ */
+
+/* ───────── Static looks ───────── */
+
+/* VCR counter on the loading screens. */
+.fb-rewind {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--fb-yellow) 55%, transparent);
+  color: var(--fb-yellow);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.fb-rewind__osd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 700;
+}
+
+.fb-rewind__date {
+  min-width: 6ch;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  text-align: start;
+}
+
+.fb-rewind__year {
+  color: var(--text-muted);
+}
+
+/* On-screen-display tag in the corner of a status panel ("NO SIGNAL"). */
+.fb-osd {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid color-mix(in srgb, var(--fb-yellow) 55%, transparent);
+  color: var(--fb-yellow);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* Colour bars along the bottom edge of a status panel. */
+.wr-status__panel::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--fb-yellow) 0 16.66%,
+    var(--fb-cyan) 0 33.33%,
+    var(--gh-green-4) 0 50%,
+    var(--fb-magenta) 0 66.66%,
+    var(--fb-orange) 0 83.33%,
+    var(--gh-indigo-1) 0 100%
+  );
+  content: "";
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* Featured lane as a strip of film: dark stock, sprocket holes, and frame numbers. */
+.wr-featured__set {
+  position: relative;
+  counter-reset: fb-frame;
+  padding-block: 30px;
+  background: var(--fb-night);
+}
+
+.wr-featured__set::before,
+.wr-featured__set::after {
+  position: absolute;
+  inset-inline: 0;
+  height: 8px;
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--fb-yellow) 70%, transparent) 0 8px,
+    transparent 8px 18px
+  );
+  content: "";
+  pointer-events: none;
+}
+
+.wr-featured__set::before {
+  inset-block-start: 7px;
+}
+
+.wr-featured__set::after {
+  inset-block-end: 7px;
+}
+
+.wr-featured__item {
+  position: relative;
+  counter-increment: fb-frame;
+}
+
+.wr-featured__item::before {
+  position: absolute;
+  inset-block-start: -16px;
+  inset-inline-start: 0;
+  color: color-mix(in srgb, var(--fb-yellow) 85%, transparent);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  content: counter(fb-frame) "A";
+  content: counter(fb-frame) "A" / "";
+  pointer-events: none;
+}
+
+/* ───────── Keyframes ───────── */
+
+/* A photograph developing: sepia and blur resolve into colour, with a brief tape colour fringe on text. */
+@keyframes fb-develop {
+  from {
+    opacity: 0;
+    filter: sepia(1) saturate(2.4) blur(10px);
+    text-shadow: -6px 0 var(--fb-cyan), 6px 0 var(--fb-magenta);
+    transform: translateY(6px);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+    text-shadow: none;
+    transform: none;
+  }
+}
+
+@keyframes fb-develop-page {
+  from {
+    opacity: 0;
+    filter: sepia(0.9) saturate(1.6) blur(6px);
+  }
+
+  to {
+    opacity: 1;
+    filter: none;
+  }
+}
+
+@keyframes fb-feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fb-thread {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes fb-vu {
+  0% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1.05); }
+  75% { transform: scaleY(0.8); }
+  100% { transform: none; }
+}
+
+@keyframes fb-print {
+  from { transform: translateX(-0.15em); opacity: 0.2; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Brief overshoot in the direction the viewer scrubbed. */
+@keyframes fb-scrub {
+  from { transform: translateX(var(--seek)); }
+  65% { transform: translateX(calc(var(--seek) * -0.12)); }
+  to { transform: none; }
+}
+
+@keyframes fb-trace {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes fb-osd-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ───────── Motion (opt-in) ───────── */
+
+@media (prefers-reduced-motion: no-preference) {
+  .wr-hero--lookup .wr-hero__heading {
+    animation: fb-print 440ms var(--ease-out) backwards;
+  }
+
+  .wr-hero--lookup .wr-hero__lead,
+  .fb-sleeve__sample {
+    animation: fb-feed-in 520ms var(--ease-out) 120ms backwards;
+  }
+
+  .fb-sleeve__ribbon path {
+    stroke-dasharray: 1;
+    animation: fb-thread 1.15s var(--ease-out) backwards;
+  }
+
+  .fb-sleeve__ribbon path:nth-child(2) { animation-delay: 60ms; }
+  .fb-sleeve__ribbon path:nth-child(3) { animation-delay: 120ms; }
+  .fb-sleeve__ribbon path:nth-child(4) { animation-delay: 180ms; }
+  .fb-sleeve__ribbon path:nth-child(5) { animation-delay: 240ms; }
+  .fb-sleeve__sample svg { transition: transform var(--dur) var(--ease-out); }
+  .fb-sleeve__sample:is(:hover, :focus-visible) svg { transform: translateX(4px); }
+
+  .fb-kind {
+    animation: fb-feed-in 0.55s var(--ease-out) backwards;
+    animation-delay: calc(0.3s + var(--n, 0) * 80ms);
+  }
+
+  .fb-kind:nth-child(2) {
+    --n: 1;
+  }
+
+  .fb-kind:nth-child(3) {
+    --n: 2;
+  }
+
+  .fb-kind:nth-child(4) {
+    --n: 3;
+  }
+
+  .fb-kind[aria-checked="true"] .fb-kind__check {
+    animation: wr-pop 280ms var(--ease-out) backwards;
+  }
+
+  .fb-kind:is(:hover, :focus-visible):is([data-kind="repo"], [data-kind="compare"]) .fb-kind__art {
+    animation: fb-trace 540ms var(--ease-out) backwards;
+  }
+
+  .fb-kind:is(:hover, :focus-visible)[data-kind="profile"] .fb-kind__art path,
+  .fb-kind:is(:hover, :focus-visible) .fb-kind__art rect {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: fb-vu 600ms var(--ease-out) var(--pulse-delay, 0ms) backwards;
+  }
+
+  .fb-kind:is(:hover, :focus-visible)[data-kind="profile"] .fb-kind__art path { transform-origin: bottom; }
+
+  .fb-kind__art :nth-child(3n) { --pulse-delay: 70ms; }
+  .fb-kind__art :nth-child(4n) { --pulse-delay: 140ms; }
+
+  /* "Your Flashback is ready": the title develops like a print. */
+  .wr-ready__title {
+    animation: fb-develop 0.9s var(--ease-out) 0.1s backwards;
+  }
+
+  .wr-ready__subject {
+    animation: wr-rise 0.6s var(--ease-out) 0.35s backwards;
+  }
+
+  /* After an explicit lookup the report itself develops in. */
+  .fb-arrive {
+    animation: fb-develop-page 0.9s var(--ease-out) backwards;
+  }
+
+  .wr-story__slide[data-seek] {
+    --seek: 2rem;
+    animation: fb-scrub 300ms var(--ease-out) backwards;
+  }
+
+  .wr-story__slide[data-seek="back"] { --seek: -2rem; }
+
+  .fb-osd {
+    animation: fb-osd-in 0.4s var(--ease-out) 0.2s backwards;
+  }
+}

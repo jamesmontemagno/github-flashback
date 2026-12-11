@@ -1,5 +1,5 @@
 /**
- * One-shot "wrap this account" hand-off from anywhere (the header's account link) to the landing page, so the
+ * One-shot "flash back on this account" hand-off from anywhere (the header's account link) to the landing page, so the
  * landing page can run its usual checks and offer the optional power-ups before opening the results.
  */
 import { useSyncExternalStore } from 'react'

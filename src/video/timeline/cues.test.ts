@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sampleStatsWithLocalCopilot } from '../../copilotCli/sample.ts'
 import { sampleStats } from '../../stats/sample.ts'
-import { READ_HOLD, TARGET_DURATION, buildCues, hasScene, planScenes } from './cues.ts'
+import { READ_HOLD, TARGET_DURATION, TRANSITION, buildCues, hasScene, planScenes } from './cues.ts'
 import { readingTime } from '../readingTime.ts'
 
 const durationOf = (stats: ReturnType<typeof sampleStats>, id: string): number => {
@@ -125,6 +125,8 @@ describe('timeline plan', () => {
     bare.commitText.emoji = []
     expect(hasScene(full, 'prs')).toBe(true)
     expect(hasScene(bare, 'prs')).toBe(false)
+    bare.totals.mergeRate = { value: 0, provenance: 'unavailable' }
+    expect(hasScene(bare, 'prs')).toBe(false)
     const plan = planScenes(bare)
     expect(plan.ids).not.toContain('prs')
     expect(plan.ids).toHaveLength(11)
@@ -149,6 +151,23 @@ describe('timeline plan', () => {
   it('is deterministic', () => {
     const a = JSON.stringify(buildCues(sampleStats('heavy'), planScenes(sampleStats('heavy')).scenes))
     expect(JSON.stringify(buildCues(sampleStats('heavy'), planScenes(sampleStats('heavy')).scenes))).toBe(a)
+  })
+
+  it('rewinds the tape once at every scene boundary without moving the scenes', () => {
+    for (const kind of kinds) {
+      const stats = sampleStats(kind)
+      const plan = planScenes(stats)
+      const before = JSON.stringify(plan.scenes)
+      const rewinds = buildCues(stats, plan.scenes).filter((c) => c.kind === 'rewind')
+      expect(JSON.stringify(plan.scenes)).toBe(before)
+      expect(rewinds).toHaveLength(plan.scenes.length - 1)
+      plan.scenes.slice(1).forEach((s, i) => {
+        expect(rewinds[i]!.t).toBeCloseTo(s.start - TRANSITION / 2, 2)
+        expect(rewinds[i]!.duration).toBe(TRANSITION)
+        expect(rewinds[i]!.intensity).toBeLessThanOrEqual(0.5)
+      })
+      expect(TRANSITION).toBeLessThanOrEqual(0.5)
+    }
   })
 
   it('gives longer visible copy more time after the last reveal', () => {

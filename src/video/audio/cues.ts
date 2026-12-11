@@ -1,5 +1,6 @@
 /** Synthesized sounds for every AudioCue kind. Each cue starts at `cue.t`; riser/finale shape themselves to `cue.duration`. */
 import { chimeMidi, finaleVoicing, sparkleMidis, tickMidi } from './cuePitches.ts'
+import { playSweep } from './drums.ts'
 import { connectVoice, decayEnvelope, noiseSource, oscillator } from './graph.ts'
 import type { SynthGraph } from './graph.ts'
 import { chordAtTime } from './plan.ts'
@@ -50,6 +51,63 @@ function whoosh(graph: SynthGraph, cue: ResolvedCue): void {
   band.connect(amp)
   amp.connect(pan)
   connectVoice(graph, pan, { bus: 'fx', until: end + 0.1, reverb: 0.3 })
+}
+
+/** Tape-scrub transition: the downward sweep from drums.ts, seeded by the soundtrack seed and the cue time. */
+function rewind(graph: SynthGraph, plan: SoundtrackPlan, cue: ResolvedCue): void {
+  playSweep(graph, {
+    t: cue.t,
+    dur: cue.duration,
+    level: 0.35 + 0.65 * cue.intensity,
+    direction: 'down',
+    seed: (plan.seed ^ Math.round(cue.t * 1000)) >>> 0,
+  })
+}
+
+/** Two dry mechanical clicks. The camera shutter closes faster than the cassette latch. */
+function mechanicalClick(graph: SynthGraph, cue: ResolvedCue): void {
+  const { ctx } = graph
+  const clicks = cue.kind === 'shutter' ? [[0, 2750], [0.064, 1180]] : [[0, 810], [0.105, 2150]]
+  for (const [delay, hz] of clicks) {
+    const t = cue.t + delay
+    const stop = t + 0.1
+    const contact = ctx.createBiquadFilter()
+    contact.type = 'bandpass'
+    contact.frequency.value = hz
+    contact.Q.value = 1.7
+    noiseSource(graph, t, 0.1).connect(contact)
+    const body = oscillator(ctx, 'triangle', hz / 4, t, stop)
+    body.frequency.setValueAtTime(hz / 4, t)
+    body.frequency.exponentialRampToValueAtTime(80, t + 0.065)
+    const gain = ctx.createGain()
+    decayEnvelope(gain.gain, t, cue.intensity * 0.52, 0.001, 0.07)
+    contact.connect(gain)
+    body.connect(gain)
+    connectVoice(graph, gain, { bus: 'fx', until: stop })
+  }
+}
+
+/** A little motor spins up and slows as the first print slides out. */
+function rollers(graph: SynthGraph, cue: ResolvedCue): void {
+  const { ctx } = graph
+  const start = cue.t + 0.09
+  const end = cue.t + Math.max(0.32, cue.duration)
+  const motor = oscillator(ctx, 'triangle', 180, start, end)
+  motor.frequency.exponentialRampToValueAtTime(410, start + 0.08)
+  motor.frequency.linearRampToValueAtTime(350, end - 0.12)
+  motor.frequency.exponentialRampToValueAtTime(150, end)
+  const paper = ctx.createBiquadFilter()
+  paper.type = 'bandpass'
+  paper.frequency.value = 1420
+  noiseSource(graph, start, end - start).connect(paper)
+  const amp = ctx.createGain()
+  amp.gain.setValueAtTime(0, start)
+  amp.gain.linearRampToValueAtTime(0.075 * cue.intensity, start + 0.07)
+  amp.gain.linearRampToValueAtTime(0.048 * cue.intensity, end - 0.08)
+  amp.gain.linearRampToValueAtTime(0, end)
+  paper.connect(amp)
+  motor.connect(amp)
+  connectVoice(graph, amp, { bus: 'fx', until: end })
 }
 
 function hit(graph: SynthGraph, cue: ResolvedCue): void {
@@ -232,6 +290,13 @@ export function playCue(graph: SynthGraph, plan: SoundtrackPlan, cue: ResolvedCu
   switch (cue.kind) {
     case 'whoosh':
       return whoosh(graph, cue)
+    case 'rewind':
+      return rewind(graph, plan, cue)
+    case 'shutter':
+      rollers(graph, cue)
+      return mechanicalClick(graph, cue)
+    case 'latch':
+      return mechanicalClick(graph, cue)
     case 'hit':
       return hit(graph, cue)
     case 'tick':

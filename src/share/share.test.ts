@@ -1,20 +1,40 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { publicSite } from '../brand/site.ts'
+import { compareDeepLink } from '../compare/url.ts'
+import { repoLink } from '../repo/copy.ts'
+import { demoRepoStats } from '../repo/demo.ts'
+import { deepLinkFor } from './link.ts'
 import { buildNetworkIntent, graphemes, measure, networkIds, normalizeInstance } from './intents.ts'
 import { clear, getPrepared, setPrepared, subscribe, urlFor, videoKey } from './exportStore.ts'
 import { copyImage, detectCaps, nativeShare, pickStrategy, runPrimaryShare } from './flow.ts'
 import type { NavLike } from './flow.ts'
 
-const URL_ = 'https://example.github.io/wrapped/#/u/octocat?year=2026'
-const TEXT = `My #GitHubUnwrapped 2026: 1,234 commits, 56 PRs, busiest day March 3. Get yours: ${URL_}`
+const URL_ = deepLinkFor({ username: 'octocat', year: 2026 })
+const TEXT = `My #GitHubFlashback 2026: 1,234 commits, 56 PRs, and my busiest day on March 3. Get yours: ${URL_}`
 const decode = (href: string, key: string) => new URL(href).searchParams.get(key)
+
+describe('public destinations', () => {
+  it('shares the selected report and year at the root, independent of the browser location', () => {
+    expect(URL_).toBe('https://githubflashback.com/#/u/octocat?year=2026')
+    expect(repoLink(demoRepoStats(2024))).toBe('https://githubflashback.com/#/repo/octocat/Hello-World?year=2024')
+    expect(compareDeepLink('mona', 'hubot', 2025, true)).toBe('https://githubflashback.com/#/compare/mona/hubot?year=2025&demo=1')
+  })
+
+  it('normalizes deployment overrides for both links and printed addresses', () => {
+    expect(publicSite(' https://EXAMPLE.org/demo/// ')).toEqual({ siteUrl: 'https://example.org/demo/', siteLabel: 'example.org/demo' })
+    expect(publicSite('https://githubflashback.com').siteLabel).toBe('GitHubFlashback.com')
+    expect(() => publicSite('https://example.org/?year=2024')).toThrow('VITE_SITE_URL')
+    expect(() => publicSite('https://example.org/#/demo')).toThrow('VITE_SITE_URL')
+  })
+})
 
 describe('buildNetworkIntent', () => {
   it('builds each network URL with encoded params', () => {
     const x = buildNetworkIntent('x', { text: TEXT, url: URL_ })
     expect(x.href?.startsWith('https://x.com/intent/post?')).toBe(true)
     expect(decode(x.href as string, 'url')).toBe(URL_)
-    expect(decode(x.href as string, 'text')).toBe('My #GitHubUnwrapped 2026: 1,234 commits, 56 PRs, busiest day March 3. Get yours:')
-    expect(x.href).toContain('%23GitHubUnwrapped')
+    expect(decode(x.href as string, 'text')).toBe('My #GitHubFlashback 2026: 1,234 commits, 56 PRs, and my busiest day on March 3. Get yours:')
+    expect(x.href).toContain('%23GitHubFlashback')
 
     const li = buildNetworkIntent('linkedin', { text: TEXT, url: URL_ })
     expect(li.href).toBe(`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(URL_)}`)
@@ -50,8 +70,8 @@ describe('buildNetworkIntent', () => {
     expect(decode(bs.href as string, 'text')).toBe(`Hello ${URL_}`)
   })
 
-  it('shortens long text without cutting the link, a hashtag or an emoji', () => {
-    const long = `My #GitHubUnwrapped 2026 ${'🚀 shipping #everything '.repeat(30)}Get yours: ${URL_}`
+  it('shortens long text without cutting the link, a hashtag, or an emoji', () => {
+    const long = `My #GitHubFlashback 2026 ${'🚀 shipping #everything '.repeat(30)}Get yours: ${URL_}`
     for (const n of ['x', 'bluesky', 'threads', 'mastodon'] as const) {
       const intent = buildNetworkIntent(n, { text: long, url: URL_, instance: 'mastodon.social' })
       expect(intent.truncated).toBe(true)
@@ -61,7 +81,7 @@ describe('buildNetworkIntent', () => {
       // No lone surrogates, and the cut never lands inside a word like "#everyth".
       expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(intent.text)).toBe(false)
       const words = intent.text.replace(URL_, '').replace('…', '').trim().split(/\s+/)
-      expect(words.every((w) => ['My', '#GitHubUnwrapped', '2026', '🚀', 'shipping', '#everything'].includes(w))).toBe(true)
+      expect(words.every((w) => ['My', '#GitHubFlashback', '2026', '🚀', 'shipping', '#everything'].includes(w))).toBe(true)
     }
   })
 
@@ -96,7 +116,7 @@ describe('normalizeInstance', () => {
     expect(normalizeInstance('hachyderm.io')).toBe('hachyderm.io')
     expect(normalizeInstance('social.example-site.co.uk')).toBe('social.example-site.co.uk')
   })
-  it('rejects schemes, paths, ports, users and spaces', () => {
+  it('rejects schemes, paths, ports, users, and spaces', () => {
     for (const bad of ['', 'localhost', 'https://mastodon.social', 'mastodon.social/@me', 'mastodon.social:443', '@me@mastodon.social', 'mast odon.social', 'a..b.com', '-a.com', 'a.com-', 'exa_mple.com', 'méxico.mx', 'javascript:alert(1)', 'a.b.1']) {
       expect(normalizeInstance(bad), bad).toBeNull()
     }
@@ -107,7 +127,7 @@ describe('exportStore', () => {
   afterEach(() => clear())
   const entry = (name: string) => ({ blob: new Blob(['x'], { type: 'video/mp4' }), fileName: name, aspect: 'vertical' as const })
 
-  it('keys by user, year and aspect, and notifies subscribers', () => {
+  it('keys by user, year, and aspect, and notifies subscribers', () => {
     const fn = vi.fn()
     const off = subscribe(fn)
     const key = videoKey('OctoCat', 2026, 'vertical')

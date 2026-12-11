@@ -1,4 +1,4 @@
-/** Melodic voices: detuned-saw pad, filtered pluck and sub bass. All fire-and-forget (nodes are scheduled up front). */
+/** Melodic voices: stereo pads, a gliding lead, filtered plucks, glassy keys, and sub bass. */
 import type { NoteEvent, PadEvent } from './planTypes.ts'
 import { connectVoice, createFilter, decayEnvelope, oscillator, sustainEnvelope } from './graph.ts'
 import type { SynthGraph } from './graph.ts'
@@ -58,6 +58,33 @@ export function playPad(graph: SynthGraph, event: PadEvent): void {
   connectVoice(graph, amp, { bus: 'music', until: stop, reverb: 0.5 })
 }
 
+/** Twin analog voices scoop into the note, then settle into a slight vibrato on longer notes. */
+export function playLead(graph: SynthGraph, { t, dur, midi, vel, pan }: NoteEvent): void {
+  const { ctx, timbre } = graph
+  const hz = midiToHz(midi)
+  const stop = t + dur + 0.05
+  const filter = createFilter(ctx)
+  filter.type = 'lowpass'
+  filter.frequency.setValueAtTime(hz * 5 * timbre.tone, t)
+  filter.frequency.exponentialRampToValueAtTime(hz * 2.2, t + dur)
+  const vibrato = oscillator(ctx, 'sine', 4.8, t, stop)
+  const depth = ctx.createGain()
+  depth.gain.setValueAtTime(0, t)
+  depth.gain.linearRampToValueAtTime(7, t + 0.45)
+  vibrato.connect(depth)
+  for (const [wave, cents] of [['sawtooth', -5], ['triangle', 5]] as const) {
+    const voice = oscillator(ctx, wave, hz, t, stop, cents)
+    voice.frequency.setValueAtTime(hz * 0.96, t)
+    voice.frequency.exponentialRampToValueAtTime(hz, t + 0.065)
+    depth.connect(voice.detune)
+    voice.connect(filter)
+  }
+  const amp = ctx.createGain()
+  sustainEnvelope(amp.gain, t, dur, 0.15 * vel, 0.038, 0.14)
+  filter.connect(amp)
+  connectVoice(graph, amp, { bus: 'music', until: stop, pan, delay: 0.38, reverb: 0.34 })
+}
+
 export function playPluck(graph: SynthGraph, event: NoteEvent, brightness: number): void {
   const { ctx, timbre } = graph
   const hz = midiToHz(event.midi)
@@ -70,7 +97,7 @@ export function playPluck(graph: SynthGraph, event: NoteEvent, brightness: numbe
   const filter = createFilter(ctx)
   filter.type = 'lowpass'
   filter.Q.value = 2.2
-  const open = (1800 + 5200 * brightness * event.vel) * timbre.tone
+  const open = (1600 + 3800 * brightness * event.vel) * timbre.tone
   filter.frequency.setValueAtTime(open, event.t)
   filter.frequency.exponentialRampToValueAtTime(520, event.t + decay * 0.8)
 
@@ -127,7 +154,7 @@ export function playBass(graph: SynthGraph, event: NoteEvent): void {
   const sine = oscillator(ctx, 'sine', hz, event.t, stop)
   const saw = oscillator(ctx, 'sawtooth', hz, event.t, stop, 4)
   const sawGain = ctx.createGain()
-  sawGain.gain.value = 0.3
+  sawGain.gain.value = 0.43
   sine.connect(filter)
   saw.connect(sawGain)
   sawGain.connect(filter)

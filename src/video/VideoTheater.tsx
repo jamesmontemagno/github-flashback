@@ -47,7 +47,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const label = repo ? `${repo}'s ${year} Repo Unwrapped recap` : viewer ? `${viewer.name}'s ${year} GitHub Unwrapped video` : `Your ${year} GitHub Unwrapped video`;
+  const label = repo ? `${repo}'s ${year} Repo Flashback recap` : viewer ? `${viewer.name}'s ${year} GitHub Flashback video` : `Your ${year} GitHub Flashback video`;
   const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<"start" | "playing" | "paused" | "ended">(
@@ -279,6 +279,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
   };
 
   const { width: w, height: h } = project.size;
+  const scene = project.scenes[sceneIndexAt(time)];
 
   return (
     <dialog
@@ -307,7 +308,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
           className="vt-canvas"
           style={{ aspectRatio: `${w} / ${h}` }}
           role="img"
-          aria-label={label}
+          aria-label={scene ? `${label}, scene ${scene.alt ?? scene.title}` : label}
         />
         {!ready && (
           <div className="vt-overlay" role="status">

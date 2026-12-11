@@ -4,10 +4,33 @@
     <meta charset="UTF-8" />
     <title>Polish harness</title>
     <style>
-      body { margin: 0; background: #101411; color: #fff; }
+      #poster {
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+        padding: 0 0 0 64px;
+        color: var(--fb-paper);
+        background: var(--fb-base);
+      }
+      #poster .fb-sleeve { height: 100%; grid-template-columns: 540px 1fr; }
+      #poster .wr-hero__heading { font-size: 98px; }
+      #poster .label { display: flex; align-items: center; gap: 16px; align-self: end; margin-bottom: 36px; }
+      #poster .label span { font: 600 18px var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; }
+      #poster .caption { align-self: start; margin-top: 32px; }
+      #poster p { font-size: 29px; }
+      #poster .site { display: block; margin-top: 12px; font: 700 25px var(--font-mono); color: var(--fb-gold); }
+      #art { display: contents; }
     </style>
   </head>
   <body>
+    <main id="poster" hidden>
+      <div class="fb-sleeve">
+        <div class="label"><img width="48" height="36" alt="" /><span>Unofficial</span></div>
+        <h1 class="wr-hero__heading">GitHub <span></span></h1>
+        <div class="caption"><p></p><span class="site"></span></div>
+        <div id="art"></div>
+      </div>
+    </main>
     <script type="module" src="./polish.ts"></script>
   </body>
 </html>

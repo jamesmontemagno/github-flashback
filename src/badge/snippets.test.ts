@@ -15,20 +15,20 @@ const stats = sampleStats('heavy', 2025)
 const link = deepLinkFor(stats)
 
 describe('badge snippets', () => {
-  it('names files by year, layout and theme', () => {
-    expect(badgeFilename(2025, 'card', 'dark')).toBe('github-unwrapped-2025-dark.svg')
-    expect(badgeFilename(2025, 'card', 'light')).toBe('github-unwrapped-2025-light.svg')
-    expect(badgeFilename(2025, 'wide', 'dark')).toBe('github-unwrapped-2025-wide-dark.svg')
-    expect(badgeFilename(2025, 'pill', 'light')).toBe('github-unwrapped-2025-pill-light.svg')
+  it('names files by year, layout, and theme', () => {
+    expect(badgeFilename(2025, 'card', 'dark')).toBe('github-flashback-2025-dark.svg')
+    expect(badgeFilename(2025, 'card', 'light')).toBe('github-flashback-2025-light.svg')
+    expect(badgeFilename(2025, 'wide', 'dark')).toBe('github-flashback-2025-wide-dark.svg')
+    expect(badgeFilename(2025, 'pill', 'light')).toBe('github-flashback-2025-pill-light.svg')
   })
 
   it('writes a relative Markdown image with meaningful alt text', () => {
     const md = markdownSnippet(stats, 'dark', { layout: 'card' })
-    expect(md).toMatch(/^!\[GitHub Unwrapped 2025 for @octocat[^\]]*\]\(\.\/github-unwrapped-2025-dark\.svg\)$/)
+    expect(md).toMatch(/^!\[GitHub Flashback 2025 for @octocat[^\]]*\]\(\.\/github-flashback-2025-dark\.svg\)$/)
     expect(md).not.toMatch(/https?:/)
   })
 
-  it('wraps the image in a link to the live Unwrapped page when asked', () => {
+  it('wraps the image in a link to the live Flashback page when asked', () => {
     const md = markdownSnippet(stats, 'light', { layout: 'wide', link: true })
     expect(md.startsWith('[![')).toBe(true)
     expect(md).toContain(`](${link})`)
@@ -41,8 +41,8 @@ describe('badge snippets', () => {
     expect(html).toBe(
       [
         '<picture>',
-        '  <source media="(prefers-color-scheme: dark)" srcset="./github-unwrapped-2025-dark.svg">',
-        `  <img alt="${badgeAlt(stats)}" src="./github-unwrapped-2025-light.svg">`,
+        '  <source media="(prefers-color-scheme: dark)" srcset="./github-flashback-2025-dark.svg">',
+        `  <img alt="${badgeAlt(stats)}" src="./github-flashback-2025-light.svg">`,
         '</picture>',
       ].join('\n'),
     )
@@ -52,8 +52,8 @@ describe('badge snippets', () => {
     const html = pictureSnippet(stats, { layout: 'pill', link: true })
     expect(html.startsWith(`<a href="${link}">`)).toBe(true)
     expect(html.endsWith('</a>')).toBe(true)
-    expect(html).toContain('srcset="./github-unwrapped-2025-pill-dark.svg"')
-    expect(html).toContain('src="./github-unwrapped-2025-pill-light.svg"')
+    expect(html).toContain('srcset="./github-flashback-2025-pill-dark.svg"')
+    expect(html).toContain('src="./github-flashback-2025-pill-light.svg"')
   })
 
   it('escapes hostile logins in Markdown and HTML', () => {

@@ -1,4 +1,4 @@
-/** Tiny CSS colour toolkit (hex / rgb() / rgba()) so primitives can fade, mix and contrast-check theme colours. */
+/** Tiny CSS colour toolkit (hex / rgb() / rgba()) so primitives can fade, mix, and contrast-check theme colours. */
 
 export interface RGBA {
   r: number
@@ -42,7 +42,7 @@ function parseUncached(input: string): RGBA {
   return FALLBACK
 }
 
-/** Parses `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()/rgba()` and white/black/transparent. Unknown input -> opaque black (never throws). */
+/** Parses `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`, `rgb()/rgba()`, and white/black/transparent. Unknown input -> opaque black (never throws). */
 export function parseColor(input: string): RGBA {
   const hit = cache.get(input)
   if (hit) return hit

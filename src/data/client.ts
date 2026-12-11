@@ -122,7 +122,7 @@ export function isAbortError(error: unknown): boolean {
   return error instanceof AbortedError || (isRecord(error) && error.name === 'AbortError')
 }
 
-/** A run-scoped budget. Clients retain their own signal, credentials, progress and request count. */
+/** A run-scoped budget. Clients retain their own signal, credentials, progress, and request count. */
 export class GitHubRequestCoordinator {
   readonly coreLane: Lane
   readonly searchLane = new Lane(1)
@@ -220,7 +220,7 @@ export class GitHubClient {
   }
 
   /**
-   * POST a GraphQL query to api.github.com. Pacing, retries, rate limits and the 401 -> `InvalidTokenError`
+   * POST a GraphQL query to api.github.com. Pacing, retries, rate limits, and the 401 -> `InvalidTokenError`
    * mapping match `get`. Partial data is returned with its `errors`; a response without any data throws `HttpError`.
    */
   graphql<T>(

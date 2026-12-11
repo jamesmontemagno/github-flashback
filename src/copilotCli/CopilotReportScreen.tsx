@@ -1,23 +1,27 @@
 /**
- * AI usage Unwrapped: `#/copilot/report?year=&demo=1`. The export loaded on the AI usage form, shown as a chaptered
+ * AI usage Flashback: `#/copilot/report?year=&demo=1`. The export loaded on the AI usage form, shown as a chaptered
  * report like the profile and repository ones. It reads the in-memory import (or, with `demo=1`, the made-up example
  * without touching the import), so nothing is fetched or uploaded. Without a loaded export it offers the import again.
  */
 import { useContext, useEffect, useMemo, useRef } from 'react'
-import { Button, FAQ, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
+import { Button, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
+import { FaqTrack } from '../app/components/FaqTrack.tsx'
 import type { Navigate } from '../app/router.ts'
 import { formatDate } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
+import { ReportSun } from '../app/components/ReportSun.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { Section } from '../app/dashboard/common.tsx'
 import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
+import { MonthlyMix } from '../app/dashboard/MonthlyMix.tsx'
 import { PearlOrb } from '../app/dashboard/CopilotArchetype.tsx'
 import { AiUsageStart } from './AiUsageStart.tsx'
 import { classifyLocalCopilot, hasCopilotActivity, localCopilotLines, surfaceShares, usageBrand } from './blend.ts'
-import { headline } from './derive.ts'
+import { headline, monthlyPrompts } from './derive.ts'
 import { exampleUsage } from './fixture.ts'
 import { HourHeatmap, ModelMix, Repos, Surfaces, Teamwork, ToolsCard, UsageNumbers, YearCalendar } from './Report.tsx'
 import { useCopilotCliUsage } from './store.ts'
@@ -47,7 +51,7 @@ export default function CopilotReportScreen({ year, demo = false, navigate, reve
   const example = useMemo(() => (demo ? exampleUsage(year) : null), [demo, year])
   const usage = example ?? (cli.usage && cli.source !== 'example' ? cli.usage : null)
   const brand = usageBrand(usage)
-  useDocumentTitle(usage ? `Your ${brand} usage, ${usage.year} Unwrapped · GitHub Unwrapped` : 'AI usage Unwrapped · GitHub Unwrapped')
+  useDocumentTitle(usage ? `Your ${brand} usage, ${usage.year} Flashback · GitHub Flashback` : 'AI usage Flashback · GitHub Flashback')
   // An export covers one year, so an address naming another year follows the export that is loaded.
   const followYear = !example && usage && usage.year !== year ? usage.year : null
   useEffect(() => {
@@ -56,7 +60,7 @@ export default function CopilotReportScreen({ year, demo = false, navigate, reve
 
   if (!usage) return <Missing year={year} navigate={navigate} />
   const source: CopilotCliSource = example ? 'example' : (cli.source ?? 'file')
-  const subject = surfaceShares(usage).map((s) => s.label).join(', ') || brand
+  const subject = formatList(surfaceShares(usage).map((s) => s.label)) || brand
   return (
     <ReportArrival kind={brand === 'Copilot' ? 'Copilot usage' : 'AI usage'} subject={subject} year={usage.year} reveal={reveal}
       canPlayVideo={false} onArrive={onArrive}>
@@ -78,7 +82,7 @@ function Missing({ year, navigate }: { year: number; navigate: Navigate }) {
           </Heading>
           <Text as="p" size="300" variant="muted" className="wr-hero__lead">
             Your export is read in this tab only, so it is gone after a reload or in a new tab unless you chose “Remember
-            on this device”. Add it again to unwrap {year}.
+            on this device”. Add it again to flash back on {year}.
           </Text>
           <div className="wr-lookup">
             <AiUsageStart year={year} onUnwrap={(usageYear) => navigate({ name: 'copilotReport', year: usageYear })} />
@@ -180,10 +184,10 @@ function AiReport({ usage, source, remembered, notes, navigate }: AiReportProps)
   ]
 
   return (
-    <div className="wr-dashboard wr-cli-report">
+    <div className="wr-dashboard wr-cli-report fb-kind-scope--ai">
       <AiHeader usage={usage} source={source} />
       <ChapterCarousel key={`${usage.year}:${usage.generatedAt}:${source}`} id="ai-carousel-slide"
-        label={`Your ${brand} usage Unwrapped story`} navigationLabel="AI usage Unwrapped chapters" chapters={chapters} />
+        label={`Your ${brand} usage Flashback story`} navigationLabel="AI usage Flashback chapters" chapters={chapters} />
       <AiControls usage={usage} isExample={isExample} remembered={remembered} navigate={navigate} />
     </div>
   )
@@ -201,16 +205,18 @@ function AiHeader({ usage, source }: { usage: CopilotCliUsage; source: CopilotCl
     <header className="wr-dash-head wr-container rp-head">
       <div className="wr-dash-head__names">
         <Heading as="h1" size="2" weight="medium" textWrap="balance" id="ai-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-          Your {brand} usage, <span className="wr-dash-title__year">{usage.year} Unwrapped</span>
+          Your {brand} usage, <span className="wr-dash-title__year">{usage.year} Flashback</span>
         </Heading>
         <p className="wr-dash-handle">
           <Icon name={isExample ? 'sparkle' : 'lock'} size={16} />
           {origin}
         </p>
         <p className="rp-head__lead">
-          {words.title} {words.lines.join(' ')}
+          {words.lines.slice(0, 2).join(' ')}
         </p>
       </div>
+      <MonthlyMix key={usage.year} counts={monthlyPrompts(usage.days)} metric="prompt" />
+      <ReportSun />
       <ul className="rp-facts" aria-label="Where this usage comes from">
         {isExample && <li className="wr-chip wr-chip--accent">Example · made-up data</li>}
         {surfaceShares(usage).map((s) => (
@@ -236,7 +242,7 @@ function AiControls({ usage, isExample, remembered, navigate }: { usage: Copilot
   return (
     <section className="wr-container rp-more" aria-labelledby="ai-more-title">
       <div className="rp-more__intro">
-        <Heading as="h2" size="3" id="ai-more-title">Unwrap more</Heading>
+        <Heading as="h2" size="3" id="ai-more-title">Flash back on more</Heading>
         <p>Keep exploring another year or another export.</p>
       </div>
       <div className="rp-more__grid">
@@ -331,28 +337,25 @@ function AiControls({ usage, isExample, remembered, navigate }: { usage: Copilot
 
 function AiMethodology({ brand, isExample, notes }: { brand: 'Copilot' | 'AI'; isExample: boolean; notes: string[] }) {
   return (
-    <FAQ.Item id="ai-methodology" name="ai-methodology">
-      <FAQ.Question as="h3">How these numbers were made</FAQ.Question>
-      <FAQ.Answer>
-        <div className="rp-notes">
-          <Text as="p" size="200" variant="muted">
-            {isExample
-              ? 'Made-up example data, generated in your browser. None of it is yours.'
-              : `Numbers come from the history your own ${brand === 'Copilot' ? 'Copilot' : 'agents'} keep on your machine, summarised by the export script or prompt and read in this tab. Nothing was uploaded.`}
-          </Text>
-          <Text as="p" size="200" variant="muted">
-            Counts and totals only: no prompts, replies or file names. Premium requests are an estimate, not a bill: each
-            prompt once, times its model’s multiplier.
-          </Text>
-          {notes.length > 0 && (
-            <ul className="rp-notes__list">
-              {notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </FAQ.Answer>
-    </FAQ.Item>
+    <FaqTrack id="ai-methodology" title="How these numbers were made">
+      <div className="rp-notes">
+        <Text as="p" size="200" variant="muted">
+          {isExample
+            ? 'Made-up example data, generated in your browser. None of it is yours.'
+            : `Numbers come from the history your own ${brand === 'Copilot' ? 'Copilot' : 'agents'} keep on your machine, summarised by the export script or prompt and read in this tab. Nothing was uploaded.`}
+        </Text>
+        <Text as="p" size="200" variant="muted">
+          Counts and totals only: no prompts, replies, or file names. Premium requests are an estimate, not a bill: each
+          prompt once, times its model’s multiplier.
+        </Text>
+        {notes.length > 0 && (
+          <ul className="rp-notes__list">
+            {notes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </FaqTrack>
   )
 }

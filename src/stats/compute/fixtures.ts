@@ -1,5 +1,5 @@
 /**
- * Deterministic `CollectedData` builders for unit, e2e and QA tests.
+ * Deterministic `CollectedData` builders for unit, e2e, and QA tests.
  * `makeCollectedData()` is a realistic, fully-populated 2025 year for `octocat`; pass a deep-partial
  * override to tweak any part (arrays are replaced wholesale, objects are merged).
  */

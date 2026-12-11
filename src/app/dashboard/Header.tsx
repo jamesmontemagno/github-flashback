@@ -6,6 +6,9 @@ import type { Navigate } from '../router.ts'
 import type { SampleVariant } from '../../stats/sample.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { ExternalLink, Face } from './common.tsx'
+import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { MonthlyMix } from './MonthlyMix.tsx'
+import { ReportSun } from '../components/ReportSun.tsx'
 
 export const progressChapters = [
   { label: 'Overview' },
@@ -47,7 +50,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
     <header className="wr-dash-head wr-container">
       <div className="wr-dash-head__names">
         <Heading as="h1" size="2" weight="medium" textWrap="balance" id="dash-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-          {display}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
+          {display}, <span className="wr-dash-title__year">{stats.year} Flashback</span>
         </Heading>
         <div className="wr-dash-handle">
           <Face src={profile.avatarUrl} label={display} size={24} />
@@ -63,7 +66,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
                 type="button"
                 className="wr-seg"
                 aria-pressed={variant === v}
-                onClick={() => navigate({ name: 'demo', variant: v }, { replace: true })}
+                onClick={() => navigate({ name: 'demo', variant: v, year: stats.year }, { replace: true })}
               >
                 {variantLabels[v]}
               </button>
@@ -71,11 +74,16 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
           </div>
         )}
       </div>
+      <ReportSun />
+      {stats.totals.contributions.provenance !== 'unavailable' && (
+        <MonthlyMix key={`${stats.year}:${variant}`} counts={stats.calendar.byMonth.slice(0, Number(stats.through.slice(5, 7)))}
+          metric="contribution" estimated={isEstimatedCalendar(stats)} />
+      )}
     </header>
   )
 }
 
-export function ChapterProgress({ current, onChange, chapters = progressChapters, controls = 'wrapped-carousel-slide', label = 'Your Unwrapped chapters' }: {
+export function ChapterProgress({ current, onChange, chapters = progressChapters, controls = 'wrapped-carousel-slide', label = 'Your Flashback chapters' }: {
   current: number
   onChange: (chapter: number) => void
   chapters?: readonly { label: string }[]
@@ -105,6 +113,9 @@ export function ChapterProgress({ current, onChange, chapters = progressChapters
   return (
     <nav className="wr-chapter-progress" aria-label={label}>
       <div className="wr-chapter-progress__track" ref={trackRef} role="group" onKeyDown={handleKeyDown}>
+        <span className="wr-chapter-progress__position" aria-hidden="true">
+          {String(current + 1).padStart(2, '0')} / {String(chapters.length).padStart(2, '0')}
+        </span>
         {chapters.map(({ label }, index) => (
           <button
             key={label}

@@ -197,7 +197,7 @@ describe.skipIf(!Database)('aggregateUsage on a synthetic session store', () => 
     expect(text).not.toContain('"repos"')
   })
 
-  it('only lists repository names when asked, and never paths, branches or summaries', () => {
+  it('only lists repository names when asked, and never paths, branches, or summaries', () => {
     const db = inMemory()
     const off = aggregateUsage(db, { year: 2025, timeZone: 'UTC', now: NOW })
     const on = aggregateUsage(db, { year: 2025, timeZone: 'UTC', includeRepos: true, now: NOW })
@@ -359,7 +359,7 @@ describe('VS Code chat logs', () => {
   const log = (...ops: unknown[]) => ops.map((op) => JSON.stringify(op)).join('\n')
 
   describe('parseChatLog', () => {
-    it('replays snapshots, appends and field updates, and keeps only the light fields', () => {
+    it('replays snapshots, appends, and field updates, and keeps only the light fields', () => {
       const text = log(
         { kind: 0, v: { version: 3, creationDate: T0, sessionId: 'chat-1', requests: [request(0)] } },
         { kind: 2, k: ['requests'], v: [request(60, { modelId: 'openrouter/OpenRouter/openai/gpt-5.6-luna', promptTokens: 0, completionTokens: 0 })] },
@@ -378,7 +378,7 @@ describe('VS Code chat logs', () => {
       assertNoSentinels(JSON.stringify(parsed))
     })
 
-    it('handles replaced arrays, replaced requests and truncating appends', () => {
+    it('handles replaced arrays, replaced requests, and truncating appends', () => {
       const parsed = parseChatLog(
         log(
           { kind: 0, v: { sessionId: 'c', requests: [request(0), request(10)] } },
@@ -392,7 +392,7 @@ describe('VS Code chat logs', () => {
       expect(replaced.requests).toHaveLength(2)
     })
 
-    it('shrugs off damaged lines, hostile paths and bad numbers', () => {
+    it('shrugs off damaged lines, hostile paths, and bad numbers', () => {
       const parsed = parseChatLog(
         [
           'not json at all',
@@ -426,7 +426,7 @@ describe('VS Code chat logs', () => {
     beforeAll(() => fs.mkdirSync(dir, { recursive: true }))
     afterAll(() => fs.rmSync(dir, { recursive: true, force: true }))
 
-    it('counts a chat as VS Code prompts with tokens, models and active time, and never as premium requests', () => {
+    it('counts a chat as VS Code prompts with tokens, models, and active time, and never as premium requests', () => {
       const file = write(
         'one.jsonl',
         log(
@@ -562,7 +562,7 @@ describe.skipIf(!Database)('main() with a database file', () => {
     expect(out).not.toContain('WARNING')
   })
 
-  it('tells the app, CLI and VS Code apart using each session folder, and merges chat logs into VS Code', async () => {
+  it('tells the app, CLI, and VS Code apart using each session folder, and merges chat logs into VS Code', async () => {
     const stateDir = path.join(dir, 'session-state')
     const make = (name: string, client: string) => {
       fs.mkdirSync(path.join(stateDir, name), { recursive: true })

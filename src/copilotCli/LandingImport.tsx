@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { Accordion, Heading, Button } from '@primer/react-brand/esm'
+import { Heading, Button } from "@primer/react-brand/esm";
 import { Icon } from "../app/components/icons.tsx";
+import { TrackDisclosure } from "../app/components/TrackDisclosure.tsx";
 import { formatInt, plural } from "../app/fmt.ts";
+import { formatList } from "../stats/format.ts";
 import { surfaceShares, usageBrand } from "./blend.ts";
 import { ExportInstructions } from "./ExportInstructions.tsx";
 import { COPILOT_EXPORT_FILE, useCopilotImport } from "./useCopilotImport.ts";
@@ -45,7 +47,7 @@ interface LandingImportProps {
 
 /**
  * The landing page's optional Copilot export: a quiet one-line invitation under the username form that opens a drop
- * zone. A loaded export is blended into the video, the cards and the dashboard. It is read in this tab and never sent
+ * zone. A loaded export is blended into the video, the cards, and the dashboard. It is read in this tab and never sent
  * anywhere; "Remember on this device" is the only way it outlives the tab.
  */
 export function LandingImport({
@@ -113,21 +115,26 @@ export function LandingImport({
 
   return (
     <div
-      className={`wr-copbar ${loaded ? "is-on" : ""} ${dragging ? "is-dragging" : ""}`}
+      className={`wr-copbar wr-tracks ${loaded ? "is-on" : ""} ${dragging ? "is-dragging" : ""}`}
       data-testid="landing-copilot"
     >
-      <Accordion open={shown} handleOpen={setOpen}>
-        <Accordion.Heading as="h2">{loaded ? `${usageBrand(loaded)} usage added` : 'Add AI usage (optional)'}</Accordion.Heading>
-        <Accordion.Content id={panelId}>
+      <TrackDisclosure
+        as="h2"
+        title={loaded ? `${usageBrand(loaded)} usage added` : "Add AI usage (optional)"}
+        icon={loaded ? "check" : undefined}
+        open={shown}
+        handleOpen={setOpen}
+        panelId={panelId}
+      >
         {loaded ? (
           <div className="wr-copbar__loaded">
             <p className="wr-cli-note">
               {formatInt(loaded.totals.turns)} {plural(loaded.totals.turns, "prompt")} in {loaded.year}
-              {surfaces.length > 0 ? ` across ${surfaces.join(", ")}` : ""}.
+              {surfaces.length > 0 ? ` across ${formatList(surfaces)}` : ""}.
             </p>
             <p className="wr-cli-note">
-              Blended into your {loaded.year} stats, video and cards. Counts and
-              totals only: no prompts, replies or file names.
+              Blended into your {loaded.year} stats, video, and cards. Counts and
+              totals only: no prompts, replies, or file names.
             </p>
             <div className="wr-copbar__actions">
               <label className="wr-cli-remember">
@@ -186,7 +193,7 @@ export function LandingImport({
               aria-labelledby={`${panelId}-how`}
             >
               <Heading
-                as="h2"
+                as="h3"
                 size="6"
                 id={`${panelId}-how`}
                 className="wr-copbar__how-title"
@@ -211,8 +218,7 @@ export function LandingImport({
             </div>
           </div>
         )}
-        </Accordion.Content>
-      </Accordion>
+      </TrackDisclosure>
 
       <input
         ref={picker}

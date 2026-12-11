@@ -2,8 +2,9 @@
  * The compare card: two people, one scoreboard, one playful verdict. Drawn with the same render primitives and themes
  * as the single-profile cards, but with its own frame because `beginFrame` is built around one profile.
  */
-import { canvasToPng } from '../cards/png.ts'
-import { denoiseSmoothRegions } from '../cards/denoise.ts'
+import { type PaintedCard, cardBlob, withThemeFx } from '../cards/themeFx.ts'
+import { brandConfig } from '../brand/brand.config.ts'
+import { drawAnalogFrame } from '../cards/analog.ts'
 import {
   type ImageSizeId,
   type ImageSource,
@@ -14,23 +15,26 @@ import {
   type Theme,
   type ThemeId,
   createSurface,
+  defaultCardTheme,
   drawAvatar,
   drawBackground,
+  drawBrandFooter,
   drawCard,
   drawChip,
-  drawLockup,
+  drawCardLockup,
   drawText,
   drawTextBlock,
   fillRoundRect,
   imageSizes,
+  isAnalogPrint,
   loadAvatar,
   loadFonts,
   loadLogo,
   makeLayout,
-  measureText,
   type Size,
   surfaceEnv,
   themes,
+  weeklyContributions,
   withAlpha,
   withState,
   wrapText,
@@ -119,7 +123,7 @@ export interface CompareCardOptions {
   b: WrappedStats
   verdict?: Verdict
   size: CompareCardSize
-  theme: ThemeId
+  theme?: ThemeId
   /** Output scale vs the exact pixels (default 1). Use < 1 for previews. */
   scale?: number
   /** Return an HTMLCanvasElement (for display) instead of an OffscreenCanvas. */
@@ -138,12 +142,13 @@ export interface RenderedCompareCard {
 /** Cards in the compare preview and export share the filename shape of the single-profile cards. */
 export function compareFileName(a: WrappedStats, b: WrappedStats, size: CompareCardSize): string {
   const safe = (s: string): string => s.toLowerCase().replace(/[^a-z0-9-]/g, '')
-  return `github-unwrapped-${a.year}-${safe(a.username)}-vs-${safe(b.username)}-${size}.png`
+  return `${brandConfig.fileSlug}-${a.year}-${safe(a.username)}-vs-${safe(b.username)}-${size}.png`
 }
 
 /** Painted at a quarter of the resolution and upscaled: keeps gradients smooth so exported PNGs stay small. */
 function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }): void {
   const { ctx, size, theme } = env
+  if (theme.id === 'sunset') return drawBackground(env, { grain: 0 })
   const low = createSurface(size.width, size.height, { dpr: 0.25, opaque: true })
   drawBackground(surfaceEnv(low, theme), { dots: 0, glow: 1, grain: 0 })
   withState(ctx, () => {
@@ -177,17 +182,21 @@ function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }
   })
 }
 
+function playerInk(theme: Theme, side: Side) {
+  return theme.id === 'sunset' ? theme.chart[side === 'a' ? 2 : 3] : theme.accent
+}
+
 interface Palette {
-  lead: string
-  other: string
+  lead: (side: Side) => string
+  other: (side: Side) => string
   tie: string
   track: string
 }
 
 const paletteFor = (theme: Theme): Palette => ({
-  lead: theme.accent,
-  other: withAlpha(theme.text, 0.3),
-  tie: withAlpha(theme.accentSoft, 0.75),
+  lead: (side) => playerInk(theme, side),
+  other: (side) => theme.id === 'sunset' ? withAlpha(playerInk(theme, side), 0.57) : withAlpha(theme.text, 0.3),
+  tie: theme.id === 'sunset' ? theme.accent : withAlpha(theme.accentSoft, 0.75),
   track: withAlpha(theme.text, 0.08),
 })
 
@@ -269,9 +278,22 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
   const logoH = f(HEADER.logo)
   const chipSize = f(24)
   const footerSize = f(HEADER.footer)
-  drawLockup(env, safe.x, safe.y, logoH)
+  const top = safe.y + logoH + f(HEADER.below)
+  const bottom = safe.y + safe.h - footerSize * 1.25 - f(HEADER.above)
+  const body = { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
+  const subject = `@${a.username} vs @${b.username}`
+  if (isAnalogPrint(theme)) {
+    const weeks = [a, b].map((s) => s.totals.contributions.provenance === 'unavailable' ? [] : weeklyContributions(s.calendar.days))
+    drawAnalogFrame(env, L, {
+      subject, year: a.year, edition: 'Head to head', through: a.isPartialYear ? a.through : b.isPartialYear ? b.through : undefined,
+      activity: Array.from({ length: Math.max(weeks[0].length, weeks[1].length) }, (_, i) => (weeks[0][i] ?? 0) + (weeks[1][i] ?? 0)),
+    })
+    return body
+  }
+  drawSmoothBackground(env, { x: env.size.width * 0.9, y: env.size.height * 0.08 })
+  drawCardLockup(env, safe, logoH, a.isPartialYear || b.isPartialYear)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
-  const year = drawChip(env, `Unwrapped ${a.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
+  const year = drawChip(env, `Head to head ${a.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
   if (a.isPartialYear || b.isPartialYear) {
     drawChip(env, `Through ${formatShortDate(a.isPartialYear ? a.through : b.through)}`, year.x - f(12), chipY, {
       size: chipSize,
@@ -282,28 +304,16 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
       maxWidth: safe.w * 0.4,
     })
   }
-  const footerY = safe.y + safe.h
-  const tag = '#GitHubUnwrapped'
-  const tagW = measureText(env, tag, { size: footerSize, weight: 600 })
-  drawText(env, tag, safe.x + safe.w, footerY, { size: footerSize, weight: 600, color: theme.textMuted, align: 'right' })
-  drawText(
-    env,
-    `@${a.username} vs @${b.username}`,
-    safe.x,
-    footerY,
-    { size: footerSize, weight: 650, color: theme.text, alpha: 0.9 },
-    { maxWidth: Math.max(0, safe.w - tagW - f(28)), minSize: footerSize * 0.7 },
-  )
-  const top = safe.y + logoH + f(HEADER.below)
-  const bottom = footerY - footerSize * 1.25 - f(HEADER.above)
-  return { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
+  drawBrandFooter(env, L, { left: subject, size: footerSize })
+  return body
 }
 
 function drawProfile(env: RenderEnv, stats: WrappedStats, name: string, img: ImageSource | null, side: Side, body: Rect, cy: number, m: Metrics): void {
   const { theme } = env
   const left = side === 'a'
   const cx = left ? body.x + m.avatarR : body.x + body.w - m.avatarR
-  drawAvatar(env, img, cx, cy, m.avatarR, { monogram: stats.profile.name || stats.profile.login || stats.username })
+  drawAvatar(env, img, cx, cy, m.avatarR, { monogram: stats.profile.name || stats.profile.login || stats.username,
+    ringColor: theme.id === 'sunset' ? playerInk(theme, side) : undefined })
   const textX = left ? cx + m.avatarR + m.gap : cx - m.avatarR - m.gap
   const maxW = body.w / 2 - m.pillW / 2 - m.avatarR * 2 - m.gap * 2
   const login = `@${stats.profile.login || stats.username}`
@@ -321,7 +331,7 @@ function drawScore(env: RenderEnv, verdict: Verdict, cx: number, cy: number, m: 
   drawCard(env, rect, { radius: m.pillH * 0.3 })
   const { tally, leader } = verdict
   const numberY = cy - m.pillH * 0.12
-  const lit = (side: Side): string => (leader === side ? theme.accent : theme.text)
+  const lit = (side: Side): string => (leader === side || theme.id === 'sunset' ? playerInk(theme, side) : theme.text)
   drawText(env, String(tally.a), cx - m.scoreSize * 0.55, numberY, { size: m.scoreSize, weight: 800, color: lit('a'), align: 'right', baseline: 'middle' })
   drawText(env, '–', cx, numberY, { size: m.scoreSize, weight: 500, color: theme.textMuted, align: 'center', baseline: 'middle' })
   drawText(env, String(tally.b), cx + m.scoreSize * 0.55, numberY, { size: m.scoreSize, weight: 800, color: lit('b'), align: 'left', baseline: 'middle' })
@@ -349,12 +359,12 @@ function drawRow(env: RenderEnv, row: CompareRow, label: string, area: Rect, pal
   const trackFor = (x0: number, x1: number): Rect => ({ x: x0, y: barCy - m.barH / 2, w: Math.max(0, x1 - x0), h: m.barH })
   const leftTrack = trackFor(area.x + inner, leftEnd)
   const rightTrack = trackFor(rightStart, area.x + area.w - inner)
-  const colour = (side: Side): string => (row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead : palette.other)
+  const colour = (side: Side): string => (row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead(side) : palette.other(side))
 
   drawBar(env, leftTrack, row.a.share, 'right', colour('a'), palette, m.barH)
   drawBar(env, rightTrack, row.b.share, 'left', colour('b'), palette, m.barH)
 
-  const valueColour = (side: Side): string => (row.edge === side ? theme.accent : theme.text)
+  const valueColour = (side: Side): string => (row.edge === side ? palette.lead(side) : theme.text)
   const value = (side: Side, x: number, align: 'left' | 'right'): void => {
     const data = side === 'a' ? row.a : row.b
     drawText(
@@ -401,7 +411,7 @@ function drawTallRow(env: RenderEnv, row: CompareRow, area: Rect, palette: Palet
   const colour = (side: Side): string => {
     const data = sideOf(side)
     if (row.kind === 'text' && data.color) return data.color
-    return row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead : palette.other
+    return row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead(side) : palette.other(side)
   }
   const half = area.w / 2 - 8
   drawBar(env, { x: area.x, y: barY - barH / 2, w: half, h: barH }, row.a.share, 'right', colour('a'), palette, barH)
@@ -409,7 +419,7 @@ function drawTallRow(env: RenderEnv, row: CompareRow, area: Rect, palette: Palet
 
   const value = (side: Side, x: number, align: 'left' | 'right'): void => {
     const data = sideOf(side)
-    const colourOf = !data.available ? theme.textMuted : row.edge === side ? theme.accent : theme.text
+    const colourOf = !data.available ? theme.textMuted : row.edge === side ? palette.lead(side) : theme.text
     drawText(env, data.display, x, topY, { size: valueSize, weight: 750, color: colourOf, align, baseline: 'middle' }, { maxWidth: valueW, minSize: valueSize * 0.6 })
   }
   value('a', area.x, 'left')
@@ -464,7 +474,6 @@ export function drawCompareCard(env: RenderEnv, a: WrappedStats, b: WrappedStats
   const L = makeLayout(env.size, { ignoreSocialSafeAreas: true })
   const m = metricsFor(size)
   const palette = paletteFor(env.theme)
-  drawSmoothBackground(env, { x: env.size.width * 0.9, y: env.size.height * 0.08 })
   const body = drawHeader(env, L, a, b, m)
 
   const stripCy = body.y + m.stripH / 2
@@ -510,28 +519,26 @@ async function loadCardAssets(a: WrappedStats, b: WrappedStats): Promise<Compare
   return { a: ia, b: ib }
 }
 
-function paint(opts: CompareCardOptions, verdict: Verdict, assets: CompareCardAssets, scale: number, dom: boolean): HTMLCanvasElement | OffscreenCanvas {
+function paint(opts: CompareCardOptions, verdict: Verdict, assets: CompareCardAssets, scale: number, dom: boolean): PaintedCard {
   const { width, height } = compareCardDims(opts.size, verdict)
   const surface = createSurface(width, height, { dpr: scale, opaque: true, dom })
-  drawCompareCard(surfaceEnv(surface, themes[opts.theme]), opts.a, opts.b, verdict, assets, opts.size)
-  return surface.canvas
+  const env = surfaceEnv(surface, themes[opts.theme ?? defaultCardTheme])
+  drawCompareCard(env, opts.a, opts.b, verdict, assets, opts.size)
+  return withThemeFx(surface.canvas, env, [opts.a.username, opts.b.username, opts.a.year, 'compare'])
 }
 
 export async function renderCompareCard(opts: CompareCardOptions): Promise<RenderedCompareCard> {
   const verdict = opts.verdict ?? compareVerdict(opts.a, opts.b)
   const assets = await loadCardAssets(opts.a, opts.b)
   const scale = opts.scale && opts.scale > 0 ? opts.scale : 1
-  const canvas = paint(opts, verdict, assets, scale, opts.dom ?? false)
+  const shown = paint(opts, verdict, assets, scale, opts.dom ?? false)
+  shown.applyFx()
   const { width, height } = compareCardDims(opts.size, verdict)
   return {
-    canvas,
+    canvas: shown.canvas,
     width,
     height,
     alt: compareAlt(verdict, opts.a.year, compareCardRows(opts.size, verdict)),
-    blob: async () => {
-      const full = scale === 1 ? canvas : paint(opts, verdict, assets, 1, false)
-      denoiseSmoothRegions(full)
-      return canvasToPng(full)
-    },
+    blob: cardBlob(shown, scale, () => paint(opts, verdict, assets, 1, false)),
   }
 }

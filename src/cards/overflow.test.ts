@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { type ImageSizeId, imageSizes, makeLayout, themes } from '../render/index.ts'
+import { type ImageSizeId, type ThemeId, defaultCardTheme, imageSizes, makeLayout, themes } from '../render/index.ts'
 import type { RenderEnv } from '../render/index.ts'
 import { renderRepoCard, repoCardSizes } from '../repo/card.ts'
 import { demoRepoStats } from '../repo/demo.ts'
@@ -67,24 +67,25 @@ beforeAll(() => {
   }
 })
 
-function renderTexts(kind: (typeof cardKinds)[number], size: ImageSizeId, data: EdgeDatasetName): { texts: Text[]; width: number } {
+function renderTexts(kind: (typeof cardKinds)[number], size: ImageSizeId, data: EdgeDatasetName, theme: ThemeId = defaultCardTheme): { texts: Text[]; width: number } {
   const def = getCard(kind)
   const stats = edgeDataset(data)
   const { ctx, texts } = recordingCtx()
   const { width, height } = imageSizes[size]
-  const env: RenderEnv = { ctx, size: { width, height }, theme: resolveTheme(def, 'dark', stats), dpr: 1 }
+  const env: RenderEnv = { ctx, size: { width, height }, theme: resolveTheme(def, theme, stats), dpr: 1 }
   def.draw(env, stats, makeLayout(env.size))
   return { texts, width }
 }
 
 describe('card text stays inside the canvas and never prints NaN/undefined', () => {
   for (const data of edgeDatasetNames) {
-    it(`${data}: all ${cardKinds.length} cards x 4 sizes`, () => {
+    it.each([defaultCardTheme, 'dark', 'vhs', 'polaroid'] as const)(`${data}, %s: all ${cardKinds.length} cards x 4 sizes`, (theme) => {
       const problems: string[] = []
       for (const kind of cardKinds) {
         for (const size of sizes) {
-          const { texts, width } = renderTexts(kind, size, data)
+          const { texts, width } = renderTexts(kind, size, data, theme)
           expect(texts.length).toBeGreaterThan(3)
+          if (!texts.some((t) => t.text === 'GitHubFlashback.com')) problems.push(`${data}/${kind}/${size}: missing or truncated site address`)
           for (const t of texts) {
             const where = `${data}/${kind}/${size} "${t.text}"`
             if (BAD.test(t.text)) problems.push(`${where}: bad text`)
@@ -124,11 +125,16 @@ describe('languages card', () => {
       stats.totals.contributors = atLeast(130)
       const { ctx, texts } = recordingCtx()
       const faces: { x: number; y: number; r: number }[] = []
-      ctx.arc = (x, y, r) => { faces.push({ x, y, r }) }
+      // Record filled portrait circles, not the clipping path of the striped sun.
+      let circle: (typeof faces)[number] | undefined
+      ctx.beginPath = () => { circle = undefined }
+      ctx.arc = (x, y, r) => { circle = { x, y, r } }
+      ctx.fill = () => { if (circle) faces.push(circle) }
       vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValueOnce(ctx)
 
       const { alt, width, height } = await renderRepoCard({ stats, size, design: 'crew', dom: true })
       expect(alt).toMatch(/130\+ contributors.*Partial contributor list.*92 identified profiles/)
+      expect(texts.map((t) => t.text)).toContain('GitHubFlashback.com')
       expect(texts.filter((t) => t.text === 'Q')).toHaveLength(people.length)
       expect(faces).toHaveLength(people.length)
       expect(faces.every(({ x, y, r }) => r >= 16 && x - r >= 0 && x + r <= width && y - r >= 0 && y + r <= height)).toBe(true)
@@ -142,7 +148,7 @@ describe('languages card', () => {
       name: i === 9 ? 'Other' : `Lang ${i + 1}`, share: 0.1, color: '#808080', repoCount: 1,
     }))
     const alt = getCard('languages').alt(stats)
-    expect(alt).toContain('Lang 6 10%, Other 40%')
+    expect(alt).toContain('Lang 6 10%, and Other 40%')
     expect(alt).not.toContain('Lang 7')
   })
 })
@@ -177,6 +183,22 @@ describe('years and boost cards', () => {
 })
 
 describe('theme coverage', () => {
+  it.each(['vhs', 'polaroid'] as const)('prints the actual cutoff and qualified totals on the %s cover', (theme) => {
+    const stats = edgeDataset('partial-year')
+    stats.totals.contributions = { value: 123, provenance: 'estimated' }
+    stats.totals.reviews = { value: 0, provenance: 'unavailable' }
+    for (const size of sizes) {
+      const { ctx, texts } = recordingCtx()
+      const env = { ctx, size: imageSizes[size], theme: themes[theme], dpr: 1 }
+      getCard('summary').draw(env, stats, makeLayout(env.size))
+      const labels = texts.map((item) => item.text)
+      expect(labels).toContain('≈123')
+      expect(labels).toContain('n/a')
+      expect(labels.join(' ')).toMatch(/Through Mar 9/)
+      expect(labels.join(' ')).not.toMatch(/DEC 31/)
+    }
+  })
+
   it('repos without star count or language render no "0" star badge', () => {
     for (const size of sizes) {
       const { texts } = renderTexts('repos', size, 'unknown-repos')

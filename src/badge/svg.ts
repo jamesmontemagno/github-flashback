@@ -2,23 +2,26 @@
  * README badge renderer: `WrappedStats` in, a self-contained SVG string out. Pure and deterministic.
  *
  * Built to survive `<img src="badge.svg">` inside a GitHub README, where SVGs run in a locked-down image context:
- * no external references of any kind (no hrefs, <image>, @import, web fonts, scripts or foreignObject), and the only
+ * no external references of any kind (no hrefs, <image>, @import, web fonts, scripts, or foreignObject), and the only
  * `url(...)` references point at in-file gradients and clip paths.
  *
- * Fonts: Mona Sans cannot be embedded (it would need a remote or base64 font file, which READMEs and size limits
+ * Fonts: Geist cannot be embedded (it would need a remote or base64 font file, which READMEs and size limits
  * make impractical), so the badge uses the system font stack and every layout leaves slack for font differences.
  *
  * Colours come only from src/brand/colors.ts (plus the one muted grey the image cards already use for light-mode
  * secondary text, which is what keeps small text above 4.5:1 contrast).
  */
-import { gray, green } from '../brand/colors.ts'
-import { INVERTOCAT_H, INVERTOCAT_PATH, INVERTOCAT_W } from '../render/logo-paths.ts'
+import { brandConfig } from '../brand/brand.config.ts'
+import { drive, flashback, gray, green } from '../brand/colors.ts'
+import { MARK_H, MARK_PATH, MARK_STROKE, markWidth } from '../brand/flashbackMark.ts'
 import type { WrappedStats } from '../stats/types.ts'
+import { hashSeed } from '../util/rng.ts'
+import { badgeArt, type BadgeArt } from './artwork.ts'
 import type { BadgeFact, BadgeFacts, BadgeHeat } from './summary.ts'
 import { collectFacts } from './summary.ts'
 import { escapeXml, estimateWidth, fitText, r1 } from './text.ts'
 
-export type BadgeTheme = 'dark' | 'light'
+export type BadgeTheme = 'dark' | 'light' | BadgeArt
 export type BadgeLayout = 'card' | 'wide' | 'pill'
 
 export interface BadgeOptions {
@@ -60,6 +63,7 @@ interface Palette {
   logo: string
   heat: readonly [string, string, string, string, string]
   heatOpacity: readonly [number, number, number, number, number]
+  art?: BadgeArt
   pillLeft: string
   pillLeftText: string
   pillRight: string
@@ -97,6 +101,54 @@ export const BADGE_PALETTES: Record<BadgeTheme, Palette> = {
     pillRight: green[4],
     pillRightText: gray[6],
   },
+  sunset: {
+    art: 'sunset',
+    bg: drive.ink,
+    border: drive.grid,
+    borderOpacity: 1,
+    text: flashback.paper,
+    muted: drive.haze,
+    accent: flashback.gold,
+    logo: flashback.paper,
+    heat: [drive.glass, flashback.violet, flashback.pink, flashback.coral, flashback.gold],
+    heatOpacity: [0.65, 1, 1, 1, 1],
+    pillLeft: drive.ink,
+    pillLeftText: flashback.paper,
+    pillRight: flashback.gold,
+    pillRightText: drive.ink,
+  },
+  vhs: {
+    art: 'vhs',
+    bg: flashback.night,
+    border: gray[4],
+    borderOpacity: 0.6,
+    text: gray[1],
+    muted: drive.chrome,
+    accent: flashback.cyan,
+    logo: flashback.cyan,
+    heat: [gray[5], drive.teal, flashback.sky, flashback.cyan, green[1]],
+    heatOpacity: [1, 1, 0.8, 1, 1],
+    pillLeft: flashback.night,
+    pillLeftText: gray[1],
+    pillRight: flashback.cyan,
+    pillRightText: flashback.ink,
+  },
+  polaroid: {
+    art: 'polaroid',
+    bg: flashback.cream,
+    border: flashback.sepia,
+    borderOpacity: 0.8,
+    text: flashback.ink,
+    muted: flashback.inkMuted,
+    accent: flashback.deepCyan,
+    logo: flashback.ink,
+    heat: [flashback.sepia, flashback.deepCyan, flashback.deepCyan, flashback.deepCyan, green[6]],
+    heatOpacity: [0.16, 0.45, 0.72, 1, 1],
+    pillLeft: flashback.cream,
+    pillLeftText: flashback.ink,
+    pillRight: flashback.deepCyan,
+    pillRightText: flashback.paper,
+  },
 }
 
 const esc = escapeXml
@@ -114,14 +166,14 @@ function text(
   return `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}"${weight}${anchor} fill="${fill}">${esc(content)}</text>`
 }
 
-/** The official Invertocat, uniformly scaled to `height` (never distorted), drawn from the 98x96 artwork box. */
+/** The Flashback mark, uniformly scaled to `height` (never distorted), drawn from the 64x48 artwork box. */
 function logo(x: number, y: number, height: number, p: Palette): string {
-  const scale = height / INVERTOCAT_H
-  return `<path transform="translate(${r1(x)} ${r1(y)}) scale(${scale.toFixed(4)})" fill="${p.logo}" d="${INVERTOCAT_PATH}"/>`
+  const scale = height / MARK_H
+  return `<path transform="translate(${r1(x)} ${r1(y)}) scale(${scale.toFixed(4)})" fill="${p.logo}" stroke="${p.logo}" stroke-width="${MARK_STROKE}" stroke-linejoin="round" d="${MARK_PATH}"/>`
 }
 
 function logoWidth(height: number): number {
-  return (height * INVERTOCAT_W) / INVERTOCAT_H
+  return markWidth(height)
 }
 
 function sparkle(cx: number, cy: number, r: number, fill: string): string {
@@ -130,56 +182,52 @@ function sparkle(cx: number, cy: number, r: number, fill: string): string {
   return `<path fill="${fill}" d="${d}"/>`
 }
 
-interface Heatmap {
-  svg: string
-  animated: boolean
+interface SvgLayer {
+  defs: string
+  body: string
 }
 
-/** Contribution squares as one rounded-square path per level (stroke + fill trick keeps the file small). */
-function heatmap(heat: BadgeHeat, x: number, y: number, pitch: number, p: Palette, animate: boolean): Heatmap {
+function square(x: number, y: number, size: number, inset: number): string {
+  const side = r1(size - 2 * inset)
+  return `M${r1(x + inset)} ${r1(y + inset)}h${side}v${side}h-${side}z`
+}
+
+/** One static path per level. Scatter the highlights across dates without animating hundreds of individual nodes. */
+function heatmap(heat: BadgeHeat, x: number, y: number, pitch: number, p: Palette, animate: boolean): SvgLayer {
   const cell = pitch * 0.8
   const stroke = cell * 0.34
-  const side = cell - stroke
-  const buckets = new Map<string, string[]>()
-  const add = (key: string, d: string): void => {
-    const list = buckets.get(key)
-    if (list) list.push(d)
-    else buckets.set(key, [d])
-  }
+  const buckets = p.heat.map((): string[] => [])
+  const active: { order: number; path: string }[] = []
   for (const c of heat.cells) {
-    const cx = x + c.col * pitch + stroke / 2
-    const cy = y + c.row * pitch + stroke / 2
-    const d = `M${r1(cx)} ${r1(cy)}h${r1(side)}v${r1(side)}h${r1(-side)}z`
-    const shimmer = animate && c.level >= 3
-    add(shimmer ? `${c.level}:${c.col % 3}` : `${c.level}`, d)
-  }
-  const out: string[] = []
-  const phaseClass = ['gw-a', 'gw-a gw-b', 'gw-a gw-c'] as const
-  let animated = false
-  for (let level = 0; level <= 4; level++) {
-    const color = p.heat[level] as string
-    const opacity = p.heatOpacity[level] as number
-    const wrap = (d: string, cls?: string): string => {
-      const op = opacity < 1 ? ` opacity="${opacity}"` : ''
-      const klass = cls ? ` class="${cls}"` : ''
-      return `<g${klass}${op}><path fill="${color}" stroke="${color}" stroke-width="${r1(stroke)}" stroke-linejoin="round" d="${d}"/></g>`
-    }
-    const plain = buckets.get(`${level}`)
-    if (plain) out.push(wrap(plain.join('')))
-    for (let phase = 0; phase < 3; phase++) {
-      const shimmered = buckets.get(`${level}:${phase}`)
-      if (shimmered) {
-        animated = true
-        out.push(wrap(shimmered.join(''), phaseClass[phase]))
-      }
+    const cx = x + c.col * pitch
+    const cy = y + c.row * pitch
+    buckets[c.level].push(square(cx, cy, cell, stroke / 2))
+    if (animate && c.level > 0) {
+      active.push({ order: hashSeed(`${c.row}:${c.col}:glint`), path: square(cx, cy, cell, stroke / 4) })
     }
   }
-  return { svg: out.join(''), animated }
-}
+  const body = buckets.map((paths, level) => {
+    if (!paths.length) return ''
+    const color = p.heat[level]
+    const opacity = p.heatOpacity[level]
+    const op = opacity < 1 ? ` opacity="${opacity}"` : ''
+    return `<g${op}><path fill="${color}" stroke="${color}" stroke-width="${r1(stroke)}" stroke-linejoin="round" d="${paths.join('')}"/></g>`
+  }).join('')
+  if (!active.length) return { body, defs: '' }
 
-const SHIMMER_CSS =
-  '@keyframes gw-p{0%,100%{opacity:1}50%{opacity:.5}}' +
-  '@media (prefers-reduced-motion:no-preference){.gw-a{animation:gw-p 5s ease-in-out infinite}.gw-b{animation-delay:-1.7s}.gw-c{animation-delay:-3.3s}}'
+  // Space even a sparse calendar across the whole cycle instead of lighting every date at once.
+  const phases = Array.from({ length: Math.min(30, active.length) }, (): string[] => [])
+  active.sort((a, b) => a.order - b.order).forEach(({ path }, i) => phases[i % phases.length].push(path))
+  const period = 5000
+  const defs =
+    '<style>@keyframes gw-glint{0%,15%,100%{opacity:0}6%{opacity:.95}}' +
+    `@media (prefers-reduced-motion:no-preference){.gw-shimmer{animation:gw-glint ${period}ms ease-in-out infinite}}</style>`
+  const glints = phases.map((paths, i) =>
+    `<path class="gw-shimmer" opacity="0" style="animation-delay:-${Math.round(i * period / phases.length)}ms" d="${paths.join('')}"/>`,
+  ).join('')
+  const highlight = `<g fill="${flashback.paper}" stroke="${p.text}" stroke-width=".8" stroke-opacity=".65" stroke-linejoin="round">${glints}</g>`
+  return { defs, body: body + highlight }
+}
 
 /** Language dot + name, either right-aligned to `x` or starting at `x`. */
 function languageChip(
@@ -208,47 +256,69 @@ function languageChip(
   )
 }
 
-function backdrop(w: number, h: number, p: Palette): { defs: string; body: string } {
-  const body =
+function backdrop(w: number, h: number, p: Palette): string {
+  return (
     `<rect width="${w}" height="${h}" fill="${p.bg}"/>` +
     `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>`
-  return { defs: '', body }
+  )
 }
 
-function heroText(hero: BadgeFact, x: number, baseline: number, size: number, maxWidth: number, p: Palette): string {
+function heroText(value: string, x: number, baseline: number, size: number, maxWidth: number, p: Palette): string {
   let s = size
-  while (s > 24 && estimateWidth(hero.value, s, true) > maxWidth) s -= 2
-  return text(x, baseline, hero.value, s, p.accent, { weight: 700 })
+  while (s > 24 && estimateWidth(value, s, true) > maxWidth) s -= 2
+  const tape = p.art === 'vhs'
+  return text(x, baseline, value, s, tape ? flashback.ink : p.accent, {
+    weight: p.art ? 800 : 700, anchor: tape ? 'middle' : undefined,
+  })
 }
 
-function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string; body: string; animated: boolean } {
+function illustratedHero(art: BadgeArt, hero: BadgeFact | null, x: number, y: number, p: Palette): string {
+  const tape = art === 'vhs'
+  return (
+    badgeArt(art, x, y) +
+    heroText(hero?.value ?? '—', x + (tape ? 104 : 4), y + (tape ? 47 : 45), tape ? 34 : 40, 110, p) +
+    text(x + (tape ? 104 : 5), y + 63, hero?.label ?? 'Total unavailable', tape ? 11 : 12, tape ? flashback.ink : p.text, {
+      weight: 600, anchor: tape ? 'middle' : undefined,
+    })
+  )
+}
+
+function renderCard(f: BadgeFacts, p: Palette, animate: boolean): SvgLayer {
   const { width: W, height: H } = BADGE_SIZES.card
   const PAD = 24
-  const bd = backdrop(W, H, p)
-  const parts: string[] = [bd.body]
+  const parts = [backdrop(W, H, p)]
 
-  const logoH = 30
-  parts.push(logo(PAD, 15, logoH, p))
-  const tx = PAD + logoWidth(logoH) + 11
-  parts.push(text(tx, 29.5, `GitHub Unwrapped ${f.year}`, 12, p.text, { weight: 700 }))
-  parts.push(text(tx, 43.5, fitText(`@${f.login}`, 11.5, 170), 11.5, p.muted))
   const listX = 240
-  parts.push(languageChip(f, listX, 34, 12, p, W - PAD - listX, 'start'))
-
-  if (f.hero) {
-    parts.push(heroText(f.hero, PAD, 89, 38, 188, p))
-    parts.push(text(PAD, 107.5, f.hero.label, 12, p.muted))
+  const identity = `${f.year} · @${f.login}`
+  if (p.art) {
+    parts.push(logo(PAD, 10, 21, p))
+    parts.push(text(60, 25, brandConfig.siteLabel, 12.5, p.text, { weight: 700 }))
+    parts.push(text(208, 25, fitText(identity, 11.5, f.language ? 134 : 252), 11.5, p.muted))
+    parts.push(languageChip(f, W - PAD, 25, 12, p, 106))
+    parts.push(illustratedHero(p.art, f.hero, 20, 36, p))
   } else {
-    parts.push(text(PAD, 89, 'Unwrapped', 30, p.text, { weight: 700 }))
-    parts.push(text(PAD, 107.5, 'Stats are still loading for this year', 12, p.muted))
+    const logoH = 30
+    parts.push(logo(PAD, 15, logoH, p))
+    const tx = PAD + logoWidth(logoH) + 11
+    const room = listX - tx - 10
+    parts.push(text(tx, 29.5, fitText(brandConfig.siteLabel, 12, room, true), 12, p.text, { weight: 700 }))
+    parts.push(text(tx, 43.5, fitText(identity, 11.5, room), 11.5, p.muted))
+    parts.push(languageChip(f, listX, 34, 12, p, W - PAD - listX, 'start'))
+    if (f.hero) {
+      parts.push(heroText(f.hero.value, PAD, 89, 38, 188, p))
+      parts.push(text(PAD, 107.5, f.hero.label, 12, p.muted))
+    } else {
+      parts.push(text(PAD, 89, 'Flashback', 30, p.text, { weight: 700 }))
+      parts.push(text(PAD, 107.5, 'Stats are still loading for this year', 12, p.muted))
+    }
   }
 
   const rows: { fact: BadgeFact; copilot?: boolean }[] = []
   for (const fact of [f.commits, f.pullRequests, f.streak]) if (fact) rows.push({ fact })
   if (f.copilot) rows.push({ fact: f.copilot, copilot: true })
   for (const fact of [f.busiestDay, f.activeDays]) if (fact && rows.length < 4) rows.push({ fact })
-  const pitch = 17.5
-  const startY = 62 + ((4 - Math.min(4, rows.length)) * pitch) / 2
+  const pitch = p.art ? 19 : 17.5
+  const startY = (p.art ? 51 : 62) + ((4 - Math.min(4, rows.length)) * pitch) / 2
   rows.slice(0, 4).forEach((row, i) => {
     const y = startY + i * pitch
     const labelX = row.copilot ? listX + 13 : listX
@@ -262,34 +332,30 @@ function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
     }
   })
 
-  let animated = false
-  if (f.heat) {
-    const pitchX = Math.min((W - PAD * 2) / f.heat.cols, 8.4)
-    const hm = heatmap(f.heat, PAD, 123, pitchX, p, animate)
-    parts.push(hm.svg)
-    animated = hm.animated
-  } else {
-    parts.push(text(PAD, 158, 'Contribution calendar unavailable right now', 11.5, p.muted))
-  }
-  return { defs: bd.defs, body: parts.join(''), animated }
+  const grid = f.heat && heatmap(f.heat, PAD, 123, Math.min((W - PAD * 2) / f.heat.cols, 8.4), p, animate)
+  parts.push(grid?.body ?? text(PAD, 158, 'Contribution calendar unavailable right now', 11.5, p.muted))
+  return { defs: grid?.defs ?? '', body: parts.join('') }
 }
 
-function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string; body: string; animated: boolean } {
+function renderWide(f: BadgeFacts, p: Palette, animate: boolean): SvgLayer {
   const { width: W, height: H } = BADGE_SIZES.wide
   const PAD = 28
-  const bd = backdrop(W, H, p)
-  const parts: string[] = [bd.body]
+  const parts = [backdrop(W, H, p)]
 
-  const logoH = 44
-  parts.push(logo(PAD, 24, logoH, p))
-  const tx = PAD + logoWidth(logoH) + 16
-  parts.push(text(tx, 44, `GitHub Unwrapped ${f.year}`, 14, p.text, { weight: 700 }))
-  parts.push(text(tx, 64, fitText(`@${f.login}`, 13, 170), 13, p.muted))
-  parts.push(languageChip(f, tx, 112, 12.5, p, 150, 'start'))
+  const logoH = p.art ? 25 : 44
+  const tx = PAD + logoWidth(logoH) + (p.art ? 8 : 16)
+  const heroX = p.art ? 218 : 276
+  const room = heroX - tx - 10
+  const siteSize = p.art ? 12 : 14
+  parts.push(logo(PAD, p.art ? 27 : 24, logoH, p))
+  parts.push(text(tx, 44, fitText(brandConfig.siteLabel, siteSize, room, true), siteSize, p.text, { weight: 700 }))
+  parts.push(text(p.art ? PAD : tx, p.art ? 73 : 64, fitText(`${f.year} · @${f.login}`, 13, p.art ? 177 : room), 13, p.muted))
+  parts.push(languageChip(f, p.art ? PAD : tx, p.art ? 105 : 112, 12.5, p, 150, 'start'))
 
-  const heroX = 276
-  if (f.hero) {
-    parts.push(heroText(f.hero, heroX, 78, 46, 150, p))
+  if (p.art) {
+    parts.push(illustratedHero(p.art, f.hero, heroX, 30, p))
+  } else if (f.hero) {
+    parts.push(heroText(f.hero.value, heroX, 78, 46, 150, p))
     parts.push(text(heroX, 100, f.hero.label, 12.5, p.muted))
   }
 
@@ -299,31 +365,24 @@ function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
   for (const fact of [f.commits, f.pullRequests, f.streak]) if (fact) stats.push(fact)
   for (const fact of [f.copilot, f.busiestDay, f.activeDays]) if (fact && stats.length < 4) stats.push(fact)
 
-  let animated = false
-  let statY = 99
-  if (f.heat) {
-    const pitch = Math.min(zoneW / f.heat.cols, 7)
-    const hm = heatmap(f.heat, zoneX, 24, pitch, p, animate)
-    parts.push(hm.svg)
-    animated = hm.animated
-  } else {
-    statY = 70
-  }
+  const grid = f.heat && heatmap(f.heat, zoneX, 24, Math.min(zoneW / f.heat.cols, 7), p, animate)
+  if (grid) parts.push(grid.body)
+  const statY = grid ? 99 : 70
   const colW = zoneW / 4
   stats.slice(0, 4).forEach((fact, i) => {
     const x = zoneX + i * colW
     parts.push(text(x, statY, fitText(fact.value, 15, colW - 8, true), 15, p.text, { weight: 700 }))
     parts.push(text(x, statY + 15.5, fitText(fact.short ?? fact.label, 10.5, colW - 8), 10.5, p.muted))
   })
-  return { defs: bd.defs, body: parts.join(''), animated }
+  return { defs: grid?.defs ?? '', body: parts.join('') }
 }
 
-function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; width: number; height: number } {
+function renderPill(f: BadgeFacts, p: Palette): SvgLayer & { width: number; height: number } {
   const H = BADGE_SIZES.pill.height
   const logoH = 22
-  const leftLabel = `Unwrapped ${f.year}`
+  const leftLabel = `${brandConfig.siteLabel} · ${f.year}`
   const textX = 14 + logoWidth(logoH) + 8
-  const leftW = Math.ceil(textX + estimateWidth(leftLabel, 13, true) + 14)
+  const leftW = Math.ceil(textX + estimateWidth(leftLabel, 13, true) + 14) + (p.art ? 70 : 0)
 
   let rightW = 0
   let right = ''
@@ -346,6 +405,7 @@ function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; wi
     `</g>` +
     logo(14, (H - logoH) / 2, logoH, p) +
     text(textX, 25, leftLabel, 13, p.pillLeftText, { weight: 700 }) +
+    (p.art ? badgeArt(p.art, leftW - 71, 4, true) : '') +
     right +
     `<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>`
   return { defs, body, width: W, height: H }
@@ -353,28 +413,27 @@ function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; wi
 
 /** Renders the badge and reports its pixel size (the pill's width depends on its content). */
 export function renderBadge(stats: WrappedStats, options: BadgeOptions): RenderedBadge {
-  const p = BADGE_PALETTES[options.theme === 'light' ? 'light' : 'dark']
+  const p = BADGE_PALETTES[options.theme]
   const f = collectFacts(stats, options.copilot !== false)
   const animate = options.animate === true
 
-  let layout: { defs: string; body: string; width: number; height: number; animated: boolean }
+  let layout: SvgLayer & { width: number; height: number }
   if (options.layout === 'pill') {
-    layout = { ...renderPill(f, p), animated: false }
+    layout = renderPill(f, p)
   } else {
     const size = BADGE_SIZES[options.layout === 'wide' ? 'wide' : 'card']
     layout = { ...(options.layout === 'wide' ? renderWide(f, p, animate) : renderCard(f, p, animate)), ...size }
   }
-  const { defs, body, width, height, animated } = layout
+  const { defs, body, width, height } = layout
 
-  const title = `GitHub Unwrapped ${f.year} for @${f.login}`
-  const style = animated ? `<style>${SHIMMER_CSS}</style>` : ''
+  const title = `GitHub Flashback ${f.year} for @${f.login}`
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" ` +
     `role="img" aria-labelledby="gw-title gw-desc" font-family="${BADGE_FONT_STACK}">` +
-    `<!-- GitHub Unwrapped badge: generated in the browser, no scripts or external references. System fonts only (Mona Sans cannot be embedded in an image). -->` +
+    `<!-- GitHub Flashback badge: generated in the browser, no scripts or external references. System fonts only (Geist cannot be embedded in an image). -->` +
     `<title id="gw-title">${esc(title)}</title>` +
     `<desc id="gw-desc">${esc(f.description)}</desc>` +
-    `<defs>${defs}${style}</defs>` +
+    `<defs>${defs}</defs>` +
     body +
     `</svg>`
   return { svg, width, height }

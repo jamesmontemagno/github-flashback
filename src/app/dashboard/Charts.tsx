@@ -279,7 +279,7 @@ export function CalendarSection({ stats }: { stats: WrappedStats }) {
     <Section
       id="calendar"
       eyebrow="Your year, square by square"
-      title="The green wall"
+      title="Your contribution calendar"
       lead={
         estimated
           ? 'Every square is a day. The brighter it is, the busier you were. These squares are estimated from public GitHub search results, so quiet days may look quieter than they were.'

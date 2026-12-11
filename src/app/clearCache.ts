@@ -1,7 +1,7 @@
 import { CACHE_STORES, clearCache } from '../data/cache.ts'
 
 /**
- * Removes everything Unwrapped keeps in the browser: the IndexedDB cache created by `src/data/cache.ts` (API
+ * Removes everything Flashback keeps in the browser: the IndexedDB cache created by `src/data/cache.ts` (API
  * responses, saved public and Boost results, repository reports) plus the data layer's in-memory fallback
  * (via its `clearCache()`). Resolves `true` when an IndexedDB cache was found and emptied.
  */

@@ -7,25 +7,25 @@ import { PHASE_RANGES, createProgressReporter, overallFraction } from './progres
 import { decodeFrameCode, frameCodeBits, isFlashFrame, testCues, testScenes } from './testProject.ts'
 
 describe('exportFileName', () => {
-  it('follows github-unwrapped-{year}-{username}-{aspect}.{ext}', () => {
+  it('follows github-flashback-{year}-{username}-{aspect}.{ext}', () => {
     expect(exportFileName('vertical', 'mp4', { username: 'Octocat', year: 2025 })).toBe(
-      'github-unwrapped-2025-octocat-vertical.mp4',
+      'github-flashback-2025-octocat-vertical.mp4',
     )
     expect(exportFileName('landscape', 'webm', { username: 'a-b', year: 2024 })).toBe(
-      'github-unwrapped-2024-a-b-landscape.webm',
+      'github-flashback-2024-a-b-landscape.webm',
     )
   })
 
-  it('defaults the year, skips an unknown username and never leaks path characters', () => {
+  it('defaults the year, skips an unknown username, and never leaks path characters', () => {
     const now = new Date(2030, 5, 1)
-    expect(exportFileName('square', 'mp4', undefined, now)).toBe('github-unwrapped-2030-square.mp4')
-    expect(exportFileName('square', 'mp4', { username: '../x\\y z' }, now)).toBe('github-unwrapped-2030-x-y-z-square.mp4')
+    expect(exportFileName('square', 'mp4', undefined, now)).toBe('github-flashback-2030-square.mp4')
+    expect(exportFileName('square', 'mp4', { username: '../x\\y z' }, now)).toBe('github-flashback-2030-x-y-z-square.mp4')
     expect(sanitizeFileSegment('--Foo__Bar--')).toBe('foo-bar')
   })
 
   it('tags a variant cut between the username and the aspect', () => {
     expect(exportFileName('vertical', 'mp4', { username: 'Octocat', year: 2025, variant: 'copilot' })).toBe(
-      'github-unwrapped-2025-octocat-copilot-vertical.mp4',
+      'github-flashback-2025-octocat-copilot-vertical.mp4',
     )
   })
 })

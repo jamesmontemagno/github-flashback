@@ -1,4 +1,4 @@
-/** Parsing for the repository box: `owner/name`, `github.com/owner/name` and pasted GitHub URLs. */
+/** Parsing for the repository box: `owner/name`, `github.com/owner/name`, and pasted GitHub URLs. */
 import { isValidRepoName, isValidUsername } from '../app/username.ts'
 
 export type RepoInputIssue = 'empty' | 'missing-name' | 'invalid-owner' | 'invalid-name' | 'not-a-repo-url'
@@ -78,11 +78,11 @@ export function parseRepoInput(input: string): RepoParse {
     )
   }
   if (!isValidUsername(ownerRaw)) {
-    return fail('invalid-owner', 'Owners can only contain letters, numbers and single hyphens.')
+    return fail('invalid-owner', 'Owners can only contain letters, numbers, and single hyphens.')
   }
   name = name.replace(/\.git$/i, '')
   if (!isValidRepoName(name)) {
-    return fail('invalid-name', 'Repository names can only contain letters, numbers, dots, hyphens and underscores.')
+    return fail('invalid-name', 'Repository names can only contain letters, numbers, dots, hyphens, and underscores.')
   }
   return { ok: true, owner: ownerRaw, repo: name, fromUrl }
 }

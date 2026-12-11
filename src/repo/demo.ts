@@ -76,7 +76,7 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
   const through: IsoDate = year === currentYear ? now.toISOString().slice(0, 10) : `${year}-12-31`
   const firstSunday = sundayOf(start)
 
-  // Daily commits: busy weekdays, quiet weekends, a spring push and an end-of-year crunch.
+  // Daily commits: busy weekdays, quiet weekends, a spring push, and an end-of-year crunch.
   const days = new Map<IsoDate, number>()
   for (const date of eachDay({ from: firstSunday, to: addDays(through, 6) })) {
     const inYear = date >= start && date <= through

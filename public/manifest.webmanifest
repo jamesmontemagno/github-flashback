@@ -1,12 +1,12 @@
 {
-  "name": "GitHub Unwrapped",
-  "short_name": "Unwrapped",
-  "description": "Your year on GitHub, in a video and a few shareable cards.",
+  "name": "GitHub Flashback",
+  "short_name": "Flashback",
+  "description": "Rewind your year on GitHub, in a video and a few shareable cards. An independent, unofficial project.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101411",
-  "theme_color": "#101411",
+  "background_color": "#101017",
+  "theme_color": "#101017",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

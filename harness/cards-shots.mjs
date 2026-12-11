@@ -5,7 +5,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const page = await browser.newPage({ viewport: { width: Number(width), height: 900 } })
 page.on('console', (m) => m.type() === 'error' && console.log('console:', m.text()))
 page.on('pageerror', (e) => console.log('pageerror:', e.message))
-await page.goto(`http://localhost:5206/wrapped/harness/cards.html?${query}`)
+await page.goto(`http://localhost:5206/harness/cards.html?${query}`)
 await page.waitForFunction('window.__cardsReady === true', null, { timeout: 120000 })
 await page.waitForTimeout(300)
 console.log(await page.textContent('#status'))

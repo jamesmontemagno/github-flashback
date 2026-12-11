@@ -1,4 +1,4 @@
-import { getAuthConfig } from '../auth/config.ts'
+import { getAuthConfig, getPublicBrokerUrl } from '../auth/config.ts'
 import { getBoostToken } from '../boost/tokenStore.ts'
 
 export type ActivityKind = 'wrapped' | 'compare' | 'repo' | 'shared'
@@ -41,18 +41,13 @@ function validCounts(value: unknown): value is ActivityCounts {
   )
 }
 
-function endpoint(): string | null {
-  const config = getAuthConfig()
-  return config ? `${config.brokerUrl}/api/stats` : null
-}
-
 export function loadActivityCounts(): Promise<ActivityCounts | null> {
-  const url = endpoint()
-  if (!url) return Promise.resolve(null)
+  const brokerUrl = getPublicBrokerUrl()
+  if (!brokerUrl) return Promise.resolve(null)
   if (counts && Date.now() < expiresAt) return Promise.resolve(counts)
   if (pending) return pending
   const atRevision = revision
-  pending = fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer', headers: { Accept: 'application/json' } })
+  pending = fetch(`${brokerUrl}/api/stats`, { credentials: 'omit', referrerPolicy: 'no-referrer', headers: { Accept: 'application/json' } })
     .then(async (response) => {
       if (!response.ok) return null
       const body: unknown = await response.json()
@@ -75,10 +70,10 @@ export function loadActivityCounts(): Promise<ActivityCounts | null> {
 
 /** Best-effort; report generation must never depend on the counter service. */
 export async function recordActivity(kind: Exclude<ActivityKind, 'shared'>, expectedToken: string): Promise<void> {
-  const url = endpoint()
-  if (!url || !expectedToken || getBoostToken() !== expectedToken) return
+  const config = getAuthConfig()
+  if (!config || !expectedToken || getBoostToken() !== expectedToken) return
   try {
-    const response = await fetch(`${url}/${kind}`, {
+    const response = await fetch(`${config.brokerUrl}/api/stats/${kind}`, {
       method: 'POST',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',

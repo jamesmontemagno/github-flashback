@@ -47,7 +47,7 @@ const toast = () => document.querySelector('.wr-egg-toast')
 const addFooterMark = () => {
   const footer = document.createElement('footer')
   footer.className = 'wr-footer'
-  footer.innerHTML = '<a href="#/" aria-label="GitHub"><svg aria-hidden="true"></svg></a>'
+  footer.innerHTML = '<svg class="wr-footer__mark" aria-hidden="true"></svg>'
   document.body.appendChild(footer)
   return footer.querySelector('svg') as SVGSVGElement
 }
@@ -92,7 +92,7 @@ describe('EasterEggs', () => {
     await typeKonami()
 
     expect(document.querySelector('[role="status"]')?.getAttribute('aria-live')).toBe('polite')
-    expect(status()).toBe('You found the Konami code. Merge conflict resolved.')
+    expect(status()).toBe('Rewind! You found the Konami code. Merge conflict resolved.')
     expect(toast()?.textContent).toContain('Merge conflict resolved.')
     const canvas = confettiCanvas() as HTMLCanvasElement
     expect(canvas).not.toBeNull()
@@ -148,7 +148,7 @@ describe('EasterEggs', () => {
     expect(toast()).toBeNull()
   })
 
-  it('does not react to ordinary typing, arrow keys or Esc', async () => {
+  it('does not react to ordinary typing, arrow keys, or Esc', async () => {
     await mount()
     for (const key of ['h', 'e', 'l', 'l', 'o', 'ArrowDown', 'ArrowUp', 'Escape', 'Tab']) await press(key)
     expect(toast()).toBeNull()
@@ -196,7 +196,7 @@ describe('Mona cameo', () => {
       await vi.dynamicImportSettled()
     })
 
-  it('appears after seven clicks on the footer Invertocat, hidden from assistive tech but announced', async () => {
+  it('appears after seven clicks on the footer mark, hidden from assistive tech but announced', async () => {
     await mount()
     const mark = addFooterMark()
     await click(mark, 6)
@@ -336,7 +336,7 @@ describe('new year greeting', () => {
 })
 
 describe('teardown and console', () => {
-  it('leaves no canvas, cameo, toast or listeners behind after unmount', async () => {
+  it('leaves no canvas, cameo, toast, or listeners behind after unmount', async () => {
     const live = new Map<string, number>()
     const track = (target: EventTarget, add: boolean) => {
       const original = (add ? target.addEventListener : target.removeEventListener).bind(target)

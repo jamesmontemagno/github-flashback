@@ -58,7 +58,7 @@ describe('BoostSection', () => {
     expect(html).not.toContain('type="password"')
   })
 
-  it("hides the section when the signed-in visitor is looking at someone else's Unwrapped", () => {
+  it("hides the section when the signed-in visitor is looking at someone else's Flashback", () => {
     setBoostToken(TOKEN, { login: 'hubot' })
     expect(renderLive(sampleStats('heavy'), 'live')).toBe('')
     expect(renderLive(sampleStats('boost'), 'live')).toBe('')
@@ -128,7 +128,7 @@ describe('BoostSection', () => {
     expect(html).not.toContain('Boost only counts public activity')
   })
 
-  it('shows no private card, figure or note of private work for a strictly public run', () => {
+  it('shows no private card, figure, or note of private work for a strictly public run', () => {
     const stats = sampleStats('boost')
     const { privateContributions: _dropped, ...rest } = stats.boost!
     const html = render({ ...stats, boost: { ...rest, includesPrivate: false, biggestPr: { ...stats.boost!.biggestPr!, isPrivate: false } } }, 'live')

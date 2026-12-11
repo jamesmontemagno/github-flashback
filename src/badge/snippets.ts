@@ -2,6 +2,7 @@
  * README snippets for the badge. The site is static, so there is no hosted image URL: users download the SVG(s),
  * commit them to their `<login>/<login>` profile repository and reference them with relative paths.
  */
+import { brandConfig } from '../brand/brand.config.ts'
 import { deepLinkFor } from '../share/link.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { collectFacts } from './summary.ts'
@@ -14,16 +15,16 @@ export const PROFILE_README_DOCS_URL =
 
 export interface SnippetOptions {
   layout: BadgeLayout
-  /** Wrap the image in a link to the live Unwrapped page. */
+  /** Wrap the image in a link to the live Flashback page. */
   link?: boolean
   /** Mirrors the badge's Copilot toggle so the alt text matches the picture. */
   copilot?: boolean
 }
 
-/** `github-unwrapped-2025-dark.svg`; wide and pill layouts get an infix so all three can live in one repo. */
+/** `github-flashback-2025-dark.svg`; wide and pill layouts get an infix so all three can live in one repo. */
 export function badgeFilename(year: number, layout: BadgeLayout, theme: BadgeTheme): string {
   const infix = layout === 'card' ? '' : `-${layout}`
-  return `github-unwrapped-${Math.trunc(year)}${infix}-${theme}.svg`
+  return `${brandConfig.fileSlug}-${Math.trunc(year)}${infix}-${theme}.svg`
 }
 
 export function badgeAlt(stats: WrappedStats, copilot = true): string {
@@ -46,7 +47,7 @@ function relative(year: number, layout: BadgeLayout, theme: BadgeTheme): string 
   return `./${badgeFilename(year, layout, theme)}`
 }
 
-/** `![alt](./github-unwrapped-2025-dark.svg)`, optionally wrapped in a link. */
+/** `![alt](./github-flashback-2025-dark.svg)`, optionally wrapped in a link. */
 export function markdownSnippet(stats: WrappedStats, theme: BadgeTheme, options: SnippetOptions): string {
   const facts = collectFacts(stats, options.copilot !== false)
   const image = `![${escapeMarkdownText(facts.alt)}](${relative(facts.year, options.layout, theme)})`

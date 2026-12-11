@@ -1,5 +1,5 @@
 // Contact sheet of every video scene at its settled frame, straight from the dev server.
-//   node e2e/qa-scenes.mjs [--url http://localhost:5214/wrapped/] [--aspect vertical|square|landscape] [--variant heavy|light|no-copilot|boost|copilot-local|copilot-only|repo|repo-thanks|repo-long|repo-missing|repo-alltime] [--only copilot,archetype] [--thumb 540] [--out _shots/scenes.png]
+//   node e2e/qa-scenes.mjs [--url http://localhost:5214/] [--aspect vertical|square|landscape] [--variant heavy|light|no-copilot|boost|copilot-local|copilot-only|repo|repo-thanks|repo-long|repo-missing|repo-alltime] [--only copilot,archetype] [--thumb 540] [--out _shots/scenes.png]
 // Needs `vite` running (dev server, so /src modules are importable).
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -7,7 +7,7 @@ import { chromium } from '@playwright/test'
 
 const args = process.argv.slice(2)
 const flag = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
-const base = flag('url', 'http://localhost:5214/wrapped/').replace(/\/?$/, '/')
+const base = flag('url', 'http://localhost:5214/').replace(/\/?$/, '/')
 const aspect = flag('aspect', 'vertical')
 const variant = flag('variant', 'heavy')
 const out = flag('out', `_shots/scenes-${variant}-${aspect}.png`)
@@ -74,7 +74,8 @@ const dataUrl = await page.evaluate(
     const frame = document.createElement('canvas')
     frame.width = width
     frame.height = height
-    const fctx = frame.getContext('2d')
+    // Keep byte comparisons on one raster backend across repeated readbacks, independent of GPU load.
+    const fctx = frame.getContext('2d', { willReadFrequently: true, alpha: false })
     let paintedText = []
     const fillText = fctx.fillText.bind(fctx)
     fctx.fillText = (...args) => { paintedText.push(String(args[0])); fillText(...args) }
@@ -86,21 +87,22 @@ const dataUrl = await page.evaluate(
       if (scene.kind === 'credits') {
         const text = paintedText.join('')
         for (const person of scene.people) {
-          if (!text.includes(`@${person.login}`)) throw new Error(`Truncated contributor credit: ${person.login}`)
+          const name = person.kind === 'copilot' ? 'GitHub Copilot' : `@${person.login}`
+          if (!text.includes(name) || !text.includes(`#${person.rank} ·`)) throw new Error(`Missing contributor credit: ${name}`)
         }
       }
       if (repoIdentity) {
         const text = paintedText.join('')
         if (scene.kind === 'intro' && !text.includes(repoIdentity.name)) throw new Error('Truncated repository name')
         if (scene.kind === 'outro') {
-          const signoff = `THANK YOU${scene.total ?? 'Built together.'}${repoIdentity.fullName}`
-          if (!text.includes(signoff)) throw new Error('Missing or truncated repository finale text')
+          const signoff = ['THANK YOU', 'to all contributors', scene.total ?? 'Built together.', repoIdentity.fullName]
+          if (signoff.some((part) => !text.includes(part))) throw new Error('Missing or truncated repository finale text')
         }
-        const before = frame.toDataURL()
-        project.renderFrame(fctx, 0)
-        project.renderFrame(fctx, t)
-        if (frame.toDataURL() !== before) throw new Error(`Nondeterministic frame: ${scene.id}`)
       }
+      const before = frame.toDataURL()
+      project.renderFrame(fctx, 0)
+      project.renderFrame(fctx, t)
+      if (frame.toDataURL() !== before) throw new Error(`Nondeterministic frame: ${scene.id}`)
       sctx.drawImage(frame, (i % cols) * thumbW, Math.floor(i / cols) * thumbH, thumbW, thumbH)
       sctx.fillStyle = '#fff'
       sctx.font = '12px sans-serif'

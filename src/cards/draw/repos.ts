@@ -1,4 +1,5 @@
 import { type Layout, type Rect, type RenderEnv, drawBigNumber, drawChip, drawText, formatNumber, splitRect } from '../../render/index.ts'
+import { formatList } from '../../stats/format.ts'
 import type { TopRepo, WrappedStats } from '../../stats/types.ts'
 import { type ChipSpec, type Frame, type RankRow, beginFrame, drawRankRows, eyebrow, panel, starPath } from './kit.ts'
 
@@ -55,11 +56,11 @@ export function drawRepos(env: RenderEnv, stats: WrappedStats, L: Layout): void 
   const { body, f, theme } = fr
   const repos = stats.topRepos.slice(0, 5)
   const maxA = Math.max(...repos.map((r) => r.activity), 1)
-  const toRow = (r: TopRepo): RankRow => ({
+  const toRow = (r: TopRepo, i: number): RankRow => ({
     label: r.fullName,
     value: `≈${formatNumber(r.activity)}`,
     frac: r.activity / maxA,
-    color: r.isOwn ? (theme.chart[0] ?? theme.accent) : (theme.chart[2] ?? theme.accent),
+    color: theme.fx ? theme.chart[i + 1] : theme.chart[r.isOwn ? 0 : 2] ?? theme.accent,
   })
   const rest = repos.slice(1)
   if (fr.landscape) {
@@ -77,5 +78,6 @@ export function drawRepos(env: RenderEnv, stats: WrappedStats, L: Layout): void 
 export function reposAlt(stats: WrappedStats): string {
   const r = stats.topRepos.slice(0, 5)
   if (!r.length) return `Top repositories for @${stats.username} in ${stats.year}: none yet.`
-  return `Top repositories for @${stats.username} in ${stats.year}: ${r.map((x, i) => `${i + 1}. ${x.fullName} (${x.isOwn ? 'own' : 'open source'})`).join(', ')}.`
+  const repos = r.map((x, i) => `${i + 1}. ${x.fullName} (${x.isOwn ? 'own' : 'open source'})`)
+  return `Top repositories for @${stats.username} in ${stats.year}: ${formatList(repos)}.`
 }

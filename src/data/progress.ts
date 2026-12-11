@@ -20,7 +20,7 @@ const STEPS: readonly StepDef[] = [
   { id: 'boost', label: 'Adding up the exact numbers' },
   { id: 'community', label: 'Eavesdropping on your conversations' },
   { id: 'languages', label: 'Checking your language mix' },
-  { id: 'wrap', label: 'Finishing your Unwrapped' },
+  { id: 'wrap', label: 'Developing your flashback' },
 ]
 
 /** Steps that only exist for some runs; everything else always runs. */

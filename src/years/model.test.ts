@@ -25,7 +25,7 @@ const statsWith = (yearHistory: YearHistoryEntry[] | null, patch: Partial<Wrappe
   ...patch,
 })
 
-describe('signed, ordinal and rankOf', () => {
+describe('signed, ordinal, and rankOf', () => {
   it('signs differences with a real minus sign', () => {
     expect(signed(1_234)).toBe('+1,234')
     expect(signed(-1_234)).toBe('−1,234')

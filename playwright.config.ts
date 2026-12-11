@@ -6,7 +6,7 @@ const PORT = 4173
 const localShell = `${process.env.LOCALAPPDATA}/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-win64/chrome-headless-shell.exe`
 const executablePath = process.env.CHROMIUM_PATH ?? (existsSync(localShell) ? localShell : undefined)
 // E2E_BASE_URL targets an already running server and skips the build + preview webServer.
-const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}/wrapped/`
+const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}${process.env.VITE_BASE || '/'}`
 
 export default defineConfig({
   testDir: './e2e',
@@ -23,7 +23,7 @@ export default defineConfig({
     ? undefined
     : {
         command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
-        url: `http://localhost:${PORT}/wrapped/`,
+        url: baseURL,
         reuseExistingServer: true,
         timeout: 180_000,
       },

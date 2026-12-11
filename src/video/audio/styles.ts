@@ -1,10 +1,10 @@
 /**
- * Per-archetype music styles. Each style steers the generative soundtrack (tempo, harmony, groove, energy) while
- * the seed still picks the key, melody and exact pattern, so two people with the same archetype get different songs.
+ * Profile archetypes and dedicated film cuts steer the soundtrack (tempo, harmony, groove, and energy) while
+ * the seed still picks the key, melody, and exact pattern, so two people with the same archetype get different songs.
  */
 import type { ArchetypeId } from '../../stats/types.ts'
 
-export type MusicStyleId = ArchetypeId | 'default'
+export type MusicStyleId = ArchetypeId | 'default' | 'city-drive' | 'victory-lap' | 'afterglow'
 
 export interface MusicStyle {
   id: MusicStyleId
@@ -38,8 +38,8 @@ export interface MusicTimbre {
 
 const timbre = (arpWave: MusicTimbre['arpWave'], tone: number, reverb: number): MusicTimbre => ({ arpWave, tone, reverb })
 
-const DEFAULT_PROGRESSIONS = ['anthem', 'uplift', 'glow', 'bright', 'sunrise', 'drive'] as const
-const ALL_RHYTHMS = [0, 1, 2] as const
+const DEFAULT_PROGRESSIONS = ['anthem', 'uplift', 'glow', 'bright', 'sunrise', 'drive', 'sunset'] as const
+const ALL_RHYTHMS = [0, 1, 2, 3] as const
 
 export const MUSIC_STYLES: Readonly<Record<MusicStyleId, MusicStyle>> = {
   default: {
@@ -53,6 +53,42 @@ export const MUSIC_STYLES: Readonly<Record<MusicStyleId, MusicStyle>> = {
     halfTime: false,
     arpLow: 60,
     timbre: timbre('sawtooth', 1, 1),
+  },
+  'city-drive': {
+    id: 'city-drive',
+    mood: 'neon skyline and rolling octaves',
+    tempo: { min: 108, max: 116 },
+    progressions: ['skyline', 'drive'],
+    bassRhythms: [3],
+    swing: 0,
+    energy: 0.06,
+    halfTime: false,
+    arpLow: 56,
+    timbre: timbre('sawtooth', 0.88, 1.15),
+  },
+  'victory-lap': {
+    id: 'victory-lap',
+    mood: 'bright closing-credits anthem',
+    tempo: { min: 118, max: 124 },
+    progressions: ['uplift', 'heroic'],
+    bassRhythms: [1, 3],
+    swing: 0.03,
+    energy: 0.08,
+    halfTime: false,
+    arpLow: 60,
+    timbre: timbre('square', 0.94, 1.12),
+  },
+  afterglow: {
+    id: 'afterglow',
+    mood: 'violet twilight and glassy keys',
+    tempo: { min: 98, max: 106 },
+    progressions: ['glow', 'nocturne'],
+    bassRhythms: [2],
+    swing: 0.14,
+    energy: 0,
+    halfTime: true,
+    arpLow: 57,
+    timbre: timbre('triangle', 0.8, 1.3),
   },
   'weekend-warrior': {
     id: 'weekend-warrior',
@@ -104,15 +140,15 @@ export const MUSIC_STYLES: Readonly<Record<MusicStyleId, MusicStyle>> = {
   },
   'daily-driver': {
     id: 'daily-driver',
-    mood: 'steady four-on-the-floor',
-    tempo: { min: 110, max: 118 },
-    progressions: ['anthem', 'drive'],
-    bassRhythms: [0],
+    mood: 'sunset cruise with a steady pulse',
+    tempo: { min: 104, max: 112 },
+    progressions: ['anthem', 'sunset'],
+    bassRhythms: [3],
     swing: 0,
     energy: 0.04,
     halfTime: false,
     arpLow: 60,
-    timbre: timbre('sawtooth', 1.05, 0.9),
+    timbre: timbre('sawtooth', 0.93, 1.1),
   },
   polyglot: {
     id: 'polyglot',

@@ -46,7 +46,7 @@ function threadOf(
   return { title: item.title, repo: item.repo, number: item.number, url: item.url, kind, comments: item.comments }
 }
 
-/** Most-commented thread across everything the user authored, commented on or reviewed (first seen wins ties). */
+/** Most-commented thread across everything the user authored, commented on, or reviewed (first seen wins ties). */
 function hottestThread(samples: CleanSamples): ThreadHighlight | null {
   const candidates: ThreadHighlight[] = [
     ...samples.pullRequests.map((p) => threadOf(p, 'pr')),

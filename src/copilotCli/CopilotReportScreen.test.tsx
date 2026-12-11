@@ -46,16 +46,16 @@ it('opens a loaded export as a chaptered report after the ready screen', () => {
   loadCopilotCliText(JSON.stringify(buildExampleExport(2025)))
   const onArrive = vi.fn()
   act(() => root.render(<CopilotReportScreen year={2025} navigate={vi.fn()} reveal onArrive={onArrive} />))
-  expect(host.querySelector('h1')?.textContent).toBe('Your Copilot usage is ready.')
+  expect(host.querySelector('h1')?.textContent).toBe('Your Flashback is ready.')
 
-  click('Unwrap')
+  click('Press play')
   expect(onArrive).toHaveBeenCalledOnce()
-  expect(host.querySelector('h1')?.textContent).toBe('Your Copilot usage, 2025 Unwrapped')
+  expect(host.querySelector('h1')?.textContent).toBe('Your Copilot usage, 2025 Flashback')
   expect(chapters()).toEqual(['Overview', 'Rhythm', 'Models', 'Teamwork', 'Persona'])
   expect(host.querySelector('#section-ai-numbers [aria-label="Copilot statistics"]')).not.toBeNull()
   click('Show Teamwork chapter')
   expect(host.querySelector('#section-ai-teamwork')?.textContent).toContain('Teamwork')
-  expect(host.querySelector('#ai-more-title')?.textContent).toBe('Unwrap more')
+  expect(host.querySelector('#ai-more-title')?.textContent).toBe('Flash back on more')
 })
 
 it('offers the import again when nothing is loaded in this tab', () => {
@@ -74,7 +74,7 @@ it('follows the year of the export that is loaded', () => {
 it('shows the made-up example on the demo route without importing it', () => {
   const navigate = vi.fn()
   act(() => root.render(<CopilotReportScreen year={2024} demo navigate={navigate} />))
-  expect(host.querySelector('h1')?.textContent).toBe('Your Copilot usage, 2024 Unwrapped')
+  expect(host.querySelector('h1')?.textContent).toBe('Your Copilot usage, 2024 Flashback')
   expect(host.querySelector('.rp-facts')?.textContent).toContain('Example · made-up data')
   expect(getCopilotCliState().usage).toBeNull()
   expect(host.textContent).not.toContain('Forget my usage')

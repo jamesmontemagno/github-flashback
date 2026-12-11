@@ -77,7 +77,7 @@ describe('formatPercent', () => {
 })
 
 describe('dates (UTC calendar strings, parsed by parts)', () => {
-  it('formats long, short and with-year', () => {
+  it('formats long, short, and with-year', () => {
     expect(formatLongDate('2025-03-14')).toBe('March 14')
     expect(formatLongDate('2025-12-01')).toBe('December 1')
     expect(formatShortDate('2025-03-14')).toBe('Mar 14')

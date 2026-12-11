@@ -5,12 +5,18 @@ import {
   useDocumentTitle,
   useMatchMedia,
 } from "../hooks.ts";
-import type { Navigate } from "../router.ts";
+import { routeHref, type Navigate } from "../router.ts";
 import { UsernameForm } from "../components/UsernameForm.tsx";
 import { MoreStatsDialog, type SavedChoice } from "../components/MoreStatsDialog.tsx";
 import { findSavedComparison, findSavedProfile, findSavedRepo, type SavedCopy } from "../savedCopy.ts";
 import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh } from "../refreshIntent.ts";
 import { FeaturedWraps } from "../components/FeaturedWraps.tsx";
+import { FlashbackStats } from "../components/FlashbackStats.tsx";
+import { ReportKindPicker } from "../components/ReportKindPicker.tsx";
+import { TapeArtwork } from "../components/FlashbackTape.tsx";
+import { Icon } from "../components/icons.tsx";
+import { reportKinds, type ReportKind } from "../reportKinds.ts";
+import { brandConfig } from "../../brand/brand.config.ts";
 import {
   getBoostToken,
   getIncludePrivate,
@@ -23,7 +29,7 @@ import {
   takeUnwrapRequest,
   useUnwrapRequestVersion,
 } from "../unwrapRequest.ts";
-import { isSignInEnabled } from "../../auth/config.ts";
+import { getPublicBrokerUrl, isSignInEnabled } from "../../auth/config.ts";
 import { SignInPanel } from "../../auth/SignIn.tsx";
 import { LandingImport } from "../../copilotCli/LandingImport.tsx";
 import { getCopilotCliState, useCopilotCliUsage } from "../../copilotCli/store.ts";
@@ -33,15 +39,10 @@ import { RepoForm } from "../../repo/RepoForm.tsx";
 import "../../boost/boost.css";
 import "../../compare/compare.css";
 import "../styles/landing.css";
+import "../styles/motion.css";
 
 const AiUsageStart = lazy(() => import("../../copilotCli/AiUsageStart.tsx").then((module) => ({ default: module.AiUsageStart })));
-type WrapKind = "profile" | "compare" | "repo" | "ai";
-const headings: Record<WrapKind, string> = {
-  profile: "Your year, unwrapped",
-  compare: "Head to head",
-  repo: "Unwrap a public repository",
-  ai: "Your Copilot usage, unwrapped",
-};
+type WrapKind = ReportKind;
 
 interface PendingWrapped {
   route: PendingRoute;
@@ -67,7 +68,7 @@ const refreshKeyFor = (route: PendingRoute): string =>
 const savedChoice = (saved: SavedCopy | null): SavedChoice | null => (saved ? { ...saved, refresh: false } : null);
 
 export function Landing({ navigate, initialKind = "profile", initialYear }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number }) {
-  useDocumentTitle("GitHub Unwrapped");
+  useDocumentTitle(brandConfig.productName);
   const year = currentYear();
   const cli = useCopilotCliUsage();
   const kindId = useId();
@@ -85,7 +86,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   const [selectedYear, setSelectedYear] = useState(initialYear ?? rememberedYear ?? year);
   const [pending, setPending] = useState<PendingWrapped | null>(null);
   const [copilotOpenRequest, setCopilotOpenRequest] = useState(0);
-  const heroRef = useRef<HTMLElement>(null);
+  const report = reportKinds[kind];
   const signIn = isSignInEnabled();
   const holding = useHasBoostToken();
   const login = useTokenLogin();
@@ -166,38 +167,29 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   }, [unwrapRequest]);
   return (
     <>
-      <section ref={heroRef} className="wr-hero wr-hero--lookup" aria-labelledby="hero-title">
+      <section className={`wr-hero wr-hero--lookup fb-kind-scope--${kind}`} aria-labelledby="hero-title">
         <div className="wr-container wr-hero__inner">
           <div className="wr-hero__copy">
-            <Heading
-              as="h1"
-              size="1"
-              id="hero-title"
-              tabIndex={-1}
-              className="wr-hero__heading"
-            >
-              {headings[kind]}
-            </Heading>
+            <div className="fb-sleeve">
+              <Heading key={kind} as="h1" size="1" id="hero-title" tabIndex={-1} className="wr-hero__heading">
+                {report.heading[0]} <span>{report.heading[1]}</span>
+              </Heading>
+              <TapeArtwork year={selectedYear} kind={kind} />
+              <p className="wr-hero__lead">{report.lead}</p>
+              <a className="fb-sleeve__sample" href={routeHref(report.sample(selectedYear))}>
+                View sample <Icon name="arrow-right" size={17} />
+              </a>
+            </div>
+            <p id={kindId} className="wr-sr-only">What do you want to flash back on?</p>
+            <ReportKindPicker value={kind} onChange={setKind} labelledBy={kindId} />
             <div className="wr-lookup">
               <div className="wr-lookup__selectors">
-              <FormControl id={kindId} fullWidth>
-                <FormControl.Label>What do you want unwrapped?</FormControl.Label>
-                <Select fullWidth value={kind} onChange={(event) => {
-                  const value = event.target.value;
-                  if (value === "profile" || value === "compare" || value === "repo" || value === "ai") setKind(value);
-                }}>
-                  <Select.Option value="profile">GitHub Profile</Select.Option>
-                  <Select.Option value="compare">Compare</Select.Option>
-                  <Select.Option value="repo">Repo</Select.Option>
-                  <Select.Option value="ai">AI usage</Select.Option>
-                </Select>
-              </FormControl>
-              <FormControl id={`${kindId}-year`} fullWidth>
-                <FormControl.Label>Year</FormControl.Label>
-                <Select size="medium" fullWidth name="year" value={String(selectedYear)} onChange={(event) => setSelectedYear(Number(event.target.value))}>
-                  {[...new Set([selectedYear, ...yearOptions()])].map((item) => <Select.Option key={item} value={String(item)}>{item}</Select.Option>)}
-                </Select>
-              </FormControl>
+                <FormControl id={`${kindId}-year`} fullWidth>
+                  <FormControl.Label>Year</FormControl.Label>
+                  <Select size="medium" fullWidth name="year" value={String(selectedYear)} onChange={(event) => setSelectedYear(Number(event.target.value))}>
+                    {[...new Set([selectedYear, ...yearOptions()])].map((item) => <Select.Option key={item} value={String(item)}>{item}</Select.Option>)}
+                  </Select>
+                </FormControl>
               </div>
               {kind !== "ai" && gated ? (
                 <SignInPanel compact />
@@ -237,6 +229,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
           </div>
         </div>
       </section>
+      {getPublicBrokerUrl() && <div className="wr-container wr-activity-lane"><FlashbackStats /></div>}
       <FeaturedWraps />
       {pending && (
         <MoreStatsDialog

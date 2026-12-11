@@ -9,9 +9,14 @@ import type { Ctx2D, Size, VideoAspectId } from '../render/types.ts'
 import type { MusicStyleId } from './audio/styles.ts'
 
 export const VIDEO_FPS = 30
+/** Opening mechanical cue (deck latch or instant camera shutter), in seconds. */
+export const LATCH_AT = 1.1
 
 export type AudioCueKind =
+  | 'latch' // cassette slipping into the deck
+  | 'shutter' // instant camera and print rollers
   | 'whoosh' // scene transition sweep
+  | 'rewind' // tape-scrub transition: short downward pitched sweep with filtered noise
   | 'hit' // big number slam / low impact
   | 'tick' // counting tick (use intensity 0..1 for pitch)
   | 'chime' // positive highlight
@@ -33,6 +38,8 @@ export interface AudioCue {
 export interface VideoScene {
   id: string // 'intro' | 'totals' | 'busiest' | 'rhythm' | 'languages' | 'repos' | 'streak' | 'copilot' | 'archetype' | 'outro' ...
   title: string
+  /** Spoken description when the short timeline title omits data visible on the frame. */
+  alt?: string
   /** seconds */
   start: number
   end: number
@@ -144,7 +151,7 @@ export interface ExportResult {
   codec: string
   durationSeconds: number
   hasAudio: boolean
-  /** Suggested file name, e.g. "github-unwrapped-2026-octocat-vertical.mp4" */
+  /** Suggested file name, e.g. "github-flashback-2026-octocat-vertical.mp4" */
   fileName: string
   /** Which pipeline produced the file. */
   engine?: 'webcodecs' | 'mediarecorder'

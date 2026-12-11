@@ -1,7 +1,7 @@
 /**
  * Copilot signals. Every one of these is best-effort: a failure becomes `ok: false` (and a warning), never an error.
  *
- *  - Coding agent PRs: PRs authored by the `copilot-swe-agent` app that involve the user (assigned, mentioned or
+ *  - Coding agent PRs: PRs authored by the `copilot-swe-agent` app that involve the user (assigned, mentioned, or
  *    commenting). Search cannot tell "assigned by you" from "you left a comment", so this is "involved with".
  *  - Reviewed by Copilot: the user's own PRs that Copilot's code reviewer reviewed.
  *  - Co-authored commits: a plain-text search for the `Co-authored-by: Copilot` trailer, so it is "detected",

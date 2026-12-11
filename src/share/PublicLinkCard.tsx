@@ -61,13 +61,13 @@ export function PublicLinkCard({
           )}
         </p>
         <Heading as="h3" size="6" id="pl-title" className="pl-title">
-          {live ? 'Your Unwrapped has its own link.' : 'Give your year a link worth sharing.'}
+          {live ? 'Your Flashback has its own link.' : 'Give your year a link worth sharing.'}
         </Heading>
         <p className="pl-lead">
           {live
             ? 'Anyone with this link can watch your full video and see your highlights. Every share button below uses it.'
             : mode === 'ready'
-              ? 'Publish once and every post, story and message links to a page where people can watch your full video, no sign-in needed.'
+              ? 'Publish once and every post, story, and message links to a page where people can watch your full video, no sign-in needed.'
               : `Is this you, @${stats.username}? Sign in to publish a public page where anyone can watch your full video.`}
         </p>
 
@@ -148,7 +148,7 @@ export function PublicLinkCard({
             <p className="pl-fine">
               {privateRun
                 ? 'Your private contributions stay out: we publish a public-only copy. '
-                : 'Private contributions, Copilot billing and local Copilot imports are never included. '}
+                : 'Private contributions, Copilot billing, and local Copilot imports are never included. '}
               Unpublish anytime, here or in Privacy.
             </p>
           </div>

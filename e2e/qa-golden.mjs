@@ -28,12 +28,19 @@ const matrix = [
   ['heatmap', 'story', 'pearl'],
   ['copilot', 'story', 'pearl'],
   ['archetype', 'story', 'spectrum'],
+  ['summary', 'landscape', 'vhs'],
+  ['summary', 'story', 'vhs'],
+  ['summary', 'square', 'polaroid'],
+  ['heatmap', 'story', 'polaroid'],
+  ['archetype', 'story', 'sunset'],
+  ['summary', 'landscape', 'sunset'],
 ]
 
 const MAX_DIFF_RATIO = 0.0005 // 0.05% of pixels
 const PIXEL_THRESHOLD = 0.1
 
-const isUp = async () => fetch(`http://localhost:${port}/wrapped/harness/qa-golden.html`).then((r) => r.ok, () => false)
+const harnessURL = `http://localhost:${port}/harness/qa-golden.html`
+const isUp = async () => fetch(harnessURL).then((r) => r.ok, () => false)
 
 let server = null
 if (!(await isUp())) {
@@ -49,7 +56,7 @@ let failed = 0
 const browser = await chromium.launch(existsSync(executablePath) ? { executablePath } : {})
 try {
   const page = await browser.newPage({ viewport: { width: 800, height: 600 } })
-  await page.goto(`http://localhost:${port}/wrapped/harness/qa-golden.html`)
+  await page.goto(harnessURL)
   await page.waitForFunction('window.__goldenReady === true')
   mkdirSync(goldenDir, { recursive: true })
   for (const [kind, size, theme] of matrix) {

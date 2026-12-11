@@ -162,7 +162,7 @@ export function drawGlow(env: DrawEnv, x: number, y: number, radius: number, col
   })
 }
 
-/** The brand's wider-spectrum swatch order used by ribbons (GitHub Green first). */
+/** The brand's wider-spectrum swatch order used by ribbons (emerald first). */
 export const spectrumStops: readonly string[] = [
   green[4],
   spectrum.blue[2],

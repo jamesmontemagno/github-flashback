@@ -86,7 +86,7 @@
   min-height: 0;
 }
 
-/* Intro column: faint square grid, scattered pixel confetti, eyebrow and headline. */
+/* Intro column: faint square grid, scattered pixel confetti, eyebrow, and headline. */
 .wr-sc__intro {
   position: relative;
   isolation: isolate;

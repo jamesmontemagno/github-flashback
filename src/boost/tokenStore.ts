@@ -11,7 +11,7 @@ let token: string | null = null
 let includePrivate = false
 let login: string | null = null
 let source: TokenSource | null = null
-/** Bumps whenever the held token changes (added, replaced or forgotten). Carries no token data. */
+/** Bumps whenever the held token changes (added, replaced, or forgotten). Carries no token data. */
 let version = 0
 const listeners = new Set<() => void>()
 
@@ -100,7 +100,7 @@ export function useBoostTokenVersion(): number {
 }
 
 /*
- * "Include private contributions": off by default, held in memory only and never alongside the token in any
+ * "Include private contributions": off by default, held in memory only, and never alongside the token in any
  * storage. It resets to off whenever the token is forgotten or the page reloads, and a lookup made with it on is a
  * different job (and cache entry) from one made with it off.
  */

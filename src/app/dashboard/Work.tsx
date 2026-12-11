@@ -3,6 +3,7 @@ import type { WrappedStats } from '../../stats/types.ts'
 import type { ThreadHighlight, PrHighlight } from '../../stats/types.ts'
 import { languageColor } from '../../brand/languageColors.ts'
 import { formatCompact, formatHours, formatInt, formatPercent, plural } from '../fmt.ts'
+import { formatList } from '../../stats/format.ts'
 import { Icon } from '../components/icons.tsx'
 import { CountUp } from '../components/CountUp.tsx'
 import { ExternalLink, ProvChip, Quiet, Section } from './common.tsx'
@@ -24,7 +25,7 @@ function TopRepos({ stats }: { stats: WrappedStats }) {
   return (
     <div className="wr-card wr-repos">
       <Heading as="h3" size="6" className="wr-h3">Where you spent your time</Heading>
-      <p className="wr-muted wr-card__sub">Top repositories by commits, pull requests and issues.</p>
+      <p className="wr-muted wr-card__sub">Top repositories by commits, pull requests, and issues.</p>
       {repos.length === 0 ? (
         <Quiet>No repository activity found yet.</Quiet>
       ) : (
@@ -72,7 +73,7 @@ function TopRepos({ stats }: { stats: WrappedStats }) {
 
 function Languages({ stats }: { stats: WrappedStats }) {
   const languages = stats.languages
-  const summary = languages.map((l) => `${l.name} ${formatPercent(l.share)}`).join(', ')
+  const summary = formatList(languages.map((l) => `${l.name} ${formatPercent(l.share)}`))
   return (
     <div className="wr-card wr-langs">
       <Heading as="h3" size="6" className="wr-h3">Languages</Heading>
@@ -207,7 +208,7 @@ export function WorkSection({ stats }: { stats: WrappedStats }) {
       id="work"
       eyebrow="The work"
       title="What you built, and where"
-      lead="Your busiest repositories, your language mix and the pull requests worth a victory lap."
+      lead="Your busiest repositories, your language mix, and the pull requests worth a victory lap."
     >
       <div className="wr-split">
         <TopRepos stats={stats} />

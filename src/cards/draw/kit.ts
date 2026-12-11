@@ -8,20 +8,25 @@ import {
   drawBackground,
   drawAvatar,
   drawBigNumber,
+  drawBrandFooter,
   drawChip,
   drawEyebrow,
-  drawLockup,
+  drawCardLockup,
   drawText,
   fillRoundRect,
-  formatNumber,
+  isAnalogPrint,
+  isSunsetPrint,
   measureText,
+  weeklyContributions,
   withAlpha,
   withState,
   createSurface,
   surfaceEnv,
 } from '../../render/index.ts'
-import { formatStatNumber } from '../../stats/copy.ts'
+import { drawSunsetPrint } from '../../render/sunset.ts'
+import { formatStatNumber, provenanceLabel } from '../../stats/copy.ts'
 import { cachedAvatar } from '../assets.ts'
+import { drawAnalogFrame, type CoverMetric } from '../analog.ts'
 import { formatShortDate } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 
@@ -66,7 +71,7 @@ function drawSmoothBackground(env: RenderEnv, opts: { dots: number; dotFocus: { 
   })
 }
 
-/** Everything a card design needs: env, layout helpers and the body rect between header and footer. */
+/** Everything a card design needs: env, layout helpers, and the body rect between header and footer. */
 export interface Frame {
   env: RenderEnv
   stats: WrappedStats
@@ -84,37 +89,53 @@ export interface FrameOptions {
   dots?: number
   dotFocus?: { x: number; y: number }
   glow?: number
+  /** The layout leaves the lower-right corner free for an unobscured sunset. */
+  openHorizon?: boolean
+  /** Summary metrics printed directly on the VHS label or instant photo. */
+  cover?: CoverMetric[]
   /** Skip the brand header/footer (the trading card draws its own). */
   bare?: boolean
-  /** Darkening scrim (0..1) over the background, for light backgrounds that carry white text (pearl). */
-  scrim?: number
-  /** Confine header, footer and body to a horizontal column of the safe area. */
+  /** Confine header, footer, and body to a horizontal column of the safe area. */
   column?: { x: number; w: number }
+  /** Header chip text. Defaults to "Year in review {year}"; AI usage cards say "AI usage {year}". */
+  chip?: string
 }
 
-/** Background + brand header (lockup, year chip, partial-year badge) + footer (@user, hashtag). Returns the body. */
+/** Background, brand header, and footer with the username and public site. Returns the body. */
 export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts: FrameOptions = {}): Frame {
   const { theme, size } = env
   const landscape = L.orientation === 'landscape'
   const k = landscape ? 1.55 : 1
   const f = (units: number): number => L.s(units * k)
-  drawSmoothBackground(env, {
-    dots: opts.dots ?? 0,
-    dotFocus: opts.dotFocus ?? { x: size.width * 0.9, y: size.height * 0.08 },
-    glow: opts.glow ?? 0,
-  })
-  if (opts.scrim) {
-    env.ctx.fillStyle = withAlpha('#0a0c24', opts.scrim)
-    env.ctx.fillRect(0, 0, size.width, size.height)
-  }
-  const { safe: fullSafe } = L
-  const safe = { ...fullSafe, x: opts.column?.x ?? fullSafe.x, w: opts.column?.w ?? fullSafe.w }
+  const safe = { ...L.safe, x: opts.column?.x ?? L.safe.x, w: opts.column?.w ?? L.safe.w }
   const logoH = f(36)
   const chipSize = f(24)
   const footerSize = f(26)
-  drawLockup(env, safe.x, safe.y, logoH)
+  const footerY = safe.y + safe.h
+  const top = safe.y + (opts.bare ? 0 : logoH + f(30))
+  const bottom = footerY - footerSize * 1.25 - f(20)
+  const body: Rect = { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
+  const frame = { env, stats, L, theme, body, f, landscape, tall: L.tall }
+  if (isAnalogPrint(theme)) {
+    drawAnalogFrame(env, L, {
+      subject: `@${stats.username}`, year: stats.year, through: stats.isPartialYear ? stats.through : undefined,
+      activity: stats.totals.contributions.provenance === 'unavailable' ? [] : weeklyContributions(stats.calendar.days),
+    }, opts.cover)
+    if (L.tall && theme.id === 'polaroid') body.h -= f(59)
+    return frame
+  }
+  if (isSunsetPrint(theme)) {
+    drawSunsetPrint(env, opts.openHorizon)
+  } else {
+    drawSmoothBackground(env, {
+      dots: opts.dots ?? 0,
+      dotFocus: opts.dotFocus ?? { x: size.width * 0.9, y: size.height * 0.08 },
+      glow: opts.glow ?? 0,
+    })
+  }
+  drawCardLockup(env, safe, logoH, stats.isPartialYear)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
-  const year = drawChip(env, `Unwrapped ${stats.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
+  const year = drawChip(env, opts.chip ?? `Year in review ${stats.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
   if (stats.isPartialYear) {
     drawChip(env, `Through ${formatShortDate(stats.through)}`, year.x - f(12), chipY, {
       size: chipSize,
@@ -125,18 +146,15 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
       maxWidth: safe.w * 0.4,
     })
   }
-  const footerY = safe.y + safe.h
-  const tag = '#GitHubUnwrapped'
-  const tagW = measureText(env, tag, { size: footerSize, weight: 600 })
-  drawText(env, tag, safe.x + safe.w, footerY, { size: footerSize, weight: 600, color: theme.textMuted, align: 'right' })
   const faceR = footerSize * 0.72
   const faceW = faceR * 2 + f(12)
   drawAvatar(env, cachedAvatar(stats.profile.avatarUrl), safe.x + faceR, footerY - footerSize * 0.35, faceR, { monogram: stats.username })
-  drawText(env, `@${stats.username}`, safe.x + faceW, footerY, { size: footerSize, weight: 650, color: theme.text, alpha: 0.9 }, { maxWidth: Math.max(0, safe.w - tagW - faceW - f(28)), minSize: footerSize * 0.7 })
-  const top = safe.y + (opts.bare ? 0 : logoH + f(30))
-  const bottom = footerY - footerSize * 1.25 - f(20)
-  const body: Rect = { x: safe.x, y: top, w: safe.w, h: Math.max(0, bottom - top) }
-  return { env, stats, L, theme, body, f, landscape, tall: L.tall }
+  drawBrandFooter(env, L, {
+    left: `@${stats.username}`,
+    size: footerSize,
+    bounds: { ...safe, x: safe.x + faceW, w: safe.w - faceW },
+  })
+  return frame
 }
 
 export function eyebrow(fr: Frame, text: string, x: number, y: number, maxWidth?: number): Rect {
@@ -152,7 +170,8 @@ export function caption(fr: Frame, text: string, x: number, y: number, opts: { s
 /** Theme card panel. */
 export function panel(fr: Frame, rect: Rect, radius?: number): void {
   const r = radius ?? Math.min(fr.f(30), Math.min(rect.w, rect.h) * 0.2)
-  fillRoundRect(fr.env.ctx, rect, r, withAlpha(fr.theme.text, fr.theme.dark ? 0.035 : 0.045))
+  const fill = isSunsetPrint(fr.theme) ? withAlpha(fr.theme.card, 0.8) : withAlpha(fr.theme.text, fr.theme.dark ? 0.035 : 0.045)
+  fillRoundRect(fr.env.ctx, rect, r, fill)
 }
 
 export const known = (stat: { provenance: string }): boolean => stat.provenance !== 'unavailable'
@@ -160,13 +179,13 @@ export const known = (stat: { provenance: string }): boolean => stat.provenance 
 /** Big stat number that keeps unavailable data distinct from zero. */
 export function bigStat(fr: Frame, stat: Stat<number>, x: number, y: number, opts: BigNumberOptions): BigNumberResult {
   if (!known(stat)) {
-    const t = drawText(fr.env, 'n/a', x, y, { size: opts.size * 0.8, weight: 700, color: fr.theme.textMuted, align: opts.align }, { maxWidth: opts.maxWidth })
+    const t = drawText(fr.env, 'n/a', x, y, { size: opts.size * 0.8, weight: 700, color: fr.theme.textMuted, align: opts.align, baseline: opts.baseline }, { maxWidth: opts.maxWidth })
     return { rect: t.rect, baseline: y, size: t.size, text: 'n/a', bottom: y }
   }
-  return drawBigNumber(fr.env, stat.value, x, y, { tabular: false, ...opts, format: formatNumber })
+  return drawBigNumber(fr.env, stat.value, x, y, { tabular: false, format: (value) => formatStatNumber({ ...stat, value }), ...opts })
 }
 
-export const statLabel = (_stat: Stat<number>): string => ''
+export const statLabel = (stat: Stat<number>): string => stat.provenance === 'detected' ? provenanceLabel(stat) : ''
 export { formatStatNumber }
 
 export interface ChipSpec {
@@ -205,7 +224,7 @@ export interface RankRow {
   tag?: ChipSpec
 }
 
-/** Ranked list rows with colour dot, label, proportional bar and right-aligned value. Rows fill `rect` evenly. */
+/** Ranked list rows with colour dot, label, proportional bar, and right-aligned value. Rows fill `rect` evenly. */
 export function drawRankRows(fr: Frame, rows: readonly RankRow[], rect: Rect, opts: { numbered?: boolean; startRank?: number } = {}): void {
   const { env, theme, f } = fr
   const { ctx } = env
@@ -265,7 +284,7 @@ export function onAccent(theme: Theme): string {
 
 export const cap = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 
-/** Stat-tile header: coloured dot, caption label and an optional right-aligned note (dropped when it would crowd the label). */
+/** Stat-tile header: coloured dot, caption label, and an optional right-aligned note (dropped when it would crowd the label). */
 export function tileHeader(fr: Frame, rect: Rect, pad: number, size: number, label: string, note: string, color: string): void {
   const { ctx } = fr.env
   ctx.fillStyle = color

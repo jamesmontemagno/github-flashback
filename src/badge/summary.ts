@@ -5,7 +5,7 @@
  */
 import { gray } from '../brand/colors.ts'
 import { dayDiff, isoFromParts, weekdayOf } from '../stats/compute/dates.ts'
-import { formatCompact, formatNumber, formatShortDate, plural } from '../stats/format.ts'
+import { formatCompact, formatList, formatNumber, formatShortDate, plural } from '../stats/format.ts'
 import type { Provenance, Stat, WrappedStats } from '../stats/types.ts'
 import { cleanText } from './text.ts'
 
@@ -183,7 +183,7 @@ export function collectFacts(stats: WrappedStats, includeCopilot = true): BadgeF
   if (commits && !heroIsCommits) altParts.push(`${commits.value} commits`)
   if (pullRequests) altParts.push(`${pullRequests.value} pull requests`)
   const alt = speak(
-    `GitHub Unwrapped ${year} for @${login}${altParts.length > 0 ? `: ${altParts.join(', ')}` : ''}`,
+    `GitHub Flashback ${year} for @${login}${altParts.length > 0 ? `: ${formatList(altParts)}` : ''}`,
   )
 
   const descParts: string[] = []
@@ -195,7 +195,7 @@ export function collectFacts(stats: WrappedStats, includeCopilot = true): BadgeF
   if (language) descParts.push(`top language ${language.name}`)
   if (copilot) descParts.push(copilot.sentence)
   const description = speak(
-    `GitHub Unwrapped ${year} for @${login}. ${descParts.length > 0 ? `${descParts.join(', ')}.` : 'Nothing to show yet.'}`,
+    `GitHub Flashback ${year} for @${login}. ${descParts.length > 0 ? `${formatList(descParts)}.` : 'Nothing to show yet.'}`,
   )
 
   return { login, year, hero, commits, pullRequests, streak, busiestDay: busiest, activeDays, language, copilot, heat, alt, description }

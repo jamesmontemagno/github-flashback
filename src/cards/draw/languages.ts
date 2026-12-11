@@ -1,6 +1,7 @@
 import { FALLBACK_LANGUAGE_COLOR } from '../../brand/languageColors.ts'
 import { type Layout, type Rect, type RenderEnv, drawBigNumber, drawDonut, drawText, formatNumber, splitRect, withAlpha } from '../../render/index.ts'
 import { MAX_LANGUAGES, OTHER_LANGUAGE } from '../../stats/compute/languages.ts'
+import { formatList } from '../../stats/format.ts'
 import type { LanguageShare, WrappedStats } from '../../stats/types.ts'
 import { type Frame, type RankRow, beginFrame, caption, drawRankRows, eyebrow } from './kit.ts'
 
@@ -49,6 +50,7 @@ export function drawLanguages(env: RenderEnv, stats: WrappedStats, L: Layout): v
   const fr = beginFrame(env, stats, L)
   const { body, f, theme } = fr
   const mix = shown(stats)
+  if (theme.fx) mix.list = mix.list.map((language, i) => ({ ...language, color: theme.chart[i % theme.chart.length] }))
   const { list } = mix
   const top = list[0]
   const heroName = top?.name ?? 'No languages yet'
@@ -93,5 +95,5 @@ export function languagesAlt(stats: WrappedStats): string {
   const top = list[0]
   if (!top) return `Top languages for @${stats.username} in ${stats.year}: no language data yet.`
   const parts = list.map((l) => `${l.name} ${pct(l.share)}`)
-  return `Top languages for @${stats.username} in ${stats.year}: ${parts.join(', ')}. Top language: ${top.name}.`
+  return `Top languages for @${stats.username} in ${stats.year}: ${formatList(parts)}. Top language: ${top.name}.`
 }

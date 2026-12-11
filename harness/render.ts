@@ -87,7 +87,7 @@ interface MountOptions {
   parent?: HTMLElement
 }
 
-/** Creates a DOM canvas, draws into it and appends it with a caption. */
+/** Creates a DOM canvas, draws into it, and appends it with a caption. */
 function mount(caption: string, size: Size, draw: (env: RenderEnv) => void, opts: MountOptions): HTMLCanvasElement {
   const surface = createSurface(size.width, size.height, { dom: true, dpr: opts.dpr ?? 1, opaque: true })
   const env = surfaceEnv(surface, opts.theme)
@@ -472,8 +472,8 @@ async function viewText(): Promise<void> {
 async function main(): Promise<void> {
   await loadFonts()
   await loadLogo()
-  const sans = document.fonts.check('600 20px "Mona Sans"')
-  const mono = document.fonts.check('600 20px "Mona Sans Mono"')
+  const sans = document.fonts.check('600 20px "Geist"')
+  const mono = document.fonts.check('600 20px "Geist Mono"')
   window.__renderInfo = { sans, mono, view }
   if (view === 'themes') await viewThemes()
   else if (view === 'primitives') await viewPrimitives()
@@ -481,7 +481,7 @@ async function main(): Promise<void> {
   else if (view === 'card') await viewCard()
   else if (view === 'text') await viewText()
   else root.textContent = `unknown view: ${view}`
-  statusEl.textContent = `view=${view} theme=${themeParam} Mona Sans=${sans} Mona Sans Mono=${mono}`
+  statusEl.textContent = `view=${view} theme=${themeParam} Geist=${sans} Geist Mono=${mono}`
   window.__renderReady = true
 }
 

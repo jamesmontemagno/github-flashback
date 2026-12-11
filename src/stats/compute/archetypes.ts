@@ -2,7 +2,7 @@
  * Developer archetype: every `ArchetypeId` is scored with a transparent rule, the best qualifying one wins.
  *
  * Scoring (score is always 0..1):
- * - Each rule has a `bar` (the value that earns the archetype), a `ceiling` (the value that maxes it out)
+ * - Each rule has a `bar` (the value that earns the archetype), a `ceiling` (the value that maxes it out),
  *   and an eligibility guard (minimum volume, so tiny samples cannot win).
  * - Qualifying (eligible and metric >= bar): `score = 0.5 + 0.5 * (metric - bar) / (ceiling - bar)`.
  * - Not qualifying: `score = 0.5 * min(metric / bar, 1)` — always below any qualifier.
@@ -11,7 +11,7 @@
  *   titled "The Quiet Builder" for low-activity years, so everyone gets a flattering archetype.
  */
 import type { Archetype, ArchetypeId, AccentKey, WrappedStats } from '../types.ts'
-import { formatCompact, formatDurationHours, formatLongDate, formatNumber, formatPercent, plural, weekdayName } from '../format.ts'
+import { formatCompact, formatDurationHours, formatList, formatLongDate, formatNumber, formatPercent, plural, weekdayName } from '../format.ts'
 
 export type ArchetypeInput = Pick<
   WrappedStats,
@@ -40,7 +40,7 @@ export const ARCHETYPE_ORDER: readonly ArchetypeId[] = [
 ]
 
 /**
- * Thresholds, exported for docs, tests and the Methodology page. Time-of-day habits (night owl, early bird) are not
+ * Thresholds, exported for docs, tests, and the Methodology page. Time-of-day habits (night owl, early bird) are not
  * archetypes: they live in "Your rhythm", so the two chapters never repeat each other.
  */
 export const ARCHETYPE_RULES = {
@@ -83,14 +83,14 @@ const COPY: Record<Exclude<ArchetypeId, 'steady-builder'>, { title: string; tagl
     title: 'The Connector',
     tagline: 'Great software is built in the comments, and you are everywhere.',
   },
-  'daily-driver': { title: 'The Daily Driver', tagline: 'Day after day, the squares stay green.' },
+  'daily-driver': { title: 'The Daily Driver', tagline: 'Day after day, you light up the calendar.' },
   polyglot: { title: 'The Polyglot', tagline: 'Why pick one language when you can speak them all?' },
   'open-source-wanderer': {
     title: 'The Open Source Explorer',
     tagline: 'You roam from repo to repo, leaving things better than you found them.',
   },
   'the-pioneer': { title: 'The Pioneer', tagline: 'Always planting the next repo. Every great project starts with git init.' },
-  'the-maintainer': { title: 'The Maintainer', tagline: 'You keep the lights on: triaging, closing and tending the projects you own.' },
+  'the-maintainer': { title: 'The Maintainer', tagline: 'You keep the lights on: triaging, closing, and tending the projects you own.' },
 }
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x))
@@ -251,7 +251,7 @@ function evidenceFor(id: ArchetypeId, input: ArchetypeInput, f: Facts): string[]
       const top = languages[0]
       if (top) out.push(`Your top language was ${top.name} at ${pct(top.share)}`)
       const names = f.strongLanguages.slice(0, 4).map((l) => l.name)
-      if (names.length > 1) out.push(`Fluent in ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
+      if (names.length > 1) out.push(`Fluent in ${formatList(names)}`)
       break
     }
     case 'open-source-wanderer': {

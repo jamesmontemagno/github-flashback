@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { parseUsernameInput } from '../username.ts'
+import { Icon } from './icons.tsx'
 import { setIncludePrivate, useIncludePrivate } from '../../boost/tokenStore.ts'
 import { currentYear, yearOptions } from '../years.ts'
 import '../styles/landing.css'
@@ -120,8 +121,8 @@ export function UsernameForm({
         </label>
       )}
       <div className="wr-form__actions">
-        <Button type="submit" variant="primary" size="medium">
-          Unwrap my year
+        <Button type="submit" variant="primary" size="medium" block={selectedYear !== undefined} trailingVisual={<Icon name="play" size={16} fill="currentColor" />}>
+          Start my flashback
         </Button>
       </div>
     </form>

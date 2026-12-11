@@ -2,6 +2,7 @@
 .wr-years {
   display: grid;
   gap: var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 .wr-years__chart {
@@ -30,13 +31,12 @@
 }
 
 .wr-years__total {
-  color: var(--gh-green-2);
+  color: var(--fb-gold);
   font-family: var(--font-sans);
   font-size: clamp(2.75rem, 1.2rem + 5.6vw, 5rem);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.03em;
-  font-stretch: 108%;
   font-variant-numeric: tabular-nums;
 }
 
@@ -67,11 +67,10 @@
   color: var(--text-strong);
   font-size: 1.0625rem;
   font-weight: 700;
-  font-stretch: 106%;
 }
 
 .wr-years__rank {
-  color: var(--gh-green-2);
+  color: var(--fb-cyan);
   font-weight: 600;
 }
 
@@ -113,7 +112,7 @@
 }
 
 .wr-years__col.is-selected .wr-years__year {
-  fill: var(--gh-green-2);
+  fill: var(--fb-gold);
   font-weight: 700;
 }
 
@@ -127,7 +126,7 @@
 }
 
 .wr-years__col.is-active .wr-years__hit {
-  fill: color-mix(in srgb, var(--gh-green-4) 8%, transparent);
+  fill: color-mix(in srgb, var(--fb-cyan) 8%, transparent);
 }
 
 .wr-years__shape {
@@ -137,16 +136,16 @@
 }
 
 .wr-years__bar {
-  fill: var(--gh-green-5);
+  fill: var(--fb-violet);
   transition: fill var(--dur) var(--ease-out);
 }
 
 .wr-years__col.is-active .wr-years__bar {
-  fill: var(--gh-green-4);
+  fill: var(--fb-cyan);
 }
 
 .wr-years__col.is-selected .wr-years__bar {
-  fill: var(--gh-green-3);
+  fill: var(--fb-gold);
 }
 
 .wr-years__value {
@@ -161,12 +160,12 @@
 
 .wr-years__col.is-selected .wr-years__value text,
 .wr-years__col.is-peak .wr-years__value text {
-  fill: var(--gh-green-2);
+  fill: var(--fb-gold);
 }
 
 .wr-years__star {
-  fill: var(--gh-green-3);
-  stroke: var(--gh-green-3);
+  fill: var(--fb-pink);
+  stroke: var(--fb-pink);
   stroke-width: 1.6;
   stroke-linejoin: round;
 }
@@ -193,18 +192,18 @@
   width: 12px;
   height: 12px;
   border-radius: 0;
-  background: var(--gh-green-5);
+  background: var(--fb-violet);
 }
 
 .wr-years__swatch.is-selected {
-  background: var(--gh-green-3);
+  background: var(--fb-gold);
 }
 
 /* The hatch marks the year in progress; it encodes data, so it stays. */
 .wr-years__swatch.is-live {
   background:
     repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--surface-raised) 60%, transparent) 3px 5px),
-    var(--gh-green-5);
+    var(--fb-violet);
 }
 
 /* In-progress marker, used by the table */
@@ -221,33 +220,8 @@
 }
 
 /* Data table */
-.wr-years__details summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 40px;
-  color: var(--text-accent);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-
-.wr-years__details summary::-webkit-details-marker {
-  display: none;
-}
-
-.wr-years__details summary svg {
-  transition: transform var(--dur) var(--ease-out);
-}
-
-.wr-years__details[open] summary svg {
-  transform: rotate(180deg);
-}
-
 .wr-years__table-wrap {
   max-height: 22rem;
-  margin-top: var(--space-3);
   overflow: auto;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -255,6 +229,7 @@
 
 .wr-years__table {
   width: 100%;
+  white-space: nowrap;
   border-collapse: collapse;
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
@@ -301,7 +276,7 @@
 /* Callouts */
 .wr-years__callouts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
   gap: 1px;
   border: 1px solid var(--gridline);
   background: var(--gridline);
@@ -331,17 +306,16 @@
 }
 
 .wr-years__call-label svg {
-  color: var(--text-accent);
+  color: var(--spot);
 }
 
 .wr-years__call-value {
-  color: var(--text-strong);
+  color: var(--spot);
   font-family: var(--font-sans);
   font-size: clamp(1.9rem, 1.3rem + 1.8vw, 2.75rem);
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.02em;
-  font-stretch: 106%;
   font-variant-numeric: tabular-nums;
 }
 
@@ -370,7 +344,9 @@
   letter-spacing: -0.03em;
 }
 
-.wr-years__call-chip {
+.wr-years .wr-years__call-chip {
+  max-width: 100%;
+  white-space: normal;
   margin-top: auto;
 }
 
@@ -421,4 +397,6 @@
   .wr-years__readout {
     width: 100%;
   }
+
+  .wr-years__table :is(th, td) { padding-inline: var(--space-2); }
 }

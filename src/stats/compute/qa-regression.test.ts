@@ -30,6 +30,12 @@ describe('busiestWeek', () => {
   })
 })
 
+it('includes December 31 in a leap-year sample and its monthly totals', () => {
+  const { calendar } = sampleStats('heavy', 2024)
+  expect(calendar.days.at(-1)?.date).toBe('2024-12-31')
+  expect(calendar.byMonth[11]).toBe(calendar.days.slice(-31).reduce((total, day) => total + day.count, 0))
+})
+
 describe('determinism', () => {
   it('sampleStats is stable across calls', () => {
     for (const kind of ['heavy', 'light', 'no-copilot'] as const) {

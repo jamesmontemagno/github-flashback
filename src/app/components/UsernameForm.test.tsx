@@ -60,7 +60,7 @@ describe('UsernameForm private contributions choice', () => {
     expect(document.activeElement).toBe(input)
     expect(input.getAttribute('aria-invalid')).toBe('true')
     expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toContain(
-      'Usernames can only contain letters, numbers and single hyphens.',
+      'Usernames can only contain letters, numbers, and single hyphens.',
     )
 
     type('Octocat')

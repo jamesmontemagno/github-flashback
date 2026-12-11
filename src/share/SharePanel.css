@@ -251,18 +251,7 @@
 .sp-row--center {
   align-items: center;
 }
-.sp-edit summary,
-.sp-more summary {
-  cursor: pointer;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--text-default);
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
 .sp-textarea {
-  margin-top: var(--space-2);
   resize: vertical;
   line-height: 1.5;
 }
@@ -373,7 +362,7 @@
   font-size: var(--fs-small);
   line-height: 1.5;
 }
-.sp-privacy svg {
+.sp-privacy > svg {
   flex: none;
   margin-top: 2px;
   color: var(--text-accent);
@@ -381,8 +370,12 @@
 .sp-privacy p {
   margin: 0;
 }
-.sp-more p {
-  margin: var(--space-1) 0 0;
+.sp-privacy > div {
+  flex: 1;
+  min-width: 0;
+}
+.sp-privacy .wr-track {
+  margin-block-start: var(--space-3);
 }
 .sp :focus-visible {
   outline: 3px solid var(--focus);

@@ -1,7 +1,8 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ChapterProgress, progressChapters } from './Header.tsx'
+import { ChapterProgress, DashboardHeader, progressChapters } from './Header.tsx'
+import { sampleStats } from '../../stats/sample.ts'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement
@@ -16,6 +17,26 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount())
   host.remove()
+})
+
+it('starts on the busiest reported month and lets the keyboard inspect quiet months without claiming future activity', () => {
+  const stats = sampleStats('heavy', 2025)
+  stats.through = '2025-03-15'
+  stats.isPartialYear = true
+  stats.calendar.source = 'search-fallback'
+  stats.calendar.byMonth = [2, 11, 0, 25, 0, 0, 0, 0, 0, 0, 0, 0]
+  act(() => root.render(<DashboardHeader stats={stats} mode="live" navigate={vi.fn()} />))
+  const months = host.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+  expect(months).toHaveLength(3)
+  expect(months[1]?.getAttribute('aria-checked')).toBe('true')
+  expect(months[1]?.getAttribute('aria-label')).toBe('February: about 11 contributions')
+  act(() => months[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
+  expect(months[2]?.getAttribute('aria-checked')).toBe('true')
+  expect(host.querySelector('figcaption')?.textContent).toContain('≈0 contributions')
+  expect(document.activeElement).toBe(months[2])
+  stats.totals.contributions = { provenance: 'unavailable', value: 0 }
+  act(() => root.render(<DashboardHeader stats={stats} mode="live" navigate={vi.fn()} />))
+  expect(host.querySelector('figure')).toBeNull()
 })
 
 it('marks the active chapter and keeps the selected segment labelled', () => {

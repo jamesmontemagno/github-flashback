@@ -2,7 +2,7 @@
 //   node e2e/qa-xbrowser.mjs [url]
 import { firefox, webkit } from '@playwright/test'
 
-const url = process.argv[2] ?? 'http://localhost:5213/wrapped/#/demo'
+const url = process.argv[2] ?? 'http://localhost:5213/#/demo'
 for (const [name, type] of [['firefox', firefox], ['webkit', webkit]]) {
   try {
     const browser = await type.launch()

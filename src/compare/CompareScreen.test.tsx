@@ -75,7 +75,7 @@ describe('CompareScreen demo', () => {
     expect(host.textContent).toContain('Conversations joined')
     expect(host.textContent).not.toMatch(/comment/i)
     expect(host.querySelector('[data-testid="share-stub"]')).not.toBeNull()
-    expect(document.title).toBe('@octocat vs @hubot · 2025 · GitHub Unwrapped')
+    expect(document.title).toBe('@octocat vs @hubot · 2025 · GitHub Flashback')
     expect(fetchSpy).not.toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
@@ -168,7 +168,7 @@ describe('CompareScreen results', () => {
     vi.spyOn(document, 'title', 'set').mockImplementation((title) => void titles.push(title))
     await render(<CompareScreen a="mona" b="octocat" year={2025} navigate={navigate} />)
     await waitFor(() => (titles.length > 1 ? host.querySelector('.wr-cmp-faceoff') : null))
-    expect(titles).toEqual(['Comparing @mona and @octocat… · GitHub Unwrapped', '@mona vs @octocat · 2025 · GitHub Unwrapped'])
+    expect(titles).toEqual(['Comparing @mona and @octocat… · GitHub Flashback', '@mona vs @octocat · 2025 · GitHub Flashback'])
   }, 15_000)
 
   it('skips the remembered pair when the landing pop-up asked for a refresh', async () => {
@@ -215,7 +215,7 @@ describe('CompareScreen form', () => {
     vi.useFakeTimers()
 
     expect(host.querySelector('h1')?.textContent).toBe('Compare two developers')
-    expect(document.title).toBe('Compare two developers · GitHub Unwrapped')
+    expect(document.title).toBe('Compare two developers · GitHub Flashback')
     expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
     expect(host.textContent).not.toContain('We check both GitHub accounts before comparing.')
     expect([...host.querySelectorAll('a')].some((a) => /try the demo/i.test(a.textContent ?? ''))).toBe(false)

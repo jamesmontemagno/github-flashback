@@ -1,9 +1,12 @@
 import { Heading } from '@primer/react-brand/esm'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { ExternalLink, Section } from '../app/dashboard/common.tsx'
+import { useReducedMotion } from '../app/hooks.ts'
+import { CardOptionChips } from '../cards/CardOptionChips.tsx'
 import type { WrappedStats } from '../stats/types.ts'
+import type { BadgeArt } from './artwork.ts'
 import { copyText, downloadSvg, downloadSvgs, svgByteSize, svgDataUrl } from './browser.ts'
 import {
   PROFILE_README_DOCS_URL,
@@ -17,7 +20,9 @@ import { renderBadge } from './svg.ts'
 import type { BadgeLayout, BadgeTheme, RenderedBadge } from './svg.ts'
 import './badge.css'
 
-type PreviewTheme = 'pair' | BadgeTheme
+type ReadmeMode = 'dark' | 'light'
+type PreviewMode = 'pair' | ReadmeMode
+type Design = 'classic' | BadgeArt
 type Format = 'picture' | 'markdown'
 
 const LAYOUTS: { value: BadgeLayout; label: string }[] = [
@@ -25,7 +30,13 @@ const LAYOUTS: { value: BadgeLayout; label: string }[] = [
   { value: 'wide', label: 'Wide' },
   { value: 'pill', label: 'Pill' },
 ]
-const THEMES: { value: PreviewTheme; label: string }[] = [
+const DESIGNS: { value: Design; label: string }[] = [
+  { value: 'classic', label: 'Classic' },
+  { value: 'sunset', label: 'Sunset' },
+  { value: 'vhs', label: 'VHS tape' },
+  { value: 'polaroid', label: 'Polaroid' },
+]
+const PREVIEWS: { value: PreviewMode; label: string }[] = [
   { value: 'pair', label: 'Light & dark' },
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
@@ -34,34 +45,6 @@ const FORMATS: { value: Format; label: string }[] = [
   { value: 'picture', label: 'Light + dark' },
   { value: 'markdown', label: 'Markdown' },
 ]
-
-function Choice<T extends string>(props: {
-  legend: string
-  name: string
-  value: T
-  options: { value: T; label: string }[]
-  onChange: (value: T) => void
-}) {
-  return (
-    <fieldset className="bd-field">
-      <legend>{props.legend}</legend>
-      <div className="bd-seg">
-        {props.options.map((option) => (
-          <label key={option.value} className="bd-chip">
-            <input
-              type="radio"
-              name={props.name}
-              value={option.value}
-              checked={props.value === option.value}
-              onChange={() => props.onChange(option.value)}
-            />
-            <span>{option.label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
 
 function CopyIcon() {
   return (
@@ -83,31 +66,7 @@ function CopyIcon() {
   )
 }
 
-function ThemeGlyph({ theme }: { theme: BadgeTheme }) {
-  return (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {theme === 'dark' ? (
-        <path d="M20 14.2A8.2 8.2 0 0 1 9.8 4 8.2 8.2 0 1 0 20 14.2z" />
-      ) : (
-        <>
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
-        </>
-      )}
-    </svg>
-  )
-}
+const fileIcons = { dark: 'moon', light: 'sun', sunset: 'sun', vhs: 'play', polaroid: 'image' } as const
 
 function Step({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -119,7 +78,7 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** A stand-in for a profile README page, so the badge is previewed where it will live. */
-function ReadmeMock(props: { theme: BadgeTheme; badge: RenderedBadge; alt: string; login: string; layout: BadgeLayout }) {
+function ReadmeMock(props: { theme: ReadmeMode; badge: RenderedBadge; alt: string; login: string; layout: BadgeLayout }) {
   const { theme, badge, alt, login, layout } = props
   const src = useMemo(() => svgDataUrl(badge.svg), [badge.svg])
   return (
@@ -154,48 +113,56 @@ function ReadmeMock(props: { theme: BadgeTheme; badge: RenderedBadge; alt: strin
   )
 }
 
-/** README badge chapter: preview, download, copy-paste snippets and the three steps to publish it. */
+/** README badge chapter: preview, download, copy-paste snippets, and the three steps to publish it. */
 export function BadgeSection({ stats }: { stats: WrappedStats }) {
-  const uid = useId()
   const [layout, setLayout] = useState<BadgeLayout>('card')
-  const [theme, setTheme] = useState<PreviewTheme>('pair')
-  const [format, setFormat] = useState<Format>('picture')
+  const [design, setDesign] = useState<Design>('classic')
+  const [preview, setPreview] = useState<PreviewMode>('pair')
+  const [classicFormat, setClassicFormat] = useState<Format>('picture')
   const [copilot, setCopilot] = useState(true)
   const [animate, setAnimate] = useState(false)
-  const [link, setLink] = useState(false)
+  const [link, setLink] = useState(true)
   const [status, setStatus] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [copiedSnippet, setCopiedSnippet] = useState('')
   const tick = useRef(0)
   const codeRef = useRef<HTMLPreElement>(null)
 
   const facts = useMemo(() => collectFacts(stats, copilot), [stats, copilot])
+  const canShimmer = layout !== 'pill' && facts.heat?.cells.some((cell) => cell.level > 0)
+  const pausePreview = useReducedMotion() && animate && canShimmer
   const hasCopilot = useMemo(() => collectFacts(stats, true).copilot !== null, [stats])
-  const dark = useMemo(() => renderBadge(stats, { layout, copilot, animate, theme: 'dark' }), [stats, layout, copilot, animate])
-  const light = useMemo(() => renderBadge(stats, { layout, copilot, animate, theme: 'light' }), [stats, layout, copilot, animate])
-  const files = useMemo(
-    () =>
-      (['dark', 'light'] as const).map((t) => {
-        const badge = t === 'dark' ? dark : light
-        return { theme: t, badge, filename: badgeFilename(facts.year, layout, t), bytes: svgByteSize(badge.svg) }
-      }),
-    [dark, light, facts.year, layout],
-  )
+  const badges = useMemo(() => {
+    const file = (theme: BadgeTheme) => {
+      const options = { theme, layout, copilot }
+      const badge = renderBadge(stats, { ...options, animate })
+      // An embedded SVG may not inherit the page's motion preference. Keep the download as selected.
+      const image = pausePreview ? renderBadge(stats, options) : badge
+      return { theme, badge, image, filename: badgeFilename(facts.year, layout, theme), bytes: svgByteSize(badge.svg) }
+    }
+    if (design === 'classic') return { dark: file('dark'), light: file('light') }
+    const artwork = file(design)
+    return { dark: artwork, light: artwork }
+  }, [stats, layout, design, copilot, animate, pausePreview, facts.year])
 
-  const markdownTheme: BadgeTheme = theme === 'dark' ? 'dark' : 'light'
+  const classic = design === 'classic'
+  const files = classic ? [badges.dark, badges.light] : [badges.dark]
+  const format = classic ? classicFormat : 'markdown'
+  const markdownFile = badges[preview === 'dark' ? 'dark' : 'light']
   const snippet = useMemo(
     () =>
       format === 'picture'
         ? pictureSnippet(stats, { layout, link, copilot })
-        : markdownSnippet(stats, markdownTheme, { layout, link, copilot }),
-    [stats, layout, link, copilot, format, markdownTheme],
+        : markdownSnippet(stats, markdownFile.theme, { layout, link, copilot }),
+    [stats, layout, link, copilot, format, markdownFile.theme],
   )
-  const usedFiles = format === 'picture' ? files : files.filter((f) => f.theme === markdownTheme)
+  const usedFiles = format === 'picture' ? files : [markdownFile]
+  const copied = copiedSnippet === snippet
 
   useEffect(() => {
-    if (!copied) return
-    const id = setTimeout(() => setCopied(false), 2200)
+    if (!copiedSnippet) return
+    const id = setTimeout(() => setCopiedSnippet(''), 2200)
     return () => clearTimeout(id)
-  }, [copied])
+  }, [copiedSnippet])
 
   const announce = (message: string) => {
     tick.current += 1
@@ -206,7 +173,7 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
   const onCopy = async () => {
     const ok = await copyText(snippet)
     if (ok) {
-      setCopied(true)
+      setCopiedSnippet(snippet)
       announce(`Copied the ${format === 'picture' ? '<picture>' : 'Markdown'} snippet. Paste it into README.md.`)
       return
     }
@@ -231,7 +198,7 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
   }
 
   const repoUrl = profileRepoUrl(stats)
-  const shown = theme === 'pair' ? (['dark', 'light'] as const) : ([theme] as const)
+  const shown: ReadmeMode[] = preview === 'pair' ? ['dark', 'light'] : [preview]
 
   return (
     <Section
@@ -242,8 +209,9 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
     >
       <div className="bd">
         <div className="bd-controls" role="group" aria-label="Badge options">
-          <Choice legend="Layout" name={`${uid}-layout`} value={layout} options={LAYOUTS} onChange={setLayout} />
-          <Choice legend="Preview" name={`${uid}-theme`} value={theme} options={THEMES} onChange={setTheme} />
+          <CardOptionChips legend="Theme" value={design} options={DESIGNS} onChange={setDesign} />
+          <CardOptionChips legend="Layout" value={layout} options={LAYOUTS} onChange={setLayout} />
+          <CardOptionChips legend="Preview" value={preview} options={PREVIEWS} onChange={setPreview} />
           <div className="bd-toggles">
             {hasCopilot && (
               <label className="bd-check">
@@ -251,31 +219,36 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
                 <span>Show my Copilot stat</span>
               </label>
             )}
-            {layout !== 'pill' && facts.heat && (
+            {canShimmer && (
               <label className="bd-check">
                 <input type="checkbox" checked={animate} onChange={(e) => setAnimate(e.target.checked)} />
-                <span>Gentle shimmer</span>
+                <span>Shimmer</span>
               </label>
             )}
           </div>
         </div>
 
+        {pausePreview && (
+          <p className="bd-step__hint" role="status">Reduced motion is on. The preview stays still, but the SVG includes the shimmer.</p>
+        )}
         <div className="bd-stage" data-count={shown.length} data-layout={layout}>
-          {shown.map((t) => (
-            <ReadmeMock key={t} theme={t} badge={t === 'dark' ? dark : light} alt={facts.alt} login={facts.login} layout={layout} />
+          {shown.map((mode) => (
+            <ReadmeMock key={mode} theme={mode} badge={badges[mode].image} alt={facts.alt} login={facts.login} layout={layout} />
           ))}
         </div>
 
         <ol className="bd-steps">
           <Step title="Download">
             <p className="bd-step__text">
-              Grab the SVG files. Take both for a badge that follows the reader’s light or dark theme.
+              {classic
+                ? 'Take both SVGs for a badge that follows the reader’s light or dark theme.'
+                : 'One SVG keeps your chosen artwork on both light and dark READMEs.'}
             </p>
             <ul className="bd-files">
               {files.map((file) => (
                 <li key={file.theme} className="bd-file">
                   <span className="bd-file__swatch" data-theme={file.theme} aria-hidden="true">
-                    <ThemeGlyph theme={file.theme} />
+                    <Icon name={fileIcons[file.theme]} size={16} />
                   </span>
                   <code className="bd-file__name">{file.filename}</code>
                   <small className="bd-file__meta">
@@ -284,22 +257,24 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
                   <button type="button" className="bd-btn bd-btn--small bd-file__btn" onClick={() => downloadOne(file)}>
                     <Icon name="arrow-down" size={16} />
                     <span>
-                      Download<span className="wr-sr-only"> {file.theme} SVG</span>
+                      Download<span className="wr-sr-only"> {file.theme === 'vhs' ? 'VHS tape' : file.theme} SVG</span>
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
-            <button type="button" className="bd-btn bd-btn--primary" onClick={downloadBoth}>
-              <Icon name="arrow-down" size={18} />
-              Download both (dark + light)
-            </button>
+            {classic && (
+              <button type="button" className="bd-btn bd-btn--primary" onClick={downloadBoth}>
+                <Icon name="arrow-down" size={18} />
+                Download both (dark + light)
+              </button>
+            )}
           </Step>
 
           <Step title={`Add to your ${facts.login}/${facts.login} repo`}>
             <p className="bd-step__text">
               That repository’s README is what GitHub shows on your profile. Open it, choose <strong>Add file → Upload files</strong>,
-              drop the SVG files in and commit.
+              drop in {classic ? 'the SVG files' : 'the SVG file'}, and commit.
             </p>
             <div className="bd-links">
               <ExternalLink className="bd-btn" href={repoUrl}>
@@ -316,14 +291,9 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
           </Step>
 
           <Step title="Paste the snippet into README.md">
-            <div className="bd-tabs" role="group" aria-label="Snippet format">
-              {FORMATS.map((f) => (
-                <label key={f.value} className="bd-chip bd-chip--tab">
-                  <input type="radio" name={`${uid}-format`} checked={format === f.value} onChange={() => setFormat(f.value)} />
-                  <span>{f.label}</span>
-                </label>
-              ))}
-            </div>
+            {classic && (
+              <CardOptionChips legend="Snippet format" value={format} options={FORMATS} onChange={setClassicFormat} />
+            )}
             <pre
               className="bd-code"
               ref={codeRef}
@@ -351,12 +321,12 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
                 ))}
               </ul>
             </div>
-            {format === 'markdown' && theme === 'pair' && (
+            {classic && format === 'markdown' && preview === 'pair' && (
               <p className="bd-step__hint">Markdown points at one file; pick Dark or Light in Preview to choose which.</p>
             )}
             <label className="bd-check">
               <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} />
-              <span>Link the badge to my Unwrapped page</span>
+              <span>Link the badge to my Flashback page</span>
             </label>
             <button type="button" className="bd-btn bd-btn--primary" onClick={onCopy}>
               {copied ? <Icon name="check" size={18} /> : <CopyIcon />}
@@ -380,14 +350,14 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
           </li>
           <li>
             <Icon name="info" size={16} />
-            <span>GitHub shows SVGs as plain images, so the badge uses each reader’s system font rather than Mona Sans.</span>
+            <span>GitHub shows SVGs as plain images, so the badge uses each reader’s system font rather than Geist.</span>
           </li>
-          {animate && layout !== 'pill' && (
+          {animate && canShimmer && (
             <li>
               <Icon name="info" size={16} />
               <span>
-                The shimmer is a small CSS animation inside the SVG. Browsers don’t reliably pass “reduce motion” into README images, so
-                it’s off unless you choose it.
+                Shimmer highlights different active days in the SVG. It’s off by default because some browsers don’t pass
+                reduced-motion preferences to README images.
               </span>
             </li>
           )}

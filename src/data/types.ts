@@ -27,7 +27,7 @@ export interface CollectOptions {
   /**
    * Only meaningful with a token. Off (the default) keeps the run strictly public: searches are limited to public
    * repositories and nothing derived from private repositories is collected. On adds private contribution counts,
-   * lines changed, review outcomes and so on.
+   * lines changed, review outcomes, and so on.
    */
   includePrivate?: boolean
   /**

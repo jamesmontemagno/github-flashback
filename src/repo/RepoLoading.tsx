@@ -4,6 +4,7 @@ import { formatCountdown } from '../app/fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../app/hooks.ts'
 import { parseWaitSeconds, progressFraction } from '../app/wrappedState.ts'
 import { Icon } from '../app/components/icons.tsx'
+import { RewindCounter } from '../app/components/RewindCounter.tsx'
 import { useHasBoostToken, useTokenSource } from '../boost/tokenStore.ts'
 import { REPO_REQUEST_BUDGET, REPO_STEPS, type RepoProgress } from './collect.ts'
 
@@ -39,7 +40,7 @@ interface RepoLoadingProps {
 }
 
 export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadingProps) {
-  useDocumentTitle(`Unwrapping ${owner}/${repo}… · GitHub Unwrapped`)
+  useDocumentTitle(`Flashing back on ${owner}/${repo}… · GitHub Flashback`)
   const compact = useMatchMedia('(max-width: 640px)')
   const cols = compact ? COLS_NARROW : COLS_WIDE
   const total = cols * 7
@@ -65,7 +66,7 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
   const label = progress?.label ?? 'Finding the repository'
 
   return (
-    <section className="wr-loading wr-container" aria-labelledby="loading-title" aria-busy="true">
+    <section className="wr-loading wr-container fb-kind-scope--repo" aria-labelledby="loading-title" aria-busy="true">
       <span className="wr-loading__who">
         {avatarOk && (
           <img src={`https://github.com/${encodeURIComponent(owner)}.png?size=64`} alt="" width={32} height={32} onError={() => setAvatarOk(false)} />
@@ -73,8 +74,10 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
         {owner}/{repo} · {year}
       </span>
       <Heading as="h1" size="1" id="loading-title" className="wr-h1 wr-loading__title">
-        Unwrapping the repo’s year…
+        Flashing back on the repo’s year…
       </Heading>
+
+      <RewindCounter fraction={fraction} year={year} />
 
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">
         {cells.map((i) => (

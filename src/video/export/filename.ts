@@ -1,3 +1,4 @@
+import { brandConfig } from '../../brand/brand.config.ts'
 import type { VideoAspectId } from '../../render/types.ts'
 import type { ExportFormat, ExportMeta } from '../types.ts'
 
@@ -10,7 +11,7 @@ export function sanitizeFileSegment(value: string): string {
     .replace(/^-|-$/g, '')
 }
 
-/** `github-unwrapped-{year}-{username}[-{variant}]-{aspect}.{ext}`; username is skipped if unknown, year defaults to the current one. */
+/** `github-flashback-{year}-{username}[-{variant}]-{aspect}.{ext}`; username is skipped if unknown, year defaults to the current one. */
 export function exportFileName(
   aspect: VideoAspectId,
   extension: ExportFormat,
@@ -20,6 +21,6 @@ export function exportFileName(
   const year = meta?.year ?? now.getFullYear()
   const username = meta?.username ? sanitizeFileSegment(meta.username) : ''
   const variant = meta?.variant ? sanitizeFileSegment(meta.variant) : ''
-  const parts = ['github-unwrapped', String(year), username, variant, aspect].filter((part) => part.length > 0)
+  const parts = [brandConfig.fileSlug, String(year), username, variant, aspect].filter((part) => part.length > 0)
   return `${parts.join('-')}.${extension}`
 }

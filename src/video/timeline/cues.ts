@@ -1,10 +1,10 @@
-/** Pure planning for the Unwrapped video: which scenes play, when, and which audio cues fire. No drawing here. */
+/** Pure planning for the Flashback video: which scenes play, when, and which audio cues fire. No drawing here. */
 import type { WrappedStats } from '../../stats/types.ts'
 import { hasBoost, hasYears } from '../../cards/mediaModel.ts'
 import { hourTotals } from '../../copilotCli/derive.ts'
 import { activeSurfaces, hasLocalModels } from '../../copilotCli/mediaModel.ts'
 import type { VideoAspectId } from '../../render/types.ts'
-import type { AudioCue, VideoScene } from '../types.ts'
+import { LATCH_AT, type AudioCue, type VideoScene } from '../types.ts'
 import { readableDuration } from '../readingTime.ts'
 import { sceneText } from './sceneText.ts'
 
@@ -61,6 +61,9 @@ export const SCENE_LENGTH: Record<SceneId, number> = {
 
 /** The full video aims for this many seconds, whatever the number of scenes. */
 export const TARGET_DURATION = 75
+
+/** Tape-scrub window centred on each scene boundary, in seconds. The rewind cue uses the same window. */
+export const TRANSITION = 0.5
 
 /** Bookends keep their own length; the content scenes between them stretch or shrink to fill the budget. */
 const FIXED_SCENES: ReadonlySet<SceneId> = new Set(['intro', 'outro', 'copilotOpen'])
@@ -140,7 +143,7 @@ export function hasScene(stats: WrappedStats, id: SceneId): boolean {
       return hasBoost(stats)
     case 'prs': {
       const p = stats.prs
-      return Boolean(p.fastestMerge || p.longestLived || p.hottestThread || stats.commitText.topWord || stats.commitText.emoji.length > 0 || stats.totals.mergeRate.value != null)
+      return Boolean(p.fastestMerge || p.longestLived || p.hottestThread || stats.commitText.topWord || stats.commitText.emoji.length > 0 || (stats.totals.mergeRate.provenance !== 'unavailable' && stats.totals.mergeRate.value != null))
     }
     case 'languages':
       return stats.languages.length > 0
@@ -156,7 +159,7 @@ export function hasScene(stats: WrappedStats, id: SceneId): boolean {
 /** A scene's own length before budgeting: its base length plus a capped share of the time its visible copy needs. */
 export function sceneLength(id: SceneId, stats: WrappedStats, kind: VideoKind = 'main', aspect: VideoAspectId = 'vertical'): number {
   const base = SCENE_LENGTH[id]
-  const revealEnd = id === 'intro' ? 1.5 : id === 'outro' ? 2 : id === 'copilotOpen' ? 2.4 : base - READ_HOLD
+  const revealEnd = id === 'intro' || id === 'copilotOpen' ? 2.1 : id === 'outro' ? 2 : base - READ_HOLD
   const extra = Math.max(0, readableDuration(base, revealEnd, sceneText(stats, id, kind, aspect)) - base)
   return base + (FIXED_SCENES.has(id) ? Math.min(FIXED_READING_CAP, extra * READING_WEIGHT) : Math.min(READING_CAP, extra * READING_WEIGHT))
 }
@@ -206,18 +209,17 @@ export function sceneCues(id: SceneId, start: number, end: number): AudioCue[] {
       return [
         { t: 0.05, kind: 'whoosh', intensity: 0.5 },
         { t: at(0.5), kind: 'pop', intensity: 0.6 },
-        { t: at(1.1), kind: 'hit', intensity: 0.8 },
-        ...ticks(at(1.6), at(3.0), 6),
+        { t: at(LATCH_AT), kind: 'latch', intensity: 0.9 },
+        { t: at(1.55), kind: 'hit', intensity: 0.7 },
       ]
     case 'totals':
       return [
         whoosh,
         ...ticks(at(0.45), at(1.9), 12),
         { t: at(2.0), kind: 'hit', intensity: 1 },
-        { t: at(2.5), kind: 'pop', intensity: 0.6 },
-        { t: at(2.8), kind: 'pop', intensity: 0.6 },
-        { t: at(3.1), kind: 'pop', intensity: 0.6 },
-        { t: at(3.4), kind: 'pop', intensity: 0.6 },
+        { t: at(2.18), kind: 'pop', intensity: 0.55 },
+        { t: at(2.39), kind: 'pop', intensity: 0.55 },
+        { t: at(2.6), kind: 'pop', intensity: 0.55 },
       ]
     case 'busiest':
       return [whoosh, ...ticks(at(0.4), at(1.4), 5), { t: at(1.6), kind: 'chime', intensity: 0.9 }, { t: at(2.8), kind: 'hit', intensity: 0.6 }]
@@ -252,8 +254,8 @@ export function sceneCues(id: SceneId, start: number, end: number): AudioCue[] {
       return [
         { t: 0.05, kind: 'whoosh', intensity: 0.5 },
         { t: at(0.3), kind: 'sparkle', intensity: 1 },
-        { t: at(0.9), kind: 'hit', intensity: 0.7 },
-        ...ticks(at(1.3), at(2.3), 6),
+        { t: at(LATCH_AT), kind: 'latch', intensity: 0.9 },
+        { t: at(1.55), kind: 'hit', intensity: 0.7 },
         { t: at(2.4), kind: 'chime', intensity: 0.7 },
       ]
     case 'copilotSurfaces':
@@ -265,8 +267,13 @@ export function sceneCues(id: SceneId, start: number, end: number): AudioCue[] {
   }
 }
 
+/** One downward tape-rewind sweep centred on every scene boundary, so the sound lands on the scrub transition. */
+export function rewindCues(scenes: readonly VideoScene[]): AudioCue[] {
+  return scenes.slice(1).map((s) => ({ t: round(s.start - TRANSITION / 2), kind: 'rewind', duration: TRANSITION, intensity: 0.5 }))
+}
+
 export function buildCues(_stats: WrappedStats, scenes: readonly VideoScene[]): AudioCue[] {
-  const cues = scenes.flatMap((s) => sceneCues(s.id as SceneId, s.start, s.end))
+  const cues = [...scenes.flatMap((s) => sceneCues(s.id as SceneId, s.start, s.end)), ...rewindCues(scenes)]
   const duration = scenes.length ? scenes[scenes.length - 1].end : 0
   return cues
     .map((c) => ({ ...c, t: Math.max(0, Math.min(duration - 0.02, c.t)) }))

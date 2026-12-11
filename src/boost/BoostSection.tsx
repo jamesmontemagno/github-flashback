@@ -4,6 +4,7 @@ import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { ExternalLink, ProvChip, Quiet, Section } from '../app/dashboard/common.tsx'
 import { formatInt, formatPercent, plural } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
 import { routeHref } from '../app/router.ts'
 import type { Navigate } from '../app/router.ts'
@@ -46,14 +47,14 @@ const isEmpty = (boost: BoostStats) =>
 const isStrict = (boost: BoostStats) => boost.includesPrivate === false
 
 /**
- * The "see your own numbers" action: wrap the signed-in account, or sign in. Builds without sign-in configured
+ * The "see your own numbers" action: flash back on the signed-in account, or sign in. Builds without sign-in configured
  * (forks, local dev) have no way to add one, so they get no action.
  */
 function useOwnAction(navigate: Navigate): { label: string; run: () => void } | null {
   const login = useTokenLogin()
   if (login) {
     return {
-      label: `Unwrap @${login}`,
+      label: `Flash back on @${login}`,
       run: () => {
         requestUnwrap(login)
         navigate({ name: 'landing' })
@@ -234,9 +235,9 @@ function PrPanel({ pr, strict }: { pr: BoostStats['biggestPr']; strict: boolean 
 }
 
 const outcomes = [
-  { key: 'approved', label: 'Approved', color: 'var(--gh-green-3)' },
-  { key: 'changesRequested', label: 'Changes requested', color: 'var(--gh-purple-3)' },
-  { key: 'commented', label: 'Commented', color: 'var(--gh-blue-2)' },
+  { key: 'approved', label: 'Approved', color: 'var(--fb-mint)' },
+  { key: 'changesRequested', label: 'Changes requested', color: 'var(--fb-pink)' },
+  { key: 'commented', label: 'Commented', color: 'var(--fb-cyan)' },
 ] as const
 
 function ReviewsPanel({ reviews }: { reviews: BoostStats['reviewOutcomes'] }) {
@@ -262,7 +263,7 @@ function ReviewsPanel({ reviews }: { reviews: BoostStats['reviewOutcomes'] }) {
           <div
             className="wr-stack"
             role="img"
-            aria-label={outcomes.map((o) => `${formatInt(reviews[o.key])} ${o.label.toLowerCase()}`).join(', ')}
+            aria-label={formatList(outcomes.map((o) => `${formatInt(reviews[o.key])} ${o.label.toLowerCase()}`))}
           >
             {outcomes.map((o) =>
               reviews[o.key] > 0 ? <i key={o.key} style={{ ['--n' as string]: reviews[o.key], ['--c' as string]: o.color }} /> : null,
@@ -540,7 +541,7 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
 
 /**
  * Exact numbers when the run used a sign-in; otherwise an invitation to sign in. Boost only ever counts the
- * signed-in account, so a signed-in visitor looking at someone else's Unwrapped gets no section at all.
+ * signed-in account, so a signed-in visitor looking at someone else's Flashback gets no section at all.
  */
 export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
   const login = useTokenLogin()

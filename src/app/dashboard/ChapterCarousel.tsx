@@ -1,13 +1,15 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { ChapterProgress } from './Header.tsx'
+import '../styles/motion.css'
 
-export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label = 'Your GitHub Unwrapped story', navigationLabel = 'Your Unwrapped chapters' }: {
+export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label = 'Your GitHub Flashback story', navigationLabel = 'Your Flashback chapters' }: {
   chapters: readonly { label: string; content: ReactNode }[]
   id?: string
   label?: string
   navigationLabel?: string
 }) {
   const [activeChapter, setActiveChapter] = useState(0)
+  const [seek, setSeek] = useState<'back' | 'forward'>()
   const [announcement, setAnnouncement] = useState('')
   const touchStart = useRef<{ x: number; y: number } | null>(null)
   const slideRef = useRef<HTMLDivElement>(null)
@@ -25,6 +27,7 @@ export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label
       return
     }
     jumpPending.current = true
+    setSeek(chapter < activeChapter ? 'back' : 'forward')
     setActiveChapter(chapter)
     setAnnouncement(`${chapters[chapter].label}, ${chapter + 1} of ${chapters.length}`)
   }, [activeChapter, chapters, revealChapterTop])
@@ -57,7 +60,7 @@ export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label
     <div className="wr-story" role="region" aria-roledescription="carousel" aria-label={label}>
       <ChapterProgress chapters={chapters} current={activeChapter} onChange={selectChapter} controls={id} label={navigationLabel} />
       <p className="wr-sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
-      <div id={id} ref={slideRef} className="wr-story__slide" role="group" aria-roledescription="slide"
+      <div id={id} key={activeChapter} ref={slideRef} className="wr-story__slide" data-seek={seek} role="group" aria-roledescription="slide"
         aria-label={`${chapters[activeChapter].label}, ${activeChapter + 1} of ${chapters.length}`}
         onTouchStartCapture={onTouchStart} onTouchEndCapture={onTouchEnd}>
         {chapters[activeChapter].content}

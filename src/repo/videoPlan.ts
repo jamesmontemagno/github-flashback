@@ -1,6 +1,6 @@
 import { formatInt, plural } from '../app/fmt.ts'
 import type { VideoAspectId } from '../render/types.ts'
-import { VIDEO_FPS, type AudioCue, type VideoScene } from '../video/types.ts'
+import { LATCH_AT, VIDEO_FPS, type AudioCue, type VideoScene } from '../video/types.ts'
 import { byContributorCommits, COPILOT_NAME, hasCopilot } from './compute.ts'
 import { isKnown, statText } from './copy.ts'
 import { pulseHighlight, repoHighlight, shippingHighlight, standout, type RepoHighlight } from './highlights.ts'
@@ -10,13 +10,15 @@ export type RepoVideoKind = 'recap' | 'thanks'
 interface RankedContributor extends Contributor { rank: number }
 type SceneData =
   | { kind: 'intro' | 'copilot' }
-  | { kind: 'totals' | 'rhythm' | 'languages' | 'spotlight'; fact: RepoHighlight }
+  | { kind: 'totals' | 'rhythm' | 'languages'; fact: RepoHighlight }
+  | { kind: 'spotlight'; fact: NonNullable<ReturnType<typeof standout>> }
   | { kind: 'credits'; people: RankedContributor[]; page: number; pages: number; slots: number }
   | { kind: 'outro'; people: Contributor[]; total: string | null }
 export type RepoVideoScene = VideoScene & SceneData
 
 export const creditColumns = (aspect: VideoAspectId): number => aspect === 'landscape' ? 3 : aspect === 'square' ? 2 : 1
 const PAGE_SIZE: Record<VideoAspectId, number> = { vertical: 8, square: 8, landscape: 12 }
+export const FINALE_CHORD_AT = 1.4
 
 export interface RepoVideoMetric {
   label: string
@@ -96,9 +98,12 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
   const add = (data: SceneData, title: string, seconds: number) => {
     const start = frame / VIDEO_FPS
     frame += Math.round(seconds * VIDEO_FPS)
-    scenes.push({ ...data, id: data.kind === 'credits' ? `credits-${data.page}` : data.kind, title, start, end: frame / VIDEO_FPS })
+    const scene: RepoVideoScene = { ...data, id: data.kind === 'credits' ? `credits-${data.page}` : data.kind, title, start, end: frame / VIDEO_FPS }
+    if ('fact' in scene) scene.alt = `${title}: ${scene.fact.value} ${scene.fact.label}. ${scene.fact.detail}`.trim()
+    if (scene.kind === 'outro' && scene.total) scene.alt = `${scene.total}. ${title}.`
+    scenes.push(scene)
   }
-  add({ kind: 'intro' }, `${stats.repo.fullName} · ${stats.year} Unwrapped`, 3)
+  add({ kind: 'intro' }, `${stats.repo.fullName} · ${stats.year} Flashback`, 3)
   if (kind === 'recap') {
     const ship = shippingHighlight(stats), pulse = pulseHighlight(stats), star = standout(stats), stack = repoHighlight(stats, 'stack')
     if (ship) add({ kind: 'totals', fact: ship }, 'The shipping ledger', 6)
@@ -117,18 +122,21 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
     const pagePeople = people.slice(page * slots, Math.min(named, (page + 1) * slots))
     add({ kind: 'credits', people: pagePeople, page, pages, slots }, `Contributors by commits · ${page + 1} of ${pages}`, 4 + 2 * pagePeople.length / size)
   }
-  const rest = people.slice(named)
+  // Only the photo download budget is split. Everyone gets a spot in the finale, with initials as a fallback.
+  const portraits = collectPortraits(people.slice(0, named), people.slice(named))
   const total = contributorTotal(stats, people.length)
   // Leave one video frame for the final AAC packet so even the muxed file stays within the cut's ceiling.
-  add({ kind: 'outro', people: rest, total }, 'Thank you to all contributors', rest.length ? 5 - 1 / VIDEO_FPS : 3.5)
-  return { scenes, duration: frame / VIDEO_FPS }
+  add({ kind: 'outro', people, total }, 'Thank you to all contributors', people.length > named ? 5 - 1 / VIDEO_FPS : 3.5)
+  return { scenes, duration: frame / VIDEO_FPS, portraits }
 }
 
 export function repoVideoCues(scenes: RepoVideoScene[]): AudioCue[] {
   const cues: AudioCue[] = []
   for (const scene of scenes) {
-    cues.push({ t: Math.max(0, scene.start - 0.1), kind: 'whoosh', intensity: 0.5 })
-    if (scene.kind === 'credits') {
+    if (scene.kind !== 'intro') cues.push({ t: scene.start - 0.08, kind: 'whoosh', duration: 0.46, intensity: 0.34 })
+    if (scene.kind === 'intro') {
+      cues.push({ t: scene.start + LATCH_AT, kind: 'shutter', intensity: 0.9 }, { t: scene.start + 1.76, kind: 'chime', intensity: 0.52 })
+    } else if (scene.kind === 'credits') {
       scene.people.forEach((_, i) => cues.push({ t: scene.start + 0.2 + i * 0.07, kind: 'pop', intensity: 0.35 }))
     } else if (scene.kind === 'totals') {
       for (let i = 0; i < 8; i++) cues.push({ t: scene.start + 0.4 + i * 0.18, kind: 'tick', intensity: 0.35 + i * 0.05 })
@@ -139,7 +147,7 @@ export function repoVideoCues(scenes: RepoVideoScene[]): AudioCue[] {
     } else {
       cues.push({ t: scene.start + 0.7, kind: 'chime', intensity: 0.65 })
     }
-    if (scene.kind === 'outro') cues.push({ t: scene.start + 1.4, kind: 'finale', intensity: 0.9 })
+    if (scene.kind === 'outro') cues.push({ t: scene.start + FINALE_CHORD_AT, kind: 'finale', intensity: 0.9 })
   }
   return cues.sort((a, b) => a.t - b.t)
 }

@@ -1,14 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { INVERTOCAT_PATH } from '../render/logo-paths.ts'
+import { MARK_PATH } from '../brand/flashbackMark.ts'
 import { type SampleVariant, sampleStats } from '../stats/sample.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { BADGE_PALETTES, BADGE_SIZES, type BadgeLayout, type BadgeTheme, renderBadge, renderBadgeSvg } from './svg.ts'
 
 const VARIANTS: SampleVariant[] = ['heavy', 'light', 'no-copilot', 'boost']
 const LAYOUTS: BadgeLayout[] = ['card', 'wide', 'pill']
-const THEMES: BadgeTheme[] = ['dark', 'light']
+const THEMES: BadgeTheme[] = ['dark', 'light', 'sunset', 'vhs', 'polaroid']
 
 function parse(svg: string): Document {
   const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
@@ -44,7 +44,7 @@ describe('badge svg', () => {
     const stats = sampleStats(variant, 2025)
 
     it.each(LAYOUTS.flatMap((layout) => THEMES.map((theme) => [layout, theme] as const)))(
-      '%s/%s is well-formed, accessible and self-contained',
+      '%s/%s is well-formed, accessible, and self-contained',
       (layout, theme) => {
         const { svg, width, height } = renderBadge(stats, { layout, theme })
         const doc = parse(svg)
@@ -72,11 +72,14 @@ describe('badge svg', () => {
       },
     )
 
-    it.each(LAYOUTS)('%s uses the official Invertocat path, only brand colours and no fake zeros', (layout) => {
+    it.each(LAYOUTS)('%s uses the Flashback mark path, only brand colours, and no fake zeros', (layout) => {
       const svg = renderBadgeSvg(stats, { layout, theme: 'dark' })
-      expect(svg).toContain(INVERTOCAT_PATH)
+      expect(svg).toContain(MARK_PATH)
       expect(svg).not.toMatch(/(^|[^\d.,])0 (commits|pull requests|contributions)/)
-      expect(textOf(svg)).not.toMatch(/\bNaN\b|undefined|null|Infinity/)
+      const printed = textOf(svg)
+      expect(printed).toContain('GitHubFlashback.com')
+      expect(printed).toContain('2025')
+      expect(printed).not.toMatch(/\bNaN\b|undefined|null|Infinity/)
     })
 
     it('card shows the Copilot line only when Copilot data exists', () => {
@@ -85,6 +88,15 @@ describe('badge svg', () => {
       expect(/Copilot|Co-authored/.test(textOf(card))).toBe(hasCopilot)
       if (variant === 'no-copilot') expect(card.toLowerCase()).not.toContain('copilot')
     })
+  })
+
+  it.each(LAYOUTS)('%s keeps the same profile facts across distinct artwork and palettes', (layout) => {
+    const stats = sampleStats('heavy', 2026)
+    const images = THEMES.map((theme) => renderBadgeSvg(stats, { layout, theme }))
+    const classic = textOf(images[0]).split(' | ').sort()
+    expect(classic.join(' ')).toContain('GitHubFlashback.com')
+    expect(new Set(images).size).toBe(THEMES.length)
+    for (const svg of images.slice(1)) expect(textOf(svg).split(' | ').sort()).toEqual(classic)
   })
 
   it('shows the Copilot line for heavy users and can be switched off', () => {
@@ -99,15 +111,17 @@ describe('badge svg', () => {
     const stats = sampleStats('heavy', 2025)
     for (const layout of LAYOUTS) {
       for (const theme of THEMES) {
-        expect(renderBadgeSvg(stats, { layout, theme })).toBe(renderBadgeSvg(sampleStats('heavy', 2025), { layout, theme }))
+        const options = { layout, theme, animate: true }
+        expect(renderBadgeSvg(stats, options)).toBe(renderBadgeSvg(sampleStats('heavy', 2025), options))
       }
     }
   })
 
-  it('inlines exactly the Invertocat from the brand asset', () => {
-    const file = fs.readFileSync(path.resolve(process.cwd(), 'public/brand/GitHub_Invertocat_White.svg'), 'utf8')
+  it('inlines exactly the Flashback mark from the brand asset', () => {
+    const file = fs.readFileSync(path.resolve(process.cwd(), 'public/brand/flashback-mark.svg'), 'utf8')
     const d = /<path[^>]*\sd="([^"]+)"/.exec(file)?.[1]
-    expect(d).toBe(INVERTOCAT_PATH)
+    expect(d).toBe(MARK_PATH)
+    expect(d).toBe('M30 4V44L6 24ZM58 4V44L34 24Z')
   })
 
   describe('animation', () => {
@@ -118,6 +132,27 @@ describe('badge svg', () => {
         expect(svg).not.toContain('animation')
         expect(svg).not.toContain('<style')
       }
+    })
+
+    it.each(['card', 'wide'] as const)('%s shimmers on quiet days, but not on empty dates', (layout) => {
+      const stats = sampleStats('light', 2026)
+      const options = { layout, theme: 'dark', animate: true } as const
+      stats.calendar.days = [
+        { date: '2026-01-01', count: 1, level: 1 },
+        { date: '2026-01-02', count: 0, level: 0 },
+        { date: '2026-01-03', count: 3, level: 2 },
+      ]
+      const animated = renderBadgeSvg(stats, options)
+      const doc = parse(animated)
+      const glints = [...doc.querySelectorAll('path.gw-shimmer')]
+      expect(new Set(glints.map((el) => el.getAttribute('style'))).size).toBe(2)
+      expect(glints.map((el) => el.getAttribute('d')).join('').match(/M/g)).toHaveLength(2)
+      expect(doc.querySelector('linearGradient')).toBeNull()
+      expect(animated).not.toMatch(/url\((?!#)|\shref=|<script|foreignObject/i)
+      expect(textOf(animated)).toBe(textOf(renderBadgeSvg(stats, { ...options, animate: false })))
+
+      stats.calendar.days = stats.calendar.days.filter((day) => !day.count)
+      expect(renderBadgeSvg(stats, options)).toBe(renderBadgeSvg(stats, { ...options, animate: false }))
     })
 
     it('opt-in shimmer is guarded by prefers-reduced-motion', () => {

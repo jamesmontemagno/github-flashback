@@ -37,14 +37,14 @@ export interface AvatarOptions {
   /** Accent ring around the avatar (default true). The ring is INSIDE `radius`. */
   ring?: boolean
   ringColor?: string
-  /** Login/name whose first letter is shown when `img` is null. Without it the Invertocat is shown. */
+  /** Login/name whose first letter is shown when `img` is null. Without it the Flashback mark is shown. */
   monogram?: string
   alpha?: number
 }
 
 /**
  * Draws a circular avatar centred at `(cx, cy)`. `radius` is the OUTER radius including the ring. When `img` is null
- * a theme-accent disc with the monogram (or the Invertocat) is drawn instead.
+ * a theme-accent disc with the monogram (or the Flashback mark) is drawn instead.
  */
 export function drawAvatar(env: DrawEnv, img: ImageSource | null, cx: number, cy: number, radius: number, opts: AvatarOptions = {}): void {
   const { ctx, theme } = env

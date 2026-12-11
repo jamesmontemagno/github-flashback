@@ -75,11 +75,11 @@ afterEach(async () => {
 describe('RepoScreen without a repository', () => {
   it('shows the form and sends a pasted GitHub link to the right route', async () => {
     await mount({})
-    expect(host.querySelector('h1')?.textContent).toBe('Unwrap a public repository')
+    expect(host.querySelector('h1')?.textContent).toBe('Flash back on a public repository')
     expect(host.querySelector('input[type="checkbox"]')).toBeNull()
     const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
     await type(input, 'https://github.com/octocat/Hello-World/pull/3')
-    await click(buttonByText('Unwrap this repo'))
+    await click(buttonByText('Flash back on this repo'))
     expect(navigate).toHaveBeenCalledWith({ name: 'repo', owner: 'octocat', repo: 'Hello-World', year: 2024 })
   })
 
@@ -87,7 +87,7 @@ describe('RepoScreen without a repository', () => {
     await mount({})
     const input = host.querySelector<HTMLInputElement>('input[name="repository"]')!
     await type(input, 'just-an-owner')
-    await click(buttonByText('Unwrap this repo'))
+    await click(buttonByText('Flash back on this repo'))
     expect(navigate).not.toHaveBeenCalled()
     expect(host.querySelector('.wr-form__error')?.textContent).toMatch(/owner\/name|repository/i)
     expect(input.getAttribute('aria-invalid')).toBe('true')
@@ -107,11 +107,11 @@ describe('RepoScreen demo', () => {
     await mount({ owner: 'octocat', repo: 'Hello-World', demo: true })
     await settle(() => expect(host.querySelector('h1')?.textContent).toContain('Hello-World'))
 
-    expect(host.querySelector('h1')?.textContent).toContain('2024 Unwrapped')
+    expect(host.querySelector('h1')?.textContent).toContain('2024 Flashback')
     expect(host.querySelector('.rp-head input[type="checkbox"]')).toBeNull()
     expect(host.querySelector('.rp-head select')).toBeNull()
     expect(host.querySelector<HTMLSelectElement>('.rp-more select')?.value).toBe('2024')
-    expect(host.querySelector('#rp-more-title')?.textContent).toBe('Unwrap more')
+    expect(host.querySelector('#rp-more-title')?.textContent).toBe('Flash back on more')
     expect(host.querySelector('.rp-more__grid')?.textContent).toMatch(/Another year.*Another repository/s)
     expect(host.querySelector('.rp-personality__name')?.textContent).toBe('The Welcoming Garden')
     await click(buttonByText('Contributors'))
@@ -162,15 +162,15 @@ describe('RepoScreen live', () => {
     expect(host.querySelectorAll('.rp-timeline__item')).toHaveLength(12)
   })
 
-  it.each(['empty', 'not-yet-created'])('unwraps an %s report without opening an unavailable video', async (kind) => {
+  it.each(['empty', 'not-yet-created'])('opens an %s report without opening an unavailable video', async (kind) => {
     const sample = demoRepoStats(2024)
     const stats = { ...sample, demo: false, notYetCreated: kind === 'not-yet-created', repo: { ...sample.repo, isEmpty: kind === 'empty' } }
     cacheReport(stats, false)
     const onArrive = vi.fn()
     await mount({ owner: stats.repo.owner, repo: stats.repo.name, reveal: true, onArrive })
-    await settle(() => expect(host.querySelector('#ready-title')?.textContent).toBe('Your repository is ready.'))
+    await settle(() => expect(host.querySelector('#ready-title')?.textContent).    toBe('Your Flashback is ready.'))
     expect(host.querySelector('#rp-title')).toBeNull()
-    await click(buttonByText('Unwrap'))
+        await click(buttonByText('Press play'))
     expect(host.querySelector('#rp-title')?.textContent).toContain('Hello-World')
     expect(host.querySelector('[data-testid="video-theater"]')).toBeNull()
     expect(host.querySelector('.wr-chapter-progress')).toBeNull()

@@ -15,7 +15,14 @@ const SCENE_INTENSITY: Readonly<Record<string, number>> = {
   years: 0.62,
   prs: 0.68,
   boost: 0.72,
+  spotlight: 0.64,
+  copilotOpen: 0.18,
   copilot: 0.78,
+  copilotSurfaces: 0.58,
+  copilotModels: 0.68,
+  copilotRhythm: 0.82,
+  'credits-0': 0.54,
+  'credits-1': 0.68,
   archetype: 0.88,
   outro: 1,
 }
@@ -28,6 +35,8 @@ const smoothstep = (x: number): number => {
 export function sceneIntensities(scenes: readonly SceneSpan[]): number[] {
   const n = scenes.length
   return scenes.map((scene, i) => {
+    // The AI-only cut introduces Copilot on its second track, not at the end of the full drive.
+    if (scene.id === 'copilot' && scenes[0]?.id === 'copilotOpen') return 0.46
     const known = SCENE_INTENSITY[scene.id]
     if (known !== undefined) return known
     return 0.2 + 0.78 * smoothstep(n <= 1 ? 1 : i / (n - 1))

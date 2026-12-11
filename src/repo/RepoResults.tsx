@@ -1,9 +1,11 @@
 import { lazy, Suspense, useCallback, useContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button, FAQ, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
+import { Button, FormControl, Heading, Select, Text } from '@primer/react-brand/esm'
+import { FaqTrack } from '../app/components/FaqTrack.tsx'
 import type { Navigate } from '../app/router.ts'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, MONTH_NAMES, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
+import { formatList } from '../stats/format.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { CopilotIcon } from '../app/components/CopilotIcon.tsx'
@@ -11,9 +13,11 @@ import type { IconName } from '../app/components/icons.tsx'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
+import { ReportSun } from '../app/components/ReportSun.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
+import { MonthlyMix } from '../app/dashboard/MonthlyMix.tsx'
 import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
@@ -27,7 +31,6 @@ const RepoTheater = lazy(() => import('./RepoTheater.tsx'))
 const WALL_LIMIT = 48
 const WELCOME_LIMIT = 12
 const RELEASE_LIMIT = 12
-const MONTH_INITIALS = MONTH_NAMES.map((m) => m.slice(0, 1))
 const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 interface Badge {
@@ -39,7 +42,7 @@ interface Badge {
 function badgeFor(stat: RepoStat<unknown>): Badge {
   const note = stat.note ? ` ${stat.note.replace(/\.$/, '')}.` : ''
   if (stat.provenance === 'unavailable') {
-    return { chip: 'n/a', tone: 'muted', description: `GitHub would not give us this one (still computing, too large or rate limited), so it is left blank.${note}` }
+    return { chip: 'n/a', tone: 'muted', description: `GitHub would not give us this one (still computing, too large, or rate limited), so it is left blank.${note}` }
   }
   if (stat.atLeast) return { chip: 'at least', tone: 'soft', description: `A lower bound: the real number is at least this high.${note}` }
   if (stat.provenance === 'sampled') {
@@ -159,7 +162,7 @@ function RepoHeader({ stats }: { stats: RepoStats }) {
     <header className="wr-dash-head wr-container rp-head">
       <div className="wr-dash-head__names">
         <Heading as="h1" size="2" weight="medium" textWrap="balance" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-          {repo.name}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
+          {repo.name}, <span className="wr-dash-title__year">{stats.year} Flashback</span>
         </Heading>
         <p className="wr-dash-handle">
           <Face src={repo.avatarUrl ?? ''} label={repo.owner} size={24} />
@@ -169,6 +172,7 @@ function RepoHeader({ stats }: { stats: RepoStats }) {
         <p className="rp-head__lead">{repoHeadline(stats)}</p>
       </div>
 
+      <ReportSun />
       <ul className="rp-facts" aria-label="Repository facts">
         {stats.demo && <li className="wr-chip wr-chip--accent">Demo · sample data</li>}
         {stats.isPartialYear && (
@@ -210,7 +214,7 @@ function RepoControls({ stats, navigate, onRefresh }: {
   return (
     <section className="wr-container rp-more" aria-labelledby="rp-more-title">
       <div className="rp-more__intro">
-        <Heading as="h2" size="3" id="rp-more-title">Unwrap more</Heading>
+        <Heading as="h2" size="3" id="rp-more-title">Flash back on more</Heading>
         <p>Keep exploring another year or another repository.</p>
       </div>
       <div className="rp-more__grid">
@@ -258,7 +262,7 @@ function RepoControls({ stats, navigate, onRefresh }: {
 function Numbers({ stats }: { stats: RepoStats }) {
   const { totals, activity, repo, year } = stats
   const months = activity.months
-  const monthPeak = activity.busiestMonth.value?.month ?? -1
+  const counts = months.value.slice(0, Number(stats.through.slice(5, 7)))
   const newest = [...stats.releases.value].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
   const prSub = [
     isKnown(totals.pullRequestsOpened) ? `${statText(totals.pullRequestsOpened)} opened` : null,
@@ -275,13 +279,9 @@ function Numbers({ stats }: { stats: RepoStats }) {
           stat={totals.commits}
           sub={isKnown(activity.activeWeeks) ? `Landed across ${statText(activity.activeWeeks)} active ${plural(activity.activeWeeks.value, 'week')}.` : `Commits to ${repo.name} in ${year}.`}
         >
-          {isKnown(months) && months.value.some((v) => v > 0) && (
-            <MiniBars
-              values={months.value}
-              labels={MONTH_INITIALS}
-              highlight={monthPeak}
-              caption={`${months.provenance === 'sampled' || months.provenance === 'estimated' ? 'Estimated commits' : 'Commits'} by month. ${monthPeak >= 0 ? `${MONTH_NAMES[monthPeak]} was the busiest.` : ''}`}
-            />
+          {isKnown(months) && counts.some((v) => v > 0) && (
+            <MonthlyMix counts={counts} metric="commit" atLeast={months.atLeast}
+              estimated={months.provenance === 'sampled' || months.provenance === 'estimated'} />
           )}
         </Tile>
         <Tile label="Pull requests merged" icon="pr" stat={totals.pullRequestsMerged} sub={prSub.length > 0 ? prSub.join(' · ') : 'Ideas that made it in.'} />
@@ -582,7 +582,7 @@ function Speed({ stats }: { stats: RepoStats }) {
 function Languages({ stats }: { stats: RepoStats }) {
   const slices = stats.languages.value
   if (!isKnown(stats.languages) || slices.length === 0) return null
-  const summary = `Languages: ${slices.map((s) => `${s.name} ${formatPercent(s.share, s.share < 0.1 ? 1 : 0)}`).join(', ')}.`
+  const summary = `Languages: ${formatList(slices.map((s) => `${s.name} ${formatPercent(s.share, s.share < 0.1 ? 1 : 0)}`))}.`
   return (
     <div className="wr-card rp-langs">
       <div className="rp-chart-card__head">
@@ -691,31 +691,28 @@ function RepoMethodology({ stats }: { stats: RepoStats }) {
   const requests = budget.requests
   const limit = budget.authenticated ? '5,000 requests an hour while signed in' : '60 requests an hour without signing in'
   return (
-    <FAQ.Item id="repo-methodology" name="repo-methodology">
-      <FAQ.Question as="h3">How these numbers were made</FAQ.Question>
-      <FAQ.Answer>
-        <div className="rp-notes">
-          <Text as="p" size="200" variant="muted">
-            {stats.demo ? 'Sample data: no requests were made to GitHub.' : (
-              <>
-                This report used {formatInt(requests)} of GitHub's API {plural(requests, 'request')} ({limit}). Collected {formatDate(stats.generatedAt.slice(0, 10), 'long')}.{' '}
-                Complete reports are saved in this browser so a revisit costs no requests.
-              </>
-            )}
-          </Text>
-          <Text as="p" size="200" variant="muted">
-            ≈ marks an estimate or sample; + means at least that many.
-          </Text>
-          {notes.length > 0 && (
-            <ul className="rp-notes__list">
-              {notes.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
+    <FaqTrack id="repo-methodology" title="How these numbers were made">
+      <div className="rp-notes">
+        <Text as="p" size="200" variant="muted">
+          {stats.demo ? 'Sample data: no requests were made to GitHub.' : (
+            <>
+              This report used {formatInt(requests)} of GitHub's API {plural(requests, 'request')} ({limit}). Collected {formatDate(stats.generatedAt.slice(0, 10), 'long')}.{' '}
+              Complete reports are saved in this browser so a revisit costs no requests.
+            </>
           )}
-        </div>
-      </FAQ.Answer>
-    </FAQ.Item>
+        </Text>
+        <Text as="p" size="200" variant="muted">
+          ≈ marks an estimate or sample; + means at least that many.
+        </Text>
+        {notes.length > 0 && (
+          <ul className="rp-notes__list">
+            {notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </FaqTrack>
   )
 }
 
@@ -727,7 +724,7 @@ function Nothing({ stats }: { stats: RepoStats }) {
         <p>
           {stats.notYetCreated
             ? `Try a later year to see ${stats.repo.fullName}'s story.`
-            : `There is nothing to unwrap yet. Once ${stats.repo.fullName} has a few commits, come back and this page will fill up.`}
+            : `There is nothing to flash back on yet. Once ${stats.repo.fullName} has a few commits, come back and this page will fill up.`}
         </p>
       </div>
     </section>
@@ -762,7 +759,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
   }, [setReportFaqItem, stats])
 
   return (
-    <div className="wr-dashboard rp-results">
+    <div className="wr-dashboard rp-results fb-kind-scope--repo">
       {theater && !empty && <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={close}>See repo stats</button></p>}>
         <Suspense fallback={null}><RepoTheater stats={stats} onClose={close} /></Suspense>
       </ErrorBoundary>}
@@ -771,7 +768,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
         <Nothing stats={stats} />
       ) : (
         <ChapterCarousel key={`${stats.repo.fullName}:${stats.year}`} id="repo-carousel-slide"
-          label="Your repository Unwrapped story" navigationLabel="Repository Unwrapped chapters"
+          label="Your repository Flashback story" navigationLabel="Repository Flashback chapters"
           chapters={[
             { label: 'Overview', content: <><Numbers stats={stats} /><Stack stats={stats} /><PersonalityCard stats={stats} /></> },
             { label: 'Timeline', content: <><Rhythm stats={stats} /><Speed stats={stats} /></> },

@@ -54,7 +54,7 @@ it('loops two drifting lanes with hidden duplicates and a pause control', () => 
   mockReducedMotion(false)
   act(() => root.render(<FeaturedWraps />))
   const section = host.querySelector('[data-testid="featured-wraps"]')!
-  expect(section.querySelector('h2')?.textContent).toBe('Featured Unwrapped')
+  expect(section.querySelector('h2')?.textContent).toBe('Featured Flashbacks')
   const lanes = section.querySelectorAll('.wr-featured__lane')
   expect(lanes).toHaveLength(2)
   for (const lane of lanes) {

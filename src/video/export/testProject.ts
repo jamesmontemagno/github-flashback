@@ -34,7 +34,7 @@ export function testScenes(duration: number): VideoScene[] {
   return ids.map((id, i) => ({ id, title: id, start: i * slice, end: (i + 1) * slice }))
 }
 
-/** Cues at known times: a tick every second, a whoosh per scene start, a riser into the outro and a finale. */
+/** Cues at known times: a tick every second, a whoosh per scene start, a riser into the outro, and a finale. */
 export function testCues(duration: number): AudioCue[] {
   const scenes = testScenes(duration)
   const cues: AudioCue[] = []

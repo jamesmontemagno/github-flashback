@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../../auth/config.ts'
+import { resetActivityCountsForTests, updateKnownActivityCount } from '../../stats/activityApi.ts'
 import { clearBoostToken, getIncludePrivate, setBoostToken } from '../../boost/tokenStore.ts'
 import { loadCopilotCliText, resetCopilotCliStore } from '../../copilotCli/store.ts'
 import { buildExampleExport } from '../../copilotCli/fixture.ts'
@@ -59,6 +60,7 @@ let root: Root
 beforeEach(() => {
   localStorage.clear()
   resetCopilotCliStore()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })))
   setAuthConfigForTests({ clientId: 'test', brokerUrl: 'https://auth.example.com' })
   mockMedia()
   host = document.createElement('div')
@@ -74,6 +76,8 @@ afterEach(() => {
   vi.mocked(findSavedProfile).mockReset().mockResolvedValue(null)
   vi.mocked(findSavedRepo).mockReset().mockResolvedValue(null)
   setAuthConfigForTests(null)
+  resetActivityCountsForTests()
+  vi.unstubAllGlobals()
   Reflect.deleteProperty(window, 'matchMedia')
 })
 
@@ -96,58 +100,148 @@ const submitForm = () =>
     host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   })
 
-it('keeps the home entry focused on report selection', () => {
-  act(() => root.render(<Landing navigate={vi.fn()} />))
+const kindRadio = (kind: string) => host.querySelector<HTMLButtonElement>(`[role="radio"][data-kind="${kind}"]`)!
+const pickKind = async (kind: string) => {
+  await act(async () => {
+    kindRadio(kind).click()
+    await vi.dynamicImportSettled()
+  })
+}
+
+it('keeps the home entry focused on report selection', async () => {
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
   const hero = host.querySelector('.wr-hero')!
   expect(hero.querySelector('[data-testid="open-saved-button"]')).toBeNull()
   expect(hero.textContent).not.toContain('See a demo')
   expect(host.querySelector('.wr-trust, .wr-ways, .wr-wall, .wr-cta')).toBeNull()
-  expect([...host.querySelectorAll('.wr-lookup__selectors select:first-of-type option')].slice(0, 4).map((option) => option.textContent)).toEqual(['GitHub Profile', 'Compare', 'Repo', 'AI usage'])
+  expect(host.querySelector('select:not([name="year"])')).toBeNull()
+  const group = host.querySelector('[role="radiogroup"]')!
+  expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe('What do you want to flash back on?')
+  expect([...group.querySelectorAll('[role="radio"]')].map((radio) => radio.getAttribute('data-kind'))).toEqual(['profile', 'compare', 'repo', 'ai'])
+  expect([...group.querySelectorAll('.fb-kind__title')].map((title) => title.textContent)).toEqual(['Developer profile', 'Head to head', 'Repository', 'AI usage'])
 })
 
-it('offers optional AI usage, collapsed, beside the GitHub Profile form only', () => {
+it('shows the three public totals between entry and Featured Flashbacks without sending a token', async () => {
+  setBoostToken('test-token', { login: 'mona', source: 'github' })
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ wrapped: 1234, repo: 1, compare: 0, shared: 987 }))
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
+  const stats = host.querySelector('.wr-hero + .wr-activity-lane .wr-activity')!
+  expect(stats.querySelector('h2')?.textContent).toBe('Flashback Stats')
+  expect(host.querySelector('.wr-activity-lane + [data-testid="featured-wraps"]')).not.toBeNull()
+  expect([...stats.querySelectorAll('dt')].map((el) => el.textContent)).toEqual(['Profile reports', 'Repo report', 'Comparisons'])
+  expect([...stats.querySelectorAll('dd')].map((el) => el.textContent)).toEqual(['1,234', '1', '0'])
+  expect(stats.textContent).not.toContain('987')
+  await pickKind('repo')
+  act(() => updateKnownActivityCount('repo', 2))
+  expect(stats.textContent).toContain('Repo reports')
+  expect(stats.querySelectorAll('dd')[1]?.textContent).toBe('2')
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(fetch).toHaveBeenCalledWith('https://auth.example.com/api/stats', {
+    credentials: 'omit', referrerPolicy: 'no-referrer', headers: { Accept: 'application/json' },
+  })
+})
+
+it('never substitutes zero for missing totals, and omits the strip on builds without a broker', async () => {
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
+  expect(host.querySelector('.wr-activity')?.textContent).toContain('Totals unavailable')
+  expect(host.querySelector('.wr-activity')?.textContent).not.toContain('0')
+  setAuthConfigForTests(null)
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
+  expect(host.querySelector('.wr-activity')).toBeNull()
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+it('lists the stats each report tracks in its block and exposes them as the radio description', async () => {
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
+  for (const [kind, stat] of [['profile', 'top languages'], ['compare', 'rounds won'], ['repo', 'contributors'], ['ai', 'tools']]) {
+    const radio = kindRadio(kind)
+    const stats = document.getElementById(radio.getAttribute('aria-describedby')!)!
+    expect(radio.contains(stats)).toBe(true)
+    expect(stats.textContent).toContain(`, and ${stat}`)
+  }
+  expect(kindRadio('profile').getAttribute('aria-checked')).toBe('true')
+  expect(kindRadio('profile').tabIndex).toBe(0)
+  expect(kindRadio('compare').tabIndex).toBe(-1)
+})
+
+it('matches the tape and sample link to the selected report without submitting the form', async () => {
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} initialYear={2024} />))
+  const tape = () => host.querySelector('.fb-tape')
+  const sample = () => host.querySelector('.fb-sleeve__sample')?.getAttribute('href')
+  expect(tape()?.getAttribute('aria-hidden')).toBe('true')
+  expect(sample()).toBe('#/demo?year=2024')
+  await pickKind('repo')
+  expect(tape()?.textContent).toContain('REPOSITORY')
+  expect(sample()).toBe('#/repo?year=2024&demo=1')
+  const year = host.querySelector<HTMLSelectElement>('select[name="year"]')!
+  const selected = String(currentYear())
+  act(() => {
+    year.value = selected
+    year.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  expect(tape()?.textContent).toContain(selected)
+  expect(sample()).toBe(`#/repo?year=${selected}&demo=1`)
+  await pickKind('compare')
+  expect(sample()).toBe(`#/compare/octocat/hubot?year=${selected}&demo=1`)
+  await pickKind('ai')
+  expect(sample()).toBe(`#/copilot/report?year=${selected}&demo=1`)
+  expect(navigate).not.toHaveBeenCalled()
+})
+
+it('moves and selects with the arrow keys like a radio group', async () => {
+  act(() => root.render(<Landing navigate={vi.fn()} initialKind="repo" />))
+  const key = (key: string) =>
+    act(() => {
+      kindRadio(host.querySelector('[role="radio"][aria-checked="true"]')!.getAttribute('data-kind')!).dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      )
+    })
+  key('ArrowRight')
+  await act(async () => {
+    await vi.dynamicImportSettled()
+  })
+  expect(kindRadio('ai').getAttribute('aria-checked')).toBe('true')
+  key('Home')
+  expect(kindRadio('profile').getAttribute('aria-checked')).toBe('true')
+  expect(host.querySelector('h1')?.textContent).toBe('Your year on rewind.')
+})
+
+it('offers optional AI usage, collapsed, beside the Developer profile form only', async () => {
   setBoostToken('test-token', { login: 'mona', source: 'github' })
   act(() => root.render(<Landing navigate={vi.fn()} />))
   const optional = () => host.querySelector('.wr-hero [data-testid="landing-copilot"]')
   expect(optional()?.querySelector('summary')?.textContent).toBe('Add AI usage (optional)')
   expect(optional()?.querySelector('details:not([open])')).not.toBeNull()
-  const select = host.querySelector<HTMLSelectElement>('.wr-lookup select')!
   for (const kind of ['compare', 'repo', 'ai']) {
-    act(() => {
-      select.value = kind
-      select.dispatchEvent(new Event('change', { bubbles: true }))
-    })
+    await pickKind(kind)
     expect(optional()).toBeNull()
   }
 })
 
-it('keeps optional AI usage out of the sign-in prompt, which leaves the page', () => {
-  act(() => root.render(<Landing navigate={vi.fn()} />))
+it('keeps optional AI usage out of the sign-in prompt, which leaves the page', async () => {
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
   expect(host.querySelector('.wr-signin__button')).not.toBeNull()
   expect(host.querySelector('[data-testid="landing-copilot"]')).toBeNull()
 })
 
 it.each([
   ['compare', 'Compare two GitHub users', 'Compare'],
-  ['repo', null, 'Unwrap this repo'],
-])('switches the home form to %s without navigating', (kind, formName, action) => {
+  ['repo', null, 'Flash back on this repo'],
+])('switches the home form to %s without navigating', async (kind, formName, action) => {
   setAuthConfigForTests(null)
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
-  const select = host.querySelector<HTMLSelectElement>('.wr-lookup select')!
-  act(() => {
-    select.value = kind
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  await pickKind(kind)
   expect(navigate).not.toHaveBeenCalled()
   expect(host.querySelector('form')?.getAttribute('aria-label')).toBe(formName)
   expect(host.querySelector('button[type="submit"]')?.textContent).toBe(action)
   expect(host.querySelector('input[name="username"]')).toBeNull()
 })
 
-it('keeps selected live modes gated when sign-in is configured', () => {
-  act(() => root.render(<Landing initialKind="compare" navigate={vi.fn()} />))
-  expect(host.querySelector('h1')?.textContent).toBe('Head to head')
+it('keeps selected live modes gated when sign-in is configured', async () => {
+  await act(async () => root.render(<Landing initialKind="compare" navigate={vi.fn()} />))
+  expect(host.querySelector('h1')?.textContent).toBe('Two devs. One tape.')
   expect(host.querySelector('form')).toBeNull()
   expect(host.querySelector('.wr-signin__button')).not.toBeNull()
 })
@@ -194,15 +288,14 @@ it('offers the report for an export that is already loaded for the chosen year',
   })
   await vi.waitFor(() => expect(host.querySelector('[data-testid="ai-usage-start"]')).not.toBeNull())
   expect(host.querySelector('.wr-cli-intake')).toBeNull()
-  const unwrap = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Unwrap my AI usage')!
+  const unwrap = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Flash back on my AI usage')!
   act(() => unwrap.click())
   expect(navigate).toHaveBeenCalledWith({ name: 'copilotReport', year: 2025 })
 })
 
-it('keeps one shared year beside the wrap type in every mode without clearing typed names', async () => {
+it('keeps one shared year beside the report blocks in every mode without clearing typed names', async () => {
   setAuthConfigForTests(null)
   act(() => root.render(<Landing navigate={vi.fn()} initialKind="compare" />))
-  const type = host.querySelector<HTMLSelectElement>('.wr-lookup__selectors select')!
   const year = host.querySelector<HTMLSelectElement>('.wr-lookup__selectors select[name="year"]')!
   const names = host.querySelectorAll<HTMLInputElement>('form input')
   act(() => names.forEach((input, i) => {
@@ -215,12 +308,8 @@ it('keeps one shared year beside the wrap type in every mode without clearing ty
   })
   expect([...host.querySelectorAll<HTMLInputElement>('.wr-cmp-form input')].map((input) => input.value)).toEqual(['mona', 'hubot'])
   for (const kind of ['repo', 'ai', 'profile', 'compare']) {
-    await act(async () => {
-      type.value = kind
-      type.dispatchEvent(new Event('change', { bubbles: true }))
-      await vi.dynamicImportSettled()
-    })
-    expect(host.querySelectorAll('.wr-lookup__selectors select')).toHaveLength(2)
+    await pickKind(kind)
+    expect(host.querySelectorAll('.wr-lookup__selectors select')).toHaveLength(1)
     expect(host.querySelector('form select[name="year"]')).toBeNull()
     expect(year.value).toBe('2024')
   }
@@ -280,7 +369,7 @@ it('opens the power-ups when the header account link asks to wrap without privat
   expect(host.querySelector('[data-testid="include-private"]')).not.toBeNull()
 })
 
-it('on phones, hides the AI usage drop-down and wraps private-data reports right away', async () => {
+it('on phones, hides the AI usage invitation and starts private-data reports right away', async () => {
   actAsPhone()
   setBoostToken('test-token', { login: 'mona', source: 'github' })
   const navigate = vi.fn()

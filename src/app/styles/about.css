@@ -1,19 +1,106 @@
-/* FAQ answers use unboxed reading lists. */
+/* Side B: cassette liner notes and a numbered track list. */
 .wr-data-faq {
-  --brand-FAQ-heading-marginBottom: var(--base-size-24);
-  --brand-Accordion-border-color-default: var(--brand-color-border-subtle);
+  --brand-FAQ-maxWidth-list: 44rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
 }
 
-@media (min-width: 48rem) {
-  .wr-data-faq h3 {
-    max-width: none;
+.wr-faq-cover {
+  align-self: start;
+  min-width: 0;
+}
+
+.wr-faq-cover__side {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--fb-cream);
+  font: 680 var(--fs-small) var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.wr-faq-cover__side::before {
+  content: '';
+  width: 3.25rem;
+  height: 0.9rem;
+  margin-inline-start: 0.25rem;
+  background: var(--tape-stripe);
+  transform: skewX(-24deg);
+}
+
+.wr-data-faq .wr-faq-cover__title {
+  margin: var(--space-4) 0 0;
+  color: var(--fb-paper);
+  font-size: clamp(1.95rem, 4vw, 3.25rem);
+  font-weight: 820;
+  line-height: 1.02;
+  letter-spacing: -0.052em;
+  text-wrap: initial;
+  overflow-wrap: anywhere;
+}
+
+.wr-faq-cover__title span {
+  display: block;
+  width: fit-content;
+  max-width: 95%;
+  margin-inline-start: 0.06em;
+  color: var(--fb-gold);
+  text-shadow: -0.018em 0.035em var(--fb-orange), -0.034em 0.067em var(--fb-magenta);
+  transform: skewX(-9deg);
+}
+
+.wr-faq-cover__tapes {
+  display: none;
+  width: 72%;
+  max-width: 16rem;
+  margin-block-start: var(--space-7);
+  transform: rotate(-6deg);
+}
+
+@container (21.5rem <= width < 58rem) {
+  .wr-faq-cover {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(23%, 10rem);
+    column-gap: var(--space-3);
+  }
+  .wr-faq-cover__tapes {
+    display: block;
+    grid-area: 1 / 2 / 3;
+    align-self: center;
+    width: 96%;
+    margin: 0;
   }
 }
 
-.wr-about__body {
-  max-width: 80ch;
-  margin-inline: auto;
+@container (min-width: 58rem) {
+  .wr-data-faq {
+    --brand-FAQ-maxWidth-list: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.68fr);
+    gap: 5%;
+  }
+  .wr-faq-cover {
+    position: sticky;
+    top: calc(var(--header-h) + var(--space-6));
+  }
+  .wr-faq-cover__tapes { display: block; }
 }
+
+@container (width < 18rem) {
+  .wr-data-faq .wr-faq-cover__title { font-size: min(1.95rem, 18cqi); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wr-faq-cover__case { transition: transform 320ms var(--ease-out); }
+  .wr-data-faq:has(details[open]) .wr-faq-cover__tapes > g:last-child .wr-faq-cover__case { transform: translateX(10px); }
+}
+
+@media (forced-colors: active) {
+  .wr-faq-cover__title span { text-shadow: none; }
+}
+
+.wr-data-faq .rp-notes__list ::marker { color: var(--track); }
 
 .wr-legendcards,
 .wr-sources,
@@ -21,13 +108,31 @@
   display: grid;
   gap: var(--space-5);
   list-style: none;
-  margin-block: var(--space-5);
+  margin: 0;
   padding: 0;
+}
+
+.wr-data-faq p + :is(.wr-sources, .wr-privacy, .wr-legal) { margin-block-start: var(--space-4); }
+
+.wr-data-faq :is(.wr-legendcards, .wr-sources, .wr-privacy) > li + li {
+  padding-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border-default);
+}
+
+.wr-data-faq :is(h4, .wr-privacy__title) {
+  margin: 0;
+  color: var(--track);
+  font-size: 1.0625rem;
+  font-weight: 700;
 }
 
 .wr-legendcard,
 .wr-source,
-.wr-privacy__item,
+.wr-privacy__item > div {
+  display: grid;
+  gap: var(--space-2);
+}
+
 .wr-legal,
 .wr-clearcache,
 .wr-publinks {
@@ -39,7 +144,9 @@
   display: block;
   padding: var(--space-3);
   background: var(--surface-sunken);
-  color: var(--text-muted);
+  border-inline-start: 3px solid var(--track);
+  color: var(--fb-cream);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 

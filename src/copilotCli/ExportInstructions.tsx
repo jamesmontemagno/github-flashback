@@ -70,7 +70,7 @@ export function ExportInstructions({ year }: { year: number }) {
       {command !== null ? (
         <div className="wr-cli-command">
           <Text as="p" size="100" variant="muted" className="wr-cli-note">
-            For the Copilot app, CLI and VS Code: run this in {method === 'powershell' ? 'PowerShell' : 'Bash'} on your computer.
+            For the Copilot app, CLI, and VS Code: run this in {method === 'powershell' ? 'PowerShell' : 'Bash'} on your computer.
             It needs <strong>Node.js 22.13 or newer</strong>, reads local history without changing it, and writes{' '}
             <code>{COPILOT_EXPORT_FILE}</code> in your current folder.
           </Text>
@@ -100,7 +100,7 @@ export function ExportInstructions({ year }: { year: number }) {
       ) : (
         <div className="wr-cli-prompt">
           <Text as="p" size="100" variant="muted" className="wr-cli-note">
-            For Claude Code, Codex, Copilot and other coding agents that can read their own local history:
+            For Claude Code, Codex, Copilot, and other coding agents that can read their own local history:
           </Text>
           <ol className="wr-cli-prompt__steps">
             <li>Open your coding agent on this computer.</li>

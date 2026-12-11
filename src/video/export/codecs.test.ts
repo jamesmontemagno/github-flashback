@@ -101,7 +101,7 @@ describe('planExport', () => {
     expect(noWebm.webcodecs).toMatchObject({ format: 'mp4', video: 'avc' })
   })
 
-  it('probes the real size, frame rate and bitrate', async () => {
+  it('probes the real size, frame rate, and bitrate', async () => {
     const caps = fakeCaps()
     await planExport({ ...vertical, size: videoSizes.landscape, aspect: 'landscape', videoBitrate: 5_000_000 }, caps)
     expect(caps.videoProbes[0]).toMatchObject({ width: 1920, height: 1080, frameRate: 30, bitrate: 5_000_000 })

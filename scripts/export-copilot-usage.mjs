@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * GitHub Unwrapped: Copilot usage exporter (Copilot app, Copilot CLI and VS Code).
+ * GitHub Flashback: Copilot usage exporter (Copilot app, Copilot CLI, and VS Code).
  *
  * Reads the Copilot session store (a SQLite file on YOUR machine, opened read-only; the Copilot app and the CLI
  * both write to it) and, if you use VS Code, the chat logs VS Code keeps in its own user folder. It writes a small
  * JSON file of AGGREGATE numbers per surface: counts, totals, per-day activity, a weekday x hour histogram, model
- * names and tool counts. You then drop that file on the GitHub Unwrapped site, where it is read entirely in your
+ * names, and tool counts. You then drop that file on the GitHub Flashback site, where it is read entirely in your
  * browser. Nothing is uploaded and no network request is made by this script.
  *
  * Never exported (unless you opt in to repository NAMES with --include-repos): prompts, replies, session titles or
- * summaries, file paths, working directories, branch names, commands, tokens or credentials. To tell the app from
+ * summaries, file paths, working directories, branch names, commands, tokens, or credentials. To tell the app from
  * the CLI it reads ONE line (client_name) of each session's workspace.yaml and keeps nothing else from that file
- * (sessions without one: only the `origin` field of vscode.metadata.json).  For HydraFusion, Copilot Fusion and Auto it
-  * scans each session's events.jsonl for lines that start with a Fusion or Auto event and keeps only their time, tier id
+ * (sessions without one: only the `origin` field of vscode.metadata.json).  For HydraFusion, Copilot Fusion, and Auto it
+  * scans each session's events.jsonl for lines that start with a Fusion or Auto event and keeps only their time, tier id,
   * and model-call count.
  *
  * Needs Node.js 22.13+ (Node 24 LTS recommended) for the built-in `node:sqlite` module. No npm packages.
@@ -59,7 +59,7 @@ export class ExportError extends Error {
 
 // ───────── Arguments and paths ─────────
 
-export const HELP = `Export your GitHub Copilot usage (app, CLI and VS Code) as a small, private JSON summary for GitHub Unwrapped.
+export const HELP = `Export your GitHub Copilot usage (app, CLI, and VS Code) as a small, private JSON summary for GitHub Flashback.
 
 Usage:
   node export-copilot-usage.mjs [options]
@@ -392,7 +392,7 @@ function createdByVsCode(file) {
 /**
  * The Copilot app keeps its own `data.db` next to the session store, listing every session it ran by `session_type`.
  * `cli_session` means a CLI session the app picked up; every other type was started by the app. Only `id` and
- * `session_type` are read. A missing, locked or unexpected database yields an empty map, so nothing is guessed.
+ * `session_type` are read. A missing, locked, or unexpected database yields an empty map, so nothing is guessed.
  */
 export function readAppSessionTypes(Database, appDbPath) {
   const types = new Map()
@@ -552,7 +552,7 @@ export function buildDocument(accs, { year, now = new Date(), repos = null }) {
   return result
 }
 
-// ───────── Aggregation: HydraFusion, Copilot Fusion and Auto (session-state/<id>/events.jsonl) ─────────
+// ───────── Aggregation: HydraFusion, Copilot Fusion, and Auto (session-state/<id>/events.jsonl) ─────────
 
 const FUSION_LINE = '{"type":"session.fusion_'
 const AUTO_LINE = '{"type":"session.auto_mode_resolved"'
@@ -561,10 +561,10 @@ const FUSION_TIER = /^[a-z0-9][a-z0-9._-]{0,39}$/
 const COPILOT_FUSION_TIER = /^hydrafusion/
 
 /**
- * Counts, from each session's event log, HydraFusion runs (session.fusion_*: several models draft, critique and
+ * Counts, from each session's event log, HydraFusion runs (session.fusion_*: several models draft, critique, and
  * revise one prompt) and Auto picks (session.auto_mode_resolved: one model chosen per prompt, a Copilot Fusion pick
  * when its tier is a hydrafusion tier). Only lines that start with one of those event types are parsed (everything
- * else, prompts and replies included, is skipped unread), and only the event's time, tier id and model-call count are
+ * else, prompts and replies included, is skipped unread), and only the event's time, tier id, and model-call count are
  * kept. The model calls themselves are already in the session store under the real models.
  */
 export async function collectRouting(stateDir, { year, timeZone, surfaceOf = () => 'cli' }, accs) {
@@ -634,7 +634,7 @@ export async function collectRouting(stateDir, { year, timeZone, surfaceOf = () 
 // ───────── Aggregation: the session store (app + CLI + VS Code agent sessions) ─────────
 
 /**
- * Reads aggregates only. Every query below is a GROUP BY / SUM / COUNT; no prompt, reply, summary, path, branch or
+ * Reads aggregates only. Every query below is a GROUP BY / SUM / COUNT; no prompt, reply, summary, path, branch, or
  * command column is ever selected. Rows carry the session id so each can be routed to the surface that started it.
  * Returns the repository-name counts (a Map) when asked for them, else null.
  */
@@ -828,7 +828,7 @@ function modelName(id) {
   return label(String(id ?? '').split('/').filter(Boolean).pop(), 'unknown')
 }
 
-/** Keeps only the light fields of a chat request. The prompt, the reply and everything else are never touched. */
+/** Keeps only the light fields of a chat request. The prompt, the reply, and everything else are never touched. */
 function lightRequest(raw) {
   if (!raw || typeof raw !== 'object') return null
   return {
@@ -843,7 +843,7 @@ function lightRequest(raw) {
 /**
  * Reads one VS Code chat log. The `.jsonl` files are a log of patches (`kind` 0 = a snapshot, 1 = set a value at a
  * path, 2 = append to an array); older `.json` files are a single snapshot. Returns the session id, its creation
- * time and one light record per request (time in ms, model name, token counts, elapsed ms).
+ * time, and one light record per request (time in ms, model name, token counts, elapsed ms).
  */
 export function parseChatLog(text, { json = false } = {}) {
   let sessionId = null
@@ -933,7 +933,7 @@ export function findChatFiles(userDirs) {
 }
 
 /**
- * Adds the VS Code chat requests of one year to the "vscode" surface. Each request is a prompt; its time, model
+ * Adds the VS Code chat requests of one year to the "vscode" surface. Each request is a prompt; its time, model,
  * and token counts are the only things read. VS Code records AI credits rather than premium requests, so premium
  * requests are not known for these. Returns how many chat sessions were counted and how many files were skipped.
  */
@@ -1085,19 +1085,19 @@ export function summarize(usage) {
 export function privacyNotice(includeRepos) {
   const lines = [
     'What this file contains:',
-    '  Counts and totals only, split by Copilot app, Copilot CLI, VS Code and unlabeled app-or-CLI sessions: sessions, prompts, tokens, a premium-request',
+    '  Counts and totals only, split by Copilot app, Copilot CLI, VS Code, and unlabeled app-or-CLI sessions: sessions, prompts, tokens, a premium-request',
     '  estimate, activity per day, a weekday-by-hour histogram (in this computer\'s local time; the time zone itself is',
-    '  not saved), model names with their counts, file-edit tool counts, your longest streak, session and busiest day,',
-    '  and how many prompts HydraFusion, Copilot Fusion and Auto handled (per tier).',
+    '  not saved), model names with their counts, file-edit tool counts, your longest streak, session, and busiest day,',
+    '  and how many prompts HydraFusion, Copilot Fusion, and Auto handled (per tier).',
     'What it does NOT contain:',
     '  Your prompts, Copilot\'s replies, session titles or summaries, file names or paths, working folders,',
-    '  branch names, shell commands, tokens or credentials' + (includeRepos ? ', or repository paths.' : ', or repository names.'),
+    '  branch names, shell commands, tokens, credentials' + (includeRepos ? ', or repository paths.' : ', or repository names.'),
     'How the surfaces are told apart: one line (client_name) of each session\'s workspace.yaml (or, if missing, the',
     '"origin" field of vscode.metadata.json, then the id and session_type of the Copilot app\'s own data.db),',
     'and from VS Code chat logs',
-    'only each request\'s time, model name and token counts. Nothing else in those files is read.',
-    'HydraFusion, Copilot Fusion and Auto: only lines of each session\'s events.jsonl that start with a Fusion or',
-    'Auto event are parsed, keeping just their time, tier and model-call count. Every other line (prompts and replies',
+    'only each request\'s time, model name, and token counts. Nothing else in those files is read.',
+    'HydraFusion, Copilot Fusion, and Auto: only lines of each session\'s events.jsonl that start with a Fusion or',
+    'Auto event are parsed, keeping just their time, tier, and model-call count. Every other line (prompts and replies',
     'included) is skipped unparsed.',
     'It is only a file on your disk. This script makes no network requests. Open it in any text editor to check.',
   ]
@@ -1189,7 +1189,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       throw new ExportError(`Could not write ${outPath}: ${error?.message ?? error}${hint}`, EXIT.failed)
     }
     out(`Wrote ${outPath}`)
-    out('Next: open GitHub Unwrapped and drop this file on the "Use Copilot in the app, CLI or VS Code?" bar under the username box.')
+    out('Next: open GitHub Flashback and drop this file on the "Add AI usage (optional)" drop zone under the username box.')
     return EXIT.ok
   } catch (error) {
     if (error instanceof ExportError) {

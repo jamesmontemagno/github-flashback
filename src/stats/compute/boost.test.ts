@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { computeBoost, computeBoostNotes, hasBoostData } from './boost.ts'
 
 describe('hasBoostData', () => {
-  it('is false for no run, an empty run and a lone "premium unavailable"', () => {
+  it('is false for no run, an empty run, and a lone "premium unavailable"', () => {
     expect(hasBoostData(null)).toBe(false)
     expect(hasBoostData(undefined)).toBe(false)
     expect(hasBoostData({})).toBe(false)
@@ -46,7 +46,7 @@ describe('computeBoost', () => {
     expect(out?.biggestPr).not.toBe(raw.biggestPr)
   })
 
-  it('scrubs the title, repo and link of a biggest PR in a private repository', () => {
+  it('scrubs the title, repo, and link of a biggest PR in a private repository', () => {
     const out = computeBoost({
       biggestPr: { title: 'Secret roadmap', repo: 'acme/secret', url: 'https://github.com/acme/secret/pull/1', additions: 10, deletions: 2, changedFiles: 3, isPrivate: true },
     })

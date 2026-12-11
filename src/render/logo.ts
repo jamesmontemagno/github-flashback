@@ -1,41 +1,50 @@
-/** Official Invertocat + Lockup drawing (white / black / GitHub Green only, never distorted, no effects). */
+/** Flashback mark + wordmark drawing for cards and video frames (flat, never distorted). */
+import { brandConfig } from '../brand/brand.config.ts'
 import { green } from '../brand/colors.ts'
+import { MARK_H, MARK_PATH, MARK_STROKE, MARK_W, markWidth } from '../brand/flashbackMark.ts'
 import { type DrawEnv, withState } from './env.ts'
+import { font, SANS } from './fonts.ts'
 import type { Rect } from './layout.ts'
-import { INVERTOCAT_H, INVERTOCAT_PATH, INVERTOCAT_W, LOCKUP_H, LOCKUP_PATHS, LOCKUP_W } from './logo-paths.ts'
 import type { Theme } from './themes.ts'
 
 export type LogoColor = 'white' | 'black' | 'green'
 
-/** Brand clear space around the mark: the height of the cat's ear, 1/6 of the Invertocat height. */
-export const CLEAR_SPACE_RATIO = 16 / 96
-
 const COLORS: Record<LogoColor, string> = { white: '#FFFFFF', black: '#000000', green: green[4] }
 
-/** The fill colour for a theme's logo variant (`theme.logo`). */
+/** The fill colour for a theme's mark (`theme.logo`). */
 export function logoColor(theme: Theme): string {
   return COLORS[theme.logo]
 }
+
+/** Space to keep empty around the mark: a quarter of its height. */
+export const CLEAR_SPACE_RATIO = 0.25
 
 /** Clear-space distance (px) to keep empty around a mark of the given height. */
 export function logoClearSpace(height: number): number {
   return height * CLEAR_SPACE_RATIO
 }
 
-/** Width of the Invertocat at a given height (artwork is 98:96). */
-export function invertocatWidth(height: number): number {
-  return (height * INVERTOCAT_W) / INVERTOCAT_H
+/** Width of the mark at a given height (artwork is 4:3). */
+export function logoWidth(height: number): number {
+  return markWidth(height)
 }
 
-/** Width of the Lockup (cat + "GitHub") at a given height (artwork is 416:95). */
+/** Gap between the mark and the wordmark, as a fraction of the mark height. */
+const WORDMARK_GAP = 0.34
+/** Wordmark size as a fraction of the mark height. */
+const WORDMARK_SIZE = 0.86
+/** Rough width of "Flashback" in em at weight 700, used only where a layout needs the width before drawing. */
+const WORDMARK_EM = 4.6
+
+/** Estimated width of the lockup (mark + wordmark) at a given height; `drawLockup` returns the measured rect. */
 export function lockupWidth(height: number): number {
-  return (height * LOCKUP_W) / LOCKUP_H
+  return markWidth(height) + height * WORDMARK_GAP + height * WORDMARK_SIZE * WORDMARK_EM
 }
 
 export interface LogoOptions {
   /** Which point of the mark sits at `(x, y)`, as fractions of its box: {0,0} top-left (default), {0.5,0.5} centre. */
   anchor?: { x: number; y: number }
-  /** Force a variant instead of `theme.logo` (still white/black/green only). */
+  /** Force a variant instead of `theme.logo`. */
   color?: LogoColor
   /** Opacity multiplier, for fade-ins only. */
   alpha?: number
@@ -44,20 +53,18 @@ export interface LogoOptions {
 export interface LogoPlacement {
   /** The mark itself. */
   rect: Rect
-  /** The mark expanded by the brand clear space: keep other content out of this rect. */
+  /** The mark expanded by the clear space: keep other content out of this rect. */
   clear: Rect
 }
 
-let catPath: Path2D | undefined
-let lockupPaths: Path2D[] | undefined
+let markPath: Path2D | undefined
 
 /**
- * Warms the logo vector data. The marks are embedded vector paths so nothing is fetched, but call (and await) this
- * in a scene's `preload()` so the implementation can change without touching callers.
+ * Warms the mark's vector data. The mark is an embedded path so nothing is fetched, but call (and await) this in a
+ * scene's `preload()` so the implementation can change without touching callers.
  */
 export function loadLogo(_theme?: Theme): Promise<void> {
-  catPath ??= new Path2D(INVERTOCAT_PATH)
-  lockupPaths ??= LOCKUP_PATHS.map((d) => new Path2D(d))
+  markPath ??= new Path2D(MARK_PATH)
   return Promise.resolve()
 }
 
@@ -69,33 +76,62 @@ function place(x: number, y: number, w: number, h: number, opts: LogoOptions): L
   return { rect, clear: { x: rect.x - cs, y: rect.y - cs, w: w + cs * 2, h: h + cs * 2 } }
 }
 
-function fillMark(env: DrawEnv, paths: Path2D[], rect: Rect, artW: number, artH: number, opts: LogoOptions): void {
+function fillMark(env: DrawEnv, rect: Rect, opts: LogoOptions): void {
   const { ctx, theme } = env
+  if (!markPath) return
   withState(ctx, () => {
     ctx.globalAlpha *= opts.alpha ?? 1
-    ctx.fillStyle = opts.color ? COLORS[opts.color] : logoColor(theme)
+    const color = opts.color ? COLORS[opts.color] : logoColor(theme)
+    ctx.fillStyle = color
+    ctx.strokeStyle = color
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = MARK_STROKE
     ctx.translate(rect.x, rect.y)
-    ctx.scale(rect.w / artW, rect.h / artH)
-    for (const p of paths) ctx.fill(p)
+    ctx.scale(rect.w / MARK_W, rect.h / MARK_H)
+    ctx.fill(markPath as Path2D)
+    ctx.stroke(markPath as Path2D)
   })
 }
 
 /**
- * Draws the official Invertocat `height` px tall (width follows the 98:96 artwork). `(x, y)` is the top-left of
- * the mark unless `opts.anchor` says otherwise. Colour follows `theme.logo`. Returns the mark rect and the
- * clear-space rect.
+ * Draws the Flashback mark `height` px tall (width follows the 4:3 artwork). `(x, y)` is the top-left of the mark
+ * unless `opts.anchor` says otherwise. Colour follows `theme.logo`. Returns the mark rect and the clear-space rect.
  */
 export function drawLogo(env: DrawEnv, x: number, y: number, height: number, opts: LogoOptions = {}): LogoPlacement {
   void loadLogo()
-  const placement = place(x, y, invertocatWidth(height), height, opts)
-  if (catPath && height > 0) fillMark(env, [catPath], placement.rect, INVERTOCAT_W, INVERTOCAT_H, opts)
+  const placement = place(x, y, logoWidth(height), height, opts)
+  if (height > 0) fillMark(env, placement.rect, opts)
   return placement
 }
 
-/** Draws the official Lockup (Invertocat + "GitHub" wordmark) `height` px tall; same conventions as `drawLogo`. */
+/**
+ * Draws the lockup: the mark with the "Flashback" wordmark in the brand sans. `height` is the mark height and the
+ * returned rect spans both, measured with the canvas so the wordmark is never clipped.
+ */
 export function drawLockup(env: DrawEnv, x: number, y: number, height: number, opts: LogoOptions = {}): LogoPlacement {
   void loadLogo()
-  const placement = place(x, y, lockupWidth(height), height, opts)
-  if (lockupPaths && height > 0) fillMark(env, lockupPaths, placement.rect, LOCKUP_W, LOCKUP_H, opts)
+  const { ctx, theme } = env
+  const markW = logoWidth(height)
+  const gap = height * WORDMARK_GAP
+  const size = height * WORDMARK_SIZE
+  let textW = size * WORDMARK_EM
+  withState(ctx, () => {
+    ctx.font = font(700, size, SANS)
+    textW = ctx.measureText(brandConfig.shortName).width
+  })
+  const w = markW + gap + textW
+  const placement = place(x, y, w, height, opts)
+  if (height > 0) {
+    fillMark(env, { x: placement.rect.x, y: placement.rect.y, w: markW, h: height }, opts)
+    withState(ctx, () => {
+      ctx.globalAlpha *= opts.alpha ?? 1
+      ctx.font = font(700, size, SANS)
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'alphabetic'
+      ctx.fillStyle = opts.color ? COLORS[opts.color] : logoColor(theme)
+      // Geist's cap height is ~0.71 em: centre the capitals on the mark.
+      ctx.fillText(brandConfig.shortName, placement.rect.x + markW + gap, placement.rect.y + height / 2 + size * 0.355)
+    })
+  }
   return placement
 }

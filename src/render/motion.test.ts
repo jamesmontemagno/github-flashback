@@ -22,7 +22,7 @@ const monotone = [easeLinear, easeOutCubic, easeInOutCubic, easeInOutQuart, ease
 const overshooting = [easeOutBack, easeOutElastic]
 
 describe('motion helpers', () => {
-  it('clamps, lerps and inverts', () => {
+  it('clamps, lerps, and inverts', () => {
     expect(clamp(-3)).toBe(0)
     expect(clamp(7)).toBe(1)
     expect(clamp(5, 2, 4)).toBe(4)
@@ -41,7 +41,7 @@ describe('motion helpers', () => {
     expect(progress(2, 2, 2)).toBe(1)
   })
 
-  it.each(monotone.map((fn) => [fn.name || 'ease', fn] as const))('%s is monotone, bounded and hits 0 and 1', (_name, fn) => {
+  it.each(monotone.map((fn) => [fn.name || 'ease', fn] as const))('%s is monotone, bounded, and hits 0 and 1', (_name, fn) => {
     expect(fn(0)).toBeCloseTo(0, 10)
     expect(fn(1)).toBeCloseTo(1, 10)
     expect(fn(-4)).toBeCloseTo(0, 10)
@@ -56,7 +56,7 @@ describe('motion helpers', () => {
     }
   })
 
-  it.each(overshooting.map((fn) => [fn.name || 'ease', fn] as const))('%s starts at 0, ends at exactly 1 and overshoots', (_name, fn) => {
+  it.each(overshooting.map((fn) => [fn.name || 'ease', fn] as const))('%s starts at 0, ends at exactly 1, and overshoots', (_name, fn) => {
     expect(fn(0)).toBe(0)
     expect(fn(1)).toBeCloseTo(1, 10)
     const peak = Math.max(...Array.from({ length: 101 }, (_, i) => fn(i / 100)))
@@ -64,7 +64,7 @@ describe('motion helpers', () => {
     expect(peak).toBeLessThan(1.5)
   })
 
-  it('spring settles to 1 for under, critically and over damped configs', () => {
+  it('spring settles to 1 for under, critically, and over damped configs', () => {
     for (const damping of [8, 2 * Math.sqrt(170), 60]) {
       expect(spring(0, { damping })).toBe(0)
       expect(spring(-1, { damping })).toBe(0)

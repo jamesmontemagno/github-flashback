@@ -40,8 +40,66 @@ test.describe('phase 2 (demo data)', () => {
     const download = page.waitForEvent('download')
     await badge.getByRole('button', { name: /^Download (dark|light) SVG$/ }).first().click()
     const file = await download
-    expect(file.suggestedFilename()).toMatch(/^github-unwrapped-\d{4}-(dark|light)\.svg$/)
-    await expect(badge.getByText('<picture>').first()).toBeVisible()
+    expect(file.suggestedFilename()).toMatch(/^github-flashback-\d{4}-(dark|light)\.svg$/)
+    const snippet = badge.getByRole('region', { name: 'HTML picture snippet' })
+    const site = await page.locator('link[rel="canonical"]').getAttribute('href')
+    await expect(snippet).toContainText(`<a href="${site}#/u/octocat?year=`)
+    await badge.getByRole('checkbox', { name: 'Link the badge to my Flashback page' }).uncheck()
+    await expect(snippet).toContainText('<picture>')
+    await expect(snippet).not.toContainText('<a href=')
+  })
+
+  test('themed badges preview and download the same SVG on either README background', async ({ page }) => {
+    await mockNetwork(page)
+    await page.goto('./#/demo?year=2026')
+    await showChapter(page, 'Share')
+    const badge = page.locator('#section-badge')
+    const previews = badge.getByRole('img')
+    const snippet = badge.getByRole('region', { name: 'Markdown snippet' })
+    for (const [design, layout, suffix] of [
+      ['Sunset', 'Card', 'sunset'],
+      ['VHS tape', 'Wide', 'wide-vhs'],
+      ['Polaroid', 'Pill', 'pill-polaroid'],
+    ]) {
+      await badge.getByRole('radio', { name: design, exact: true }).check()
+      await badge.getByRole('radio', { name: layout, exact: true }).check()
+      const filename = `github-flashback-2026-${suffix}.svg`
+      await expect(snippet).toContainText(`](./${filename})`)
+      await expect(badge.getByRole('button', { name: /Download both/ })).toHaveCount(0)
+      await expect(previews).toHaveCount(2)
+      const [dark, light] = await previews.evaluateAll((images: HTMLImageElement[]) => images.map((img) => img.src))
+      expect(dark).toBe(light)
+      const download = page.waitForEvent('download')
+      await badge.getByRole('button', { name: /^Download .* SVG$/ }).click()
+      const file = await download
+      expect(file.suggestedFilename()).toBe(filename)
+      expect(decodeURIComponent(dark)).toContain(readFileSync(await file.path(), 'utf8'))
+    }
+    await expect(badge.getByRole('checkbox', { name: 'Shimmer' })).toHaveCount(0)
+    await badge.getByRole('radio', { name: 'Classic' }).check()
+    await expect(badge.getByRole('region', { name: 'HTML picture snippet' })).toContainText('<picture>')
+  })
+
+  test('reduced motion pauses the badge preview without changing the selected SVG download', async ({ page }) => {
+    await mockNetwork(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('./#/demo')
+    await showChapter(page, 'Share')
+    const badge = page.locator('#section-badge')
+    const preview = badge.getByRole('figure', { name: 'Dark mode README' }).getByRole('img')
+    const source = () => preview.evaluate((img: HTMLImageElement) => img.src)
+    const original = await source()
+    await badge.getByRole('checkbox', { name: 'Shimmer' }).check()
+    await expect(preview).toHaveAttribute('src', /keyframes/)
+    const selected = await source()
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(badge.getByText(/Reduced motion is on/)).toBeVisible()
+    await expect(preview).toHaveAttribute('src', original)
+    const download = page.waitForEvent('download')
+    await badge.getByRole('button', { name: 'Download dark SVG' }).click()
+    const file = await download
+    expect(decodeURIComponent(selected)).toContain(readFileSync(await file.path(), 'utf8'))
   })
 
   test('Copilot CLI importer does not preload demo data as personal usage', async ({ page }) => {
@@ -93,6 +151,7 @@ test.describe('phase 2 (demo data)', () => {
     const share = page.getByTestId('compare-share')
     await expect(share).toBeAttached({ timeout: 30_000 })
     await share.scrollIntoViewIfNeeded()
+    await expect(share.getByRole('radio', { name: 'Sunset' })).toBeChecked()
     await share.getByRole('radio', { name: /All stats/ }).click()
     const frame = share.getByTestId('compare-share-frame')
     await expect(frame).toHaveAttribute('data-size', 'all-stats')
@@ -100,18 +159,20 @@ test.describe('phase 2 (demo data)', () => {
     await expect(share.getByText(/1080×\d{4} PNG/)).toBeVisible()
     const download = page.waitForEvent('download')
     await share.getByRole('button', { name: 'Download PNG' }).click()
-    expect((await download).suggestedFilename()).toBe('github-unwrapped-2024-octocat-vs-hubot-all-stats.png')
+    expect((await download).suggestedFilename()).toBe('github-flashback-2024-octocat-vs-hubot-all-stats.png')
   })
 
-  test('repo demo renders a Repo Unwrapped and makes no network calls', async ({ page }) => {
+  test('the repository tape opens a labeled sample for the chosen year without GitHub requests', async ({ page }) => {
     const calls: string[] = []
     page.on('request', (r) => {
       if (/api\.github\.com/.test(r.url())) calls.push(r.url())
     })
     await mockNetwork(page, 'ok')
-    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello-World', { timeout: 30_000 })
-    await expect(page.getByText(/made-up/i).first()).toBeVisible()
+    await page.goto('./#/repo?year=2024')
+    await expect(page.locator('.fb-tape__year')).toHaveText('2024')
+    await page.getByRole('link', { name: 'View sample' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Hello-World, 2024 Flashback', { timeout: 30_000 })
+    await expect(page.getByText('Demo · sample data', { exact: true })).toBeVisible()
     expect(calls).toEqual([])
   })
 
@@ -140,7 +201,7 @@ test.describe('phase 2 (demo data)', () => {
 
     await page.goto('./#/repo')
     await expect(page.getByRole('textbox', { name: 'Repository' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Unwrap this repo', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Flash back on this repo', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try the demo', exact: true })).toHaveCount(0)
     await expect(page.getByLabel('Personal access token (PAT)')).toHaveCount(0)
     await expect(page.getByRole('checkbox', { name: /Include private contributions/i })).toHaveCount(0)
@@ -157,7 +218,7 @@ test.describe('phase 2 (demo data)', () => {
     for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) {
       await page.keyboard.press(key)
     }
-    await expect(page.getByText('You found the Konami code. Merge conflict resolved.').first()).toBeAttached({ timeout: 10_000 })
+    await expect(page.getByText('Rewind! You found the Konami code. Merge conflict resolved.').first()).toBeAttached({ timeout: 10_000 })
   })
 })
 
@@ -202,7 +263,7 @@ test.describe('compare cached profiles', () => {
     // Run the fake clock forward through search pacing while keeping it aligned with the mock's response headers.
     await page.clock.install()
     const waitForView = async (a: string, b: string) => {
-      const title = `@${a} vs @${b} · 2024 · GitHub Unwrapped`
+      const title = `@${a} vs @${b} · 2024 · GitHub Flashback`
       // Fetches and IndexedDB still take real time, so pause briefly between fake-clock jumps.
       for (let i = 0; i < 600 && (await page.title()) !== title; i++) {
         await page.clock.runFor(2_000)

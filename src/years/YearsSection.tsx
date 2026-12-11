@@ -4,6 +4,7 @@ import type { WrappedStats } from '../stats/types.ts'
 import { Section } from '../app/dashboard/common.tsx'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
+import { TrackDisclosure } from '../app/components/TrackDisclosure.tsx'
 import { formatInt, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
 import { barPath, chartLayout, shortNumber } from './chart.ts'
@@ -196,11 +197,7 @@ function YearsChart({ model }: { model: YearsModel }) {
         )}
       </ul>
 
-      <details className="wr-years__details">
-        <summary>
-          <Icon name="chevron" size={16} />
-          View as a table
-        </summary>
+      <TrackDisclosure title="View as a table" icon="calendar">
         <div className="wr-years__table-wrap" role="region" aria-label="Contributions per year, newest first" tabIndex={0}>
           <table className="wr-years__table">
             <thead>
@@ -226,7 +223,7 @@ function YearsChart({ model }: { model: YearsModel }) {
             </tbody>
           </table>
         </div>
-      </details>
+      </TrackDisclosure>
 
       <figcaption className="wr-years__note">
         Yearly totals come from the exact calendar, which reads the public contribution graph, so they match what your

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DayCount } from '../stats/types.ts'
 import { contrastRatio, mixColors, parseColor, withAlpha } from './color.ts'
-import { computeHeatmapGrid, heatmapLayout, monthLabelColumns } from './heatmap.ts'
+import { computeHeatmapGrid, heatmapLayout, monthLabelColumns, weeklyContributions } from './heatmap.ts'
 import { linePoints, monotoneTangents } from './lines.ts'
 import { formatCompact, formatNumber } from './number.ts'
 import { donutSpans, peakIndex } from './rings.ts'
@@ -20,7 +20,7 @@ describe('colour helpers', () => {
     expect(parseColor('not-a-colour')).toEqual({ r: 0, g: 0, b: 0, a: 1 })
   })
 
-  it('mixes, fades and measures contrast', () => {
+  it('mixes, fades, and measures contrast', () => {
     expect(mixColors('#000000', '#ffffff', 0.5)).toBe('rgba(128,128,128,1)')
     expect(withAlpha('rgba(255,255,255,0.5)', 0.5)).toBe('rgba(255,255,255,0.25)')
     expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0)
@@ -56,6 +56,14 @@ describe('heatmap grid', () => {
     expect(g.cells).toHaveLength(2)
     expect(g.cells[1]).toMatchObject({ week: 1, weekday: 1, level: 4 })
     expect(computeHeatmapGrid([])).toEqual({ cells: [], weeks: 0 })
+  })
+
+  it('keeps partial and silent weeks in the card and video meters', () => {
+    expect(weeklyContributions([
+      { date: '2025-01-01', count: 4, level: 2 },
+      { date: '2025-01-04', count: 5, level: 3 },
+      { date: '2025-01-12', count: 2, level: 1 },
+    ])).toEqual([9, 0, 2])
   })
 
   it('sizes the largest cell that fits and respects orientation', () => {
@@ -103,7 +111,7 @@ describe('line + ring maths', () => {
     expect(linePoints([3, 3, 3], rect).every((p) => Number.isFinite(p.y))).toBe(true)
   })
 
-  it('donut spans sum to a full turn, start at 12 o\u2019clock and ignore negatives', () => {
+  it('donut spans sum to a full turn, start at 12 o\u2019clock, and ignore negatives', () => {
     const spans = donutSpans([1, 1, 2])
     expect(spans[0]?.start).toBeCloseTo(-Math.PI / 2)
     expect(spans[2]!.end - spans[0]!.start).toBeCloseTo(Math.PI * 2)

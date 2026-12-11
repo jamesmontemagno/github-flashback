@@ -57,10 +57,10 @@ export async function buildSupport(
 
 export function unsupportedReason(caps: ExportCapabilities): string {
   if (!caps.webCodecs && !caps.mediaRecorder) {
-    return 'This browser can neither encode video (WebCodecs) nor record a canvas (MediaRecorder). Try a recent Chrome, Edge, Safari or Firefox.'
+    return 'This browser can neither encode video (WebCodecs) nor record a canvas (MediaRecorder). Try a recent Chrome, Edge, Safari, or Firefox.'
   }
   if (caps.webCodecs) {
-    return 'This browser exposes video encoding, but none of the H.264, VP9, VP8 or AV1 encoders are usable here (hardware encoder missing or blocked).'
+    return 'This browser exposes video encoding, but none of the H.264, VP9, VP8, or AV1 encoders are usable here (hardware encoder missing or blocked).'
   }
   return 'This browser can record a canvas, but none of the WebM or MP4 video formats are available.'
 }

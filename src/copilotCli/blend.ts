@@ -1,6 +1,7 @@
 import { copilotArchetypeFor } from '../stats/compute/copilot.ts'
 import type { CopilotArchetypeId, CopilotStats, WrappedStats } from '../stats/types.ts'
 import { formatCompact, formatInt, plural } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import { modelLabel } from './derive.ts'
 import { isCopilotSurface, surfaceLabel } from './types.ts'
 import type { CopilotCliUsage, CopilotSurfaceId, CopilotSurfaceUsage, SurfaceId } from './types.ts'
@@ -10,7 +11,7 @@ import type { CopilotCliUsage, CopilotSurfaceId, CopilotSurfaceUsage, SurfaceId 
  *
  * The export never changes what GitHub reported: `withLocalCopilot` returns a copy that carries the export as
  * `localCopilot`, marks the Copilot chapter as detected and swaps in an archetype read from the export. The video,
- * the cards and the dashboard all read that copy. `withoutLocalCopilot` hands the original back, which is what saving
+ * the cards, and the dashboard all read that copy. `withoutLocalCopilot` hands the original back, which is what saving
  * and sharing use, so a private export can never leave the device through them.
  */
 
@@ -74,7 +75,7 @@ export function hasCopilotActivity(usage: CopilotCliUsage): boolean {
 
 /**
  * The word for the visitor's own usage in copy: "Copilot" when every surface with activity is a Copilot one, otherwise
- * "AI", so prompts from Claude Code, Codex and other agents are never called Copilot prompts.
+ * "AI", so prompts from Claude Code, Codex, and other agents are never called Copilot prompts.
  */
 export function usageBrand(usage: CopilotCliUsage | null | undefined): 'Copilot' | 'AI' {
   if (!usage) return 'AI'
@@ -143,13 +144,13 @@ export function localHighlights(usage: CopilotCliUsage): LocalHighlights {
   }
 }
 
-/** Short sentences about the visitor's own Copilot export, for the Copilot chapter, the cards and alt text. */
+/** Short sentences about the visitor's own Copilot export, for the Copilot chapter, the cards, and alt text. */
 export function localCopilotLines(usage: CopilotCliUsage): string[] {
   const high = localHighlights(usage)
   const lines: string[] = []
   if (high.prompts > 0) {
     const names = high.surfaces.map((s) => s.label)
-    const where = names.length === 0 ? '' : names.length === 1 ? ` in ${names[0]}` : ` across ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+    const where = names.length === 0 ? '' : names.length === 1 ? ` in ${names[0]}` : ` across ${formatList(names)}`
     const brand = usageBrand(usage)
     lines.push(`${formatInt(high.prompts)} ${brand} ${plural(high.prompts, 'prompt')}${where}`)
   }
@@ -191,7 +192,7 @@ export function withLocalCopilot(stats: WrappedStats, usage: CopilotCliUsage): W
 export type DashboardMode = 'live' | 'demo'
 
 /**
- * Whether an export should be blended into a dashboard. A live Unwrapped only uses a real file (never the made-up
+ * Whether an export should be blended into a dashboard. A live Flashback only uses a real file (never the made-up
  * example), and a demo uses anything so people can see the result.
  */
 export function shouldBlend(mode: DashboardMode, source: 'file' | 'example' | 'saved' | null): boolean {

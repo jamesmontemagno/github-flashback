@@ -38,16 +38,16 @@ param environmentName string
 })
 param location string
 
-@description('Client ID of the GitHub App that Wrapped signs in with. Public value, not a secret.')
+@description('Client ID of the GitHub App that GitHub Flashback signs in with. Public value, not a secret.')
 param githubClientId string
 
-@description('Comma-separated browser origins allowed to call the broker, e.g. https://jamesmontemagno.github.io,http://localhost:5173')
+@description('Comma-separated browser origins allowed to call the broker, e.g. https://githubflashback.com')
 param allowedOrigins string
 
 @description('Comma-separated redirect URIs the broker accepts. Each must also be a callback URL on the GitHub App.')
 param allowedRedirectUris string
 
-@description('Allow the snapshot API to read, publish and delete public shares. Does not affect activity counters.')
+@description('Allow the snapshot API to read, publish, and delete public shares. Does not affect activity counters.')
 @allowed(['true', 'false'])
 param publicShareLinksEnabled string = 'false'
 

@@ -1,6 +1,6 @@
 /**
  * Provenance badges for stat tiles. `src/stats/copy.ts` owns the canonical chip wording via `provenanceLabel`
- * (empty for exact numbers); this wrapper adds the UI-only parts: a positive "Exact" chip, tooltip sentence and tone.
+ * (empty for exact numbers); this wrapper adds the UI-only parts: a positive "Exact" chip, tooltip sentence, and tone.
  */
 import { provenanceLabel } from '../stats/copy.ts'
 import type { Provenance, Stat } from '../stats/types.ts'
@@ -30,7 +30,7 @@ const details: Record<Provenance, { chip: string; description: string; tone: Bad
   estimated: { chip: '≈ estimated', description: 'A modelled value, not a count from GitHub.', tone: 'soft' },
   unavailable: {
     chip: 'n/a',
-    description: 'GitHub would not give us this one (rate limit, private data or plan), so it is left blank.',
+    description: 'GitHub would not give us this one (rate limit, private data, or plan), so it is left blank.',
     tone: 'muted',
   },
 }

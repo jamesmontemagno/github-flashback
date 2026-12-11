@@ -11,6 +11,8 @@ const browser = await launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
 const page = await ctx.newPage()
 await mockNetwork(page, 'ok')
+// Show the offline initials rather than the network mock's blank avatar swatch.
+await page.route('https://avatars.githubusercontent.com/**', (route) => route.abort())
 
 const open = async (hash) => {
   await page.goto(BASE + hash)
@@ -30,6 +32,7 @@ const section = async (id, name) => {
   const el = page.locator(`#section-${id}`)
   await el.scrollIntoViewIfNeeded()
   await page.waitForTimeout(1600)
+  if (id === 'video') await el.getByText('audio loading…', { exact: true }).waitFor({ state: 'hidden' })
   // Sticky nav overlays would be baked into the element screenshot.
   const hidden = await page.evaluate(() => {
     const list = []
@@ -81,12 +84,17 @@ await open('#/repo/octocat/Hello-World?year=2024&demo=1')
 await page.waitForTimeout(2500)
 await page.screenshot({ path: `${OUT}/repo.png`, fullPage: false })
 console.log('wrote repo')
+const screenshotStyle = '.wr-header, .wr-chapter-progress { visibility: hidden !important; }'
 const repoFaq = page.locator('.wr-data-faq')
 await repoFaq.getByText('How these numbers were made', { exact: true }).click()
-await repoFaq.screenshot({ path: `${OUT}/repo-faq.png`, animations: 'disabled' })
+await repoFaq.screenshot({
+  path: `${OUT}/repo-faq.png`, animations: 'disabled',
+  style: `${screenshotStyle} .wr-faq-cover { position: static !important; }`,
+})
 console.log('wrote repo-faq')
 
-const screenshotStyle = '.wr-header, .wr-chapter-progress { visibility: hidden !important; }'
+await page.locator('.rp-more').screenshot({ path: `${OUT}/repo-more.png`, style: screenshotStyle, animations: 'disabled' })
+console.log('wrote repo-more')
 await showRepoChapter(page, 'Releases')
 await page.getByRole('figure', { name: 'Releases by month' }).screenshot({ path: `${OUT}/repo-releases.png`, style: screenshotStyle, animations: 'disabled' })
 console.log('wrote repo-releases')

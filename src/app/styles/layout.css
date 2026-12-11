@@ -1,4 +1,4 @@
-/* Shared layout: container, header, footer, section scaffolding, cards and buttons. */
+/* Shared layout: container, header, footer, section scaffolding, cards, and buttons. */
 
 .wr-container {
   width: 100%;
@@ -12,81 +12,172 @@
   min-width: 0;
 }
 
-/* ───────── Header (Primer Brand SubdomainNavBar) ───────── */
+/* ───────── Header ───────── */
 .wr-header {
   position: sticky;
   top: 0;
   z-index: 50;
+  background: var(--surface-page);
   border-block-end: var(--brand-borderWidth-thin) solid var(--gridline);
 }
 
-.wr-header::before,
-.wr-header::after {
-  position: absolute;
-  inset-block: 0;
-  width: var(--brand-borderWidth-thin);
-  background: var(--gridline);
-  content: "";
-  pointer-events: none;
+.wr-header__source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: 550;
+  text-decoration: none;
 }
 
-.wr-header::before {
-  inset-inline-start: max(0px, calc((100% - var(--container)) / 2));
+.wr-header__source:hover {
+  color: var(--text-accent);
 }
 
-.wr-header::after {
-  inset-inline-end: max(0px, calc((100% - var(--container)) / 2));
+@media (max-width: 46rem) {
+  .wr-header__source { display: none; }
+  .wr-header__account { margin-inline-start: auto; }
 }
 
-.wr-header__account {
-  position: absolute;
-  inset-inline-end: var(--gutter);
-  inset-block-start: var(--space-3);
-}
-
-.wr-header__account:empty {
+.wr-header__account:empty,
+.wr-header__promise {
   display: none;
 }
 
-.wr-header a[class*="SubdomainNavBar-title"] {
-  min-height: var(--base-size-44);
+@container (min-width: 58rem) {
+  .wr-header__promise {
+    display: block;
+    margin-inline-start: var(--space-2);
+    padding-inline-start: var(--space-5);
+    border-inline-start: 1px solid var(--border-subtle);
+    font: 550 0.8125rem/1.6 var(--font-mono);
+    color: var(--text-muted);
+  }
+
+  .wr-header__promise strong {
+    color: var(--fb-mint);
+    font-weight: 750;
+  }
 }
 
-/* No nav links, so the title stands on its own without gridline cells. */
-.wr-header li[class*="SubdomainNavBar-title-item"],
-.wr-header div[class*="SubdomainNavBar-menu-wrapper"] {
-  border-inline: 0;
+@container (58rem <= width < 63rem) {
+  .wr-header__promise { font-size: var(--fs-micro); padding-inline-start: var(--space-3); margin-inline-start: 0; }
+  .wr-header__account .wr-account__login { max-width: 9ch; }
 }
 
-.wr-header div[class*="SubdomainNavBar-menu-wrapper"] {
-  display: none;
+.wr-skip {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: 2;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent);
+  color: var(--fb-night);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+/* Visually hidden until focused (clipped, not moved, so it stays reachable and axe skips it). */
+.wr-skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.wr-skip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wr-header__bar {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: var(--space-8);
+  padding-block: var(--space-2);
+}
+
+.wr-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  color: var(--text-strong);
+  font-size: 1.375rem;
+  font-weight: 850;
+  letter-spacing: -0.045em;
+  text-decoration: none;
+}
+
+.wr-brand__mark {
+  flex: none;
+  color: var(--fb-mint);
+}
+
+.wr-brand__name {
+  transform: skew(-8deg);
+}
+
+.wr-brand__gh {
+  color: var(--text-default);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wr-brand__mark { transition: transform var(--dur) var(--ease-out); }
+  .wr-brand:is(:hover, :focus-visible) .wr-brand__mark { transform: translateX(-4px); }
+}
+
+/* The project is independent of GitHub, Inc.: say so in the header, not only in the footer. */
+.wr-unofficial {
+  padding: 0.12rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--fb-gold) 45%, transparent);
+  border-radius: var(--radius-pill);
+  color: var(--fb-gold);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  cursor: help;
+}
+
+/* Wordmark used in a few DOM places: the mark plus the word, in one line. */
+.wr-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wr-wordmark__text {
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .wr-breadcrumbs {
   padding-block: var(--space-4);
 }
 
+@media (max-width: 480px) {
+  /* Keep the complete home link name for screen readers. */
+  .wr-brand__gh { display: none; }
+  .wr-header__bar { column-gap: var(--space-2); }
+  .wr-header__bar:has(.wr-header__account:not(:empty)) .wr-brand { font-size: 1.125rem; gap: var(--space-1); }
+  .wr-header__bar:has(.wr-header__account:not(:empty)) .wr-unofficial { font-size: 0.625rem; padding-inline: 0.375rem; }
+}
+
 @media (max-width: 560px) {
-  .wr-header nav[class*="title-navigation"] {
-    width: 100%;
-    min-width: 0;
-    max-width: 100vw;
-  }
-
-  .wr-header ol[class*="title-area"],
-  .wr-header li[class*="title-item"] {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .wr-header a[class*="SubdomainNavBar-title"],
-  .wr-header span[class*="title-label"] {
-    min-width: 0;
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
   .wr-breadcrumbs ol {
     flex-wrap: wrap;
     max-width: 100%;
@@ -101,66 +192,6 @@
   }
 }
 
-/* ───────── Community activity ───────── */
-.wr-activity {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding-block: var(--space-3);
-}
-
-.wr-activity__badge {
-  --activity-accent: var(--text-accent);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: var(--surface-raised);
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.wr-activity__badge--compare {
-  --activity-accent: var(--text-accent);
-}
-
-.wr-activity__badge--repo {
-  --activity-accent: var(--text-accent);
-}
-
-.wr-activity__badge--shared {
-  --activity-accent: var(--text-accent);
-}
-
-.wr-activity__icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 0;
-  background: var(--accent-soft);
-  color: var(--activity-accent);
-}
-
-.wr-activity__number {
-  color: var(--activity-accent);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 720px) {
-  .wr-activity {
-    justify-content: flex-start;
-  }
-}
-
 /* ───────── Footer ───────── */
 .wr-footer {
   position: relative;
@@ -168,27 +199,97 @@
   border-top: var(--brand-borderWidth-thin) solid var(--gridline);
 }
 
-.wr-footer::before,
-.wr-footer::after {
-  position: absolute;
-  inset-block: 0;
-  width: var(--brand-borderWidth-thin);
-  background: var(--gridline);
+.wr-footer__bar::before {
+  display: block;
   content: "";
-  pointer-events: none;
-}
-
-.wr-footer::before {
-  inset-inline-start: max(0px, calc((100% - var(--container)) / 2));
-}
-
-.wr-footer::after {
-  inset-inline-end: max(0px, calc((100% - var(--container)) / 2));
+  height: var(--space-1);
+  background: linear-gradient(90deg, var(--fb-mint) 20%, var(--fb-cyan) 20% 40%, var(--fb-violet) 40% 60%, var(--fb-magenta) 60% 80%, var(--fb-orange) 80% 90%, var(--fb-yellow) 90%);
 }
 
 .wr-data-details {
-  padding-block: var(--base-size-64) var(--base-size-80);
-  max-width: calc(44rem + 2 * var(--gutter));
+  container-type: inline-size;
+  padding-block: clamp(2.5rem, 6vw, 5rem);
+}
+
+.wr-footer__bar {
+  position: relative;
+  border-top: var(--brand-borderWidth-thin) solid var(--gridline);
+}
+
+.wr-footer__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding-block: var(--space-6);
+}
+
+.wr-footer__credit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.wr-footer__mark {
+  flex: none;
+  color: var(--gh-green-4);
+}
+
+.wr-footer__made {
+  color: var(--text-strong);
+  font-size: var(--fs-lead);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.wr-footer__legal {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.wr-footer__bar p a {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.wr-footer__repo {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-default);
+  color: var(--text-default);
+  font-size: var(--fs-small);
+  text-decoration: none;
+}
+
+.wr-footer__repo:hover {
+  border-color: var(--text-muted);
+  background: var(--surface-hover);
+}
+
+.wr-footer__notice {
+  grid-column: 1 / -1;
+  max-width: 76ch;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .wr-footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wr-footer__repo {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
 }
 
 /* ───────── Sections & text patterns ───────── */
@@ -197,24 +298,6 @@
   padding-block: var(--space-8);
   scroll-margin-top: calc(var(--header-h) + 64px);
   border-block-start: var(--brand-borderWidth-thin) solid var(--gridline);
-}
-
-.wr-section::before,
-.wr-section::after {
-  position: absolute;
-  inset-block: 0;
-  width: var(--brand-borderWidth-thin);
-  background: var(--gridline);
-  content: "";
-  pointer-events: none;
-}
-
-.wr-section::before {
-  inset-inline-start: max(0px, calc((100% - var(--container)) / 2));
-}
-
-.wr-section::after {
-  inset-inline-end: max(0px, calc((100% - var(--container)) / 2));
 }
 
 .wr-section__head {
@@ -325,7 +408,7 @@
   color: var(--brand-color-success-fg);
 }
 
-/* "Updated 5 minutes ago · Refresh": how old the data on screen is, shared by Wrapped, Compare and Repository Wrapped. */
+/* Freshness readout shared by the profile, comparison, and repository reports. */
 .wr-fresh {
   display: inline-flex;
   flex-wrap: wrap;

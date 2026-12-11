@@ -57,6 +57,10 @@ export interface SweepEvent {
   dur: number
   /** 0..1 */
   level: number
+  /** 'up' (default) is the rising scene-transition noise sweep; 'down' is the tape-rewind sweep. */
+  direction?: 'up' | 'down'
+  /** Seeds the jitter and noise position of a 'down' sweep so each one differs but renders stay repeatable. */
+  seed?: number
 }
 
 export interface DuckPoint {
@@ -66,7 +70,7 @@ export interface DuckPoint {
 
 export interface SoundtrackPlan {
   seed: number
-  /** Music style id (archetype or 'default'). */
+  /** Profile archetype or dedicated cut style. */
   style: MusicStyleId
   duration: number
   bpm: number
@@ -80,6 +84,7 @@ export interface SoundtrackPlan {
   progressionId: string
   bars: BarPlan[]
   pads: PadEvent[]
+  lead: NoteEvent[]
   arp: NoteEvent[]
   sparkle: NoteEvent[]
   bass: NoteEvent[]
@@ -109,5 +114,5 @@ export interface SoundtrackDescription {
   chords: string[]
   anchorT: number
   sections: SoundtrackSection[]
-  counts: { pads: number; arp: number; sparkle: number; bass: number; drums: number; sweeps: number; cues: number }
+  counts: { pads: number; lead: number; arp: number; sparkle: number; bass: number; drums: number; sweeps: number; cues: number }
 }

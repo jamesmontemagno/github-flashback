@@ -14,8 +14,8 @@ import './easter.css'
 // The cameo (and its pearl-orb drawing code) and the confetti engine only load the first time they are needed.
 const MonaCameo = lazy(() => import('./MonaCameo.tsx'))
 
-/** The footer Invertocat in `SiteFooter`; matched by delegation so the footer needs no hook-in. */
-const FOOTER_MARK_SELECTOR = '.wr-footer img.wr-invertocat, .wr-footer img[src*="Invertocat"], .wr-footer a[aria-label="GitHub"] svg'
+/** The Flashback mark in `SiteFooter`; matched by delegation so the footer needs no hook-in. */
+const FOOTER_MARK_SELECTOR = '.wr-footer .wr-footer__mark'
 
 const NEW_YEAR_DELAY_MS = 1200
 
@@ -24,14 +24,14 @@ interface Announcement {
   text: string
 }
 
-/** Mounted once at the app root: Konami code, Mona cameo and other small surprises. Must never block the UI. */
+/** Mounted once at the app root: Konami code, Mona cameo, and other small surprises. Must never block the UI. */
 export function EasterEggs(_props: { route: Route }) {
   const [toast, setToast] = useState<ToastData | null>(null)
   const [cameo, setCameo] = useState<number | null>(null)
   const [announcement, setAnnouncement] = useState<Announcement | null>(null)
   const [confettiOn, setConfettiOn] = useState(false)
   const confetti = useRef<ConfettiHandle | null>(null)
-  // Bumped whenever a launch is superseded, dismissed or unmounted, so a late chunk load does nothing.
+  // Bumped whenever a launch is superseded, dismissed, or unmounted, so a late chunk load does nothing.
   const launch = useRef(0)
   const ids = useRef(0)
 
@@ -80,7 +80,7 @@ export function EasterEggs(_props: { route: Route }) {
     setAnnouncement({ id, text: monaAnnouncement })
   }, [dismiss])
 
-  useKonami(() => celebrate(konamiCopy, 'celebrate'))
+  useKonami(() => celebrate(konamiCopy, 'rewind'))
   useKeySequence(MONA_SEQUENCE, showMona)
   useSecretClicks(FOOTER_MARK_SELECTOR, showMona)
 

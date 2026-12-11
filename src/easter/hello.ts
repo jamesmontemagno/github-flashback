@@ -1,11 +1,12 @@
 /** The one friendly line for curious people with DevTools open. Fires once per page load, never in tests. */
-import { gray, githubGreen } from '../brand/colors.ts'
+import { brandConfig } from '../brand/brand.config.ts'
+import { gray, brandGreen } from '../brand/colors.ts'
 
-export const REPO_URL = 'https://github.com/jamesmontemagno/wrapped'
+export const REPO_URL = brandConfig.repoUrl
 
 const FLAG = Symbol.for('github-wrapped.easter.hello')
 
-const BADGE_STYLE = `background:${githubGreen};color:${gray[6]};font-weight:700;padding:2px 8px;border-radius:999px`
+const BADGE_STYLE = `background:${brandGreen};color:${gray[6]};font-weight:700;padding:2px 8px;border-radius:999px`
 
 export interface HelloOptions {
   mode?: string
@@ -25,8 +26,8 @@ export function sayHello(options: HelloOptions = {}): boolean {
   const log = options.log ?? ((...args: unknown[]) => console.info(...args))
   log(
     [
-      '%cGitHub Unwrapped%c Hello, curious developer! 👋',
-      `It's open source: ${REPO_URL}`,
+      '%cGitHub Flashback%c Hello, curious developer! 👋',
+      `It's open source and unofficial: ${REPO_URL}`,
       'Psst — your report stays in your browser. We keep anonymous aggregate totals, with no analytics or tracking. Try ↑↑↓↓←→←→BA.',
     ].join('\n'),
     BADGE_STYLE,

@@ -2,15 +2,20 @@
  * Visual themes for image cards and video frames. A theme is plain data so the same renderer
  * draws every look. Colours come only from src/brand/colors.ts.
  */
-import { accents, gray, green, spectrum } from '../brand/colors.ts'
+import { accents, drive, flashback, gray, green, spectrum, sunsetInks, twilightInks } from '../brand/colors.ts'
 import type { AccentKey } from '../stats/types.ts'
 
-export type ThemeId = 'dark' | 'light' | 'spectrum' | 'mona-purple' | 'high-contrast' | 'pearl'
+export type ThemeId = 'dark' | 'light' | 'spectrum' | 'mona-purple' | 'high-contrast' | 'pearl' | 'vhs' | 'polaroid' | 'sunset'
+
+/** Overlay look painted over finished cards by `drawThemeFx` (see flashback.ts). Themes without one are untouched. */
+export type ThemeFx = 'vhs' | 'polaroid' | 'sunset'
 
 export interface Theme {
   id: ThemeId
   label: string
-  /** true when the background is dark (decides white vs black Invertocat). */
+  /** Optional Flashback overlay (scanlines and OSD, paper grain, light leak) applied after the content is drawn. */
+  fx?: ThemeFx
+  /** true when the background is dark (decides the white vs black mark). */
   dark: boolean
   bg: string
   /** Optional radial glow blobs drawn over bg: [x 0..1, y 0..1, radius as fraction of the short side, colour]. */
@@ -28,7 +33,7 @@ export interface Theme {
   heat: [string, string, string, string, string]
   /** Categorical palette for charts. */
   chart: string[]
-  /** Which Invertocat to draw. */
+  /** Which colour to draw the Flashback mark in. */
   logo: 'white' | 'black' | 'green'
 }
 
@@ -93,7 +98,7 @@ export const themes: Record<ThemeId, Theme> = {
   },
   'mona-purple': {
     id: 'mona-purple',
-    label: 'Mona Purple',
+    label: 'Violet hour',
     dark: true,
     bg: '#1c0f3a',
     glows: [
@@ -128,22 +133,77 @@ export const themes: Record<ThemeId, Theme> = {
     chart: [green[3], '#FFFFFF', green[1], gray[3]],
     logo: 'white',
   },
-  // Reserved for the Copilot / AI chapter; it shares the same restrained card palette.
+  // The violet sunset edition is reserved for Copilot and AI usage.
   pearl: {
     id: 'pearl',
-    label: 'Copilot',
+    label: 'Pearl',
     dark: true,
-    bg: gray[6],
+    bg: drive.midnight,
     glows: [],
     gradient: null,
-    text: '#FFFFFF',
-    textMuted: gray[2],
-    card: 'rgba(255,255,255,0.09)',
-    cardBorder: 'rgba(255,255,255,0.28)',
-    accent: green[3],
-    accentSoft: green[3],
-    heat: ['rgba(255,255,255,0.08)', green[5], green[4], green[3], '#FFFFFF'],
-    chart: chartDark,
+    text: flashback.paper,
+    textMuted: drive.haze,
+    card: drive.midnight,
+    cardBorder: drive.glass,
+    accent: flashback.lilac,
+    accentSoft: flashback.cyan,
+    heat: [drive.glass, flashback.violet, flashback.lilac, flashback.cyan, flashback.paper],
+    chart: twilightInks,
+    logo: 'white',
+  },
+  // The content sits on the cassette shell or inside the photograph, not on its cream paper caption.
+  vhs: {
+    id: 'vhs',
+    label: 'VHS',
+    fx: 'vhs',
+    dark: true,
+    bg: flashback.night,
+    glows: [],
+    gradient: null,
+    text: flashback.paper,
+    textMuted: gray[3],
+    card: flashback.base,
+    cardBorder: gray[5],
+    accent: flashback.cyan,
+    accentSoft: flashback.pink,
+    heat: [gray[5], drive.teal, flashback.sky, flashback.cyan, green[1]],
+    chart: [flashback.cyan, flashback.pink, flashback.gold, flashback.mint, flashback.lilac, flashback.coral, flashback.sky, flashback.cream],
+    logo: 'white',
+  },
+  polaroid: {
+    id: 'polaroid',
+    label: 'Polaroid',
+    fx: 'polaroid',
+    dark: true,
+    bg: green[6],
+    glows: [],
+    gradient: null,
+    text: flashback.paper,
+    textMuted: flashback.cream,
+    card: green[6],
+    cardBorder: flashback.deepCyan,
+    accent: flashback.gold,
+    accentSoft: drive.peach,
+    heat: [flashback.deepCyan, flashback.sky, flashback.mint, flashback.gold, flashback.paper],
+    chart: [flashback.gold, drive.peach, flashback.mint, flashback.sky, flashback.pink, flashback.lilac, flashback.cyan, flashback.cream],
+    logo: 'white',
+  },
+  sunset: {
+    id: 'sunset',
+    label: 'Sunset',
+    fx: 'sunset',
+    dark: true,
+    bg: drive.ink,
+    glows: [],
+    gradient: null,
+    text: flashback.paper,
+    textMuted: drive.haze,
+    card: drive.midnight,
+    cardBorder: drive.grid,
+    accent: flashback.gold,
+    accentSoft: flashback.pink,
+    heat: [drive.glass, flashback.violet, flashback.pink, flashback.coral, flashback.gold],
+    chart: sunsetInks,
     logo: 'white',
   },
 }
@@ -156,13 +216,21 @@ const seriesLight = [green[5], spectrum.blue[3], spectrum.purple[3], spectrum.pi
  * Mirrors the site's `.rp-langs` palette; light themes get deeper steps for contrast.
  */
 export function seriesColors(theme: Theme): readonly string[] {
+  if (isSunsetPrint(theme) || isAnalogPrint(theme)) return theme.chart
   return theme.dark ? seriesDark : seriesLight
 }
 
-/** User-selectable themes for image cards (pearl is auto-applied to the Copilot card). */
-export const selectableThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast']
+export const isSunsetPrint = (theme: Theme) => theme.id === 'sunset' || theme.id === 'pearl'
+export const isAnalogPrint = (theme: Theme) => theme.id === 'vhs' || theme.id === 'polaroid'
+export const defaultCardTheme = 'sunset' as const
 
-/** Video colour treatment follows the user's archetype accent over the dark brand base. */
+/** User-selectable themes for image cards (Pearl is auto-applied to Copilot cards). */
+export const selectableThemeIds = [defaultCardTheme, 'dark', 'light', 'high-contrast', 'vhs', 'polaroid'] as const satisfies readonly ThemeId[]
+
+/** The original three looks for classic bulk exports. */
+export const classicThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast']
+
+/** The Dark repository cover follows its personality accent. */
 export function themeForAccent(accent: AccentKey): Theme {
   const a = accents[accent]
   const base = themes.dark

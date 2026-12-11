@@ -167,7 +167,7 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
             </Select>
           </FormControl>
         </div>}
-        <Button type="submit" variant="primary" size="medium" disabled={checking || failed || sameAccount} aria-busy={checking}>
+        <Button type="submit" variant="primary" size="medium" block={selectedYear !== undefined} disabled={checking || failed || sameAccount} aria-busy={checking}>
           Compare
         </Button>
       </div>

@@ -1,4 +1,4 @@
-/** The Copilot chapter: signals, premium usage and the Copilot archetype. */
+/** The Copilot chapter: signals, premium usage, and the Copilot archetype. */
 import type { CollectedData } from '../../data/types.ts'
 import type { CopilotArchetypeId, CopilotStats, Totals } from '../types.ts'
 import type { CleanSamples } from './shared.ts'
@@ -64,7 +64,7 @@ const ARCHETYPES: Record<CopilotArchetypeId, Omit<CopilotArchetype, 'id'>> = {
   },
   'surface-hopper': {
     title: 'The Surface Hopper',
-    tagline: 'App, terminal or editor: you meet Copilot wherever the work happens to be.',
+    tagline: 'App, terminal, or editor: you meet Copilot wherever the work happens to be.',
   },
   'agent-wrangler': {
     title: 'The Agent Wrangler',

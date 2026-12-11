@@ -1,14 +1,16 @@
-/** Words for Repository Unwrapped: headlines, alt text and share text. Celebratory, never a scoreboard. */
+/** Words for Repository Flashback: headlines, alt text, and share text. Celebratory, never a scoreboard. */
 import { brandConfig } from '../brand/brand.config.ts'
 import type { RepoCardTheme } from './card.ts'
+import { defaultCardTheme } from '../render/themes.ts'
 import { routeHref } from '../app/router.ts'
 import { formatDate, formatHours, formatInt, MONTH_NAMES, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
+import { formatList } from '../stats/format.ts'
 import type { RepoStat, RepoStats } from './types.ts'
 import type { RepoDesign } from './highlights.ts'
 
 export type CardSizeName = 'landscape' | 'square'
 
-/** "n/a", "≈1,234", "100+" or "1,234": the number as a reader should see it. */
+/** "n/a", "≈1,234", "100+", or "1,234": the number as a reader should see it. */
 export function statText(stat: RepoStat<number>, format: (n: number) => string = formatInt): string {
   if (stat.provenance === 'unavailable') return 'n/a'
   const text = format(stat.value)
@@ -23,18 +25,17 @@ export const reportPeriod = (stats: RepoStats): string =>
 
 /** The page hash for this report, appended to the site URL. */
 export function repoLink(stats: Pick<RepoStats, 'repo' | 'year'>): string {
-  const base = brandConfig.siteUrl.endsWith('/') ? brandConfig.siteUrl : `${brandConfig.siteUrl}/`
-  return `${base}${routeHref({ name: 'repo', owner: stats.repo.owner, repo: stats.repo.name, year: stats.year })}`
+  return brandConfig.siteUrl + routeHref({ name: 'repo', owner: stats.repo.owner, repo: stats.repo.name, year: stats.year })
 }
 
 const safeSegment = (text: string): string => text.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
 
-export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, design: RepoDesign = 'yearbook', theme: RepoCardTheme = 'dark'): string {
-  return `github-unwrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}${theme === 'dark' ? '' : `-${theme}`}.png`
+export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, design: RepoDesign = 'yearbook', theme: RepoCardTheme = defaultCardTheme): string {
+  return `${brandConfig.fileSlug}-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}${theme === 'dark' ? '' : `-${theme}`}.png`
 }
 
 export function repoZipFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, theme: RepoCardTheme): string {
-  return `github-unwrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-all-${size}-${theme}.zip`
+  return `${brandConfig.fileSlug}-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-all-${size}-${theme}.zip`
 }
 
 /** One celebratory sentence for the top of the page. */
@@ -67,7 +68,7 @@ export function repoAlt(stats: RepoStats): string {
   if (isKnown(totals.pullRequestsMerged)) figures.push(`${statText(totals.pullRequestsMerged)} merged pull ${plural(totals.pullRequestsMerged.value, 'request')}`)
   if (isKnown(totals.contributors)) figures.push(`${statText(totals.contributors)} ${plural(totals.contributors.value, 'contributor')}`)
   if (isKnown(totals.releases)) figures.push(`${statText(totals.releases)} ${plural(totals.releases.value, 'release')}`)
-  if (figures.length > 0) parts.push(`${figures.join(', ')}.`)
+  if (figures.length > 0) parts.push(`${formatList(figures)}.`)
   const month = activity.busiestMonth.value
   if (month && isKnown(activity.busiestMonth)) parts.push(`${MONTH_NAMES[month.month]} was the busiest month.`)
   parts.push(`Repository personality: ${stats.personality.name}. ${stats.personality.tagline}`)
@@ -81,7 +82,7 @@ export function repoShareText(stats: RepoStats): string {
   if (isKnown(totals.commits) && totals.commits.value > 0) bits.push(`${statText(totals.commits)} commits`)
   if (isKnown(totals.pullRequestsMerged) && totals.pullRequestsMerged.value > 0) bits.push(`${statText(totals.pullRequestsMerged)} merged PRs`)
   if (isKnown(totals.contributors) && totals.contributors.value > 0) bits.push(`${statText(totals.contributors)} contributors`)
-  const lead = `${stats.repo.fullName} in ${reportPeriod(stats)}${bits.length ? `: ${bits.join(', ')}` : ''}.`
+  const lead = `${stats.repo.fullName} in ${reportPeriod(stats)}${bits.length ? `: ${formatList(bits)}` : ''}.`
   return `${lead} We're ${personality.name}. Thank you to everyone who helped. ${brandConfig.hashtag}`
 }
 

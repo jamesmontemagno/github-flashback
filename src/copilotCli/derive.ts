@@ -16,6 +16,15 @@ export function heatLevels(values: readonly number[]): (value: number) => HeatLe
   return (value) => (value <= 0 ? 0 : flat ? 3 : value > q3 ? 4 : value > q2 ? 3 : value > q1 ? 2 : 1)
 }
 
+/** Active days are sorted. Don't project the export past its last recorded month. */
+export function monthlyPrompts(days: readonly CopilotCliDay[]): number[] {
+  const last = days.at(-1)
+  if (!last) return []
+  const totals = new Array<number>(Number(last.date.slice(5, 7))).fill(0)
+  for (const day of days) totals[Number(day.date.slice(5, 7)) - 1]! += day.turns
+  return totals
+}
+
 export function hourTotals(hours: readonly (readonly number[])[]): number[] {
   return Array.from({ length: 24 }, (_, h) => hours.reduce((sum, row) => sum + (row[h] ?? 0), 0))
 }

@@ -27,7 +27,7 @@ export function hasBoostData(raw: RawBoost | null | undefined): raw is RawBoost 
 export function computeBoost(raw: RawBoost | null): BoostStats | null {
   if (!hasBoostData(raw)) return null
   // Strict public runs never collect private figures; dropping them here as well keeps that true for any stored or
-  // hand-built raw data, so nothing private can reach a card, the video or share text.
+  // hand-built raw data, so nothing private can reach a card, the video, or share text.
   const strict = raw.includesPrivate === false
   const out: BoostStats = {}
   if (raw.includesPrivate !== undefined) out.includesPrivate = raw.includesPrivate

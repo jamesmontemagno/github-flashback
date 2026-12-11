@@ -19,10 +19,10 @@ export default function ResultsScreen({ username, year, navigate, reveal = false
 
   const title =
     state.status === 'ready'
-      ? `${state.stats.profile.name?.trim() || state.stats.username}'s ${year} Unwrapped · GitHub Unwrapped`
+      ? `${state.stats.profile.name?.trim() || state.stats.username}'s ${year} Flashback · GitHub Flashback`
       : state.status === 'error'
         ? null
-        : `Unwrapping @${username}… · GitHub Unwrapped`
+        : `Rewinding @${username}… · GitHub Flashback`
   useDocumentTitle(title)
 
   if (state.status === 'ready') {

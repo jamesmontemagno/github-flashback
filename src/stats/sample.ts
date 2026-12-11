@@ -1,9 +1,9 @@
 /**
- * Deterministic sample `WrappedStats` for the `#/demo` route, tests and for sub-agents building UI/cards/video
- * before the real data layer exists. Pure function of `variant` (seeded RNG, fixed dates, fixed generatedAt).
+ * Deterministic sample `WrappedStats` for the app, tests, and artwork, seeded by variant for the selected year.
  */
 import { languageColor } from '../brand/languageColors.ts'
 import { hashSeed, mulberry32 } from '../util/rng.ts'
+import { daysInYear } from './compute/dates.ts'
 import type {
   Archetype,
   BoostStats,
@@ -58,7 +58,8 @@ function buildCalendar(year: number, scale: number, seed: number): CalendarStats
   const rng = mulberry32(seed)
   const start = Date.UTC(year, 0, 1)
   const raw: { date: IsoDate; count: number; weekday: number; month: number }[] = []
-  for (let i = 0; i < 365; i++) {
+  const length = daysInYear(year)
+  for (let i = 0; i < length; i++) {
     const d = new Date(start + i * 86_400_000)
     const weekday = d.getUTCDay()
     const month = d.getUTCMonth()
@@ -118,7 +119,7 @@ function archetypeFor(calendar: CalendarStats): Archetype {
   return {
     id: 'daily-driver',
     title: 'The Daily Driver',
-    tagline: 'Day after day, the squares stay green.',
+    tagline: 'Day after day, you light up the calendar.',
     evidence: [
       `Your longest streak was ${calendar.longestStreak.days} days in a row`,
       `You showed up on ${calendar.activeDays} days this year`,

@@ -1,7 +1,7 @@
 /**
  * Deterministic particles. `particlesAt(t, seed, opts)` is a PURE closed-form function of time: the same
  * (t, seed, opts) always returns the same particles, and any frame can be rendered without simulating the earlier
- * ones. That is what makes scrubbing, preview and frame-by-frame video export agree.
+ * ones. That is what makes scrubbing, preview, and frame-by-frame video export agree.
  */
 import { hashSeed, mulberry32 } from '../util/rng.ts'
 import { type DrawEnv, withState } from './env.ts'
@@ -111,7 +111,7 @@ export function particlesAt(t: number, seed: number | string, opts: ParticleOpti
     const tau = loop ? mod(local, life) : local
     const u = tau / life
     const size = sizeMin + (sizeMax - sizeMin) * rSize
-    const color = colors[Math.floor(rColor * colors.length) % colors.length] ?? colors[0] ?? '#0FBF3E'
+    const color = colors[Math.floor(rColor * colors.length) % colors.length] ?? colors[0] ?? '#0FBF67'
     const shape = shapes[Math.floor(rShape * shapes.length) % shapes.length] ?? 'square'
     let x = 0
     let y = 0

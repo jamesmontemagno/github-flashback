@@ -57,13 +57,13 @@ describe('buildShareText', () => {
     const prs = stats.totals.pullRequests.value
     expect(stats.calendar.busiestDay?.date).toBe('2025-03-14')
     expect(buildShareText(stats, URL)).toBe(
-      `My #GitHubUnwrapped 2025: ${formatNumber(commits)} commits, ${formatNumber(prs)} PRs, busiest day March 14. Get yours: ${URL}`,
+      `My #GitHubFlashback 2025: ${formatNumber(commits)} commits, ${formatNumber(prs)} PRs, and my busiest day on March 14. Get yours: ${URL}`,
     )
   })
 
   it('singularises counts', () => {
     const one = withTotals(stats, { commits: exact(1), pullRequests: exact(1) })
-    expect(buildShareText(one, URL)).toBe(`My #GitHubUnwrapped 2025: 1 commit, 1 PR, busiest day March 14. Get yours: ${URL}`)
+    expect(buildShareText(one, URL)).toBe(`My #GitHubFlashback 2025: 1 commit, 1 PR, and my busiest day on March 14. Get yours: ${URL}`)
   })
 
   it('omits parts that are zero or unavailable', () => {
@@ -72,19 +72,19 @@ describe('buildShareText', () => {
     const unavailable = withTotals(stats, { commits: { value: 0, provenance: 'unavailable' } })
     const text = buildShareText(unavailable, URL)
     expect(text).not.toMatch(/commit/)
-    expect(text).toMatch(/PRs, busiest day March 14\./)
+    expect(text).toMatch(/PRs and my busiest day on March 14\./)
     const noDay: WrappedStats = { ...stats, calendar: { ...stats.calendar, busiestDay: null } }
     expect(buildShareText(noDay, URL)).not.toMatch(/busiest day/)
   })
 
   it('stays kind and well-formed for a zero-activity user', () => {
     const text = buildShareText(empty, URL)
-    expect(text).toBe(`My #GitHubUnwrapped 2025. Get yours: ${URL}`)
+    expect(text).toBe(`My #GitHubFlashback 2025. Get yours: ${URL}`)
   })
 
   it('drops the link cleanly when there is no url', () => {
     const text = buildShareText(stats, '  ')
-    expect(text).toMatch(/^My #GitHubUnwrapped 2025: .+\.$/)
+    expect(text).toMatch(/^My #GitHubFlashback 2025: .+\.$/)
     expect(text).not.toMatch(/Get yours/)
   })
 
@@ -94,7 +94,7 @@ describe('buildShareText', () => {
       const huge = withTotals(stats, { commits: exact(123_456_789), pullRequests: exact(987_654) })
       const text = buildShareText(huge, url)
       expect(text.length).toBeLessThanOrEqual(SHARE_TEXT_MAX_LENGTH)
-      expect(text.startsWith('My #GitHubUnwrapped 2025')).toBe(true)
+      expect(text.startsWith('My #GitHubFlashback 2025')).toBe(true)
       expect(text.endsWith(url)).toBe(true)
     }
   })
@@ -146,7 +146,7 @@ describe('headline lines', () => {
 })
 
 describe('funFacts', () => {
-  it('is data-driven, unique and capped', () => {
+  it('is data-driven, unique, and capped', () => {
     const facts = funFacts(stats)
     expect(facts.length).toBeGreaterThanOrEqual(5)
     expect(facts.length).toBeLessThanOrEqual(12)
@@ -205,9 +205,9 @@ describe('Copilot copy', () => {
 })
 
 describe('altTextSummary', () => {
-  it('summarises the whole wrapped by default', () => {
+  it('summarises the whole flashback by default', () => {
     const alt = altTextSummary(stats)
-    expect(alt).toMatch(/^GitHub Unwrapped 2025 for @octocat: /)
+    expect(alt).toMatch(/^GitHub Flashback 2025 for @octocat: /)
     expect(alt).toContain(formatNumber(stats.totals.commits.value))
     expect(alt).toContain(stats.archetype.title)
   })

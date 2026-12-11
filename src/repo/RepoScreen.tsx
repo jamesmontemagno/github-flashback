@@ -1,5 +1,5 @@
 /**
- * Repository Unwrapped: `#/repo[/owner/name]?year=&demo=1`.
+ * Repository Flashback: `#/repo[/owner/name]?year=&demo=1`.
  *
  * - no owner/name: the repository form,
  * - `demo=1`: a bundled sample, zero network,
@@ -46,14 +46,14 @@ type Load =
   | { key: string; status: 'error'; error: RepoErrorInfo }
 
 function RepoIntro({ year, navigate }: { year: number; navigate: Navigate }) {
-  useDocumentTitle('Repository Unwrapped · GitHub Unwrapped')
+  useDocumentTitle('Repository Flashback · GitHub Flashback')
   return (
     <section className="wr-hero rp-hero" aria-labelledby="repo-hero-title">
       <div className="wr-hero__bg" aria-hidden="true" />
       <div className="wr-container wr-hero__inner">
         <div className="wr-hero__copy">
           <Heading as="h1" size="1" id="repo-hero-title" className="wr-hero__heading">
-            Unwrap a public repository
+            Flash back on a public repository
           </Heading>
           <RepoForm initialYear={year} onSubmit={(owner, repo, y) => navigate({ name: 'repo', owner, repo, year: y })} />
         </div>
@@ -74,7 +74,7 @@ function ResultsFallback() {
 function Report({ stats, navigate, onRefresh, reveal, onArrive }: {
   stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
 }) {
-  useDocumentTitle(`${stats.repo.fullName} ${stats.year} Unwrapped · GitHub Unwrapped`)
+  useDocumentTitle(`${stats.repo.fullName} ${stats.year} Flashback · GitHub Flashback`)
   return (
     <Suspense fallback={<ResultsFallback />}>
       <RepoResults stats={stats} navigate={navigate} onRefresh={onRefresh} reveal={reveal} onArrive={onArrive} />
@@ -91,7 +91,7 @@ function withRateLimitNote(stats: RepoStats, storedAt: number): RepoStats {
 /**
  * Loads one live report: this tab's memory first, then a usable copy saved in the browser, then GitHub. `refresh`
  * goes straight to GitHub (a saved copy is still the fallback when the rate limit gets in the way). `key` changes
- * whenever the repository, year, token (added, replaced or forgotten) or refresh count does.
+ * whenever the repository, year, token (added, replaced, or forgotten), or refresh count does.
  */
 function useLiveReport(owner: string | undefined, repo: string | undefined, year: number, enabled: boolean) {
   const boost = useHasBoostToken()

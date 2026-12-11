@@ -1,6 +1,6 @@
 /**
  * Layout maths. One drawing routine adapts to every format by working in the universal unit `u = min(w, h) / 1080`
- * (so a 1080x1920 story, a 1920x1080 video and a 1200x630 OG card all share one design grid). Origin is the
+ * (so a 1080x1920 story, a 1920x1080 video, and a 1200x630 OG card all share one design grid). Origin is the
  * top-left corner, y grows downwards, everything is in canvas (logical) pixels.
  */
 import type { Size } from './types.ts'
@@ -51,6 +51,11 @@ export const rectCenter = (r: Rect): { x: number; y: number } => ({ x: r.x + r.w
 export function insetRect(r: Rect, by: number | Partial<Insets>): Rect {
   const i = typeof by === 'number' ? { top: by, right: by, bottom: by, left: by } : { top: 0, right: 0, bottom: 0, left: 0, ...by }
   return { x: r.x + i.left, y: r.y + i.top, w: Math.max(0, r.w - i.left - i.right), h: Math.max(0, r.h - i.top - i.bottom) }
+}
+
+/** A horizontal band of a frame; top and height are fractions of the containing rect. */
+export function band(r: Rect, top: number, height: number): Rect {
+  return { ...r, y: r.y + r.h * top, h: r.h * height }
 }
 
 /** A w x h rect centred in `r` (clamped to r's size). */

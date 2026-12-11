@@ -16,16 +16,24 @@ describe('repository video cuts', () => {
   it('builds a recap ending in credits and a distinct gratitude cut without metric chapters', () => {
     const recap = planRepoVideo(stats, 'recap', 'vertical')
     const thanks = planRepoVideo(stats, 'thanks', 'vertical')
-    for (const cut of [recap, thanks]) expect(cut.scenes[0]).toMatchObject({ kind: 'intro', title: 'octocat/Hello-World · 2024 Unwrapped' })
+    for (const cut of [recap, thanks]) expect(cut.scenes[0]).toMatchObject({ kind: 'intro', title: 'octocat/Hello-World · 2024 Flashback' })
     expect(recap.scenes.map((s) => s.kind)).toEqual(expect.arrayContaining(['totals', 'rhythm', 'languages', 'credits']))
     expect(thanks.scenes.every((s) => ['intro', 'credits', 'outro'].includes(s.kind))).toBe(true)
-    expect(recap.scenes.find((s) => s.kind === 'spotlight')).toMatchObject({ fact: { label: 'first-time contributors' } })
+    expect(recap.scenes.find((s) => s.kind === 'spotlight')).toMatchObject({ fact: { label: 'first-time contributors', art: 'crew' } })
     expect(thanks.duration).toBeLessThan(recap.duration)
     expect(recap.scenes.at(-2)?.kind).toBe('credits')
     expect(recap.scenes.at(-1)?.kind).toBe('outro')
   })
 
-  it('keeps two named pages and every remaining profile in a single bounded finale', () => {
+  it('matches the spotlight photo to the available fact without attributing unknown newcomers', () => {
+    const totals = { ...stats.totals, newContributors: unavailable(0), starsGained: atLeast(120) }
+    const spotlight = () => planRepoVideo({ ...stats, totals }, 'recap', 'square').scenes.find((s) => s.kind === 'spotlight')
+    expect(spotlight()).toMatchObject({ fact: { art: 'spotlight', value: '120+' }, alt: expect.stringContaining('120+ stars gained') })
+    totals.starsGained = unavailable(0)
+    expect(spotlight()).toMatchObject({ fact: { art: 'pace', label: 'median time to merge' } })
+  })
+
+  it('shows every identified profile once in the finale, including everyone from the ranked pages', () => {
     for (const aspect of ['vertical', 'square', 'landscape'] satisfies VideoAspectId[]) {
       const capacity = aspect === 'landscape' ? 24 : 16
       for (const count of [0, 1, capacity, capacity + 1, 490]) {
@@ -42,7 +50,8 @@ describe('repository video cuts', () => {
           const end = scenes.at(-1)
           expect(end?.kind).toBe('outro')
           const bubbles = end?.kind === 'outro' ? end.people : []
-          expect([...named, ...bubbles].map((p) => p.login)).toEqual(people.map((p) => p.login).reverse())
+          expect(bubbles.map((p) => p.login)).toEqual(people.map((p) => p.login).reverse())
+          expect(bubbles.slice(0, named.length)).toEqual(named)
           expect(end).toMatchObject({ total: `${count} contributor${count === 1 ? '' : 's'} in total` })
           expect(duration).toBeLessThanOrEqual(kind === 'thanks' ? 20 : 45)
           expect(scenes[0]!.start).toBe(0)
@@ -66,7 +75,7 @@ describe('repository video cuts', () => {
     }
   })
 
-  it('shares ranks across a page boundary and uses the report total, not the overflow count', () => {
+  it('shares ranks across a page boundary and keeps a partial roster distinct from the report total', () => {
     const people = Array.from({ length: 18 }, (_, i) => ({
       login: `member-${String(i).padStart(2, '0')}`, avatarUrl: null, url: '', commits: i === 8 ? 13 : 20 - i, firstTime: false,
     })).reverse()
@@ -75,7 +84,11 @@ describe('repository video cuts', () => {
     const [first, second] = scenes.filter((s) => s.kind === 'credits')
     expect(first!.people.at(-1)).toMatchObject({ login: 'member-07', rank: 8 })
     expect(second!.people.slice(0, 2)).toMatchObject([{ login: 'member-08', rank: 8 }, { login: 'member-09', rank: 10 }])
-    expect(scenes.at(-1)).toMatchObject({ total: '30+ contributors in total', people: [{ login: 'member-16' }, { login: 'member-17' }] })
+    expect(scenes.at(-1)).toMatchObject({
+      total: '30+ contributors in total',
+      alt: '30+ contributors in total. Thank you to all contributors.',
+      people: [...people].reverse(),
+    })
     expect(creditNote(partial)).toContain('partial list')
     const lifetime = { ...partial, people: { ...partial.people, scope: 'all-time' as const } }
     expect(planRepoVideo(lifetime, 'thanks', 'vertical').scenes.at(-1)).toMatchObject({ total: '18 identified all-time contributors' })
@@ -96,20 +109,22 @@ describe('repository video cuts', () => {
       copilot: noCopilot,
     }
     expect(planRepoVideo(empty, 'recap', 'square').scenes.map((s) => s.kind)).toEqual(['intro', 'outro'])
-    expect(planRepoVideo(empty, 'thanks', 'square').scenes.at(-1)).toMatchObject({ total: null })
+    expect(planRepoVideo(empty, 'thanks', 'square').scenes.at(-1)).toMatchObject({ total: null, people: [] })
     expect(creditNote(empty)).toContain('unavailable')
     expect(repoVideoMetrics({ ...empty, totals: { ...empty.totals, commits: exact(0) } })).toEqual([{ label: 'Commits', stat: exact(0) }])
   })
 
   it('loads named portraits first and spreads the remaining image budget across the closing crowd', () => {
     const people = Array.from({ length: 490 }, (_, i) => ({
-      login: `person-${i}`, avatarUrl: `https://avatars.githubusercontent.com/u/${i}`, url: '', firstTime: false, commits: 1,
+      login: `person-${i}`, avatarUrl: `https://avatars.githubusercontent.com/u/${i}`, url: '', firstTime: false, commits: 490 - i,
     }))
-    const named = people.slice(0, 24), rest = people.slice(24)
-    const chosen = collectPortraits(named, rest)
-    expect(chosen.slice(0, 24)).toEqual(named)
-    expect(chosen.length).toBeLessThanOrEqual(64)
-    expect(chosen.at(-1)).toEqual(expect.objectContaining({ login: expect.stringMatching(/^person-4/) }))
+    const many = { ...stats, people: { ...stats.people, contributors: exact(people) } }
+    const { portraits: chosen, scenes } = planRepoVideo(many, 'recap', 'landscape')
+    const named = scenes.flatMap((s) => s.kind === 'credits' ? s.people : [])
+    expect(chosen.slice(0, named.length)).toEqual(named)
+    expect(chosen).toHaveLength(64)
+    expect(new Set(chosen.map((p) => p.login)).size).toBe(chosen.length)
+    expect(chosen.at(-1)?.login).toMatch(/^person-4/)
     expect(collectPortraits([], [{ ...people[0]!, avatarUrl: null }])).toEqual([])
   })
 
@@ -120,6 +135,8 @@ describe('repository video cuts', () => {
     const names = rankedCredits(stats).map(creditName)
     expect(names).toContain('GitHub Copilot')
     expect(names.filter((n) => n !== 'GitHub Copilot').every((n) => n.startsWith('@'))).toBe(true)
+    const finale = planRepoVideo(stats, 'thanks', 'landscape').scenes.at(-1)
+    expect(finale?.kind === 'outro' && finale.people.map(creditName)).toEqual(names)
 
     const quiet = {
       ...stats,

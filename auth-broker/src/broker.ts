@@ -1,9 +1,9 @@
 /**
- * Token broker for "Sign in with GitHub" on the static Unwrapped site.
+ * Token broker for "Sign in with GitHub" on the static GitHub Flashback site (an independent, unofficial project).
  *
  * GitHub's code-for-token exchange needs the app's client secret and is not callable from a browser, so this
  * function performs that one exchange (and an optional revoke) on the site's behalf. It is deliberately stateless:
- * it never stores, logs or echoes tokens, it only answers allow-listed browser origins, and it only forwards
+ * it never stores, logs, or echoes tokens, it only answers allow-listed browser origins, and it only forwards
  * allow-listed redirect URIs with a PKCE verifier.
  */
 
@@ -84,7 +84,7 @@ function json(status: number, origin: string | null, payload: unknown): BrokerRe
 const failure = (status: number, origin: string | null, error: string) => json(status, origin, { error })
 
 /**
- * Shared gatekeeping for both endpoints: configuration, origin allow-list, preflight, method, content type and body
+ * Shared gatekeeping for both endpoints: configuration, origin allow-list, preflight, method, content type, and body
  * size. Returns either a finished response or the parsed JSON body.
  */
 function admit(

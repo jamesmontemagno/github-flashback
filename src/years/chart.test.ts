@@ -113,7 +113,7 @@ describe('chartLayout', () => {
     expect(l.ticks.map((t) => t.label)).toEqual(['0', '500', '1k', '1.5k', '2k'])
   })
 
-  it('marks the selected, peak and in-progress years', () => {
+  it('marks the selected, peak, and in-progress years', () => {
     const l = layout([10, 90, 30, 50], 900, 2012, 2015)
     expect(l.bars.map((b) => b.isSelected)).toEqual([true, false, false, false])
     expect(l.bars.map((b) => b.isPeak)).toEqual([false, true, false, false])
@@ -147,7 +147,7 @@ describe('chartLayout', () => {
     expect(l.bars.find((b) => b.year === 2014)?.label).not.toBeNull()
   })
 
-  it('survives a single year, a flat zero history and a tiny container', () => {
+  it('survives a single year, a flat zero history, and a tiny container', () => {
     expect(layout([42]).bars).toHaveLength(1)
     expect(layout([0, 0]).bars.every((b) => b.height === 0)).toBe(true)
     const tiny = chartLayout({ entries: years([1, 2, 3]), width: 10, height: 10, selectedYear: null, inProgressYear: null })

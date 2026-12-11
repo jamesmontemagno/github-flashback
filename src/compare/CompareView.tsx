@@ -2,6 +2,7 @@ import { Heading } from '@primer/react-brand/esm'
 import type { Ref } from 'react'
 import { routeHref } from '../app/router.ts'
 import { Icon } from '../app/components/icons.tsx'
+import { ReportSun } from '../app/components/ReportSun.tsx'
 import type { WrappedStats } from '../stats/types.ts'
 import { groupOrder, groupTitles, rowSummary, type CompareRow, type RowSide, type Side } from './rows.ts'
 import type { Verdict } from './verdict.ts'
@@ -77,7 +78,7 @@ function Profile({ side, stats, name, won, leading, year, demo }: ProfileProps) 
       )}
       {!demo && (
         <a className="wr-link-button wr-cmp-profile__link" href={routeHref({ name: 'results', username: login, year })}>
-          Open full Unwrapped <Icon name="arrow-right" size={14} />
+          Open full Flashback <Icon name="arrow-right" size={14} />
         </a>
       )}
     </article>
@@ -131,7 +132,8 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
 
       <div className="wr-cmp-faceoff">
         <Profile side="a" stats={a} name={names.a} won={tally.a} leading={leader === 'a'} year={year} demo={demo} />
-        <div className="wr-cmp-score" role="group" aria-label={`Score: ${names.a} ${tally.a}, ${names.b} ${tally.b}, ${tally.tie} dead ${tally.tie === 1 ? 'heat' : 'heats'}`}>
+        <div className="wr-cmp-score" role="group" aria-label={`Score: ${names.a} ${tally.a}, ${names.b} ${tally.b}, and ${tally.tie} dead ${tally.tie === 1 ? 'heat' : 'heats'}`}>
+          <ReportSun />
           <p className="wr-cmp-score__nums" aria-hidden="true">
             <span data-lead={leader === 'a' || undefined}>{tally.a}</span>
             <span className="wr-cmp-score__dash">–</span>
@@ -174,7 +176,7 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
         <span className="wr-edge-key" aria-hidden="true" />
         <span>
           Edge marks a round win that counts toward the score. Ahead marks a bonus row, such as total contributions,
-          busiest month or the Copilot review and co-author counts, that is just for fun. ≈ means an estimate, and n/a
+          busiest month, or the Copilot review and co-author counts, that is just for fun. ≈ means an estimate, and n/a
           means GitHub could not tell us. Public GitHub activity only for both profiles. Private activity is never
           included.
         </span>

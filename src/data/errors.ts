@@ -15,12 +15,12 @@ export class UserNotFoundError extends WrappedError {
   }
 }
 
-/** The account is an organization or otherwise not supported for Unwrapped. */
+/** The account is an organization or otherwise not supported for Flashback. */
 export class UnsupportedAccountError extends WrappedError {
   readonly username: string
   readonly accountType: string
   constructor(username: string, accountType: string) {
-    super(`"${username}" is a ${accountType}; Unwrapped is for user accounts.`)
+    super(`"${username}" is a ${accountType}; Flashback is for user accounts.`)
     this.username = username
     this.accountType = accountType
   }
@@ -75,7 +75,7 @@ export class SamlBlockedError extends HttpError {
 export class InvalidYearError extends WrappedError {
   readonly year: number
   constructor(year: number) {
-    super(`${year} is not a year GitHub Unwrapped can cover.`)
+    super(`${year} is not a year GitHub Flashback can cover.`)
     this.year = year
   }
 }

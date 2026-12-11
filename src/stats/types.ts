@@ -26,7 +26,7 @@ export type IsoDate = string
 
 export interface ProfileInfo {
   login: string
-  /** GitHub's stable numeric user ID; optional only for pre-existing saved Unwrapped data. */
+  /** GitHub's stable numeric user ID; optional only for pre-existing saved Flashback data. */
   id?: number
   name: string | null
   avatarUrl: string
@@ -309,7 +309,7 @@ export interface WrappedStats {
   archetype: Archetype
   boost: BoostStats | null
   /**
-   * The visitor's own Copilot export (app, CLI and VS Code), blended in memory by `withLocalCopilot`. It is never
+   * The visitor's own Copilot export (app, CLI, and VS Code), blended in memory by `withLocalCopilot`. It is never
    * fetched, never part of the computed stats, and always stripped before saving or sharing.
    */
   localCopilot?: CopilotCliUsage

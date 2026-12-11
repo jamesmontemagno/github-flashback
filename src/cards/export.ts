@@ -1,3 +1,4 @@
+import { brandConfig } from '../brand/brand.config.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { cards, resolveThemeId } from './registry.ts'
@@ -14,9 +15,9 @@ export interface CardFileSpec {
 
 const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '') || 'user'
 
-/** `github-unwrapped-{year}-{username}-{kind}-{size}-{theme}.png` */
+/** `github-flashback-{year}-{username}-{kind}-{size}-{theme}.png` */
 export function fileNameFor(spec: CardFileSpec): string {
-  return `github-unwrapped-${spec.year}-${slug(spec.username)}-${spec.kind}-${spec.size}-${spec.theme}.png`
+  return `${brandConfig.fileSlug}-${spec.year}-${slug(spec.username)}-${spec.kind}-${spec.size}-${spec.theme}.png`
 }
 
 export interface ZipSelection {

@@ -25,13 +25,13 @@ const hasCopilotSurface = (id: 'app' | 'cli' | 'vscode') => (stats: WrappedStats
 /** Display order of the gallery. */
 export const cards: CardDefinition[] = [
   { kind: 'summary', title: 'Summary', description: 'Your year in numbers', draw: drawSummary, alt: summaryAlt, available: always },
-  { kind: 'busiest', title: 'Busiest day', description: 'Your peak day, month and day of the week', draw: drawBusiest, alt: busiestAlt, available: always },
+  { kind: 'busiest', title: 'Busiest day', description: 'Your peak day, month, and day of the week', draw: drawBusiest, alt: busiestAlt, available: always },
   { kind: 'heatmap', title: 'Contribution art', description: 'Your year as a poster', draw: drawHeatmapCard, alt: heatmapAlt, available: always },
   { kind: 'languages', title: 'Top languages', description: 'What you wrote in', draw: drawLanguages, alt: languagesAlt, available: always },
   { kind: 'repos', title: 'Top repos', description: 'Where the work happened', draw: drawRepos, alt: reposAlt, available: always },
   { kind: 'streak', title: 'Longest streak', description: 'Your hottest run', draw: drawStreak, alt: streakAlt, available: always },
   { kind: 'years', title: 'Your years', description: 'Your growth on GitHub, year by year', draw: drawYears, alt: yearsAlt, available: hasYears },
-  { kind: 'boost', title: 'The exact numbers', description: 'Lines of code, biggest PR and reviews', draw: drawBoost, alt: boostAlt, available: hasBoost },
+  { kind: 'boost', title: 'The exact numbers', description: 'Lines of code, biggest PR, and reviews', draw: drawBoost, alt: boostAlt, available: hasBoost },
   { kind: 'copilot', title: 'Copilot', description: 'Your year with Copilot', draw: drawCopilot, alt: copilotAlt, themeOverride: 'pearl', available: hasCopilot },
   { kind: 'archetype', title: 'Archetype', description: 'The developer you were', draw: drawArchetype, alt: archetypeAlt, available: always },
   { kind: 'trading', title: 'Trading card', description: 'Collectible developer card', draw: drawTrading, alt: tradingAlt, available: always },

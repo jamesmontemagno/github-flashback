@@ -20,7 +20,7 @@ export default function VideoPanel({ stats }: { stats: WrappedStats }) {
     <VideoStudio<VideoKind>
       cuts={cuts}
       buildProject={buildProject}
-      label={`Your ${stats.year} GitHub Unwrapped video`}
+      label={`Your ${stats.year} GitHub Flashback video`}
       meta={(kind) => ({ username: stats.username, year: stats.year, ...(kind === 'copilot' ? { variant: 'copilot' } : {}) })}
       onExport={(result, aspect, kind) => {
         setPrepared(videoKey(stats.username, stats.year, aspect, kind === 'copilot' ? 'copilot' : mainFlavor(stats)), {

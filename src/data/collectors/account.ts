@@ -1,7 +1,7 @@
 /**
- * Token runs only: profile, owned public repositories and starred dates in one GraphQL query (plus cursor pages for
- * long lists), instead of `GET /users/{u}`, `/repos` and up to five `/starred` pages. Shapes match the REST collectors
- * in `profile.ts`, `repos.ts` and `starred.ts`, which remain the fallback. Organizations stay on REST: only
+ * Token runs only: profile, owned public repositories, and starred dates in one GraphQL query (plus cursor pages for
+ * long lists), instead of `GET /users/{u}`, `/repos`, and up to five `/starred` pages. Shapes match the REST collectors
+ * in `profile.ts`, `repos.ts`, and `starred.ts`, which remain the fallback. Organizations stay on REST: only
  * `/users/{u}/orgs` is limited to public memberships.
  */
 import type { GitHubClient } from '../client.ts'

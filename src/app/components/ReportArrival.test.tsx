@@ -36,14 +36,14 @@ const click = (text: string) => act(() => {
   button!.click()
 })
 
-it('waits for Unwrap, then keeps the video choice when the launch intent is consumed', () => {
+it('waits for Press play, then keeps the video choice when the launch intent is consumed', () => {
   render()
-  expect(host.querySelector('h1')?.textContent).toBe('Your profile is ready.')
+  expect(host.querySelector('h1')?.textContent).toBe('Your Flashback is ready.')
   expect(host.querySelectorAll('p')).toHaveLength(1)
   expect(host.querySelector('p')?.textContent).toBe('@octocat / 2025')
   expect(renderReport).not.toHaveBeenCalled()
   expect(onArrive).not.toHaveBeenCalled()
-  click('Unwrap')
+  click('Press play')
   expect(onArrive).toHaveBeenCalledOnce()
   expect(renderReport).toHaveBeenLastCalledWith(true)
   render(false)
@@ -58,7 +58,22 @@ it('opens stats directly when the viewer skips the video', () => {
   expect(onArrive).toHaveBeenCalledOnce()
 })
 
-it('bypasses the ready screen on links, reloads and refreshes', () => {
+it('develops the stats in only after an explicit lookup, never on links or when playing the video', () => {
+  render()
+  click('View stats instead')
+  expect(host.firstElementChild?.classList.contains('fb-arrive')).toBe(true)
+  act(() => root.unmount())
+  root = createRoot(host)
+  render(false)
+  expect(host.firstElementChild?.classList.contains('fb-arrive')).toBe(false)
+  act(() => root.unmount())
+  root = createRoot(host)
+  render()
+  click('Press play')
+  expect(host.firstElementChild?.classList.contains('fb-arrive')).toBe(false)
+})
+
+it('bypasses the ready screen on links, reloads, and refreshes', () => {
   render(false)
   expect(host.querySelector('[data-testid="report-ready"]')).toBeNull()
   expect(renderReport).toHaveBeenLastCalledWith(false)
@@ -71,10 +86,11 @@ it('does not open a video for an empty repository report', () => {
       {renderReport}
     </ReportArrival>,
   ))
-  expect(host.querySelector('h1')?.textContent).toBe('Your repository is ready.')
+  expect(host.querySelector('h1')?.textContent).toBe('Your Flashback is ready.')
+  expect(host.querySelector('[data-testid="report-ready"]')?.getAttribute('data-kind')).toBe('repository')
   expect(host.querySelector('.wr-ready__copy')?.textContent).toBe('Your report is ready. Open it to explore the details.')
   expect(host.querySelectorAll('button')).toHaveLength(1)
-  click('Unwrap')
+  click('Press play')
   expect(renderReport).toHaveBeenLastCalledWith(false)
   expect(onArrive).toHaveBeenCalledOnce()
 })
