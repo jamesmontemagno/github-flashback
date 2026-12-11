@@ -32,7 +32,7 @@ const section = async (id, name) => {
   const el = page.locator(`#section-${id}`)
   await el.scrollIntoViewIfNeeded()
   await page.waitForTimeout(1600)
-  if (id === 'video') await el.getByText('audio loading…', { exact: true }).waitFor({ state: 'hidden' })
+  if (id === 'video') await el.getByText('Preparing audio…', { exact: true }).waitFor({ state: 'hidden' })
   // Sticky nav overlays would be baked into the element screenshot.
   const hidden = await page.evaluate(() => {
     const list = []

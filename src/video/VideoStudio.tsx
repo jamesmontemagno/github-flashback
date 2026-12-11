@@ -5,6 +5,8 @@ import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import type { ExportMeta, ExportProgress, ExportResult, ExportSupport, VideoProject } from './types.ts'
 import { soundtrackInputFor } from './types.ts'
+import { prepareSoundtrack } from './audio/prepare.ts'
+import { playSoundtrack } from './audio/playback.ts'
 import { nextPlayhead, type AudioClock } from './clock.ts'
 import { defaultVideoAspect } from './aspect.ts'
 import { useFullscreen } from './useFullscreen.ts'
@@ -66,7 +68,8 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
   const [muted, setMuted] = useState(false)
-  const [audioState, setAudioState] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle')
+  const [audioStatus, setAudioStatus] = useState<{ project: VideoProject; state: 'ready' | 'unavailable' } | null>(null)
+  const audioState = audioStatus?.project === project ? audioStatus.state : 'loading'
   const [slide, setSlide] = useState(0)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -77,10 +80,6 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   const tRef = useRef(0)
   const playingRef = useRef(false)
   const lastRef = useRef(0)
-  const audioBufferRef = useRef<AudioBuffer | null>(null)
-  const audioKeyRef = useRef('')
-  const audioJobRef = useRef<{ key: string; promise: Promise<AudioBuffer | null> } | null>(null)
-  const rootRef = useRef<HTMLElement>(null)
   const playbackRef = useRef<Playback | null>(null)
   const mutedRef = useRef(false)
 
@@ -183,77 +182,42 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
     return () => cancelAnimationFrame(raf)
   }, [ready, project, draw, stopAudio])
 
-  const ensureAudio = useCallback(async (): Promise<AudioBuffer | null> => {
-    const key = `${project.musicStyle}:${project.seed}:${project.duration}:${project.cues.length}`
-    if (audioBufferRef.current && audioKeyRef.current === key) return audioBufferRef.current
-    if (audioJobRef.current?.key === key) return audioJobRef.current.promise
-    setAudioState('loading')
-    const promise = (async (): Promise<AudioBuffer | null> => {
-      try {
-        const mod = await import('./audio/index.ts')
-        const buf = await mod.renderSoundtrack(soundtrackInputFor(project))
-        audioBufferRef.current = buf
-        audioKeyRef.current = key
-        setAudioState('ready')
-        return buf
-      } catch {
-        setAudioState('unavailable')
-        return null
-      } finally {
-        audioJobRef.current = null
-      }
-    })()
-    audioJobRef.current = { key, promise }
-    return promise
-  }, [project])
+  const ensureAudio = useCallback(
+    () => prepareSoundtrack(soundtrackInputFor(project)).catch(() => null),
+    [project],
+  )
 
-  // Render the soundtrack while the panel is idle on screen, so the heavy mastering never lands on the Play press.
+  // Synthesize alongside visual preloading, not after visibility and idle-callback delays.
   useEffect(() => {
-    const el = rootRef.current
-    if (!ready || !el || typeof IntersectionObserver === 'undefined') return
-    let handle = 0
-    let done = false
-    const schedule = () => {
-      const run = () => {
-        done = true
-        void ensureAudio().then(() => {
-          // Warm the audio backend so the first user-gesture playSoundtrack() is cheap.
-          try {
-            const warm = new AudioContext({ sampleRate: 48000 })
-            void warm.close()
-          } catch {
-            // audio unavailable
-          }
-        })
-      }
-      handle = typeof requestIdleCallback === 'function' ? requestIdleCallback(run, { timeout: 3000 }) : window.setTimeout(run, 800)
-    }
-    const io = new IntersectionObserver((entries) => {
-      if (!done && !handle && entries.some((e) => e.isIntersecting)) schedule()
+    let cancelled = false
+    void ensureAudio().then((buffer) => {
+      if (!cancelled) setAudioStatus((current) => current?.project === project && current.state === 'unavailable'
+        ? current : { project, state: buffer ? 'ready' : 'unavailable' })
     })
-    io.observe(el)
     return () => {
-      io.disconnect()
-      if (handle && !done) {
-        if (typeof cancelIdleCallback === 'function') cancelIdleCallback(handle)
-        clearTimeout(handle)
-      }
+      cancelled = true
     }
-  }, [ready, ensureAudio])
+  }, [ensureAudio, project])
 
   const startAudioAt = useCallback(
-    async (t: number) => {
-      const buf = await ensureAudio()
-      if (!buf || !playingRef.current) return
+    (t: number) => {
       try {
-        const mod = await import('./audio/index.ts')
         stopAudio()
-        playbackRef.current = mod.playSoundtrack(buf, { offset: tRef.current || t, muted: mutedRef.current })
+        setAudioStatus(null)
+        const playback = playSoundtrack(ensureAudio(), { offset: t, muted: mutedRef.current })
+        playbackRef.current = playback
+        void playback.ready.then(() => {
+          if (playbackRef.current === playback) setAudioStatus({ project, state: 'ready' })
+        }).catch(() => {
+          if (playbackRef.current !== playback) return
+          playbackRef.current = null
+          setAudioStatus({ project, state: 'unavailable' })
+        })
       } catch {
-        setAudioState('unavailable')
+        setAudioStatus({ project, state: 'unavailable' })
       }
     },
-    [ensureAudio, stopAudio],
+    [ensureAudio, stopAudio, project],
   )
 
   const seek = useCallback(
@@ -425,7 +389,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   const pct = progress ? Math.round(progress.fraction * 100) : 0
 
   return (
-    <section ref={rootRef} className="vp" data-testid="video-panel" aria-label="Flashback video" onKeyDown={onKey}>
+    <section className="vp" data-testid="video-panel" aria-label="Flashback video" onKeyDown={onKey}>
       <p className="vp-local-badge">
         <Icon name="lock" size={18} />
         <span><strong>No AI used to create this video.</strong> Rendered locally in your browser.</span>
@@ -510,7 +474,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
             <span className="vp-time">
               {fmt(time)} / {fmt(project.duration)}
             </span>
-            {audioState === 'loading' && <span className="vp-note" role="status">audio loading…</span>}
+            {audioState === 'loading' && <span className="vp-note" role="status">Preparing audio…</span>}
             {audioState === 'unavailable' && <span className="vp-note" role="status">audio unavailable</span>}
           </>
         ) : (
