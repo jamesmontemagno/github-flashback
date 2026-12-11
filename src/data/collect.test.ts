@@ -263,6 +263,33 @@ describe('collectAll: calendar', () => {
     expect(owner.boost?.includesPrivate).toBe(false)
   })
 
+  it('starts the graph in parallel and accepts a late result up to ten seconds after the other requests finish', async () => {
+    vi.useFakeTimers()
+    try {
+      const { collect, github } = setup({
+        mock: {
+          respond: ({ url }) => {
+            if (url.pathname.endsWith('/starred')) return new Promise((resolve) => setTimeout(() => resolve(jsonResponse([])), 12_000))
+            if (url.hostname === 'github.com') {
+              const graph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
+              return new Promise((resolve) => setTimeout(() => resolve(jsonResponse(graph)), 21_000))
+            }
+          },
+        },
+      })
+      const pending = collect({ year: 2026 })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(true)
+      await vi.advanceTimersByTimeAsync(21_000)
+      const { calendar } = await pending
+      expect(calendar.source).toBe('profile')
+      expect(calendar.days.at(-1)?.count).toBe(42)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('keeps the signed-in calendar for private reports without waiting for a public graph', async () => {
     const profileGraph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
     const { collect, github } = setupBoost({ viewer: USERNAME }, { mock: { graphql: true, profileGraph } })

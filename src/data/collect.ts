@@ -169,14 +169,6 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       })),
     )
     const starsWork = tracked('stars', bundle ? bundle.starsGiven(ctx) : fetchStarsGiven(ctx))
-    const readProfileGraph = async (): Promise<ProfileGraph | null> => {
-      if (!graphCanCover(span, now.toISOString().slice(0, 10))) return null
-      // Private reports only need the public fallback if the signed-in calendar failed.
-      if (includePrivate && (await boostWork)?.calendarDays) return null
-      return attempt(ctx, 'the public contribution graph', () =>
-        fetchProfileGraph(deps.fetch ?? fetch, profile.login, span, signal),
-      )
-    }
     const repoLanguagesWork = Promise.all([commitsWork, prsWork, issuesWork]).then(async ([commits, prs, issues]) => {
       const samples: CollectedData['samples'] = {
         commits: commits.sample,
@@ -196,21 +188,29 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       return languages
     })
 
-    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven, repoLanguages, graph] =
-      await Promise.all([
-        commitsWork,
-        prsWork,
-        issuesWork,
-        reviewsWork,
-        copilotWork,
-        communityWork,
-        historyWork,
-        boostWork,
-        reposWork,
-        starsWork,
-        repoLanguagesWork,
-        readProfileGraph(),
-      ])
+    const apiWork = Promise.all([
+      commitsWork,
+      prsWork,
+      issuesWork,
+      reviewsWork,
+      copilotWork,
+      communityWork,
+      historyWork,
+      boostWork,
+      reposWork,
+      starsWork,
+      repoLanguagesWork,
+    ])
+    const readProfileGraph = async (): Promise<ProfileGraph | null> => {
+      if (!graphCanCover(span, now.toISOString().slice(0, 10))) return null
+      // Private reports only need the public fallback if the signed-in calendar failed.
+      if (includePrivate && (await boostWork)?.calendarDays) return null
+      return attempt(ctx, 'the public contribution graph', () =>
+        fetchProfileGraph(deps.fetch ?? fetch, profile.login, span, signal, apiWork),
+      )
+    }
+    const [apiResults, graph] = await Promise.all([apiWork, readProfileGraph()])
+    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven, repoLanguages] = apiResults
 
     if (repoBundle.listed && !repoBundle.listed.complete) {
       ctx.warn(`You have more than ${MAX_LISTED_REPOS} public repositories; repository stats use the ${MAX_LISTED_REPOS} most recently pushed.`)

@@ -72,17 +72,20 @@ describe('fetchProfileGraph', () => {
     expect(seen[0].init?.headers).toBeUndefined()
   })
 
-  it('aborts a stalled graph request without cancelling the report', async () => {
+  it('gives a stalled graph ten seconds of grace without cancelling the report', async () => {
     vi.useFakeTimers()
     try {
       const report = new AbortController()
+      const otherRequests = new Promise<void>((resolve) => setTimeout(resolve, 12_000))
       let request: AbortSignal | null | undefined
       const pending = fetchProfileGraph((_input, init) => {
         request = init?.signal
         return new Promise(() => {})
-      }, 'monalisa', SPAN, report.signal)
+      }, 'monalisa', SPAN, report.signal, otherRequests)
 
-      await vi.advanceTimersByTimeAsync(5_000)
+      await vi.advanceTimersByTimeAsync(12_000 + 9_999)
+      expect(request?.aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
       expect(request?.aborted).toBe(true)
       await expect(pending).resolves.toBeNull()
       expect(report.signal.aborted).toBe(false)

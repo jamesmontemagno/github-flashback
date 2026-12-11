@@ -11,7 +11,7 @@ import { isRecord } from '../json.ts'
 import { normaliseDays } from './calendar.ts'
 
 export const PROFILE_GRAPH_ORIGIN = 'https://github.com'
-const GRAPH_TIMEOUT_MS = 3_000
+const GRAPH_GRACE_MS = 10_000
 /** 52 weeks back from today, then back to that week's Sunday: the graph never starts earlier than this. */
 const MAX_REACH_DAYS = 370
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -64,11 +64,19 @@ export async function fetchProfileGraph(
   login: string,
   span: DateSpan,
   signal?: AbortSignal,
+  otherRequests: Promise<unknown> = Promise.resolve(),
 ): Promise<ProfileGraph | null> {
   if (signal?.aborted) throw new AbortedError()
   const controller = new AbortController()
-  const abort = () => controller.abort()
-  const timer = setTimeout(abort, GRAPH_TIMEOUT_MS)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let pending = true
+  const abort = () => {
+    if (pending) controller.abort()
+  }
+  // Only time spent holding up the report counts against the graph's grace period.
+  void otherRequests.then(() => {
+    if (pending) timer = setTimeout(abort, GRAPH_GRACE_MS)
+  }, abort)
   signal?.addEventListener('abort', abort, { once: true })
   try {
     // Bound both the request and the body read, even if the transport is slow to honour cancellation.
@@ -86,6 +94,7 @@ export async function fetchProfileGraph(
     if (controller.signal.aborted || error instanceof TypeError || error instanceof SyntaxError || error instanceof DOMException) return null
     throw error
   } finally {
+    pending = false
     clearTimeout(timer)
     signal?.removeEventListener('abort', abort)
   }
