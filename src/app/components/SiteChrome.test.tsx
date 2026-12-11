@@ -31,8 +31,10 @@ it('links results back to the home entry and identifies the current report', () 
 
 it('shows privacy details under a Frequently asked questions heading', async () => {
   act(() => root.render(<SiteFooter />))
-  await vi.dynamicImportSettled()
-  await act(async () => {})
+  // The FAQ is lazy: resolve its Suspense boundaries inside act.
+  await act(async () => {
+    await vi.dynamicImportSettled()
+  })
   expect(host.textContent).toContain('Frequently asked questions')
   const details = host.querySelector<HTMLDetailsElement>('#wrapped-data-details')
   expect(details).toBeInstanceOf(HTMLDetailsElement)

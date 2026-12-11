@@ -4,7 +4,8 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sampleStats } from '../stats/sample.ts'
 import type { WrappedStats } from '../stats/types.ts'
-import { YearsSection, hasYearsSection } from './YearsSection.tsx'
+import { YearsSection } from './YearsSection.tsx'
+import { hasYearsSection } from './model.ts'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 

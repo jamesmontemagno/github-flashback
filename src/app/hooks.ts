@@ -43,11 +43,7 @@ export function useCountUp(target: number, active: boolean, durationMs = 1100): 
   const reduced = useReducedMotion()
   const [value, setValue] = useState(0)
   useEffect(() => {
-    if (!active) return
-    if (reduced) {
-      setValue(target)
-      return
-    }
+    if (!active || reduced) return
     let frame = 0
     const start = performance.now()
     const tick = (now: number) => {
@@ -66,9 +62,14 @@ export function useCountdown(epochSeconds: number | null | undefined): number | 
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!epochSeconds) return
-    setNow(Date.now())
-    const id = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(id)
+    const tick = () => setNow(Date.now())
+    // Refresh straight away for a new deadline (the clock may be stale since mount), then once per second.
+    const first = window.setTimeout(tick, 0)
+    const id = window.setInterval(tick, 1000)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(id)
+    }
   }, [epochSeconds])
   if (!epochSeconds) return null
   return Math.max(0, epochSeconds - now / 1000)

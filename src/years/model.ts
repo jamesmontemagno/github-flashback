@@ -86,6 +86,9 @@ export function hasYears(stats: WrappedStats): boolean {
   return entries.length >= 2 && entries.some((entry) => entry.total > 0)
 }
 
+/** Whether the "Your years on GitHub" chapter has enough history to say something. */
+export const hasYearsSection = hasYears
+
 function parseTime(iso: string): number | null {
   const time = Date.parse(iso)
   return Number.isNaN(time) ? null : time

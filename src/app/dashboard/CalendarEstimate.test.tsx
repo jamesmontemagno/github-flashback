@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
 import { sampleStats } from '../../stats/sample.ts'
 import type { WrappedStats } from '../../stats/types.ts'
-import { EstimateNote, isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { EstimateNote } from './CalendarEstimate.tsx'
+import { isEstimatedCalendar } from './calendarSource.ts'
 import { Summary } from './Summary.tsx'
 
 const withSource = (source: WrappedStats['calendar']['source']): WrappedStats => {

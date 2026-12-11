@@ -9,14 +9,9 @@ import { formatInt, plural } from '../app/fmt.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
 import { barPath, chartLayout, shortNumber } from './chart.ts'
 import type { ChartBar } from './chart.ts'
-import { ageCallout, buildYearsModel, growthCallout, hasYears, ordinal, rankOf, signed, streakCallout } from './model.ts'
+import { ageCallout, buildYearsModel, growthCallout, ordinal, rankOf, signed, streakCallout } from './model.ts'
 import type { Callout, YearsModel } from './model.ts'
 import './years.css'
-
-/** Whether the "Your years on GitHub" chapter has enough history to say something. */
-export function hasYearsSection(stats: WrappedStats): boolean {
-  return hasYears(stats)
-}
 
 const STAR = 'm12 3.5 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.8l6-.8z'
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))

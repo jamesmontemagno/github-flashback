@@ -3,7 +3,7 @@ import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { commentedThreadsLabel, formatStatNumber } from '../../stats/copy.ts'
 import { formatCompact, formatInt, formatPercent, formatSignedPercent, plural } from '../fmt.ts'
 import { CountUp } from '../components/CountUp.tsx'
-import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { isEstimatedCalendar } from './calendarSource.ts'
 import { ProvChip, Section } from './common.tsx'
 
 function value(stat: Stat<number>): ReactNode {
