@@ -49,6 +49,37 @@ test.describe('phase 2 (demo data)', () => {
     await expect(snippet).not.toContainText('<a href=')
   })
 
+  test('themed badges preview and download the same SVG on either README background', async ({ page }) => {
+    await mockNetwork(page)
+    await page.goto('./#/demo?year=2026')
+    await showChapter(page, 'Share')
+    const badge = page.locator('#section-badge')
+    const previews = badge.getByRole('img')
+    const snippet = badge.getByRole('region', { name: 'Markdown snippet' })
+    for (const [design, layout, suffix] of [
+      ['Sunset', 'Card', 'sunset'],
+      ['VHS tape', 'Wide', 'wide-vhs'],
+      ['Polaroid', 'Pill', 'pill-polaroid'],
+    ]) {
+      await badge.getByRole('radio', { name: design, exact: true }).check()
+      await badge.getByRole('radio', { name: layout, exact: true }).check()
+      const filename = `github-flashback-2026-${suffix}.svg`
+      await expect(snippet).toContainText(`](./${filename})`)
+      await expect(badge.getByRole('button', { name: /Download both/ })).toHaveCount(0)
+      await expect(previews).toHaveCount(2)
+      const [dark, light] = await previews.evaluateAll((images: HTMLImageElement[]) => images.map((img) => img.src))
+      expect(dark).toBe(light)
+      const download = page.waitForEvent('download')
+      await badge.getByRole('button', { name: /^Download .* SVG$/ }).click()
+      const file = await download
+      expect(file.suggestedFilename()).toBe(filename)
+      expect(decodeURIComponent(dark)).toContain(readFileSync(await file.path(), 'utf8'))
+    }
+    await expect(badge.getByRole('checkbox', { name: 'Shimmer' })).toHaveCount(0)
+    await badge.getByRole('radio', { name: 'Classic' }).check()
+    await expect(badge.getByRole('region', { name: 'HTML picture snippet' })).toContainText('<picture>')
+  })
+
   test('reduced motion pauses the badge preview without changing the selected SVG download', async ({ page }) => {
     await mockNetwork(page)
     await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -58,7 +89,7 @@ test.describe('phase 2 (demo data)', () => {
     const preview = badge.getByRole('figure', { name: 'Dark mode README' }).getByRole('img')
     const source = () => preview.evaluate((img: HTMLImageElement) => img.src)
     const original = await source()
-    await badge.getByRole('checkbox', { name: 'Rainbow shimmer' }).check()
+    await badge.getByRole('checkbox', { name: 'Shimmer' }).check()
     await expect(preview).toHaveAttribute('src', /keyframes/)
     const selected = await source()
 

@@ -187,6 +187,23 @@ test.describe('brand accessibility', () => {
     expect((await new AxeBuilder({ page }).include('#section-ai-rhythm details').withTags(tags).analyze()).violations).toEqual([])
   })
 
+  test('profile badge themes and shimmer controls are accessible on a phone', async ({ page }) => {
+    await mockNetwork(page)
+    await page.setViewportSize({ width: 320, height: 780 })
+    await page.goto('./#/demo')
+    await showChapter(page, 'Share')
+    const badge = page.locator('#section-badge')
+    const theme = badge.getByRole('group', { name: 'Theme' })
+    await theme.getByRole('radio', { name: 'Classic' }).press('ArrowRight')
+    await expect(theme.getByRole('radio', { name: 'Sunset' })).toBeChecked()
+    await badge.getByRole('checkbox', { name: 'Shimmer' }).check()
+    await expect(badge.getByText(/Reduced motion is on/)).toBeVisible()
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+    expect(await badge.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const { violations } = await new AxeBuilder({ page }).include('#section-badge').withTags(tags).analyze()
+    expect(violations.map((v) => v.id)).toEqual([])
+  })
+
   test('FAQ tracks keep focus on the question and fit long answers on a phone', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.setViewportSize({ width: 320, height: 780 })

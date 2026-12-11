@@ -1,9 +1,12 @@
 /* README badge chapter. Classes are prefixed `bd-`; colours come from the shared tokens in index.css. */
 .bd {
+  container: badge / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
   color: var(--text-default);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .bd :focus-visible {
   outline: 3px solid var(--focus);
@@ -14,81 +17,24 @@
 .bd-controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-4) var(--space-6);
-  padding: var(--space-4) var(--space-5);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
 }
-.bd-field {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.bd-field legend {
-  padding: 0;
-  margin-bottom: var(--space-2);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.bd-seg,
-.bd-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.bd-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0.45rem 1rem;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--text-default);
-  background: transparent;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
-}
-.bd-chip input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.bd-chip:hover {
-  border-color: var(--accent-line);
-}
-.bd-chip:has(input:checked) {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--text-strong);
-}
-.bd-chip:has(input:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+.bd-controls .cg-chip {
+  padding-inline: var(--space-3);
 }
 .bd-toggles {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-5);
-  margin-left: auto;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.bd-toggles:empty {
+  display: none;
 }
 .bd-check {
   display: inline-flex;
@@ -101,6 +47,7 @@
   cursor: pointer;
 }
 .bd-check input {
+  flex: none;
   width: 18px;
   height: 18px;
   margin: 0;
@@ -127,6 +74,7 @@
   margin: 0;
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   overflow: hidden;
   color: var(--m-text);
@@ -144,6 +92,7 @@
 }
 .bd-mock__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   padding: 0.7rem var(--space-5);
@@ -398,6 +347,18 @@
   color: var(--gh-gray-6);
   background: var(--gh-gray-1);
 }
+.bd-file__swatch[data-theme='sunset'] {
+  color: var(--fb-gold);
+  background: var(--fb-plum);
+}
+.bd-file__swatch[data-theme='vhs'] {
+  color: var(--fb-cyan);
+  background: var(--fb-night);
+}
+.bd-file__swatch[data-theme='polaroid'] {
+  color: var(--fb-ink);
+  background: var(--fb-cream);
+}
 .bd-file__name {
   grid-area: name;
   padding: 0;
@@ -416,10 +377,6 @@
   grid-area: btn;
 }
 
-.bd-chip--tab {
-  min-height: 40px;
-  padding-inline: 0.85rem;
-}
 .bd-code {
   flex: 1 1 auto;
   margin: 0;
@@ -528,6 +485,12 @@
   color: var(--text-accent);
 }
 
+@media (max-width: 1200px) {
+  .bd-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  }
+}
 @media (max-width: 1080px) {
   .bd-steps {
     grid-template-columns: minmax(0, 1fr);
@@ -539,11 +502,14 @@
 }
 @media (max-width: 720px) {
   .bd-controls {
+    grid-template-columns: minmax(0, 1fr);
     padding: var(--space-4);
     align-items: stretch;
   }
   .bd-toggles {
-    margin-left: 0;
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: var(--space-4);
   }
   .bd-mock__body {
     padding: var(--space-3) var(--space-3) var(--space-4);
@@ -559,8 +525,27 @@
     width: 100%;
   }
 }
+@container badge (width < 30rem) {
+  .bd-controls .cg-field:has(input[value='classic']) .cg-chip {
+    flex: 1 1 45%;
+    min-width: min(100%, 7rem);
+  }
+}
+@container badge (width < 22rem) {
+  .bd-file {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'sw name' 'sw meta' 'btn btn';
+    row-gap: var(--space-2);
+  }
+}
+@container badge (width < 16rem) {
+  .bd-step, .bd-controls, .bd-mock__bar, .bd-mock__body, .bd-mock__cap, .bd-file {
+    padding: var(--space-2);
+  }
+  .bd-step__title { gap: var(--space-2); }
+  .bd-file { grid-template-areas: 'sw name' 'meta meta' 'btn btn'; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .bd-chip,
   .bd-btn {
     transition: none;
   }

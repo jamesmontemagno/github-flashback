@@ -8,7 +8,7 @@ import { BADGE_PALETTES, BADGE_SIZES, type BadgeLayout, type BadgeTheme, renderB
 
 const VARIANTS: SampleVariant[] = ['heavy', 'light', 'no-copilot', 'boost']
 const LAYOUTS: BadgeLayout[] = ['card', 'wide', 'pill']
-const THEMES: BadgeTheme[] = ['dark', 'light']
+const THEMES: BadgeTheme[] = ['dark', 'light', 'sunset', 'vhs', 'polaroid']
 
 function parse(svg: string): Document {
   const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
@@ -90,6 +90,15 @@ describe('badge svg', () => {
     })
   })
 
+  it.each(LAYOUTS)('%s keeps the same profile facts across distinct artwork and palettes', (layout) => {
+    const stats = sampleStats('heavy', 2026)
+    const images = THEMES.map((theme) => renderBadgeSvg(stats, { layout, theme }))
+    const classic = textOf(images[0]).split(' | ').sort()
+    expect(classic.join(' ')).toContain('GitHubFlashback.com')
+    expect(new Set(images).size).toBe(THEMES.length)
+    for (const svg of images.slice(1)) expect(textOf(svg).split(' | ').sort()).toEqual(classic)
+  })
+
   it('shows the Copilot line for heavy users and can be switched off', () => {
     const stats = sampleStats('heavy', 2025)
     expect(textOf(renderBadgeSvg(stats, { layout: 'card', theme: 'dark' }))).toContain('Copilot')
@@ -102,7 +111,8 @@ describe('badge svg', () => {
     const stats = sampleStats('heavy', 2025)
     for (const layout of LAYOUTS) {
       for (const theme of THEMES) {
-        expect(renderBadgeSvg(stats, { layout, theme })).toBe(renderBadgeSvg(sampleStats('heavy', 2025), { layout, theme }))
+        const options = { layout, theme, animate: true }
+        expect(renderBadgeSvg(stats, options)).toBe(renderBadgeSvg(sampleStats('heavy', 2025), options))
       }
     }
   })
@@ -133,8 +143,11 @@ describe('badge svg', () => {
         { date: '2026-01-03', count: 3, level: 2 },
       ]
       const animated = renderBadgeSvg(stats, options)
-      const clip = parse(animated).querySelector('clipPath path')?.getAttribute('d')
-      expect(clip?.match(/M/g)).toHaveLength(2)
+      const doc = parse(animated)
+      const glints = [...doc.querySelectorAll('path.gw-shimmer')]
+      expect(new Set(glints.map((el) => el.getAttribute('style'))).size).toBe(2)
+      expect(glints.map((el) => el.getAttribute('d')).join('').match(/M/g)).toHaveLength(2)
+      expect(doc.querySelector('linearGradient')).toBeNull()
       expect(animated).not.toMatch(/url\((?!#)|\shref=|<script|foreignObject/i)
       expect(textOf(animated)).toBe(textOf(renderBadgeSvg(stats, { ...options, animate: false })))
 
