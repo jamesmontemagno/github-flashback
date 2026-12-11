@@ -106,7 +106,7 @@ card and scenes lead with prompts, models, and tokens instead.
 To see your AI usage on its own instead, choose **AI usage** under "What do you want to flash back on?". Loading the file there
 opens its own report at `#/copilot/report?year=`.
 
-No file handy? **Try an example** (Dashboard, Copilot section) loads sample data so you can see everything.
+No file handy? Choose **AI usage** and then **View sample** to explore a made-up report.
 
 The file is held in this tab only. **Remember on this device** is off by default; turn it on to keep the totals in this
 browser's `localStorage` (key `github-wrapped.copilot.v2`). **Remove** deletes it again.
@@ -117,19 +117,19 @@ browser's `localStorage` (key `github-wrapped.copilot.v2`). **Remove** deletes i
   streak, session, and busiest day.
 - **Archetype and rhythm:** your Copilot habits shape the Copilot archetype. Your main archetype and rhythm are not
   changed by the file.
-- **Video:** the full-year video gains Copilot scenes (an opener, surfaces, models, and rhythm), about a minute in total.
+- **Video:** the sunset drive shifts to violet for AI tracks. The full-year video can include your surfaces, models, and prompt rhythm, depending on the data in the export.
 - **Cards:** the Copilot card shows your blended numbers.
 
 ## New downloads with a Copilot export
 
 | Download | Where |
 | --- | --- |
-| **Copilot-only video** (about 22 seconds, MP4) | Video panel, "Video cut" > **Copilot only**. Also in the Share panel. |
-| **Copilot card set** (ZIP of landscape, square, and portrait PNGs) | Cards > **Download Copilot set (ZIP)** |
-| **Per-surface cards**: Copilot app, Copilot CLI, Copilot in VS Code | Cards, in the Copilot group. Each shows only if that surface has activity. |
-| **Model leaderboard card** | Cards, in the Copilot group |
+| **AI-only video** | Developer profile > Video > **AI usage only** |
+| **Copilot card set** (ZIP of landscape, square, portrait, and story PNGs) | Developer profile > Share > **Copilot set (all sizes)** |
+| **Per-surface cards**: Copilot app, Copilot CLI, and Copilot in VS Code | Share gallery. Each appears only if that surface has activity. |
+| **Model leaderboard card** | Share gallery, when the export includes model calls |
 
-The Copilot cards always use the Pearl theme.
+The gallery defaults to Sunset. AI cards always use Pearl, a violet sunset edition. The per-surface and model cards are in the separate AI set, not the main card ZIP.
 
 ## Privacy
 

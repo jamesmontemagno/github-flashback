@@ -70,6 +70,6 @@ Automated parts: `POLISH_BASE=<site url> node e2e/live-smoke.mjs` (demo routes, 
 - [ ] `#/demo`, `#/demo?variant=boost`, `#/compare/octocat/hubot?demo=1`, `#/repo/octocat/Hello-World?demo=1`, and `#/about/privacy` load; "Clear cached data" works.
 - [ ] Boost with a real read-only token: the exact-numbers chapter appears, the token is not in the URL, Local/Session Storage, or IndexedDB, and reloading drops it. With "Include private contributions" off (the default) no private counts appear anywhere; turn it on and they do.
 - [ ] Anonymous run: the Network tab shows requests to `api.github.com` only, and the calendar is labelled as an estimate. With a token, the exact calendar and the Years chapter appear.
-- [ ] Play the video preview; export an MP4 in Chrome/Edge.
-- [ ] Download a PNG card; check the DevTools console for CSP violations.
+- [ ] Start a profile video and a repository recap. Check the tape insertion, moving highway, and final sign-off. Seek between chapters, check the still slides, and export an MP4 in Chrome or Edge. Check the 45-second recap and 20-second contributor cut limits, including the contributor total and any partial-list note.
+- [ ] Open the profile, comparison, and repository galleries. Sunset starts selected. Check a PNG, the selected-size ZIP, and the separate Pearl AI set. Switch back to Dark and check the preview and download agree. Check the DevTools console for CSP violations.
 - [ ] Share a link in Slack/Teams and confirm the preview image.

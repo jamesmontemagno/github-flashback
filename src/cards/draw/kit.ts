@@ -11,17 +11,18 @@ import {
   drawBigNumber,
   drawChip,
   drawEyebrow,
-  drawLockup,
+  drawCardLockup,
   drawText,
   fillRoundRect,
-  formatNumber,
+  isSunsetPrint,
   measureText,
   withAlpha,
   withState,
   createSurface,
   surfaceEnv,
 } from '../../render/index.ts'
-import { formatStatNumber } from '../../stats/copy.ts'
+import { drawSunsetPrint } from '../../render/sunset.ts'
+import { formatStatNumber, provenanceLabel } from '../../stats/copy.ts'
 import { cachedAvatar } from '../assets.ts'
 import { formatShortDate } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
@@ -85,10 +86,10 @@ export interface FrameOptions {
   dots?: number
   dotFocus?: { x: number; y: number }
   glow?: number
+  /** The layout leaves the lower-right corner free for an unobscured sunset. */
+  openHorizon?: boolean
   /** Skip the brand header/footer (the trading card draws its own). */
   bare?: boolean
-  /** Darkening scrim (0..1) over the background, for light backgrounds that carry white text (pearl). */
-  scrim?: number
   /** Confine header, footer, and body to a horizontal column of the safe area. */
   column?: { x: number; w: number }
   /** Header chip text. Defaults to "Year in review {year}"; AI usage cards say "AI usage {year}". */
@@ -101,21 +102,21 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
   const landscape = L.orientation === 'landscape'
   const k = landscape ? 1.55 : 1
   const f = (units: number): number => L.s(units * k)
-  drawSmoothBackground(env, {
-    dots: opts.dots ?? 0,
-    dotFocus: opts.dotFocus ?? { x: size.width * 0.9, y: size.height * 0.08 },
-    glow: opts.glow ?? 0,
-  })
-  if (opts.scrim) {
-    env.ctx.fillStyle = withAlpha('#0a0c24', opts.scrim)
-    env.ctx.fillRect(0, 0, size.width, size.height)
+  if (isSunsetPrint(theme)) {
+    drawSunsetPrint(env, opts.openHorizon)
+  } else {
+    drawSmoothBackground(env, {
+      dots: opts.dots ?? 0,
+      dotFocus: opts.dotFocus ?? { x: size.width * 0.9, y: size.height * 0.08 },
+      glow: opts.glow ?? 0,
+    })
   }
   const { safe: fullSafe } = L
   const safe = { ...fullSafe, x: opts.column?.x ?? fullSafe.x, w: opts.column?.w ?? fullSafe.w }
   const logoH = f(36)
   const chipSize = f(24)
   const footerSize = f(26)
-  drawLockup(env, safe.x, safe.y, logoH)
+  drawCardLockup(env, safe, logoH, stats.isPartialYear)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
   const year = drawChip(env, opts.chip ?? `Year in review ${stats.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
   if (stats.isPartialYear) {
@@ -155,7 +156,8 @@ export function caption(fr: Frame, text: string, x: number, y: number, opts: { s
 /** Theme card panel. */
 export function panel(fr: Frame, rect: Rect, radius?: number): void {
   const r = radius ?? Math.min(fr.f(30), Math.min(rect.w, rect.h) * 0.2)
-  fillRoundRect(fr.env.ctx, rect, r, withAlpha(fr.theme.text, fr.theme.dark ? 0.035 : 0.045))
+  const fill = isSunsetPrint(fr.theme) ? withAlpha(fr.theme.card, 0.8) : withAlpha(fr.theme.text, fr.theme.dark ? 0.035 : 0.045)
+  fillRoundRect(fr.env.ctx, rect, r, fill)
 }
 
 export const known = (stat: { provenance: string }): boolean => stat.provenance !== 'unavailable'
@@ -163,13 +165,13 @@ export const known = (stat: { provenance: string }): boolean => stat.provenance 
 /** Big stat number that keeps unavailable data distinct from zero. */
 export function bigStat(fr: Frame, stat: Stat<number>, x: number, y: number, opts: BigNumberOptions): BigNumberResult {
   if (!known(stat)) {
-    const t = drawText(fr.env, 'n/a', x, y, { size: opts.size * 0.8, weight: 700, color: fr.theme.textMuted, align: opts.align }, { maxWidth: opts.maxWidth })
+    const t = drawText(fr.env, 'n/a', x, y, { size: opts.size * 0.8, weight: 700, color: fr.theme.textMuted, align: opts.align, baseline: opts.baseline }, { maxWidth: opts.maxWidth })
     return { rect: t.rect, baseline: y, size: t.size, text: 'n/a', bottom: y }
   }
-  return drawBigNumber(fr.env, stat.value, x, y, { tabular: false, ...opts, format: formatNumber })
+  return drawBigNumber(fr.env, stat.value, x, y, { tabular: false, format: (value) => formatStatNumber({ ...stat, value }), ...opts })
 }
 
-export const statLabel = (_stat: Stat<number>): string => ''
+export const statLabel = (stat: Stat<number>): string => stat.provenance === 'detected' ? provenanceLabel(stat) : ''
 export { formatStatNumber }
 
 export interface ChipSpec {

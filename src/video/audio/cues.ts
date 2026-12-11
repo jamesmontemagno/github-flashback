@@ -64,6 +64,28 @@ function rewind(graph: SynthGraph, plan: SoundtrackPlan, cue: ResolvedCue): void
   })
 }
 
+/** Two dry mechanical clicks: first the case seats, then the play head engages. */
+function latch(graph: SynthGraph, cue: ResolvedCue): void {
+  const { ctx } = graph
+  for (const [delay, hz] of [[0, 810], [0.105, 2150]]) {
+    const t = cue.t + delay
+    const stop = t + 0.1
+    const contact = ctx.createBiquadFilter()
+    contact.type = 'bandpass'
+    contact.frequency.value = hz
+    contact.Q.value = 1.7
+    noiseSource(graph, t, 0.1).connect(contact)
+    const body = oscillator(ctx, 'triangle', hz / 4, t, stop)
+    body.frequency.setValueAtTime(hz / 4, t)
+    body.frequency.exponentialRampToValueAtTime(80, t + 0.065)
+    const gain = ctx.createGain()
+    decayEnvelope(gain.gain, t, cue.intensity * 0.52, 0.001, 0.07)
+    contact.connect(gain)
+    body.connect(gain)
+    connectVoice(graph, gain, { bus: 'fx', until: stop })
+  }
+}
+
 function hit(graph: SynthGraph, cue: ResolvedCue): void {
   const { ctx } = graph
   const t = cue.t
@@ -246,6 +268,8 @@ export function playCue(graph: SynthGraph, plan: SoundtrackPlan, cue: ResolvedCu
       return whoosh(graph, cue)
     case 'rewind':
       return rewind(graph, plan, cue)
+    case 'latch':
+      return latch(graph, cue)
     case 'hit':
       return hit(graph, cue)
     case 'tick':

@@ -93,6 +93,7 @@ test.describe('phase 2 (demo data)', () => {
     const share = page.getByTestId('compare-share')
     await expect(share).toBeAttached({ timeout: 30_000 })
     await share.scrollIntoViewIfNeeded()
+    await expect(share.getByRole('radio', { name: 'Sunset' })).toBeChecked()
     await share.getByRole('radio', { name: /All stats/ }).click()
     const frame = share.getByTestId('compare-share-frame')
     await expect(frame).toHaveAttribute('data-size', 'all-stats')

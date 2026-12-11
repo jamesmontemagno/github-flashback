@@ -15,11 +15,12 @@ import {
   type Theme,
   type ThemeId,
   createSurface,
+  defaultCardTheme,
   drawAvatar,
   drawBackground,
   drawCard,
   drawChip,
-  drawLockup,
+  drawCardLockup,
   drawText,
   drawTextBlock,
   fillRoundRect,
@@ -120,7 +121,7 @@ export interface CompareCardOptions {
   b: WrappedStats
   verdict?: Verdict
   size: CompareCardSize
-  theme: ThemeId
+  theme?: ThemeId
   /** Output scale vs the exact pixels (default 1). Use < 1 for previews. */
   scale?: number
   /** Return an HTMLCanvasElement (for display) instead of an OffscreenCanvas. */
@@ -145,6 +146,7 @@ export function compareFileName(a: WrappedStats, b: WrappedStats, size: CompareC
 /** Painted at a quarter of the resolution and upscaled: keeps gradients smooth so exported PNGs stay small. */
 function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }): void {
   const { ctx, size, theme } = env
+  if (theme.id === 'sunset') return drawBackground(env, { grain: 0 })
   const low = createSurface(size.width, size.height, { dpr: 0.25, opaque: true })
   drawBackground(surfaceEnv(low, theme), { dots: 0, glow: 1, grain: 0 })
   withState(ctx, () => {
@@ -178,17 +180,21 @@ function drawSmoothBackground(env: RenderEnv, dotFocus: { x: number; y: number }
   })
 }
 
+function playerInk(theme: Theme, side: Side) {
+  return theme.id === 'sunset' ? theme.chart[side === 'a' ? 2 : 3] : theme.accent
+}
+
 interface Palette {
-  lead: string
-  other: string
+  lead: (side: Side) => string
+  other: (side: Side) => string
   tie: string
   track: string
 }
 
 const paletteFor = (theme: Theme): Palette => ({
-  lead: theme.accent,
-  other: withAlpha(theme.text, 0.3),
-  tie: withAlpha(theme.accentSoft, 0.75),
+  lead: (side) => playerInk(theme, side),
+  other: (side) => theme.id === 'sunset' ? withAlpha(playerInk(theme, side), 0.57) : withAlpha(theme.text, 0.3),
+  tie: theme.id === 'sunset' ? theme.accent : withAlpha(theme.accentSoft, 0.75),
   track: withAlpha(theme.text, 0.08),
 })
 
@@ -270,7 +276,7 @@ function drawHeader(env: RenderEnv, L: Layout, a: WrappedStats, b: WrappedStats,
   const logoH = f(HEADER.logo)
   const chipSize = f(24)
   const footerSize = f(HEADER.footer)
-  drawLockup(env, safe.x, safe.y, logoH)
+  drawCardLockup(env, safe, logoH, a.isPartialYear || b.isPartialYear)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
   const year = drawChip(env, `Head to head ${a.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
   if (a.isPartialYear || b.isPartialYear) {
@@ -304,7 +310,8 @@ function drawProfile(env: RenderEnv, stats: WrappedStats, name: string, img: Ima
   const { theme } = env
   const left = side === 'a'
   const cx = left ? body.x + m.avatarR : body.x + body.w - m.avatarR
-  drawAvatar(env, img, cx, cy, m.avatarR, { monogram: stats.profile.name || stats.profile.login || stats.username })
+  drawAvatar(env, img, cx, cy, m.avatarR, { monogram: stats.profile.name || stats.profile.login || stats.username,
+    ringColor: theme.id === 'sunset' ? playerInk(theme, side) : undefined })
   const textX = left ? cx + m.avatarR + m.gap : cx - m.avatarR - m.gap
   const maxW = body.w / 2 - m.pillW / 2 - m.avatarR * 2 - m.gap * 2
   const login = `@${stats.profile.login || stats.username}`
@@ -322,7 +329,7 @@ function drawScore(env: RenderEnv, verdict: Verdict, cx: number, cy: number, m: 
   drawCard(env, rect, { radius: m.pillH * 0.3 })
   const { tally, leader } = verdict
   const numberY = cy - m.pillH * 0.12
-  const lit = (side: Side): string => (leader === side ? theme.accent : theme.text)
+  const lit = (side: Side): string => (leader === side || theme.id === 'sunset' ? playerInk(theme, side) : theme.text)
   drawText(env, String(tally.a), cx - m.scoreSize * 0.55, numberY, { size: m.scoreSize, weight: 800, color: lit('a'), align: 'right', baseline: 'middle' })
   drawText(env, '–', cx, numberY, { size: m.scoreSize, weight: 500, color: theme.textMuted, align: 'center', baseline: 'middle' })
   drawText(env, String(tally.b), cx + m.scoreSize * 0.55, numberY, { size: m.scoreSize, weight: 800, color: lit('b'), align: 'left', baseline: 'middle' })
@@ -350,12 +357,12 @@ function drawRow(env: RenderEnv, row: CompareRow, label: string, area: Rect, pal
   const trackFor = (x0: number, x1: number): Rect => ({ x: x0, y: barCy - m.barH / 2, w: Math.max(0, x1 - x0), h: m.barH })
   const leftTrack = trackFor(area.x + inner, leftEnd)
   const rightTrack = trackFor(rightStart, area.x + area.w - inner)
-  const colour = (side: Side): string => (row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead : palette.other)
+  const colour = (side: Side): string => (row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead(side) : palette.other(side))
 
   drawBar(env, leftTrack, row.a.share, 'right', colour('a'), palette, m.barH)
   drawBar(env, rightTrack, row.b.share, 'left', colour('b'), palette, m.barH)
 
-  const valueColour = (side: Side): string => (row.edge === side ? theme.accent : theme.text)
+  const valueColour = (side: Side): string => (row.edge === side ? palette.lead(side) : theme.text)
   const value = (side: Side, x: number, align: 'left' | 'right'): void => {
     const data = side === 'a' ? row.a : row.b
     drawText(
@@ -402,7 +409,7 @@ function drawTallRow(env: RenderEnv, row: CompareRow, area: Rect, palette: Palet
   const colour = (side: Side): string => {
     const data = sideOf(side)
     if (row.kind === 'text' && data.color) return data.color
-    return row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead : palette.other
+    return row.edge === 'tie' ? palette.tie : row.edge === side ? palette.lead(side) : palette.other(side)
   }
   const half = area.w / 2 - 8
   drawBar(env, { x: area.x, y: barY - barH / 2, w: half, h: barH }, row.a.share, 'right', colour('a'), palette, barH)
@@ -410,7 +417,7 @@ function drawTallRow(env: RenderEnv, row: CompareRow, area: Rect, palette: Palet
 
   const value = (side: Side, x: number, align: 'left' | 'right'): void => {
     const data = sideOf(side)
-    const colourOf = !data.available ? theme.textMuted : row.edge === side ? theme.accent : theme.text
+    const colourOf = !data.available ? theme.textMuted : row.edge === side ? palette.lead(side) : theme.text
     drawText(env, data.display, x, topY, { size: valueSize, weight: 750, color: colourOf, align, baseline: 'middle' }, { maxWidth: valueW, minSize: valueSize * 0.6 })
   }
   value('a', area.x, 'left')
@@ -514,7 +521,7 @@ async function loadCardAssets(a: WrappedStats, b: WrappedStats): Promise<Compare
 function paint(opts: CompareCardOptions, verdict: Verdict, assets: CompareCardAssets, scale: number, dom: boolean): PaintedCard {
   const { width, height } = compareCardDims(opts.size, verdict)
   const surface = createSurface(width, height, { dpr: scale, opaque: true, dom })
-  const env = surfaceEnv(surface, themes[opts.theme])
+  const env = surfaceEnv(surface, themes[opts.theme ?? defaultCardTheme])
   drawCompareCard(env, opts.a, opts.b, verdict, assets, opts.size)
   return withThemeFx(surface.canvas, env, [opts.a.username, opts.b.username, opts.a.year, 'compare'], {
     date: stampDateFor(opts.a.year, opts.a.generatedAt),

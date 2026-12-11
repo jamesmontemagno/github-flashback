@@ -49,6 +49,7 @@ export const TEMPO_RANGE = { min: 100, max: 120 } as const
 export const DEFAULT_CUE_DURATION: Readonly<Record<AudioCueKind, number>> = {
   whoosh: 0.9,
   rewind: 0.5,
+  latch: 0.22,
   hit: 1.6,
   tick: 0.1,
   chime: 1.8,

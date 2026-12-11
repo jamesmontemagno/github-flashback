@@ -10,7 +10,8 @@ import {
   type ImageSource,
   type Rect,
   type RenderEnv,
-  type ThemeId,
+  defaultCardTheme,
+  selectableThemeIds,
   createSurface,
   drawAvatar,
   drawBackground,
@@ -19,7 +20,7 @@ import {
   drawChip,
   drawEyebrow,
   drawLegend,
-  drawLockup,
+  drawCardLockup,
   drawStackedBar,
   drawText,
   drawTextBlock,
@@ -51,7 +52,7 @@ export const repoCardSizes: readonly RepoCardSize[] = ['landscape', 'square']
 
 export const repoCardSizeLabels: Record<RepoCardSize, string> = { landscape: 'Landscape', square: 'Square' }
 
-export const repoCardThemes = ['dark', 'light', 'high-contrast', 'vhs', 'polaroid', 'sunset'] as const satisfies readonly ThemeId[]
+export const repoCardThemes = selectableThemeIds
 export type RepoCardTheme = (typeof repoCardThemes)[number]
 
 /** Every look except dark, which takes the repository's own accent. The Flashback looks carry their overlay (`fx`). */
@@ -193,7 +194,9 @@ function drawChart(env: RenderEnv, chart: Chart, rect: Rect, labelSize: number):
     chart.values.forEach((v, i) => {
       const h = Math.max(v > 0 ? 4 : 2, (v / max) * rect.h)
       const bar: Rect = { x: rect.x + i * (barW + gap), y: rect.y + rect.h - h, w: barW, h }
-      const fill = i === peak && v > 0 ? theme.accentSoft : v > 0 ? withAlpha(theme.accent, 0.72) : withAlpha(theme.text, 0.12)
+      const series = theme.id === 'sunset' ? theme.chart[1 + Math.floor(i * 5 / n)] : withAlpha(theme.accent, 0.72)
+      const peakInk = theme.id === 'sunset' ? theme.accent : theme.accentSoft
+      const fill = v <= 0 ? withAlpha(theme.text, 0.12) : i === peak ? peakInk : series
       fillRoundRect(ctx, bar, Math.min(barW / 2, 4), fill)
     })
   })
@@ -216,7 +219,7 @@ function drawStatTrio(env: RenderEnv, stats: RepoStats, area: Rect, m: Metrics, 
     const cell: Rect = { x: area.x + i * colW, y: area.y, w: colW - (m.landscape ? 0 : 14), h: m.statRowH }
     if (!m.landscape) drawCard(env, cell, { radius: 22 })
     const maxW = colW - (m.landscape ? 18 : m.pad * 1.2 + 14)
-    drawText(env, entry[1], x, area.y + (m.landscape ? m.statValue * 0.5 : m.statRowH * 0.42), { size: m.statValue, weight: 750, baseline: 'middle' }, { maxWidth: maxW, minSize: m.statValue * 0.6 })
+    drawText(env, entry[1], x, area.y + (m.landscape ? m.statValue * 0.5 : m.statRowH * 0.42), { size: m.statValue, weight: 750, color: theme.id === 'sunset' ? theme.chart[i + 1] : theme.text, baseline: 'middle' }, { maxWidth: maxW, minSize: m.statValue * 0.6 })
     drawText(env, entry[0].toUpperCase(), x, area.y + (m.landscape ? m.statValue + m.statLabel + 4 : m.statRowH * 0.78), { size: m.statLabel, weight: 600, family: 'mono', color: theme.textMuted, baseline: 'middle' }, { maxWidth: maxW, minSize: m.statLabel * 0.7 })
   })
   return m.landscape ? m.statValue + m.statLabel * 2 + 8 : m.statRowH
@@ -270,7 +273,7 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
   drawBackground(env, { glow: 0, grain: 0 })
 
   // Header
-  drawLockup(env, safe.x, safe.y, m.logoH)
+  drawCardLockup(env, safe, m.logoH, stats.isPartialYear)
   const chipY = safe.y + (m.logoH - m.chip * 1.8) / 2
   const chipLabel = stats.demo ? `Sample · ${stats.year}` : `Repo ${stats.year}`
   const yearChip = drawChip(env, chipLabel, safe.x + safe.w, chipY, { size: m.chip, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
@@ -348,7 +351,7 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
 }
 
 export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRepoCard> {
-  const { stats, size, design = 'yearbook', theme = 'dark' } = opts
+  const { stats, size, design = 'yearbook', theme = defaultCardTheme } = opts
   const colors = theme === 'dark' ? themeForAccent(stats.personality.accent) : repoPalettes[theme]
   const crew = design === 'crew' ? creditPeople(stats) : []
   const portraits = collectPortraits([], crew)

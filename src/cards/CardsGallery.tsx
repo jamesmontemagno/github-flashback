@@ -2,7 +2,7 @@ import { CarouselPagination, Heading } from '@primer/react-brand/esm'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
 import { brandConfig } from '../brand/brand.config.ts'
-import { imageSizes } from '../render/index.ts'
+import { defaultCardTheme, imageSizes } from '../render/index.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
 import { cards, copilotKinds, selectableThemeIds } from './registry.ts'
 import { renderCard } from './render.ts'
@@ -24,7 +24,7 @@ const themeLabels: Partial<Record<ThemeId, string>> = {
 }
 
 export default function CardsGallery({ stats }: { stats: WrappedStats }) {
-  const [theme, setTheme] = useState<ThemeId>('dark')
+  const [theme, setTheme] = useState<ThemeId>(defaultCardTheme)
   const [size, setSize] = useState<ImageSizeId>('landscape')
   const [index, setIndex] = useState(0)
   const [status, setStatus] = useState('')
@@ -116,7 +116,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       const blob = await buildZip(stats, {
         sizes: [size],
         themes: [theme],
-        kinds: available.map((card) => card.kind),
+        kinds: available.filter((card) => !card.group).map((card) => card.kind),
       }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
@@ -132,7 +132,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
   const downloadCopilotSet = async () => {
     setZip({ done: 0, total: 1 })
     try {
-      const blob = await buildZip(stats, { sizes: sizeIds, themes: ['dark'], kinds: copilotKinds }, {
+      const blob = await buildZip(stats, { sizes: sizeIds, themes: [defaultCardTheme], kinds: copilotKinds }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
       downloadBlob(blob, `${brandConfig.fileSlug}-${stats.year}-${stats.username}-copilot.zip`)
@@ -152,6 +152,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
         <div className="cg-carousel" role="group" aria-roledescription="carousel" aria-label="Shareable cards">
           <div className="cg-card-head">
             <Heading as="h3" size="5" className="cg-card-title">Shareable card: {current.title}</Heading>
+            {current.themeOverride === 'pearl' && <span className="cg-edition">Pearl · AI sunset edition</span>}
           </div>
           <div className="cg-slide" role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${available.length}`}>
             <div className="cg-stage" ref={stage} />

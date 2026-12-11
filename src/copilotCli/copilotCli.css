@@ -616,16 +616,18 @@
 
 .wr-cli .wr-tiles .wr-tile__value,
 .wr-cli-facts .wr-tile__value {
-  color: var(--text-strong);
+  color: var(--spot, var(--fb-lilac));
+  overflow-wrap: anywhere;
   font-family: var(--font-sans);
   font-weight: 800;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
-.wr-cli-report .wr-cli .wr-tiles .wr-tile:nth-child(3n+1) .wr-tile__value { color: var(--gh-purple-1); }
-.wr-cli-report .wr-cli .wr-tiles .wr-tile:nth-child(3n+2) .wr-tile__value { color: var(--gh-indigo-1); }
-.wr-cli-report .wr-cli .wr-tiles .wr-tile:nth-child(3n) .wr-tile__value { color: var(--gh-blue-1); }
+.wr-cli .wr-tiles .wr-tile,
+.wr-cli-facts .wr-tile {
+  border-block-start: 3px solid var(--spot);
+}
 
 .wr-cli .wr-tiles .wr-tile__sub,
 .wr-cli-facts .wr-tile__sub {
@@ -900,10 +902,11 @@
 
 /* Heat levels, shared by the hour grid, the legend, and the calendar. */
 .wr-cli {
-  --heat-1: var(--gh-indigo-2);
-  --heat-2: var(--gh-purple-2);
-  --heat-3: var(--gh-purple-1);
-  --heat-4: var(--fb-paper);
+  --kind-from: var(--fb-lilac);
+  --heat-1: var(--fb-violet);
+  --heat-2: var(--fb-pink);
+  --heat-3: var(--fb-lilac);
+  --heat-4: var(--fb-cyan);
 }
 
 .wr-cli-l0 {
@@ -1146,6 +1149,7 @@
 
 .wr-cli-bars__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
@@ -1161,8 +1165,9 @@
 }
 
 .wr-cli-bars__value {
-  flex: none;
-  color: var(--text-default);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--spot, var(--fb-lilac));
   font-variant-numeric: tabular-nums;
 }
 
@@ -1187,15 +1192,15 @@
 }
 
 .wr-cli-seg--user {
-  background: var(--gh-green-3);
+  background: var(--fb-cyan);
 }
 
 .wr-cli-seg--agent {
-  background: var(--gh-blue-2);
+  background: var(--fb-lilac);
 }
 
 .wr-cli-seg--sub {
-  background: var(--gh-purple-2);
+  background: var(--fb-pink);
 }
 
 .wr-cli-seg--other {

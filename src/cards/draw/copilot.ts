@@ -1,6 +1,6 @@
 import { type Layout, type Rect, type RenderEnv, drawMascot, drawText, drawTextBlock, formatNumber, splitRect } from '../../render/index.ts'
 import { localCopilotLines, localHighlights } from '../../copilotCli/blend.ts'
-import { copilotLine } from '../../stats/copy.ts'
+import { copilotLine, formatStatNumber } from '../../stats/copy.ts'
 import { formatCompact, formatList } from '../../stats/format.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { type Frame, beginFrame, bigStat, eyebrow, known, panel, statLabel, tileHeader } from './kit.ts'
@@ -51,13 +51,14 @@ function drawMetric(fr: Frame, m: Metric, rect: Rect, index: number): void {
   const size = Math.min(f(96), (rect.h - pad * 2 - ls * 1.6) / 0.74)
   const x = rect.x + pad
   const y = rect.y + rect.h - pad - size * 0.04
-  if (m.stat) bigStat(fr, m.stat, x, y, { size, weight: 780, maxWidth: rect.w - pad * 2 })
-  else if (m.text !== undefined) drawText(env, m.text, x, y, { size: m.text.length > 8 ? size * 0.62 : size, weight: 780 }, { maxWidth: rect.w - pad * 2, minSize: f(24) })
-  else drawText(env, formatNumber(m.value ?? 0), x, y, { size, weight: 780 }, { maxWidth: rect.w - pad * 2 })
+  const color = theme.chart[index % theme.chart.length]
+  if (m.stat) bigStat(fr, m.stat, x, y, { size, weight: 780, color, maxWidth: rect.w - pad * 2 })
+  else if (m.text !== undefined) drawText(env, m.text, x, y, { size: m.text.length > 8 ? size * 0.62 : size, weight: 780, color }, { maxWidth: rect.w - pad * 2, minSize: f(24) })
+  else drawText(env, m.value === undefined ? 'n/a' : formatNumber(m.value), x, y, { size, weight: 780, color }, { maxWidth: rect.w - pad * 2 })
 }
 
 function orb(fr: Frame, cx: number, cy: number, size: number): void {
-  drawMascot(fr.env, 'pearl', cx, cy, size, { glow: 1 })
+  drawMascot(fr.env, 'pearl', cx, cy, size, { glow: 0.32 })
 }
 
 function zero(fr: Frame): void {
@@ -102,7 +103,7 @@ function invite(fr: Frame, text: string, rect: Rect): void {
 }
 
 export function drawCopilot(env: RenderEnv, stats: WrappedStats, L: Layout): void {
-  const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28, chip: `AI usage ${stats.year}` })
+  const fr = beginFrame(env, stats, L, { chip: `AI usage ${stats.year}` })
   const { body, f, theme } = fr
   if (!stats.copilot.detected) {
     zero(fr)
@@ -142,7 +143,7 @@ export function copilotAlt(stats: WrappedStats): string {
     return `Your year with Copilot for @${stats.username} in ${stats.year}: ${c.archetype.title}. ${lines.map((l) => `${l}.`).join(' ')}`.trim()
   }
   if (!c.detected) return `Copilot card for @${stats.username} in ${stats.year}: ${copilotLine(stats)}`
-  const parts = [`${formatNumber(c.codingAgentPrs.value)} coding agent pull requests`, `${formatNumber(c.reviewedByCopilot.value)} reviewed by Copilot`, `${formatNumber(c.coAuthoredCommits.value)} Copilot co-authored commits detected`]
+  const parts = [`${formatStatNumber(c.codingAgentPrs)} coding agent pull requests`, `${formatStatNumber(c.reviewedByCopilot)} reviewed by Copilot`, `${formatStatNumber(c.coAuthoredCommits)} Copilot co-authored commits detected`]
   if (c.premium) parts.push(`${formatNumber(c.premium.totalRequests)} premium requests`)
   return `Your year with Copilot for @${stats.username} in ${stats.year}: ${c.archetype.title}. ${c.archetype.tagline} ${formatList(parts)}.`
 }

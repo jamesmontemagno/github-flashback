@@ -10,12 +10,22 @@ const wave = [4, 9, 5, 11, 14, 7, 18, 23, 13, 17, 8, 4, 8, 12, 6, 10, 20, 15, 23
 
 /** Cover art only: the meter on a finished report uses the visitor's real monthly counts. */
 function CoverArt({ kind }: { kind: ReportKind }) {
+  const spectrum = useId()
   return (
     <svg className="fb-kind__art" viewBox="0 0 234 48" fill="none" aria-hidden="true" preserveAspectRatio="none">
       {kind === 'profile' && (
-        <g stroke="currentColor" strokeWidth="7.5" strokeDasharray="7 3">
+        <g stroke={`url(#${spectrum})`} strokeWidth="7.5" strokeDasharray="7 3">
+          <defs>
+            <linearGradient id={spectrum} gradientUnits="userSpaceOnUse" x2="234">
+              <stop stopColor="var(--fb-cyan)" />
+              <stop offset=".28" stopColor="var(--fb-lilac)" />
+              <stop offset=".55" stopColor="var(--fb-pink)" />
+              <stop offset=".77" stopColor="var(--fb-orange)" />
+              <stop offset="1" stopColor="var(--fb-gold)" />
+            </linearGradient>
+          </defs>
           {levels.map((level, i) => (
-            <path key={i} d={`M${7 + i * 10} 47v-${10 * level}`} opacity={0.32 + level * 0.14} />
+            <path key={i} d={`M${7 + i * 10} 47v-${10 * level}`} opacity={0.55 + level * 0.09} />
           ))}
         </g>
       )}

@@ -119,7 +119,7 @@ function archetypeFor(calendar: CalendarStats): Archetype {
   return {
     id: 'daily-driver',
     title: 'The Daily Driver',
-    tagline: 'Day after day, the squares stay green.',
+    tagline: 'Day after day, you light up the calendar.',
     evidence: [
       `Your longest streak was ${calendar.longestStreak.days} days in a row`,
       `You showed up on ${calendar.activeDays} days this year`,

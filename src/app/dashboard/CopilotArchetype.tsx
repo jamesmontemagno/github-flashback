@@ -297,7 +297,7 @@ const archetypeIcons: Record<string, IconName> = {
 export function ArchetypeSection({ stats }: { stats: WrappedStats }) {
   const { archetype } = stats
   const icon = archetypeIcons[archetype.id] ?? 'sparkle'
-  const tone = accents[archetype.accent] ?? accents.green
+  const tone = archetype.accent === 'green' ? accents.yellow : accents[archetype.accent] ?? accents.yellow
   return (
     <Section
       id="you"

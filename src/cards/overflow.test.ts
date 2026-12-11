@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { type ImageSizeId, imageSizes, makeLayout, themes } from '../render/index.ts'
+import { type ImageSizeId, type ThemeId, defaultCardTheme, imageSizes, makeLayout, themes } from '../render/index.ts'
 import type { RenderEnv } from '../render/index.ts'
 import { renderRepoCard, repoCardSizes } from '../repo/card.ts'
 import { demoRepoStats } from '../repo/demo.ts'
@@ -67,23 +67,23 @@ beforeAll(() => {
   }
 })
 
-function renderTexts(kind: (typeof cardKinds)[number], size: ImageSizeId, data: EdgeDatasetName): { texts: Text[]; width: number } {
+function renderTexts(kind: (typeof cardKinds)[number], size: ImageSizeId, data: EdgeDatasetName, theme: ThemeId = defaultCardTheme): { texts: Text[]; width: number } {
   const def = getCard(kind)
   const stats = edgeDataset(data)
   const { ctx, texts } = recordingCtx()
   const { width, height } = imageSizes[size]
-  const env: RenderEnv = { ctx, size: { width, height }, theme: resolveTheme(def, 'dark', stats), dpr: 1 }
+  const env: RenderEnv = { ctx, size: { width, height }, theme: resolveTheme(def, theme, stats), dpr: 1 }
   def.draw(env, stats, makeLayout(env.size))
   return { texts, width }
 }
 
 describe('card text stays inside the canvas and never prints NaN/undefined', () => {
   for (const data of edgeDatasetNames) {
-    it(`${data}: all ${cardKinds.length} cards x 4 sizes`, () => {
+    it.each([defaultCardTheme, 'dark'] as const)(`${data}, %s: all ${cardKinds.length} cards x 4 sizes`, (theme) => {
       const problems: string[] = []
       for (const kind of cardKinds) {
         for (const size of sizes) {
-          const { texts, width } = renderTexts(kind, size, data)
+          const { texts, width } = renderTexts(kind, size, data, theme)
           expect(texts.length).toBeGreaterThan(3)
           for (const t of texts) {
             const where = `${data}/${kind}/${size} "${t.text}"`
@@ -124,7 +124,11 @@ describe('languages card', () => {
       stats.totals.contributors = atLeast(130)
       const { ctx, texts } = recordingCtx()
       const faces: { x: number; y: number; r: number }[] = []
-      ctx.arc = (x, y, r) => { faces.push({ x, y, r }) }
+      // Record filled portrait circles, not the clipping path of the striped sun.
+      let circle: (typeof faces)[number] | undefined
+      ctx.beginPath = () => { circle = undefined }
+      ctx.arc = (x, y, r) => { circle = { x, y, r } }
+      ctx.fill = () => { if (circle) faces.push(circle) }
       vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValueOnce(ctx)
 
       const { alt, width, height } = await renderRepoCard({ stats, size, design: 'crew', dom: true })

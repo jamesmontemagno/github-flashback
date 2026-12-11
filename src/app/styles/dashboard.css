@@ -12,17 +12,45 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   padding-block: var(--space-5) var(--space-6);
+  isolation: isolate;
 }
 
+.wr-dash-head::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--fb-plum) 29%, var(--surface-page)));
+}
+
+.wr-dash-head > .fb-horizon {
+  grid-area: 1 / 1;
+  justify-self: end;
+  width: clamp(4rem, 19vw, 8rem);
+}
+
+.wr-dash-head__names { grid-area: 1 / 1; }
 .wr-dash-head > .fb-mix { margin-block-start: var(--space-5); }
+.wr-dash-head > .rp-facts { grid-column: 1 / -1; }
+
+@media (max-width: 55.999rem) {
+  .wr-dash-head .wr-dash-title { padding-inline-end: clamp(4.25rem, 21vw, 9rem); }
+}
 
 @media (min-width: 56rem) {
-  .wr-dash-head:has(> .fb-mix) {
-    grid-template-columns: minmax(0, 1fr) 40%;
-    column-gap: var(--space-7);
+  .wr-dash-head {
+    grid-template-columns: minmax(0, 1fr) min(14vw, 11rem);
+    column-gap: var(--space-4);
   }
-  .wr-dash-head > .fb-mix { margin-block-start: 0; }
-  .wr-dash-head > .rp-facts { grid-column: 1 / -1; }
+  .wr-dash-head:has(> .fb-mix) {
+    grid-template-columns: minmax(0, 1fr) min(14vw, 11rem) 38%;
+  }
+  .wr-dash-head > .fb-horizon {
+    grid-column: 2;
+    align-self: center;
+    width: 100%;
+  }
+  .wr-dash-head > .fb-mix { grid-area: 1 / 3; margin-block-start: 0; }
 }
 
 .wr-dash-head__names {
@@ -42,7 +70,16 @@
   overflow-wrap: anywhere;
 }
 
-.wr-dash-title__year { color: var(--kind-from); }
+.wr-dash-title__year {
+  color: var(--kind-from);
+  font-weight: 850;
+  font-style: oblique;
+  text-shadow: -0.02em 0.045em color-mix(in srgb, var(--kind-to) 72%, var(--fb-plum)), -0.04em 0.09em var(--fb-plum);
+}
+
+@media (forced-colors: active) {
+  .wr-dash-title__year { text-shadow: none; }
+}
 
 .wr-dash-head:has(.fb-mix) .wr-dash-title__year { display: block; }
 
@@ -113,7 +150,19 @@
   color: var(--text-strong);
   font-weight: 700;
   font-size: 1.1em;
-  background: var(--gh-green-5);
+  background: var(--fb-plum);
+}
+
+/* Cycle spot inks across data groups; labels, lengths, and ranks carry the meaning. */
+:where(.wr-tiles, .wr-highlights, .wr-summary-more__grid, .wr-prcards, .wr-repolist, .wr-cop__metrics, .wr-cop__models,
+       .wr-arch__evidence, .wr-cli-facts, .wr-cli-bars, .rp-facts, .rp-wall, .rp-personality__traits, .wr-years__callouts) > *,
+.wr-chapter-progress__segment {
+  --spot: var(--kind-from);
+  &:nth-of-type(6n + 2) { --spot: var(--fb-cyan); }
+  &:nth-of-type(6n + 3) { --spot: var(--fb-pink); }
+  &:nth-of-type(6n + 4) { --spot: var(--fb-lilac); }
+  &:nth-of-type(6n + 5) { --spot: var(--fb-coral); }
+  &:nth-of-type(6n) { --spot: var(--fb-mint); }
 }
 
 /* ───────── Full-width, segmented carousel progress ───────── */
@@ -159,15 +208,15 @@
   display: block;
   width: 100%;
   height: 5px;
-  background: var(--border-default);
+  background: color-mix(in srgb, var(--spot) 35%, var(--surface-page));
 }
 
 .wr-chapter-progress__bar[data-filled='true'] {
-  background: var(--kind-from);
+  background: var(--spot);
 }
 
 .wr-chapter-progress__segment[aria-current] .wr-chapter-progress__bar {
-  background: linear-gradient(90deg, var(--kind-from), var(--kind-to));
+  background: var(--tape-stripe);
 }
 
 .wr-chapter-progress__position {
@@ -212,7 +261,7 @@
 }
 
 .wr-chapter-progress__segment[aria-current='step'] .wr-chapter-progress__label {
-  color: var(--kind-from);
+  color: var(--spot);
   font-weight: 750;
 }
 
@@ -307,12 +356,12 @@
 .wr-tag--accent {
   border-color: var(--accent-line);
   background: var(--accent-soft);
-  color: var(--gh-green-2);
+  color: var(--text-accent);
 }
 
 .wr-bar {
   display: block;
-  height: 4px;
+  height: 7px;
   border-radius: var(--radius-pill);
   background: var(--heat-0);
   overflow: hidden;
@@ -322,7 +371,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--gh-green-3);
+  background: var(--spot, var(--kind-to));
   transform-origin: left;
 }
 
@@ -374,7 +423,7 @@
 
 .wr-tile__value {
   display: block;
-  color: var(--text-strong);
+  color: var(--spot, var(--text-strong));
   font-size: clamp(2.25rem, 1.4rem + 2.6vw, 3.5rem);
   font-weight: 700;
   line-height: 1.05;
@@ -472,7 +521,8 @@
   justify-content: space-between;
   min-height: 10rem;
   padding: clamp(1rem, 2vw, 1.5rem);
-  background: var(--surface-raised);
+  border-top: 3px solid var(--spot);
+  background: linear-gradient(color-mix(in srgb, var(--spot) 7%, var(--surface-raised)), var(--surface-raised));
 }
 
 .wr-tiles--summary .wr-tile:hover { background: var(--surface-hover); }
@@ -493,10 +543,7 @@
   overflow-wrap: anywhere;
 }
 
-.wr-tiles--summary .wr-tile:nth-child(1) .wr-tile__value { color: var(--fb-mint); }
-.wr-tiles--summary .wr-tile:nth-child(2) .wr-tile__value { color: var(--fb-cyan); }
-.wr-tiles--summary .wr-tile:nth-child(3) .wr-tile__value { color: var(--fb-pink); }
-.wr-tiles--summary .wr-tile:nth-child(4) .wr-tile__value { color: var(--fb-gold); }
+.wr-tiles--summary .wr-tile__value { color: var(--spot); }
 .rp-results .wr-tile--big .wr-tile__value { color: var(--kind-from); }
 
 .wr-summary-more__grid {
@@ -516,6 +563,7 @@
 }
 
 .wr-summary-more__grid dt {
+  overflow-wrap: anywhere;
   color: var(--text-muted);
   font-size: var(--fs-small);
 }
@@ -524,7 +572,7 @@
 
 .wr-summary-more__grid dd {
   margin: var(--space-2) 0 0;
-  color: var(--text-strong);
+  color: var(--spot);
   font-size: var(--fs-h3);
   font-variant-numeric: tabular-nums;
 }
@@ -589,13 +637,13 @@
   display: block;
   width: 100%;
   border-radius: 0;
-  background: color-mix(in srgb, var(--gh-green-4) 46%, var(--heat-0));
+  background: linear-gradient(to top, var(--fb-violet), var(--fb-pink));
   transform-origin: bottom;
   transition: background var(--dur-fast) var(--ease-out);
 }
 
 .wr-mini__col.is-peak i {
-  background: var(--gh-green-3);
+  background: linear-gradient(to top, var(--fb-orange), var(--fb-gold));
 }
 
 .wr-mini__col b {
@@ -646,7 +694,8 @@
 }
 
 .wr-hl__value {
-  color: var(--text-strong);
+  overflow-wrap: anywhere;
+  color: var(--spot, var(--text-strong));
   font-size: var(--brand-text-size-900);
   font-weight: 600;
   line-height: 1.05;
@@ -681,7 +730,7 @@
   width: 88px;
   height: 88px;
   border-radius: 50%;
-  background: conic-gradient(var(--gh-green-3) var(--pct), var(--heat-0) 0);
+  background: conic-gradient(var(--fb-pink), var(--fb-gold) var(--pct), var(--heat-0) 0);
 }
 
 .wr-ring::before {
@@ -933,7 +982,7 @@
 
 .band-night { --hour-ink: var(--gh-purple-2); }
 .band-morning { --hour-ink: var(--fb-gold); }
-.band-day { --hour-ink: var(--fb-mint); }
+.band-day { --hour-ink: var(--fb-cyan); }
 
 .wr-hours__bars {
   display: grid;

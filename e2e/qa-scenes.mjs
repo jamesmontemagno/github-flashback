@@ -74,7 +74,8 @@ const dataUrl = await page.evaluate(
     const frame = document.createElement('canvas')
     frame.width = width
     frame.height = height
-    const fctx = frame.getContext('2d')
+    // Keep byte comparisons on one raster backend across repeated readbacks, independent of GPU load.
+    const fctx = frame.getContext('2d', { willReadFrequently: true, alpha: false })
     let paintedText = []
     const fillText = fctx.fillText.bind(fctx)
     fctx.fillText = (...args) => { paintedText.push(String(args[0])); fillText(...args) }
@@ -86,21 +87,22 @@ const dataUrl = await page.evaluate(
       if (scene.kind === 'credits') {
         const text = paintedText.join('')
         for (const person of scene.people) {
-          if (!text.includes(`@${person.login}`)) throw new Error(`Truncated contributor credit: ${person.login}`)
+          const name = person.kind === 'copilot' ? 'GitHub Copilot' : `@${person.login}`
+          if (!text.includes(name) || !text.includes(`#${person.rank} ·`)) throw new Error(`Missing contributor credit: ${name}`)
         }
       }
       if (repoIdentity) {
         const text = paintedText.join('')
         if (scene.kind === 'intro' && !text.includes(repoIdentity.name)) throw new Error('Truncated repository name')
         if (scene.kind === 'outro') {
-          const signoff = `THANK YOU${scene.total ?? 'Built together.'}${repoIdentity.fullName}`
-          if (!text.includes(signoff)) throw new Error('Missing or truncated repository finale text')
+          const signoff = ['THANK YOU', 'to all contributors', scene.total ?? 'Built together.', repoIdentity.fullName]
+          if (signoff.some((part) => !text.includes(part))) throw new Error('Missing or truncated repository finale text')
         }
-        const before = frame.toDataURL()
-        project.renderFrame(fctx, 0)
-        project.renderFrame(fctx, t)
-        if (frame.toDataURL() !== before) throw new Error(`Nondeterministic frame: ${scene.id}`)
       }
+      const before = frame.toDataURL()
+      project.renderFrame(fctx, 0)
+      project.renderFrame(fctx, t)
+      if (frame.toDataURL() !== before) throw new Error(`Nondeterministic frame: ${scene.id}`)
       sctx.drawImage(frame, (i % cols) * thumbW, Math.floor(i / cols) * thumbH, thumbW, thumbH)
       sctx.fillStyle = '#fff'
       sctx.font = '12px sans-serif'

@@ -6,6 +6,7 @@ import { deepLinkFor } from './link.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
 import { imageSizes, videoSizes } from '../render/types.ts'
+import { defaultCardTheme as THEME } from '../render/themes.ts'
 import type { ImageSizeId, VideoAspectId } from '../render/types.ts'
 import { buildShareText } from '../stats/copy.ts'
 import { altFor, cards, getCard, resolveThemeId } from '../cards/registry.ts'
@@ -50,7 +51,6 @@ import { usePublicSharingEnabled } from './config.ts'
 import { getTokenLogin } from '../boost/tokenStore.ts'
 import './SharePanel.css'
 
-const THEME = 'dark' as const
 const sizeIds = Object.keys(imageSizes) as ImageSizeId[]
 const aspectIds: VideoAspectId[] = ['vertical', 'square', 'landscape']
 const aspectShort: Record<VideoAspectId, string> = {
@@ -486,7 +486,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
           </div>
           <p className="sp-meta">
             {def.title} · {dims.width}×{dims.height} PNG
-            {kind === 'copilot' ? ' · always Pearl theme' : ''}
+            {getCard(kind).themeOverride === 'pearl' ? ' · Pearl sunset edition' : ' · Sunset'}
           </p>
           <p className="wr-sr-only">{altFor(kind, stats)}</p>
         </div>
@@ -828,7 +828,7 @@ function VideoShare({
         <div>
           <Heading as="h3" size="6" className="sp-h">Share the video</Heading>
           <p className="sp-help">
-            {kind === 'copilot' ? 'About 25 seconds' : hasExport ? 'About 75 seconds' : 'About a minute'}, made right here in your browser.
+            {kind === 'copilot' ? 'Your AI tracks' : 'Your year on a sunset drive'}, rendered in your browser.
             Preparing takes a moment, then sharing is one tap.
           </p>
         </div>

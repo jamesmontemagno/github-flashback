@@ -235,9 +235,9 @@ function PrPanel({ pr, strict }: { pr: BoostStats['biggestPr']; strict: boolean 
 }
 
 const outcomes = [
-  { key: 'approved', label: 'Approved', color: 'var(--gh-green-3)' },
-  { key: 'changesRequested', label: 'Changes requested', color: 'var(--gh-purple-3)' },
-  { key: 'commented', label: 'Commented', color: 'var(--gh-blue-2)' },
+  { key: 'approved', label: 'Approved', color: 'var(--fb-mint)' },
+  { key: 'changesRequested', label: 'Changes requested', color: 'var(--fb-pink)' },
+  { key: 'commented', label: 'Commented', color: 'var(--fb-cyan)' },
 ] as const
 
 function ReviewsPanel({ reviews }: { reviews: BoostStats['reviewOutcomes'] }) {

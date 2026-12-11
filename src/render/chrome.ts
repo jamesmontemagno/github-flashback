@@ -3,8 +3,19 @@ import { brandConfig } from '../brand/brand.config.ts'
 import { type DrawEnv, withState } from './env.ts'
 import type { Layout, Rect } from './layout.ts'
 import { drawLockup } from './logo.ts'
+import { drawTapeStripe } from './sunset.ts'
+import { isSunsetPrint } from './themes.ts'
 import { drawChip, roundRect } from './shapes.ts'
 import { drawText, measureText } from './text.ts'
+
+/** Match the chapter stripes on the sleeve, leaving space for the year and any partial-year label. */
+export function drawCardLockup(env: DrawEnv, safe: Rect, height: number, partial: boolean) {
+  const { clear } = drawLockup(env, safe.x, safe.y, height)
+  const x = clear.x + clear.w + height * 0.62
+  if (isSunsetPrint(env.theme) && x + height * 3 < safe.x + safe.w * (partial ? 0.4 : 0.53)) {
+    drawTapeStripe(env.ctx, { x, y: safe.y + height * 0.16, w: height * 2.7, h: height * 0.68 }, env.theme.chart.slice(0, 5))
+  }
+}
 
 export interface HeaderOptions {
   /** Right-aligned chip text, e.g. "Year in review 2025". Defaults to "Year in review". */

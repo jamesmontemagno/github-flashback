@@ -2,6 +2,7 @@ import { Heading } from '@primer/react-brand/esm'
 import type { Ref } from 'react'
 import { routeHref } from '../app/router.ts'
 import { Icon } from '../app/components/icons.tsx'
+import { ReportSun } from '../app/components/ReportSun.tsx'
 import type { WrappedStats } from '../stats/types.ts'
 import { groupOrder, groupTitles, rowSummary, type CompareRow, type RowSide, type Side } from './rows.ts'
 import type { Verdict } from './verdict.ts'
@@ -132,6 +133,7 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
       <div className="wr-cmp-faceoff">
         <Profile side="a" stats={a} name={names.a} won={tally.a} leading={leader === 'a'} year={year} demo={demo} />
         <div className="wr-cmp-score" role="group" aria-label={`Score: ${names.a} ${tally.a}, ${names.b} ${tally.b}, and ${tally.tie} dead ${tally.tie === 1 ? 'heat' : 'heats'}`}>
+          <ReportSun />
           <p className="wr-cmp-score__nums" aria-hidden="true">
             <span data-lead={leader === 'a' || undefined}>{tally.a}</span>
             <span className="wr-cmp-score__dash">–</span>

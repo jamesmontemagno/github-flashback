@@ -1,4 +1,4 @@
-import { type Layout, type Rect, type RenderEnv, drawBars, drawBigNumber, drawText, drawTextBlock, formatNumber, splitRect } from '../../render/index.ts'
+import { type Layout, type Rect, type RenderEnv, drawBars, drawBigNumber, drawText, drawTextBlock, formatNumber, isSunsetPrint, splitRect } from '../../render/index.ts'
 import { busiestDayLine, busiestMonthLine } from '../../stats/copy.ts'
 import { formatLongDate, formatWeekdayDate, monthName, weekdayName } from '../../stats/format.ts'
 import type { WrappedStats } from '../../stats/types.ts'
@@ -14,11 +14,13 @@ function chartPanel(fr: Frame, rect: Rect, title: string, sub: string, values: n
   const top = rect.y + pad + ts * 3.6
   const area: Rect = { x: rect.x + pad, y: top, w: rect.w - pad * 2, h: rect.y + rect.h - pad - top }
   const narrow = area.w / values.length < f(60)
+  const printed = isSunsetPrint(theme)
   drawBars(
     env,
     values.map((v, i) => ({ label: narrow ? (labels[i] ?? '').slice(0, 1) : (labels[i] ?? ''), value: v, color: i === hi ? theme.accent : undefined })),
     area,
-    { orientation: 'vertical', highlight: hi, showValues: false, labelSize: Math.min(f(22), area.w / values.length * 0.62), gap: 0.4, colors: [theme.chart[0] ?? theme.accent] },
+    { orientation: 'vertical', highlight: printed ? undefined : hi, showValues: false, labelSize: Math.min(f(22), area.w / values.length * 0.62),
+      gap: 0.4, radius: printed ? 0.12 : 0.5, colors: printed ? theme.chart.slice(1, 6) : [theme.chart[0] ?? theme.accent] },
   )
 }
 
@@ -36,7 +38,7 @@ export function drawBusiest(env: RenderEnv, stats: WrappedStats, L: Layout): voi
     const num = drawBigNumber(env, day?.count ?? 0, x, top + numSize * 0.74, { size: numSize, weight: 800, gradient: true, tabular: false, maxWidth: w })
     const line = day ? `contributions · ${formatWeekdayDate(day.date).split(',')[0]}` : 'contributions so far'
     drawText(env, line,     x, num.baseline + numSize * 0.17 + f(36), { size: f(34), weight: 560, color: theme.textMuted }, { maxWidth: w, minSize: f(22) })
-        return num.baseline + numSize * 0.17 + f(46)
+    return num.baseline + numSize * 0.17 + f(46)
   }
   const monthVals = cal.byMonth
   const monthLabels = monthVals.map((_, i) => monthName(i, true))

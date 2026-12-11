@@ -1,4 +1,4 @@
-import { accents } from '../brand/colors.ts'
+import { accents, flashback } from '../brand/colors.ts'
 import { formatDate, formatPercent } from '../app/fmt.ts'
 import {
   contrastingInk, drawAvatar, drawEyebrow, drawText, drawTextBlock, fillRoundRect, insetRect, splitRect,
@@ -15,6 +15,10 @@ const tau = Math.PI * 2
 const highlights = {
   ship: accents.orange.soft, pulse: accents.green.soft, crew: accents.pink.main,
   pace: accents.blue.soft, stack: accents.purple.soft, spotlight: accents.yellow.soft,
+}
+const sunsetHighlights = {
+  ship: flashback.gold, pulse: flashback.cyan, crew: flashback.pink,
+  pace: flashback.coral, stack: flashback.lilac, spotlight: flashback.gold,
 }
 const labels = { ship: 'Shipping ledger', pulse: 'Commit pulse', crew: 'The crew', pace: 'On the clock', stack: 'Stack mix', spotlight: 'In the spotlight' }
 const middle = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
@@ -60,7 +64,7 @@ function ticket(env: DrawEnv, stats: RepoStats, r: Rect, accent: string, p: numb
       drawText(env, str, -w * 0.40, yy, { size, color: ink, baseline: 'middle', family: mono ? 'mono' : 'sans', weight: mono ? 650 : 850 }, { maxWidth: w * 0.8 })
     text(release ? 'RELEASE TAG' : 'SHIPPING RECEIPT', -h * 0.33, h * 0.09, true)
     text(release?.tag ?? 'SHIPPED', -h * 0.08, h * 0.27)
-    text(release ? formatDate(release.date, 'short').toUpperCase() : `REPO UNWRAPPED / ${stats.year}`, h * 0.33, h * 0.09, true)
+    text(release ? formatDate(release.date, 'short').toUpperCase() : `REPO FLASHBACK / ${stats.year}`, h * 0.33, h * 0.09, true)
   })
 }
 
@@ -73,7 +77,9 @@ function waveform(env: DrawEnv, stats: RepoStats, r: Rect, accent: string, p: nu
   const mid = plot.y + plot.h / 2
   w.forEach((n, i) => {
     const h = Math.max(3, plot.h * n / peak * Math.min(1, Math.max(0, p * 1.5 - i / w.length * 0.5)))
-    fillRoundRect(env.ctx, { x: plot.x + i * col, y: mid - h / 2, w: col * 0.72, h }, col / 3, n === peak ? accent : withAlpha(accent, 0.52))
+    const fill = env.theme.id === 'sunset' ? env.theme.chart[1 + Math.floor(i * 5 / w.length)] : withAlpha(accent, 0.52)
+    const peakInk = env.theme.id === 'sunset' ? env.theme.accent : accent
+    fillRoundRect(env.ctx, { x: plot.x + i * col, y: mid - h / 2, w: col * 0.72, h }, col / 3, n === peak ? peakInk : fill)
   })
   drawText(env, !isKnown(a.weekly) || !a.weekly.value.length ? 'MONTHLY COMMITS' : 'WEEKLY COMMITS', plot.x, r.y + r.h * 0.94,
     { family: 'mono', size: Math.min(r.h * 0.10, r.w * 0.06), color: env.theme.textMuted })
@@ -130,7 +136,7 @@ export function drawFeature(env: DrawEnv, stats: RepoStats, design: RepoFeature 
   const u = Math.min(area.w / (wide ? 1.9 : 1), area.h) / 650
   const weights = design === 'crew' && crew.length ? [0.7, 1.3] : [1, wide ? 0.86 : 0.85]
   const [type, art] = splitRect(area, weights, 24 * u, wide ? 'x' : 'y') as [Rect, Rect]
-  const accent = env.theme.id === 'dark' ? highlights[design] : env.theme.accent
+  const accent = env.theme.id === 'sunset' ? sunsetHighlights[design] : env.theme.id === 'dark' ? highlights[design] : env.theme.accent
   const label = (str: string, y: number, size: number, color: string, weight: number) =>
     drawText(env, str, type.x, y, { size, color, weight, baseline: 'middle' }, { maxWidth: type.w, minSize: size * 0.43 })
   drawEyebrow(env, labels[design], type.x, type.y + type.h * 0.10, { size: 31 * u, color: accent, maxWidth: type.w })
@@ -138,6 +144,12 @@ export function drawFeature(env: DrawEnv, stats: RepoStats, design: RepoFeature 
   label(fact.label, type.y + type.h * 0.66, Math.min(50 * u, type.h * 0.15), env.theme.text, 750)
   drawTextBlock(env, fact.detail, { x: type.x, y: type.y + type.h * 0.76, w: type.w, h: type.h * 0.23 },
     { size: Math.min(40 * u, type.h * 0.12), color: env.theme.textMuted, weight: 550 }, { maxLines: 2, minSize: 23 * u, valign: 'middle' })
+  drawFeatureArt(env, stats, design, art, accent, p, crew, images)
+}
+
+/** The video choreographs these instruments separately from its title and readouts. */
+export function drawFeatureArt(env: DrawEnv, stats: RepoStats, design: RepoFeature | 'spotlight', art: Rect, accent: string,
+  p: number, crew: readonly Contributor[] = [], images?: ReadonlyMap<string, ImageSource | null>): void {
   switch (design) {
     case 'ship': return ticket(env, stats, art, accent, p)
     case 'pulse': return waveform(env, stats, art, accent, p)

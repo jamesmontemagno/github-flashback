@@ -54,6 +54,14 @@ export function computeHeatmapGrid(days: readonly DayCount[], weekStart: 0 | 1 =
   return { cells, weeks }
 }
 
+/** One meter column per calendar week, using the same alignment and gaps as the day cells. */
+export function weeklyContributions(days: readonly DayCount[]): number[] {
+  const grid = computeHeatmapGrid(days)
+  const totals = new Array<number>(grid.weeks).fill(0)
+  for (const cell of grid.cells) totals[cell.week] += cell.count
+  return totals
+}
+
 export interface HeatmapOptions {
   /** 'weeks-columns' = GitHub layout (weeks left to right, 7 rows). 'weeks-rows' = transposed (7 columns, weeks down). */
   orientation?: 'weeks-columns' | 'weeks-rows'

@@ -63,13 +63,13 @@ async function featured(): Promise<Record<string, string>> {
   const stats = sampleStats('heavy', 2025)
   const repo = demoRepoStats(2025)
   const renders = {
-    'profile-card-portrait.webp': renderCard({ stats, kind: 'trading', size: 'portrait', theme: 'dark' }),
+    'profile-card-portrait.webp': renderCard({ stats, kind: 'trading', size: 'portrait', theme: 'sunset' }),
     'profile-daily-driver-vhs.webp': renderCard({ stats, kind: 'trading', size: 'landscape', theme: 'vhs' }),
     'profile-card-polaroid.webp': renderCard({ stats, kind: 'trading', size: 'square', theme: 'polaroid' }),
     'profile-contributions-light.webp': renderCard({ stats, kind: 'heatmap', size: 'square', theme: 'light' }),
     'repo-card-green.webp': renderRepoCard({ stats: repo, size: 'square', theme: 'dark' }),
     'repo-card-sunset.webp': renderRepoCard({ stats: repo, size: 'square', theme: 'sunset' }),
-    'repo-commit-pulse.webp': renderRepoCard({ stats: repo, size: 'landscape', design: 'pulse', theme: 'dark' }),
+    'repo-commit-pulse.webp': renderRepoCard({ stats: repo, size: 'landscape', design: 'pulse', theme: 'sunset' }),
   }
   return Object.fromEntries(await Promise.all(Object.entries(renders).map(async ([name, render]) => {
     const card = await render

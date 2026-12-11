@@ -1,5 +1,5 @@
 /** Contributions-per-year bar chart shared by the Years card and the Years video scene. Pure: no layout of its own. */
-import { type DrawEnv, type Rect, clamp, drawGlow, drawText, easeOutCubic, fillRoundRect, formatCompact, measureText, spreadProgress, withAlpha, withState } from '../render/index.ts'
+import { type DrawEnv, type Rect, clamp, drawGlow, drawText, easeOutCubic, fillRoundRect, formatCompact, isSunsetPrint, measureText, spreadProgress, withAlpha, withState } from '../render/index.ts'
 import type { YearsModel } from './mediaModel.ts'
 
 export interface YearsChartOptions {
@@ -11,7 +11,7 @@ export interface YearsChartOptions {
   labelSize: number
   /** One design unit in px (strokes, minimum stub). */
   unit: number
-  /** Colour of the selected year (default `theme.accent`, GitHub green on the stock themes). */
+  /** Colour of the selected year (default `theme.accent`). */
   highlight?: string
 }
 
@@ -49,9 +49,9 @@ export function drawYearsChart(env: DrawEnv, m: YearsModel, rect: Rect, o: Years
   const radius = Math.min(barW * 0.32, u * 18)
   const max = Math.max(1, m.peak.total)
   const stub = Math.max(u * 5, 3)
-  const green = o.highlight ?? theme.accent
-  const muted = withAlpha(theme.text, theme.dark ? 0.24 : 0.2)
-  const peakTone = withAlpha(theme.text, theme.dark ? 0.46 : 0.4)
+  const highlight = o.highlight ?? theme.accent
+  const muted = isSunsetPrint(theme) ? theme.heat[1] : withAlpha(theme.text, theme.dark ? 0.24 : 0.2)
+  const peakTone = isSunsetPrint(theme) ? theme.accentSoft : withAlpha(theme.text, theme.dark ? 0.46 : 0.4)
   const cx = (i: number): number => plot.x + pitch * (i + 0.5)
 
   const bars: Rect[] = m.entries.map((e, i) => {
@@ -76,14 +76,14 @@ export function drawYearsChart(env: DrawEnv, m: YearsModel, rect: Rect, o: Years
       ctx.beginPath()
       ctx.rect(rect.x - u * 24, rect.y - u * 24, rect.w + u * 48, rect.h + u * 24)
       ctx.clip()
-      drawGlow(env, sel.x + sel.w / 2, sel.y + Math.min(sel.h, u * 40), barW * 2.6, green, (theme.dark ? 0.42 : 0.24) * callouts)
+      drawGlow(env, sel.x + sel.w / 2, sel.y + Math.min(sel.h, u * 40), barW * 2.6, highlight, (theme.dark ? 0.42 : 0.24) * callouts)
     })
   }
 
   bars.forEach((b, i) => {
     if (b.h <= 0.5) return
     const selectedBar = i === m.selected
-    const fill = selectedBar ? green : i === m.peakIndex ? peakTone : muted
+    const fill = selectedBar ? highlight : i === m.peakIndex ? peakTone : muted
     fillRoundRect(ctx, b, [radius, radius, Math.min(radius, u * 3), Math.min(radius, u * 3)], fill)
   })
 
@@ -99,7 +99,7 @@ export function drawYearsChart(env: DrawEnv, m: YearsModel, rect: Rect, o: Years
   const taken: Rect[] = []
   if (m.selected >= 0) {
     const s = m.entries[m.selected]
-    const r = s && callout(m.selected, formatCompact(s.total), green, 800)
+    const r = s && callout(m.selected, formatCompact(s.total), highlight, 800)
     if (r) taken.push(r)
   }
   if (m.peakIndex !== m.selected) {
@@ -125,7 +125,7 @@ export function drawYearsChart(env: DrawEnv, m: YearsModel, rect: Rect, o: Years
     if (!e) continue
     const isSel = i === m.selected
     const text = plan.short ? `’${String(e.year % 100).padStart(2, '0')}` : String(e.year)
-    drawText(env, text, cx(i), base + labelSize * 1.15, { size: labelSize, weight: isSel ? 800 : 600, color: isSel ? green : theme.textMuted, align: 'center', baseline: 'middle', alpha: labelAlpha })
+    drawText(env, text, cx(i), base + labelSize * 1.15, { size: labelSize, weight: isSel ? 800 : 600, color: isSel ? highlight : theme.textMuted, align: 'center', baseline: 'middle', alpha: labelAlpha })
   }
   return { plot, bars, selected: sel }
 }

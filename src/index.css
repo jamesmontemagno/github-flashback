@@ -84,6 +84,11 @@
   --fb-violet: #966eff;
   --fb-pink: #ff6eb0;
   --fb-gold: #ffdc74;
+  --fb-coral: #ff956b;
+  --fb-lilac: #d5aeff;
+  --fb-sky: #70c4ff;
+  --fb-plum: #591c69;
+  --fb-midnight: #1a1034;
 
   /* Flashback accents: tape, film, and sunset (keep in sync with `flashback` in src/brand/colors.ts) */
   --fb-night: #0e1112;
@@ -95,8 +100,9 @@
   --fb-cream: #f6eedc;
   --fb-ink: #1a1512;
   /* A report's two spot inks travel from its cover to its chapter controls. */
-  --kind-from: var(--fb-mint);
-  --kind-to: var(--fb-cyan);
+  --kind-from: var(--fb-gold);
+  --kind-to: var(--fb-pink);
+  --tape-stripe: linear-gradient(90deg, var(--fb-gold) 20%, var(--fb-orange) 20% 40%, var(--fb-pink) 40% 60%, var(--fb-violet) 60% 80%, var(--fb-cyan) 80%);
 
   /* Wider spectrum (accents for archetypes, charts) */
   --gh-blue-1: #8dd6ff;
@@ -116,9 +122,9 @@
 
   /* In both calendars, busier days are brighter. Zero stays visible against the panel. */
   --heat-0: var(--brand-color-border-muted);
-  --heat-1: color-mix(in srgb, var(--gh-green-5) 75%, var(--gh-green-4));
-  --heat-2: var(--gh-green-4);
-  --heat-3: var(--fb-mint);
+  --heat-1: var(--fb-violet);
+  --heat-2: var(--fb-pink);
+  --heat-3: var(--fb-coral);
   --heat-4: var(--fb-gold);
 
   /* Surfaces */
@@ -236,7 +242,19 @@ html:root [data-color-mode="dark"] {
   --brand-color-focus: var(--fb-cyan);
 }
 
+.wr-dashboard,
+.wr-cmp {
+  --accent: var(--kind-from);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface-page));
+  --accent-line: color-mix(in srgb, var(--accent) 45%, var(--surface-page));
+  --text-accent: var(--kind-from);
+  --text-on-green: var(--fb-black);
+  --progress-active: var(--kind-from);
+}
+
 .wr-lookup > :is(.wr-form, .wr-cli-start),
+.wr-dashboard,
+.wr-cmp,
 .wr-ready__actions,
 .cg,
 .vt {

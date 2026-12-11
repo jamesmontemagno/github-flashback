@@ -46,15 +46,44 @@ export const flashback = {
   deepCyan: '#0B6F7A',
   deepOrange: '#B5471A',
   deepYellow: '#8A6500',
+  gold: '#FFDC74',
+  paper: '#FFF9EB',
+  violet: '#966EFF',
+  lilac: '#D5AEFF',
+  coral: '#FF956B',
+  sky: '#70C4FF',
   /** Sunset theme stops: dusk sky to ember. */
   dusk: '#1A1020',
   plum: '#3B1636',
   ember: '#7A2E2A',
 } as const
 
+/** The illustrated drive: deep ink under the data, with brighter inks confined to the horizon. */
+export const drive = {
+  ink: '#100C21',
+  midnight: '#1A1034',
+  grape: '#361552',
+  plum: '#591C69',
+  mauve: '#922A78',
+  sunset: '#E93C76',
+  peach: '#FFAE69',
+  haze: '#F6D5F3',
+  asphalt: '#211735',
+  glass: '#42327E',
+  chrome: '#B0AECE',
+  rear: '#A42065',
+  teal: '#117186',
+  tail: '#FF484F',
+  grid: '#753680',
+  shadow: '#09071A',
+} as const
+
+export const sunsetInks = [flashback.gold, flashback.coral, flashback.pink, flashback.cyan, flashback.lilac, flashback.mint, flashback.sky, flashback.cream]
+export const twilightInks = [flashback.lilac, flashback.cyan, flashback.pink, flashback.gold, flashback.sky, flashback.coral, flashback.mint, flashback.cream]
+
 /** The look of each report kind: one tape colourway per kind (Pearl is reserved for AI usage). */
 export const kindColorways = {
-  profile: { from: flashback.mint, to: flashback.cyan },
+  profile: { from: flashback.gold, to: flashback.pink },
   compare: { from: flashback.pink, to: flashback.cyan },
   repo: { from: flashback.orange, to: flashback.yellow },
   ai: { from: '#C898FD', to: '#B3C1FD' },

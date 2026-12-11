@@ -8,6 +8,7 @@ import type { WrappedStats } from '../../stats/types.ts'
 import { ExternalLink, Face } from './common.tsx'
 import { isEstimatedCalendar } from './CalendarEstimate.tsx'
 import { MonthlyMix } from './MonthlyMix.tsx'
+import { ReportSun } from '../components/ReportSun.tsx'
 
 export const progressChapters = [
   { label: 'Overview' },
@@ -73,6 +74,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
           </div>
         )}
       </div>
+      <ReportSun />
       {stats.totals.contributions.provenance !== 'unavailable' && (
         <MonthlyMix key={`${stats.year}:${variant}`} counts={stats.calendar.byMonth.slice(0, Number(stats.through.slice(5, 7)))}
           metric="contribution" estimated={isEstimatedCalendar(stats)} />

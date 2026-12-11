@@ -334,10 +334,14 @@ highDensity('browses six designs and downloads the selected theme, design, and s
     expect([png.width, png.height]).toEqual([width, height])
     return png.data[0]!
   }
-  expect(await checkPng(/ship-landscape\.png$/, 1200, 630)).toBeLessThan(80)
   await expect(themes.getByRole('radio')).toHaveCount(6)
+  const sunset = themes.getByRole('radio', { name: 'Sunset', exact: true })
+  await expect(sunset).toBeChecked()
+  expect(await checkPng(/ship-landscape-sunset\.png$/, 1200, 630)).toBeLessThan(80)
+  await sunset.press('ArrowRight')
   const dark = themes.getByRole('radio', { name: 'Dark', exact: true })
   await expect(dark).toBeChecked()
+  expect(await checkPng(/ship-landscape\.png$/, 1200, 630)).toBeLessThan(80)
   await dark.press('ArrowRight')
   await expect(themes.getByRole('radio', { name: 'Light', exact: true })).toBeChecked()
   const corner = () => share.locator('canvas').evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, 1, 1).data[0])

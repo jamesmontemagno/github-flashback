@@ -1,19 +1,20 @@
 // Real MP4 export through the production preview build in Edge, validated with ffprobe + ffmpeg.
-//   node e2e/qa-video.mjs [--url http://localhost:5213/wrapped/] [--only heavy-vertical,...] [--keep]
+//   node e2e/qa-video.mjs [--url http://localhost:5213/wrapped/] [--only heavy-vertical,...] [--out _shots/qa-video]
+// The Copilot cases use Node 24 to load the same TypeScript export fixture as the app.
 // Needs a running `vite preview` (see README of this script's header) and msedge (H.264/AAC).
 import { execFile } from 'node:child_process'
 import { mkdirSync, openSync, readSync, closeSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from '@playwright/test'
-import { mockNetwork, showChapter, showRepoChapter } from './qa-mock.mjs'
+import { mockNetwork, showChapter, showRepoChapter, waitForMockedReport } from './qa-mock.mjs'
 
 const run = promisify(execFile)
 const args = process.argv.slice(2)
 const flag = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d)
 const base = flag('url', 'http://localhost:5213/wrapped/')
 const only = flag('only', '')?.split(',').filter(Boolean)
-const outDir = join('_shots', 'qa-video')
+const outDir = flag('out', join('_shots', 'qa-video'))
 mkdirSync(outDir, { recursive: true })
 
 const aspects = {
@@ -80,19 +81,32 @@ for (const c of cases) {
   const problems = []
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })
   const page = await ctx.newPage()
-  page.setDefaultTimeout(0)
+  page.setDefaultTimeout(60_000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await mockNetwork(page, c.mock ?? 'ok')
+  // Exercise the in-product initials for offline playback, not the QA mock's blank avatar swatch.
+  await page.route('https://avatars.githubusercontent.com/**', (route) => route.abort())
   try {
-    await page.goto(`${base}${c.route}`)
+    if (c.mock) await page.clock.install()
+    const year = 2025
+    await page.goto(`${base}${c.route}${c.example ? `?year=${year}` : ''}`)
+    if (c.mock) {
+      await waitForMockedReport(page, '[data-testid="report-ready"], .wr-chapter-progress')
+      if (await page.getByTestId('report-ready').isVisible()) await page.getByRole('button', { name: 'View stats instead' }).click()
+    }
     if (c.repo) {
       await showRepoChapter(page, 'Video')
     } else {
       await page.getByRole('navigation', { name: 'Your Flashback chapters' }).waitFor({ timeout: 60_000 })
       if (c.example) {
+        const { buildExampleExport } = await import('../src/copilotCli/fixture.ts')
         await showChapter(page, 'AI')
-        await page.locator('#section-copilot-cli').getByRole('button', { name: /try an example/i }).click()
+        const section = page.locator('#section-copilot-cli')
+        await section.locator('.wr-cli-intake input[type=file]').setInputFiles({
+          name: 'copilot-usage.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(buildExampleExport(year))),
+        })
+        await section.getByTestId('copilot-surfaces').waitFor()
       }
       await showChapter(page, 'Video')
       await page.locator('#section-video').scrollIntoViewIfNeeded()
@@ -154,7 +168,7 @@ for (const c of cases) {
   await ctx.close()
 }
 await browser.close()
-console.table(rows.map(({ file, ...r }) => r))
+console.table(rows.map(({ file: _file, ...r }) => r))
 if (failures) {
   console.error(`${failures} video case(s) failed`)
   process.exit(1)

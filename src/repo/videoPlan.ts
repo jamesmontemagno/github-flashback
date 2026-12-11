@@ -1,6 +1,7 @@
 import { formatInt, plural } from '../app/fmt.ts'
 import type { VideoAspectId } from '../render/types.ts'
-import { VIDEO_FPS, type AudioCue, type VideoScene } from '../video/types.ts'
+import { LATCH_AT, VIDEO_FPS, type AudioCue, type VideoScene } from '../video/types.ts'
+import { rewindCues } from '../video/timeline/cues.ts'
 import { byContributorCommits, COPILOT_NAME, hasCopilot } from './compute.ts'
 import { isKnown, statText } from './copy.ts'
 import { pulseHighlight, repoHighlight, shippingHighlight, standout, type RepoHighlight } from './highlights.ts'
@@ -127,10 +128,12 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
 }
 
 export function repoVideoCues(scenes: RepoVideoScene[]): AudioCue[] {
-  const cues: AudioCue[] = []
+  const cues: AudioCue[] = rewindCues(scenes)
   for (const scene of scenes) {
     cues.push({ t: Math.max(0, scene.start - 0.1), kind: 'whoosh', intensity: 0.5 })
-    if (scene.kind === 'credits') {
+    if (scene.kind === 'intro') {
+      cues.push({ t: scene.start + LATCH_AT, kind: 'latch', intensity: 0.9 }, { t: scene.start + 1.55, kind: 'hit', intensity: 0.7 })
+    } else if (scene.kind === 'credits') {
       scene.people.forEach((_, i) => cues.push({ t: scene.start + 0.2 + i * 0.07, kind: 'pop', intensity: 0.35 }))
     } else if (scene.kind === 'totals') {
       for (let i = 0; i < 8; i++) cues.push({ t: scene.start + 0.4 + i * 0.18, kind: 'tick', intensity: 0.35 + i * 0.05 })

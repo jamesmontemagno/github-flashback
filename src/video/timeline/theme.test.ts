@@ -1,42 +1,57 @@
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
+import { drive, flashback } from '../../brand/colors.ts'
+import { parseColor } from '../../render/color.ts'
+import { recordingCtx } from '../../render/recordingCtx.ts'
+import { demoRepoStats } from '../../repo/demo.ts'
+import { buildRepoVideoProject } from '../../repo/video.ts'
 import { sampleStats } from '../../stats/sample.ts'
-import { type Ctx2D } from '../../render/index.ts'
-import { buildVideoProject, campaignVideoTheme } from './index.ts'
-import { SCENE_DRAW } from './scenes.ts'
+import { buildVideoProject } from './index.ts'
+import type { VideoProject } from '../types.ts'
 
-vi.mock('../../render/index.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../render/index.ts')>()
-  return {
-    ...actual,
-    createSurface: vi.fn(() => ({ ctx: {}, canvas: {} })),
-    drawBackground: vi.fn(),
-    drawGlow: vi.fn(),
-    drawBrandHeader: vi.fn(),
-    drawLockup: vi.fn(),
-    drawText: vi.fn(),
-    fillRoundRect: vi.fn(),
-  }
+beforeAll(() => {
+  vi.stubGlobal('Path2D', class {})
 })
 
-vi.mock('./scenes.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./scenes.ts')>()
-  return { SCENE_DRAW: Object.fromEntries(Object.keys(actual.SCENE_DRAW).map((id) => [id, vi.fn()])) }
-})
+function frameAt(project: VideoProject, time: number) {
+  const rec = recordingCtx(project.size)
+  project.renderFrame(rec.ctx, time)
+  return rec
+}
 
-beforeEach(() => vi.clearAllMocks())
+it.each(['vertical', 'square', 'landscape'] as const)(
+  'seeks deterministically through the cassette, landscape, and credits (%s)',
+  (aspect) => {
+    const stats = sampleStats('heavy', 2024)
+    const profile = buildVideoProject(stats, { aspect })
+    const repo = buildRepoVideoProject(demoRepoStats(2024), { aspect, kind: 'recap' })
+    for (const project of [profile, repo]) {
+      const opening = frameAt(project, 0.3)
+      expect(opening.texts.map((t) => t.text)).toContain('TAPE')
+      const latch = project.cues.filter((cue) => cue.kind === 'latch')
+      expect(latch).toHaveLength(1)
+      const deck = frameAt(project, latch[0].t)
+      expect(deck.texts.some(({ text, size }) => text === 'PLAY' && size > 30)).toBe(true)
+      const poster = frameAt(project, 2.2)
+      expect(poster.texts.some((t) => t.text === 'TAPE')).toBe(false)
+      expect(poster.colors.map(parseColor)).toEqual(
+        expect.arrayContaining([drive.sunset, flashback.yellow, flashback.magenta, flashback.cyan].map(parseColor)),
+      )
+      expect(frameAt(project, project.duration).log).not.toEqual(poster.log)
+      expect(frameAt(project, 2.2).log).toEqual(poster.log)
+    }
+    expect(frameAt(repo, repo.duration).texts.map((t) => t.text)).toEqual(
+      expect.arrayContaining(['THANK YOU', 'to all contributors', 'octocat/Hello-World']),
+    )
+    expect(frameAt(profile, 2.2).texts.map((t) => t.text)).toContain(`@${stats.username}`)
+  },
+)
 
-it('keeps general, archetype, and AI chapters on the same neutral campaign canvas', () => {
+it('keeps estimates and unavailable metrics distinct at the still slide position', () => {
   const stats = sampleStats('heavy')
-  stats.archetype = { ...stats.archetype, accent: 'purple' }
-  const project = buildVideoProject(stats, { aspect: 'vertical' })
-  const noop = () => undefined
-  const ctx = new Proxy({} as Record<string, unknown>, {
-    get: (target, key) => (key in target ? target[key as string] : key === 'measureText' ? () => ({ width: 10 }) : noop),
-    set: (target, key, value) => ((target[key as string] = value), true),
-  }) as unknown as Ctx2D
-  for (const id of ['intro', 'archetype', 'copilot'] as const) {
-    const scene = project.scenes.find((s) => s.id === id)!
-    project.renderFrame(ctx, (scene.start + scene.end) / 2)
-    expect(SCENE_DRAW[id]).toHaveBeenLastCalledWith(expect.objectContaining({ env: expect.objectContaining({ theme: campaignVideoTheme }) }))
-  }
+  stats.totals.commits = { provenance: 'estimated', value: 123 }
+  stats.totals.reviews = { provenance: 'unavailable', value: 0 }
+  const project = buildVideoProject(stats, { aspect: 'square' })
+  const scene = project.scenes.find((s) => s.id === 'totals')!
+  const rec = frameAt(project, scene.start + (scene.end - scene.start) * 0.8)
+  expect(rec.texts.map((t) => t.text)).toEqual(expect.arrayContaining(['≈123', 'n/a']))
 })

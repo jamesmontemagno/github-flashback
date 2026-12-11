@@ -11,6 +11,8 @@ const browser = await launch()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 })
 const page = await ctx.newPage()
 await mockNetwork(page, 'ok')
+// Show the offline initials rather than the network mock's blank avatar swatch.
+await page.route('https://avatars.githubusercontent.com/**', (route) => route.abort())
 
 const open = async (hash) => {
   await page.goto(BASE + hash)
@@ -30,6 +32,7 @@ const section = async (id, name) => {
   const el = page.locator(`#section-${id}`)
   await el.scrollIntoViewIfNeeded()
   await page.waitForTimeout(1600)
+  if (id === 'video') await el.getByText('audio loading…', { exact: true }).waitFor({ state: 'hidden' })
   // Sticky nav overlays would be baked into the element screenshot.
   const hidden = await page.evaluate(() => {
     const list = []

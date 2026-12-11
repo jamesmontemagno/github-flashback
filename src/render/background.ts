@@ -2,6 +2,8 @@
 import { type DrawEnv, withState } from './env.ts'
 import { createSurface } from './surface.ts'
 import { drawGlow } from './shapes.ts'
+import { drawSunsetPrint } from './sunset.ts'
+import { isSunsetPrint } from './themes.ts'
 import { unitOf } from './layout.ts'
 import { withAlpha } from './color.ts'
 import { mulberry32 } from '../util/rng.ts'
@@ -83,6 +85,7 @@ export function drawBackground(env: RenderEnv, opts: BackgroundOptions = {}): vo
   const short = Math.min(w, h)
   const t = opts.t ?? 0
   withState(ctx, () => {
+    if (isSunsetPrint(theme)) return drawSunsetPrint(env)
     if (theme.gradient) {
       const { x0, y0, x1, y1 } = gradientLine(w, h, theme.gradient.angleDeg)
       const g = ctx.createLinearGradient(x0, y0, x1, y1)

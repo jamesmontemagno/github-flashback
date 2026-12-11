@@ -83,7 +83,7 @@ const COPY: Record<Exclude<ArchetypeId, 'steady-builder'>, { title: string; tagl
     title: 'The Connector',
     tagline: 'Great software is built in the comments, and you are everywhere.',
   },
-  'daily-driver': { title: 'The Daily Driver', tagline: 'Day after day, the squares stay green.' },
+  'daily-driver': { title: 'The Daily Driver', tagline: 'Day after day, you light up the calendar.' },
   polyglot: { title: 'The Polyglot', tagline: 'Why pick one language when you can speak them all?' },
   'open-source-wanderer': {
     title: 'The Open Source Explorer',

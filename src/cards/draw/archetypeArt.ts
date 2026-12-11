@@ -1,4 +1,4 @@
-import { type Rect, drawGlow, fillRoundRect, withAlpha } from '../../render/index.ts'
+import { type Rect, drawGlow, fillRoundRect, isSunsetPrint, withAlpha } from '../../render/index.ts'
 import { hashSeed, mulberry32 } from '../../util/rng.ts'
 import type { ArchetypeId } from '../../stats/types.ts'
 import { type Frame } from './kit.ts'
@@ -17,7 +17,8 @@ function pixels(fr: Frame, rect: Rect, rows: Cells, accent: string, emptyAlpha =
   rows.forEach((row, r) => {
     for (let c = 0; c < w; c++) {
       const ch = row[c] ?? '.'
-      const color = ch === '#' ? accent : ch === 'o' ? withAlpha(accent, 0.5) : ch === '+' ? withAlpha(accent, 0.28) : withAlpha(theme.heat[0] ?? theme.cardBorder, emptyAlpha)
+      const ink = isSunsetPrint(theme) ? theme.chart[Math.floor(r / h * 5)] : accent
+      const color = ch === '#' ? ink : ch === 'o' ? withAlpha(ink, 0.5) : ch === '+' ? withAlpha(ink, 0.28) : withAlpha(theme.heat[0], emptyAlpha)
       fillRoundRect(env.ctx, { x: ox + c * pitch + (pitch - cell) / 2, y: oy + r * pitch + (pitch - cell) / 2, w: cell, h: cell }, cell * 0.24, color)
     }
   })

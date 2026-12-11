@@ -125,6 +125,8 @@ describe('timeline plan', () => {
     bare.commitText.emoji = []
     expect(hasScene(full, 'prs')).toBe(true)
     expect(hasScene(bare, 'prs')).toBe(false)
+    bare.totals.mergeRate = { value: 0, provenance: 'unavailable' }
+    expect(hasScene(bare, 'prs')).toBe(false)
     const plan = planScenes(bare)
     expect(plan.ids).not.toContain('prs')
     expect(plan.ids).toHaveLength(11)

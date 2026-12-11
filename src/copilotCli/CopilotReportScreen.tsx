@@ -12,6 +12,7 @@ import { useDocumentTitle } from '../app/hooks.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
+import { ReportSun } from '../app/components/ReportSun.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { Section } from '../app/dashboard/common.tsx'
 import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
@@ -214,6 +215,7 @@ function AiHeader({ usage, source }: { usage: CopilotCliUsage; source: CopilotCl
         </p>
       </div>
       <MonthlyMix key={usage.year} counts={monthlyPrompts(usage.days)} metric="prompt" />
+      <ReportSun />
       <ul className="rp-facts" aria-label="Where this usage comes from">
         {isExample && <li className="wr-chip wr-chip--accent">Example · made-up data</li>}
         {surfaceShares(usage).map((s) => (

@@ -12,6 +12,7 @@ import type { IconName } from '../app/components/icons.tsx'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
+import { ReportSun } from '../app/components/ReportSun.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
@@ -170,6 +171,7 @@ function RepoHeader({ stats }: { stats: RepoStats }) {
         <p className="rp-head__lead">{repoHeadline(stats)}</p>
       </div>
 
+      <ReportSun />
       <ul className="rp-facts" aria-label="Repository facts">
         {stats.demo && <li className="wr-chip wr-chip--accent">Demo · sample data</li>}
         {stats.isPartialYear && (

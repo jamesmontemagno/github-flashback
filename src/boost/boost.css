@@ -664,7 +664,7 @@
 }
 
 .wr-boost__big {
-  color: var(--text-strong);
+  color: var(--fb-gold);
   font-size: clamp(2rem, 1.3rem + 2.2vw, 3rem);
   font-weight: 700;
   line-height: 1.05;
@@ -757,7 +757,7 @@
 }
 
 .wr-lines__half--add i {
-  background: linear-gradient(90deg, var(--gh-green-5), var(--gh-green-3));
+  background: linear-gradient(90deg, var(--fb-cyan), var(--fb-mint));
   transform-origin: left;
 }
 

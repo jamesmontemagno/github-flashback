@@ -68,7 +68,7 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo
   ]
 
   return (
-    <div className="wr-dashboard">
+    <div className="wr-dashboard fb-kind-scope--profile">
       {theater && (
         <ErrorBoundary fallback={() => <p role="alert">The recap could not load. <button type="button" onClick={closeTheater}>See your stats</button></p>}>
           <Suspense fallback={null}>

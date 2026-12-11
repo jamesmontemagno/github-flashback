@@ -160,7 +160,7 @@
 }
 
 .rp-facts .wr-chip svg {
-  color: var(--text-accent);
+  color: var(--spot, var(--text-accent));
 }
 
 .rp-count {
@@ -222,7 +222,7 @@
 }
 
 .rp-chart__bar {
-  fill: color-mix(in srgb, var(--gh-green-4) 72%, var(--heat-0));
+  fill: var(--week-ink);
   transition: fill var(--dur-fast) var(--ease-out);
 }
 
@@ -231,7 +231,9 @@
 }
 
 .rp-chart__bar.is-active {
-  fill: var(--gh-green-3);
+  fill: var(--fb-gold);
+  stroke: var(--fb-paper);
+  stroke-width: 1;
 }
 
 .rp-chart__axis {
@@ -355,7 +357,7 @@
 
 .rp-wall__link .wr-face {
   margin-bottom: var(--space-2);
-  border: 1px solid var(--border-default);
+  border: 2px solid var(--spot);
 }
 
 .rp-wall__name {
@@ -368,7 +370,7 @@
 }
 
 .rp-wall__count {
-  color: var(--text-muted);
+  color: var(--spot);
   font-family: var(--font-mono);
   font-size: var(--fs-micro);
   font-variant-numeric: tabular-nums;
@@ -380,10 +382,10 @@
   width: 64px;
   height: 64px;
   margin-bottom: var(--space-2);
-  border: 1px solid var(--border-default);
+  border: 2px solid var(--fb-lilac);
   border-radius: 50%;
-  background: var(--surface-overlay);
-  color: var(--text-strong);
+  background: var(--fb-midnight);
+  color: var(--fb-lilac);
 }
 
 .rp-wall__copilot .wr-copilot-icon,
@@ -544,42 +546,42 @@
 
 .rp-langs__bar > i:nth-child(8n + 1),
 .rp-langs__legend li:nth-child(8n + 1) {
-  --c: var(--gh-green-3);
+  --c: var(--fb-gold);
 }
 
 .rp-langs__bar > i:nth-child(8n + 2),
 .rp-langs__legend li:nth-child(8n + 2) {
-  --c: var(--gh-blue-2);
+  --c: var(--fb-coral);
 }
 
 .rp-langs__bar > i:nth-child(8n + 3),
 .rp-langs__legend li:nth-child(8n + 3) {
-  --c: var(--gh-purple-3);
+  --c: var(--fb-pink);
 }
 
 .rp-langs__bar > i:nth-child(8n + 4),
 .rp-langs__legend li:nth-child(8n + 4) {
-  --c: var(--gh-pink-2);
+  --c: var(--fb-cyan);
 }
 
 .rp-langs__bar > i:nth-child(8n + 5),
 .rp-langs__legend li:nth-child(8n + 5) {
-  --c: var(--gh-orange);
+  --c: var(--fb-lilac);
 }
 
 .rp-langs__bar > i:nth-child(8n + 6),
 .rp-langs__legend li:nth-child(8n + 6) {
-  --c: var(--gh-yellow);
+  --c: var(--fb-mint);
 }
 
 .rp-langs__bar > i:nth-child(8n + 7),
 .rp-langs__legend li:nth-child(8n + 7) {
-  --c: var(--gh-indigo-2);
+  --c: var(--fb-sky);
 }
 
 .rp-langs__bar > i:nth-child(8n),
 .rp-langs__legend li:nth-child(8n) {
-  --c: var(--gh-gray-4);
+  --c: var(--fb-cream);
 }
 
 .rp-release-layout,
@@ -629,7 +631,7 @@
 }
 
 .rp-release-chart__preview {
-  background: repeating-linear-gradient(135deg, var(--gh-blue-2) 0 2px, var(--surface-sunken) 2px 4px);
+  background: repeating-linear-gradient(135deg, var(--fb-cyan) 0 2px, var(--surface-sunken) 2px 4px);
 }
 
 .rp-release-chart__months {
@@ -728,7 +730,7 @@
   height: 14px;
   border-radius: 50%;
   border: 3px solid var(--surface-raised);
-  background: var(--gh-green-3);
+  background: var(--fb-pink);
 }
 
 .rp-timeline__body {
@@ -768,13 +770,11 @@
   gap: var(--space-3);
   min-width: 0;
 }
-.rp-personality__name {
-  color: var(--text-strong);
-
-
-
-
-
+.rp-personality .rp-personality__name {
+  color: var(--fb-gold);
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+  line-height: 1.1;
+  font-weight: 800;
 }
 
 .rp-personality__tagline {
@@ -813,7 +813,7 @@
 
 .rp-trait__value {
   order: 2;
-  color: var(--text-accent);
+  color: var(--spot);
   font-family: var(--font-sans);
   font-size: clamp(2.25rem, 1.5rem + 2vw, 3.25rem);
   font-weight: 650;
@@ -848,13 +848,6 @@
 
 .rp-share__slide {
   position: relative;
-}
-
-/* Space Primer's small indicators far enough apart for WCAG 2.2 touch targets. */
-.rp-share .cg-pagination > div {
-  gap: var(--space-5);
-  width: auto;
-  padding-inline: var(--space-2);
 }
 
 .rp-share__slide .sp-skeleton,

@@ -3,7 +3,7 @@ import { Button, Heading } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import { CardOptionChips } from '../cards/CardOptionChips.tsx'
 import { copyCardImage, downloadBlob } from '../cards/export.ts'
-import { selectableThemeIds, themes, type ThemeId } from '../render/index.ts'
+import { defaultCardTheme, selectableThemeIds, themes, type ThemeId } from '../render/index.ts'
 import { copyPlainText, detectCaps } from '../share/flow.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
 import { buildNetworkIntent, networks, type NetworkId } from '../share/intents.ts'
@@ -29,7 +29,7 @@ const themeOptions = selectableThemeIds.map((value) => ({ value, label: themes[v
 
 export default function CompareShare({ a, b, verdict, year, demo }: CompareShareProps) {
   const [size, setSize] = useState<CompareCardSize>('landscape')
-  const [theme, setTheme] = useState<ThemeId>('dark')
+  const [theme, setTheme] = useState<ThemeId>(defaultCardTheme)
   const [status, setStatus] = useState('')
   const [settled, setSettled] = useState<{ request: object; status: 'ready' | 'failed' } | null>(null)
   const [alt, setAlt] = useState('')

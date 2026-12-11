@@ -7,6 +7,8 @@ const BAR = 14
 const GAP = 4
 const HEIGHT = 168
 
+const weekInks = ['cyan', 'violet', 'pink', 'coral']
+
 /** A year of weekly commits as an SVG bar chart with its data table visible below. */
 export function WeeklyChart({ weeks, year }: { weeks: WeekBucket[]; year: number }) {
   const [active, setActive] = useState<number | null>(null)
@@ -55,7 +57,7 @@ export function WeeklyChart({ weeks, year }: { weeks: WeekBucket[]; year: number
                   height={h}
                   rx={3}
                   className={`rp-chart__bar${w.commits === 0 ? ' is-empty' : ''}${i === shown ? ' is-active' : ''}`}
-                  style={{ ['--i' as string]: i }}
+                  style={{ ['--i' as string]: i, ['--week-ink' as string]: `var(--fb-${weekInks[Math.floor(i * weekInks.length / weeks.length)]})` }}
                 />
               </g>
             )
@@ -77,7 +79,7 @@ export function WeeklyChart({ weeks, year }: { weeks: WeekBucket[]; year: number
           </>
         )}
       </figcaption>
-      <div className="rp-chart__table" role="region" aria-label="Commits per week">
+      <div className="rp-chart__table" role="region" aria-label="Commits per week" tabIndex={0}>
         <table>
           <caption className="wr-sr-only">Commits per week in {year}</caption>
           <thead>

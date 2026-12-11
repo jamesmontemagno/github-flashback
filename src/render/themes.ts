@@ -2,7 +2,7 @@
  * Visual themes for image cards and video frames. A theme is plain data so the same renderer
  * draws every look. Colours come only from src/brand/colors.ts.
  */
-import { accents, flashback, gray, green, spectrum } from '../brand/colors.ts'
+import { accents, drive, flashback, gray, green, spectrum, sunsetInks, twilightInks } from '../brand/colors.ts'
 import type { AccentKey } from '../stats/types.ts'
 
 export type ThemeId = 'dark' | 'light' | 'spectrum' | 'mona-purple' | 'high-contrast' | 'pearl' | 'vhs' | 'polaroid' | 'sunset'
@@ -133,22 +133,22 @@ export const themes: Record<ThemeId, Theme> = {
     chart: [green[3], '#FFFFFF', green[1], gray[3]],
     logo: 'white',
   },
-  // Reserved for the Copilot / AI chapter; it shares the same restrained card palette.
+  // The violet sunset edition is reserved for Copilot and AI usage.
   pearl: {
     id: 'pearl',
-    label: 'Copilot',
+    label: 'Pearl',
     dark: true,
-    bg: gray[6],
+    bg: drive.midnight,
     glows: [],
     gradient: null,
-    text: '#FFFFFF',
-    textMuted: gray[2],
-    card: 'rgba(255,255,255,0.09)',
-    cardBorder: 'rgba(255,255,255,0.28)',
-    accent: green[3],
-    accentSoft: green[3],
-    heat: ['rgba(255,255,255,0.08)', green[5], green[4], green[3], '#FFFFFF'],
-    chart: chartDark,
+    text: flashback.paper,
+    textMuted: drive.haze,
+    card: drive.midnight,
+    cardBorder: drive.glass,
+    accent: flashback.lilac,
+    accentSoft: flashback.cyan,
+    heat: [drive.glass, flashback.violet, flashback.lilac, flashback.cyan, flashback.paper],
+    chart: twilightInks,
     logo: 'white',
   },
   // Flashback looks: tape, instant photo, and dusk. Neon colours are for display numbers and marks; text stays legible.
@@ -196,17 +196,17 @@ export const themes: Record<ThemeId, Theme> = {
     label: 'Sunset',
     fx: 'sunset',
     dark: true,
-    bg: flashback.dusk,
-    glows: [{ x: 0.9, y: 0.95, r: 0.8, color: flashback.orange, alpha: 0.4 }],
-    gradient: { stops: [[0, flashback.dusk], [0.6, flashback.plum], [1, flashback.ember]], angleDeg: 160 },
-    text: '#FFFFFF',
-    textMuted: gray[2],
-    card: 'rgba(14,17,18,0.55)',
-    cardBorder: 'rgba(255,255,255,0.22)',
-    accent: flashback.yellow,
-    accentSoft: flashback.orange,
-    heat: ['rgba(255,255,255,0.08)', flashback.deepOrange, flashback.orange, flashback.yellow, '#FFFFFF'],
-    chart: [flashback.yellow, flashback.orange, flashback.magenta, flashback.cyan],
+    bg: drive.ink,
+    glows: [],
+    gradient: null,
+    text: flashback.paper,
+    textMuted: drive.haze,
+    card: drive.midnight,
+    cardBorder: drive.grid,
+    accent: flashback.gold,
+    accentSoft: flashback.pink,
+    heat: [drive.glass, flashback.violet, flashback.pink, flashback.coral, flashback.gold],
+    chart: sunsetInks,
     logo: 'white',
   },
 }
@@ -219,16 +219,20 @@ const seriesLight = [green[5], spectrum.blue[3], spectrum.purple[3], spectrum.pi
  * Mirrors the site's `.rp-langs` palette; light themes get deeper steps for contrast.
  */
 export function seriesColors(theme: Theme): readonly string[] {
+  if (isSunsetPrint(theme)) return theme.chart
   return theme.dark ? seriesDark : seriesLight
 }
 
-/** User-selectable themes for image cards (pearl is auto-applied to the Copilot card). */
-export const selectableThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast', 'vhs', 'polaroid', 'sunset']
+export const isSunsetPrint = (theme: Theme) => theme.id === 'sunset' || theme.id === 'pearl'
+export const defaultCardTheme = 'sunset' as const
 
-/** The original three looks: what "every theme" bulk exports and defaults use, so ZIPs keep their size. */
+/** User-selectable themes for image cards (Pearl is auto-applied to Copilot cards). */
+export const selectableThemeIds = [defaultCardTheme, 'dark', 'light', 'high-contrast', 'vhs', 'polaroid'] as const satisfies readonly ThemeId[]
+
+/** The original three looks for classic bulk exports. */
 export const classicThemeIds: ThemeId[] = ['dark', 'light', 'high-contrast']
 
-/** Video colour treatment follows the user's archetype accent over the dark brand base. */
+/** The Dark repository cover follows its personality accent. */
 export function themeForAccent(accent: AccentKey): Theme {
   const a = accents[accent]
   const base = themes.dark

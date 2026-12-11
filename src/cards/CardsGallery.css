@@ -35,8 +35,14 @@
 
 .cg-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+.cg-edition {
+  color: var(--fb-lilac);
+  font: 600 var(--fs-small) var(--font-mono);
 }
 
 .cg-card-title {
@@ -73,6 +79,15 @@
   justify-content: center;
   width: 100%;
   margin-inline: auto;
+}
+
+/* Primer's small indicator dots need 24px between centres, even with all 15 covers available. */
+.cg .cg-pagination > div {
+  width: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+  padding: 10px;
 }
 
 /* Card options: share, theme, and size side by side, styled like the README badge controls. */

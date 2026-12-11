@@ -56,11 +56,11 @@ export function drawRepos(env: RenderEnv, stats: WrappedStats, L: Layout): void 
   const { body, f, theme } = fr
   const repos = stats.topRepos.slice(0, 5)
   const maxA = Math.max(...repos.map((r) => r.activity), 1)
-  const toRow = (r: TopRepo): RankRow => ({
+  const toRow = (r: TopRepo, i: number): RankRow => ({
     label: r.fullName,
     value: `≈${formatNumber(r.activity)}`,
     frac: r.activity / maxA,
-    color: r.isOwn ? (theme.chart[0] ?? theme.accent) : (theme.chart[2] ?? theme.accent),
+    color: theme.id === 'sunset' ? theme.chart[i + 1] : theme.chart[r.isOwn ? 0 : 2] ?? theme.accent,
   })
   const rest = repos.slice(1)
   if (fr.landscape) {

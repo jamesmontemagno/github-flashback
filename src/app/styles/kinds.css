@@ -1,7 +1,7 @@
 /* Two spot inks per tape. The artwork is decorative; the stats are always real text. */
 .fb-kind-scope--profile {
-  --kind-from: var(--fb-mint);
-  --kind-to: var(--fb-cyan);
+  --kind-from: var(--fb-gold);
+  --kind-to: var(--fb-pink);
 }
 
 .fb-kind-scope--compare {
@@ -17,6 +17,31 @@
 .fb-kind-scope--ai {
   --kind-from: var(--gh-purple-2);
   --kind-to: var(--gh-indigo-1);
+  --sun-top: var(--fb-cyan);
+  --sun-mid: var(--fb-lilac);
+}
+
+.wr-dashboard .wr-section__head .wr-h2::before,
+.wr-cmp-group__title::before {
+  content: '';
+  display: inline-block;
+  width: 1.08em;
+  height: 0.48em;
+  margin: 0 0.42em 0.06em 0.1em;
+  background: var(--tape-stripe);
+  transform: skew(-24deg);
+}
+
+.fb-horizon {
+  display: block;
+  width: 100%;
+  max-width: 11rem;
+  height: auto;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fb-horizon { animation: wr-rise 680ms 140ms var(--ease-out) backwards; }
 }
 
 .fb-kinds {

@@ -104,7 +104,8 @@ function hoursPanel(fr: Frame, m: SurfaceModel, rect: Rect, color: string): void
   m.hours.forEach((n, h) => {
     const bh = n > 0 ? Math.max(bw * 0.7, area.h * (n / max)) : Math.max(f(4), bw * 0.3)
     const lit = h === m.peakHour
-    const fill = n > 0 ? (lit ? color : withAlpha(color, 0.55)) : withAlpha(theme.text, theme.dark ? 0.12 : 0.1)
+    const hourColor = theme.chart[Math.floor(h / 6)] ?? color
+    const fill = n > 0 ? (lit ? theme.text : hourColor) : withAlpha(theme.text, 0.12)
     fillRoundRect(ctx, { x: area.x + h * pitch + (pitch - bw) / 2, y: area.y + area.h - bh, w: bw, h: bh }, Math.min(bw / 2, bh / 2), fill)
   })
   const ticks: [number, string][] = [[0, '12a'], [6, '6a'], [12, '12p'], [18, '6p']]
@@ -122,7 +123,7 @@ function surfaceChips(m: SurfaceModel, color: string): ChipSpec[] {
 
 export function drawCopilotSurface(id: MainCopilotSurface): (env: RenderEnv, stats: WrappedStats, L: Layout) => void {
   return (env, stats, L) => {
-    const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28, chip: `AI usage ${stats.year}` })
+    const fr = beginFrame(env, stats, L, { chip: `AI usage ${stats.year}` })
     const { body, f, theme } = fr
     const m = stats.localCopilot ? surfaceModel(stats.localCopilot, id) : null
     if (!m) {
@@ -184,7 +185,7 @@ function modelHero(fr: Frame, m: ModelsModel, rect: Rect, numSize: number): void
 }
 
 export function drawCopilotModels(env: RenderEnv, stats: WrappedStats, L: Layout): void {
-  const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28, chip: `AI usage ${stats.year}` })
+  const fr = beginFrame(env, stats, L, { chip: `AI usage ${stats.year}` })
   const { body, f } = fr
   const m = stats.localCopilot ? modelsModel(stats.localCopilot) : null
   if (!m) {

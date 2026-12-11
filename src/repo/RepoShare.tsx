@@ -2,7 +2,7 @@ import { Button, CarouselPagination, Heading } from '@primer/react-brand/esm'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { imageSizes } from '../render/types.ts'
-import { themes } from '../render/themes.ts'
+import { defaultCardTheme, themes } from '../render/themes.ts'
 import { CardOptionChips } from '../cards/CardOptionChips.tsx'
 import { downloadBlob } from '../cards/export.ts'
 import { NetworkGlyph } from '../share/icons.tsx'
@@ -25,7 +25,7 @@ const sizeOptions = repoCardSizes.map((value) => ({
 }))
 export default function RepoShare({ stats }: { stats: RepoStats }) {
   const [size, setSize] = useState<RepoCardSize>('landscape')
-  const [theme, setTheme] = useState<RepoCardTheme>('dark')
+  const [theme, setTheme] = useState<RepoCardTheme>(defaultCardTheme)
   const [picked, setPicked] = useState<RepoDesign>('yearbook')
   const available = useMemo(() => repoDesigns.filter((d) => d.id === 'yearbook' || repoHighlight(stats, d.id)), [stats])
   const index = Math.max(0, available.findIndex((d) => d.id === picked))

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DayCount } from '../stats/types.ts'
 import { contrastRatio, mixColors, parseColor, withAlpha } from './color.ts'
-import { computeHeatmapGrid, heatmapLayout, monthLabelColumns } from './heatmap.ts'
+import { computeHeatmapGrid, heatmapLayout, monthLabelColumns, weeklyContributions } from './heatmap.ts'
 import { linePoints, monotoneTangents } from './lines.ts'
 import { formatCompact, formatNumber } from './number.ts'
 import { donutSpans, peakIndex } from './rings.ts'
@@ -56,6 +56,14 @@ describe('heatmap grid', () => {
     expect(g.cells).toHaveLength(2)
     expect(g.cells[1]).toMatchObject({ week: 1, weekday: 1, level: 4 })
     expect(computeHeatmapGrid([])).toEqual({ cells: [], weeks: 0 })
+  })
+
+  it('keeps partial and silent weeks in the card and video meters', () => {
+    expect(weeklyContributions([
+      { date: '2025-01-01', count: 4, level: 2 },
+      { date: '2025-01-04', count: 5, level: 3 },
+      { date: '2025-01-12', count: 2, level: 1 },
+    ])).toEqual([9, 0, 2])
   })
 
   it('sizes the largest cell that fits and respects orientation', () => {
