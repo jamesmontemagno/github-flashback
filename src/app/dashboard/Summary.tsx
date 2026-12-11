@@ -31,6 +31,14 @@ function commitsSub(stats: WrappedStats): string | undefined {
   return longestStreak.days > 1 ? `${days} · ${formatInt(longestStreak.days)}-day streak` : days
 }
 
+function pullRequestsSub({ pullRequestsMerged, mergeRate }: WrappedStats['totals']): string | undefined {
+  if (pullRequestsMerged.provenance === 'unavailable') return undefined
+  const merged = `${formatStatNumber(pullRequestsMerged)} merged`
+  if (mergeRate.value === null) return merged
+  const approx = mergeRate.provenance === 'exact' ? '' : '≈'
+  return `${merged} · ${approx}${formatPercent(mergeRate.value)} merge rate`
+}
+
 function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; detail?: ReactNode }) {
   return (
     <div>
@@ -70,17 +78,7 @@ export function Summary({ stats }: { stats: WrappedStats }) {
           }
         />
         <Tile label="Commits" stat={totals.commits} sub={commitsSub(stats)} />
-        <Tile
-          label="Pull requests"
-          stat={totals.pullRequests}
-          sub={
-            totals.pullRequestsMerged.provenance !== 'unavailable'
-              ? `${formatInt(totals.pullRequestsMerged.value)} merged${
-                  totals.mergeRate.value === null ? '' : ` · ${formatPercent(totals.mergeRate.value)} merge rate`
-                }`
-              : undefined
-          }
-        />
+        <Tile label="Pull requests" stat={totals.pullRequests} sub={pullRequestsSub(totals)} />
         <Tile
           label="Stars earned"
           stat={totals.starsEarned}

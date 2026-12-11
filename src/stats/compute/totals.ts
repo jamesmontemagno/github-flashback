@@ -22,10 +22,9 @@ const STRICT_CALENDAR_NOTE = "Exact count from GitHub's contribution calendar"
 const PROFILE_NOTE = 'The total on the contribution graph of the GitHub profile'
 const LOWER_BOUND_NOTE =
   "The larger of GitHub's contribution count and its search results. Each misses some activity, so the real number may be higher"
-const MERGE_MISMATCH_NOTE = 'GitHub search returned more merged pull requests than opened ones, so the merge rate is left out'
 
 function contributionsStat(data: CollectedData, calendar: CalendarStats): Stat<number> {
-  const boosted = data.boost?.exactCounts?.contributions
+  const boosted = calendar.source === 'graphql' ? data.boost?.exactCounts?.contributions : undefined
   if (boosted !== undefined) {
     return exactStat(boosted, data.boost?.includesPrivate === false ? STRICT_CALENDAR_NOTE : `${BOOST_NOTE}, including private contributions`)
   }
@@ -37,14 +36,27 @@ function contributionsStat(data: CollectedData, calendar: CalendarStats): Stat<n
   return exactStat(calendar.total)
 }
 
-/** merged / opened. Null when there are no PRs, and unavailable when either input failed or they contradict. */
-function mergeRateStat(opened: Stat<number>, merged: Stat<number>): Stat<number | null> {
-  const provenance = worstProvenance(opened.provenance, merged.provenance)
-  if (provenance === 'unavailable') return unavailableStat(null)
-  if (opened.value <= 0) return { value: null, provenance: 'exact' }
-  if (merged.value > opened.value) return unavailableStat(null, MERGE_MISMATCH_NOTE)
-  const value = Math.max(0, merged.value / opened.value)
-  return provenance === 'exact' ? exactStat(value, 'Merged pull requests / opened pull requests') : { value, provenance }
+function pullRequestTotals(counts: CollectedData['counts']): Pick<Totals, 'pullRequests' | 'pullRequestsMerged' | 'mergeRate'> {
+  const pullRequests = statFromCounted(counts.pullRequests)
+  const pullRequestsMerged = statFromCounted(counts.pullRequestsMerged)
+  const provenance = worstProvenance(pullRequests.provenance, pullRequestsMerged.provenance)
+  if (provenance === 'unavailable') return { pullRequests, pullRequestsMerged, mergeRate: unavailableStat(null) }
+
+  if (pullRequestsMerged.value > pullRequests.value) {
+    // Prefer a complete search. If both have the same coverage, keep the primary (opened) count.
+    const hideOpened = counts.pullRequests.incomplete && !counts.pullRequestsMerged.incomplete
+    const note = `GitHub search returned more merged pull requests than opened ones, so the ${hideOpened ? 'opened' : 'merged'} count and merge rate are left out.`
+    return {
+      pullRequests: hideOpened ? unavailableStat(0, note) : pullRequests,
+      pullRequestsMerged: hideOpened ? pullRequestsMerged : unavailableStat(0, note),
+      mergeRate: unavailableStat(null, note),
+    }
+  }
+
+  if (pullRequests.value <= 0) return { pullRequests, pullRequestsMerged, mergeRate: exactStat(null) }
+  const value = Math.max(0, pullRequestsMerged.value / pullRequests.value)
+  const mergeRate = provenance === 'exact' ? exactStat(value, 'Merged pull requests / opened pull requests') : { value, provenance }
+  return { pullRequests, pullRequestsMerged, mergeRate }
 }
 
 /** The larger of a search total and GitHub's contribution count, as a lower bound. Search alone without the count. */
@@ -77,16 +89,10 @@ function starsGivenStat(data: CollectedData): Stat<number> {
 export function computeTotals(data: CollectedData, calendar: CalendarStats): Totals {
   const exact = data.boost?.exactCounts ?? {}
 
-  const commits = largerOf(statFromCounted(data.counts.commits, COMMITS_NOTE), exact.commits)
-  const pullRequests = statFromCounted(data.counts.pullRequests)
-  const pullRequestsMerged = statFromCounted(data.counts.pullRequestsMerged)
-
   return {
     contributions: contributionsStat(data, calendar),
-    commits,
-    pullRequests,
-    pullRequestsMerged,
-    mergeRate: mergeRateStat(pullRequests, pullRequestsMerged),
+    commits: largerOf(statFromCounted(data.counts.commits, COMMITS_NOTE), exact.commits),
+    ...pullRequestTotals(data.counts),
     issuesOpened: largerOf(statFromCounted(data.counts.issuesOpened), exact.issues),
     issuesClosed: statFromCounted(data.counts.issuesClosed),
     reviews: largerOf(statFromCounted(data.counts.reviews, 'Pull requests you reviewed'), exact.reviews),

@@ -2,15 +2,16 @@
  * The contribution graph on a GitHub profile page, read from `github.com/<login>.contribs`: the JSON GitHub draws
  * that graph from. It needs no sign-in, covers only the last 53 weeks (it ignores any other range), and counts what
  * the profile shows, including private contributions when the owner turned that setting on. It is not a documented
- * API, so any surprise returns null and the run keeps its search estimate.
+ * API, so an unusable response leaves the signed-in calendar or the search estimate in place.
  */
 import type { DayCount, IsoDate } from '../../stats/types.ts'
-import { addDays, daysBetween, type DateSpan } from '../dates.ts'
+import { addDays, daysBetween, utcDate, type DateSpan } from '../dates.ts'
 import { AbortedError } from '../errors.ts'
 import { isRecord } from '../json.ts'
 import { normaliseDays } from './calendar.ts'
 
 export const PROFILE_GRAPH_ORIGIN = 'https://github.com'
+const GRAPH_TIMEOUT_MS = 3_000
 /** 52 weeks back from today, then back to that week's Sunday: the graph never starts earlier than this. */
 const MAX_REACH_DAYS = 370
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -25,8 +26,8 @@ export function graphCanCover(span: DateSpan, today: IsoDate): boolean {
   return daysBetween(span.from, today) <= MAX_REACH_DAYS
 }
 
-const isIsoDate = (value: unknown): value is IsoDate => typeof value === 'string' && ISO_DATE.test(value)
-const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
+const isIsoDate = (value: unknown): value is IsoDate => typeof value === 'string' && ISO_DATE.test(value) && utcDate(value) === value
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 const isSunday = (date: IsoDate) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0
 
 /** The days of `span` from a `.contribs` body, or null unless it covers the span and adds up to its own total. */
@@ -34,8 +35,9 @@ export function parseProfileGraph(body: unknown, span: DateSpan): ProfileGraph |
   if (!isRecord(body) || !Array.isArray(body.weeks)) return null
   const { from, to, total_contributions: total } = body
   if (!isIsoDate(from) || !isIsoDate(to) || !isCount(total)) return null
-  // It has to start by Jan 1 and reach the day before `through`, since GitHub's "today" can trail ours by a time zone.
-  if (from > span.from || to < addDays(span.to, -1)) return null
+  if (from > span.from || to < span.to) return null
+  const windowDays = daysBetween(from, to) + 1
+  if (body.range_days !== undefined && body.range_days !== windowDays) return null
 
   const days = new Map<string, { count: number; level: number }>()
   let sum = 0
@@ -45,12 +47,14 @@ export function parseProfileGraph(body: unknown, span: DateSpan): ProfileGraph |
     }
     for (const day of week.contribution_days) {
       if (!isRecord(day) || !isCount(day.weekday) || day.weekday > 6 || !isCount(day.count)) return null
-      days.set(addDays(week.first_day, day.weekday), { count: day.count, level: isCount(day.level) ? day.level : 0 })
+      const date = addDays(week.first_day, day.weekday)
+      if (date < from || date > to || days.has(date)) return null
+      days.set(date, { count: day.count, level: isCount(day.level) ? day.level : 0 })
       sum += day.count
     }
   }
-  // Days that don't add up to the graph's own total mean the format changed, so none of it can be trusted.
-  if (sum !== total) return null
+  // Check the whole window before normalisation can turn a missing date into a zero.
+  if (days.size !== windowDays || sum !== total) return null
   return { days: normaliseDays(days, span) }
 }
 
@@ -61,16 +65,28 @@ export async function fetchProfileGraph(
   span: DateSpan,
   signal?: AbortSignal,
 ): Promise<ProfileGraph | null> {
+  if (signal?.aborted) throw new AbortedError()
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  const timer = setTimeout(abort, GRAPH_TIMEOUT_MS)
+  signal?.addEventListener('abort', abort, { once: true })
   try {
-    const response = await fetchImpl(`${PROFILE_GRAPH_ORIGIN}/${encodeURIComponent(login)}.contribs`, {
-      signal,
+    // Bound both the request and the body read, even if the transport is slow to honour cancellation.
+    const interrupted = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new AbortedError()), { once: true })
+    })
+    const request = fetchImpl(`${PROFILE_GRAPH_ORIGIN}/${encodeURIComponent(login)}.contribs`, {
+      signal: controller.signal,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
-    })
-    if (!response.ok) return null
-    return parseProfileGraph(await response.json(), span)
-  } catch {
+    }).then((response) => response.ok ? response.json() : null)
+    return parseProfileGraph(await Promise.race([request, interrupted]), span)
+  } catch (error) {
     if (signal?.aborted) throw new AbortedError()
-    return null
+    if (controller.signal.aborted || error instanceof TypeError || error instanceof SyntaxError || error instanceof DOMException) return null
+    throw error
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
   }
 }

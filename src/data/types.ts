@@ -264,10 +264,7 @@ export interface CollectedData {
   }
   copilot: RawCopilot
   boost: RawBoost | null
-  /**
-   * Per-year contribution totals (lifetime) from the third-party calendar service. Only present when the visitor
-   * opted in to the exact calendar; GitHub has no official source for these, so otherwise it is null.
-   */
+  /** Signed-in GraphQL yearly totals. Compute aligns the selected year with the public graph when used. */
   history?: { year: number; total: number }[] | null
   /** Non-fatal problems ("calendar fallback used", "search rate limited for X"). Shown in Methodology. */
   warnings: string[]

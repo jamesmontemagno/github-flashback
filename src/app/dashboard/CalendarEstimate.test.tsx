@@ -45,6 +45,20 @@ describe('calendar estimate', () => {
       expect(host.querySelector('.wr-summary-more__grid > div:nth-child(2) dd')?.firstChild?.textContent).toBe('≈1,234')
     })
 
+    it('keeps estimates visible in the PR breakdown and omits a conflicting merged count', () => {
+      const stats = sampleStats('heavy', 2025)
+      const host = document.createElement('div')
+      stats.totals.pullRequestsMerged = { value: 24, provenance: 'sampled' }
+      stats.totals.mergeRate = { value: 0.8, provenance: 'sampled' }
+      host.innerHTML = renderToStaticMarkup(<Summary stats={stats} />)
+      expect(host.querySelectorAll('.wr-tile__sub')[2].textContent).toBe('≈24 merged · ≈80% merge rate')
+
+      stats.totals.pullRequestsMerged = { value: 0, provenance: 'unavailable' }
+      stats.totals.mergeRate = { value: null, provenance: 'unavailable' }
+      host.innerHTML = renderToStaticMarkup(<Summary stats={stats} />)
+      expect(host.querySelectorAll('.wr-tile__sub')[2].textContent?.trim()).toBe('')
+    })
+
     it('says how many private contributions the per-type counts leave out', () => {
       const stats = sampleStats('heavy', 2025)
       const render = (s: WrappedStats) => {

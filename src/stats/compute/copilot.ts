@@ -23,8 +23,8 @@ export const COPILOT_THRESHOLDS = {
 
 export interface CopilotSignals {
   agentPrs: number
-  /** the user's own PR count (denominator for the agent / review shares) */
-  userPrs: number
+  /** The user's own PR count, or null when the agent and review shares cannot be calculated. */
+  userPrs: number | null
   reviewedByCopilot: number
   coAuthoredCommits: number
   /** the user's commit count (denominator for the co-author share) */
@@ -86,12 +86,11 @@ export function classifyCopilot(signals: CopilotSignals): CopilotArchetype {
   const { agentPrs, userPrs, reviewedByCopilot, coAuthoredCommits, totalCommits } = signals
   const hasSignal = agentPrs > 0 || reviewedByCopilot > 0 || coAuthoredCommits > 0
 
-  const agentShare = agentPrs / Math.max(userPrs, 1)
-  if (agentPrs >= t.autopilotMinPrs || (agentPrs >= t.autopilotShareMinPrs && agentShare >= t.autopilotShare)) {
+  const meetsShare = (count: number, threshold: number) => userPrs !== null && count / Math.max(userPrs, 1) >= threshold
+  if (agentPrs >= t.autopilotMinPrs || (agentPrs >= t.autopilotShareMinPrs && meetsShare(agentPrs, t.autopilotShare))) {
     return copilotArchetypeFor('autopilot')
   }
-  const reviewShare = reviewedByCopilot / Math.max(userPrs, 1)
-  if (reviewedByCopilot >= t.reviewerMinPrs && reviewShare >= t.reviewerShare) {
+  if (reviewedByCopilot >= t.reviewerMinPrs && meetsShare(reviewedByCopilot, t.reviewerShare)) {
     return copilotArchetypeFor('reviewer-in-chief')
   }
   const coAuthorShare = coAuthoredCommits / Math.max(totalCommits, 1)
@@ -158,7 +157,7 @@ export function computeCopilot(data: CollectedData, totals: Totals, samples: Cle
 
   const archetype = classifyCopilot({
     agentPrs: codingAgentPrs.value,
-    userPrs: totals.pullRequests.value,
+    userPrs: totals.pullRequests.provenance === 'unavailable' ? null : totals.pullRequests.value,
     reviewedByCopilot: reviewedByCopilot.value,
     coAuthoredCommits: coAuthoredCommits.value,
     totalCommits: totals.commits.value > 0 ? totals.commits.value : samples.commits.length,

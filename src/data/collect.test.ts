@@ -252,6 +252,33 @@ describe('collectAll: calendar', () => {
     expect(graphCalls[0].headers.has('authorization')).toBe(false)
   })
 
+  it('uses the same public calendar signed out and signed in as the owner, retaining the previous year', async () => {
+    const profileGraph = profileGraphBody('2026-03-12', { '2025-12-31': 500, '2026-03-12': 42 })
+    const run = { options: { year: 2026 }, mock: { graphql: true, profileGraph } }
+    const anonymous = await setup(run).collect()
+    const owner = await setupBoost({ viewer: USERNAME, previousYearTotal: 100 }, run).collect({ token: 'test', viewer: USERNAME })
+
+    expect(anonymous.calendar.source).toBe('profile')
+    expect(owner.calendar).toEqual({ ...anonymous.calendar, previousYearTotal: 100 })
+    expect(owner.boost?.includesPrivate).toBe(false)
+  })
+
+  it('keeps the signed-in calendar for private reports without waiting for a public graph', async () => {
+    const profileGraph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
+    const { collect, github } = setupBoost({ viewer: USERNAME }, { mock: { graphql: true, profileGraph } })
+    const data = await collect({ year: 2026, token: 'test', viewer: USERNAME, includePrivate: true })
+
+    expect(data.calendar.source).toBe('graphql')
+    expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(false)
+  })
+
+  it('falls back to the signed-in calendar when the public graph is incomplete', async () => {
+    const { collect } = setupBoost({ viewer: USERNAME }, { mock: { profileGraph: profileGraphBody('2026-03-11') } })
+    const data = await collect({ year: 2026, token: 'test', viewer: USERNAME })
+    expect(data.calendar.source).toBe('graphql')
+    expect(data.calendar.days.at(-1)?.date).toBe('2026-03-12')
+  })
+
   it('keeps the estimate when the profile graph cannot be read', async () => {
     const { collect, github } = setup({ options: { year: 2026 } })
     const { calendar, warnings } = await collect()

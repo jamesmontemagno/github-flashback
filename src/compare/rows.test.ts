@@ -124,6 +124,16 @@ describe('buildRows', () => {
     expect([bothDown.a.share, bothDown.b.share]).toEqual([0, 0])
   })
 
+  it('keeps the estimate marker for opened PRs and leaves out a conflicting count marked unavailable', () => {
+    const a = person()
+    const b = person()
+    a.totals.pullRequests = stat(60, 'sampled')
+    b.totals.pullRequests = stat(0, 'unavailable')
+    const merged = row(buildRows(a, b), 'prs-merged')
+    expect(merged.a.sub).toBe('≈60 opened')
+    expect(merged.b.sub).toBeUndefined()
+  })
+
   it('estimates the calendar rows when the search fallback was used', () => {
     const rows = buildRows(person({ calendarSource: 'search-fallback', activeDays: 90 }), person({ activeDays: 160 }))
     const days = row(rows, 'active-days')

@@ -1,9 +1,8 @@
 /**
  * Contribution calendar.
  *
- * Default source: a calendar rebuilt from the dated commits, pull requests, and issues fetched from GitHub's own
- * APIs (see `fallbackDays`). It is a lower bound: a day only shows what we actually saw on it. A token's GraphQL
- * calendar (`boost.ts`) is the exact source and goes through `normaliseDays`.
+ * The public profile graph and signed-in GraphQL calendar go through `normaliseDays`. Without either, `fallbackDays`
+ * rebuilds a lower bound from the dated commits, pull requests, and issues returned by GitHub Search.
  */
 import { eachDay, utcDate, type DateSpan } from '../dates.ts'
 import type { DayCount } from '../../stats/types.ts'

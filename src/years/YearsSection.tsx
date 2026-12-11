@@ -226,8 +226,7 @@ function YearsChart({ model }: { model: YearsModel }) {
       </TrackDisclosure>
 
       <figcaption className="wr-years__note">
-        Yearly totals come from the exact calendar, which reads the public contribution graph, so they match what your
-        profile shows.
+        Yearly totals come from GitHub’s contribution calendars. The signed-in calendar can differ from the public profile graph.
         {model.inProgressYear !== null && ` ${model.inProgressYear} is still in progress, so its bar is hatched.`}
       </figcaption>
     </figure>

@@ -83,6 +83,19 @@ describe('computeStats: provenance mapping', () => {
     expect(profile.notes.join(' ')).toMatch(/match the graph on the GitHub profile/)
   })
 
+  it('uses the selected profile calendar for the headline, history, and year-over-year change even with Boost', () => {
+    const data = makeCollectedData({
+      calendar: { source: 'profile', days: [{ date: '2025-01-01', count: 42, level: 4 }], previousYearTotal: 100 },
+      boost: { includesPrivate: false, exactCounts: { contributions: 35 } },
+      history: [{ year: 2024, total: 100 }, { year: 2025, total: 35 }],
+    })
+    const stats = compute(data)
+    expect(stats.totals.contributions).toMatchObject({ value: 42, provenance: 'exact' })
+    expect(stats.yearHistory).toEqual([{ year: 2024, total: 100 }, { year: 2025, total: 42 }])
+    expect(stats.yearOverYear?.deltaPct).toBeCloseTo(-0.58)
+    expect(data.history?.at(-1)?.total).toBe(35)
+  })
+
   it('computes merge rate as merged / opened, null without PRs, unavailable when a count failed', () => {
     const rate = compute(makeCollectedData({ counts: { pullRequests: counted(10), pullRequestsMerged: counted(8) } }))
     expect(rate.totals.mergeRate.value).toBeCloseTo(0.8)
@@ -303,12 +316,25 @@ describe('computeStats: Boost', () => {
     expect(stats.totals.mergeRate.value).toBeCloseTo(304 / 384)
   })
 
-  it('leaves out the merge rate when merged pull requests outnumber opened ones', () => {
+  it.each([0, 126])('hides an incomplete opened count of %i that conflicts with 304 merged PRs', (opened) => {
     const stats = compute(
-      makeCollectedData({ counts: { pullRequests: counted(126, { incomplete: true }), pullRequestsMerged: counted(304) } }),
+      makeCollectedData({ counts: { pullRequests: counted(opened, { incomplete: true }), pullRequestsMerged: counted(304) } }),
     )
+    expect(stats.totals.pullRequests.provenance).toBe('unavailable')
+    expect(stats.totals.pullRequestsMerged).toMatchObject({ value: 304, provenance: 'exact' })
     expect(stats.totals.mergeRate).toMatchObject({ value: null, provenance: 'unavailable' })
-    expect(stats.totals.mergeRate.note).toMatch(/more merged pull requests than opened/)
+    expect(stats.notes.join(' ')).toMatch(/more merged pull requests than opened/)
+    expect(stats.archetype.evidence.join(' ')).not.toMatch(/opened 0/)
+  })
+
+  it.each([true, false])('omits a conflicting merged count when the opened search is complete (merged incomplete: %s)', (incomplete) => {
+    const { totals } = compute(
+      makeCollectedData({ counts: { pullRequests: counted(126), pullRequestsMerged: counted(304, { incomplete }) } }),
+    )
+    expect(totals.pullRequests).toMatchObject({ value: 126, provenance: 'exact' })
+    expect(totals.pullRequestsMerged.provenance).toBe('unavailable')
+    expect(totals.mergeRate).toMatchObject({ value: null, provenance: 'unavailable' })
+    expect(totals.mergeRate.note).toMatch(/more merged pull requests than opened/)
   })
 
   it('adds a caveat for every figure Boost could only partly read', () => {

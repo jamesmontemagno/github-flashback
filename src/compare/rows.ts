@@ -2,6 +2,7 @@
  * Row builder: turns two `WrappedStats` into the head-to-head table. Pure and honest about provenance:
  * missing data shows "n/a" (never 0), estimates get a "≈", and an edge is only awarded when both sides are comparable.
  */
+import { formatStatNumber } from '../stats/copy.ts'
 import { formatNumber, formatShortDate, monthName } from '../stats/format.ts'
 import type { CopilotStats, Provenance, WrappedStats } from '../stats/types.ts'
 
@@ -250,12 +251,12 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
       a: {
         value: ta.pullRequestsMerged.value,
         provenance: ta.pullRequestsMerged.provenance,
-        sub: ta.pullRequests.provenance === 'unavailable' ? undefined : `${formatNumber(ta.pullRequests.value)} opened`,
+        sub: ta.pullRequests.provenance === 'unavailable' ? undefined : `${formatStatNumber(ta.pullRequests)} opened`,
       },
       b: {
         value: tb.pullRequestsMerged.value,
         provenance: tb.pullRequestsMerged.provenance,
-        sub: tb.pullRequests.provenance === 'unavailable' ? undefined : `${formatNumber(tb.pullRequests.value)} opened`,
+        sub: tb.pullRequests.provenance === 'unavailable' ? undefined : `${formatStatNumber(tb.pullRequests)} opened`,
       },
     }),
     numberRow({

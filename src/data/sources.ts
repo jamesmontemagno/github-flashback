@@ -39,25 +39,22 @@ export const dataSources: DataSourceNote[] = [
     id: 'calendar',
     stat: 'Contribution calendar: total, active days, streaks, peak dates, and quiet stretches',
     source:
-      'For this year, the contribution graph on the GitHub profile, which anyone can see without signing in. ' +
-      'For earlier years, GitHub\'s own APIs: the dates of the commits, pull requests, and issues GitHub Search returns for you. ' +
-      'When you sign in, GitHub\'s GraphQL contribution calendar, the data behind the graph on your profile.',
+      'Public reports and Compare use the daily counts on each public GitHub profile, even when you sign in. ' +
+      'With private contributions on, your own report uses your signed-in GitHub calendar first. Its total can differ from your public graph.',
     query:
-      'GET github.com/{user}.contribs (this year); GET /search/commits, /search/issues (earlier years); GraphQL contributionsCollection.contributionCalendar (Boost)',
+      'GET github.com/{user}.contribs; GraphQL contributionsCollection.contributionCalendar (signed in); GET /search/commits, /search/issues (estimate)',
     caveat:
-      'The profile graph only covers about the last 12 months, so it is used for the current year. It matches the total on the profile, including private contributions when the profile shows them. ' +
-      'It is not an official API, so if GitHub changes or blocks it, Flashback goes back to the estimate. ' +
-      'The estimate is a lower bound: GitHub Search skips some activity (reviews, other branches, and repositories it does not index), ' +
-      'so days can look quieter than they really were, and Flashback says so wherever it shows these numbers. ' +
-      'The Boost calendar is exact: it counts commits, pull requests, issues, and reviews the way your profile does, though its total can differ slightly from the number on your profile page. ' +
-      `${PRIVATE_NOTE} The Boost calendar follows your own GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile.`,
+      'The public graph covers about 53 weeks and can include private contribution counts the owner makes public. ' +
+      'Flashback sums only the selected year, from January 1 through the last day of the report. ' +
+      'If the graph is incomplete or unavailable, Flashback uses your signed-in calendar when available. ' +
+      'Without either calendar, Flashback estimates activity from the commits, pull requests, and issues found in search. This can miss entire days.',
   },
   {
     id: 'year-over-year',
     stat: 'Your years on GitHub and the change compared with last year',
     source:
-      'Only when you sign in: GitHub\'s GraphQL contribution calendar total for each year since you joined. GitHub has no per-year totals API that works without signing in.',
-    query: 'GraphQL contributionsCollection(from, to).contributionCalendar.totalContributions, one per year (Boost)',
+      'When you sign in, GitHub reports a contribution total for each year. If the report uses the public profile graph, its total also replaces that year in the history chart.',
+    query: 'GraphQL contributionsCollection(from, to).contributionCalendar.totalContributions, one per year; GET github.com/{user}.contribs for the selected year when available',
     caveat:
       'Without signing in these are not shown, rather than guessing. The current year is only partly over, ' +
       'so it is compared against a full previous year. Hidden when last year could not be fetched.',
@@ -95,7 +92,7 @@ export const dataSources: DataSourceNote[] = [
     query: 'GET /search/issues?q=type:pr author:{user} created:{range}',
     caveat:
       'Counted by the day the pull request was opened. Includes pull requests to other people\'s repositories and, as a result, ' +
-      'the ones you opened but never merged. Signed in, this stays a search count, so it always covers the same pull requests as "merged." ' +
+      'the ones you opened but never merged. Opened and merged counts use the same search criteria, even when you sign in. ' +
       PRIVATE_NOTE,
   },
   {
@@ -105,7 +102,8 @@ export const dataSources: DataSourceNote[] = [
     query: 'GET /search/issues?q=type:pr author:{user} is:merged created:{range}',
     caveat:
       'This counts pull requests you opened this year that have been merged, even if the merge happened later. ' +
-      'That keeps it comparable with "opened" (merged can never exceed opened), but a pull request opened in December and merged in January counts for December.',
+      'A pull request opened in December and merged in January counts for December. If search reports more merged than opened, ' +
+      'Flashback omits the incomplete count and the merge rate. If both searches have the same coverage, it keeps the opened count.',
   },
   {
     id: 'pr-speed',
@@ -221,12 +219,9 @@ export const dataSources: DataSourceNote[] = [
   {
     id: 'private-activity',
     stat: 'Private repositories and organizations',
-    source: 'Not available without signing in, and left out of signed-in runs unless you switch on "Include private contributions".',
+    source: 'Public reports can include private contribution counts visible on your profile. Searches only include public repositories unless you turn on "Include private contributions" for your own account.',
     caveat:
-      'Flashback only looks at public data. If you do most of your work in private repositories, the numbers will understate it; ' +
-      'the contribution calendar may still include private activity if your profile shows it. ' +
-      'Signed in with that switch off, searches are limited to public repositories and nothing derived from private work is used. ' +
-      'With it on, Flashback adds what your sign-in can read, and private repository names and pull request titles are still never shown. ' +
+      'With that switch on, Flashback adds what your sign-in can read. ' +
       'Signing in does not install the Flashback app, and GitHub only lets the app read private repositories on accounts and organizations where it is installed. ' +
       'Elsewhere, GitHub shares a single private total, and only when "Include private contributions on my profile" is on, so lines changed, review outcomes, and search totals stay public-only. ' +
       'That total counts toward Contributions, but not toward commits, pull requests, issues, or reviews, and Flashback says how many it left out. ' +
