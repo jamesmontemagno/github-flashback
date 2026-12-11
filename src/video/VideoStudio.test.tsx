@@ -82,6 +82,31 @@ describe('shared video studio lifecycle', () => {
     expect(playSoundtrack).toHaveBeenCalledOnce()
   })
 
+  it('keeps the preparation notice until the device is ready, even after synthesis finishes', async () => {
+    vi.useFakeTimers()
+    try {
+      let finishSynthesis!: (buffer: AudioBuffer) => void
+      let finishDevice!: () => void
+      vi.mocked(prepareSoundtrack).mockReturnValue(new Promise((resolve) => { finishSynthesis = resolve }))
+      vi.mocked(playSoundtrack).mockReturnValueOnce({
+        stop: vi.fn(), setMuted: vi.fn(), currentTime: 0, running: false,
+        ready: new Promise((resolve) => { finishDevice = resolve }),
+        ended: new Promise(() => {}),
+      })
+      const notice = () => host.querySelector('.vp-stage [role="status"]')?.textContent ?? ''
+      await mount()
+      await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Play"]')!.click())
+      await act(async () => finishSynthesis({} as AudioBuffer))
+      expect(notice()).toBe('')
+      await act(async () => vi.runOnlyPendingTimersAsync())
+      expect(notice()).toContain('Preparing audio')
+      await act(async () => finishDevice())
+      expect(notice()).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('surfaces a preparation error instead of offering a seemingly ready export', async () => {
     await mount(async () => { throw new Error('Assets unavailable') })
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Assets unavailable')

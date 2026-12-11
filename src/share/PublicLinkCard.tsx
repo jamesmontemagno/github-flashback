@@ -11,7 +11,7 @@ const perks: { icon: IconName; text: string }[] = [
   { icon: 'play', text: 'Your full video' },
   { icon: 'star', text: 'Your highlights' },
   { icon: 'users', text: 'No sign-in to watch' },
-  { icon: 'lock', text: 'Public activity only' },
+  { icon: 'lock', text: 'Public data only' },
 ]
 
 /** Strips the scheme so the link reads like an address, not a URL dump. */
@@ -146,9 +146,8 @@ export function PublicLinkCard({
             )}
             {busy === 'publish' && <PublishProgress />}
             <p className="pl-fine">
-              {privateRun
-                ? 'Your private contributions stay out: we publish a public-only copy. '
-                : 'Private contributions, Copilot billing, and local Copilot imports are never included. '}
+              {privateRun && 'We publish a public-only copy. '}
+              Your public graph can include private contribution counts. Private repository details, Copilot billing, and local imports stay out.
               Unpublish anytime, here or in Privacy.
             </p>
           </div>

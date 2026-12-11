@@ -47,6 +47,7 @@ const buttonByText = (text: string): HTMLButtonElement | undefined =>
 
 beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('scrollBy', vi.fn())
   // Primer Brand components query reduced motion on mount, which jsdom does not implement.
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,

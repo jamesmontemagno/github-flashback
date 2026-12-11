@@ -9,7 +9,7 @@ Nothing leaves your machine. The script makes no network requests, and the site 
 
 ## Make the file
 
-Choose **PowerShell** or **Bash** under **Add AI usage (optional)** on the site to copy the command for your selected year.
+Choose **AI usage** and expand **Export your usage**, then choose **PowerShell** or **Bash** to copy the command for your selected year.
 Both use Node.js 22.13 or newer (Node 24 LTS recommended); no npm packages are needed.
 
 ```bash
@@ -68,7 +68,7 @@ and credentials. Repository names are included only if you pass `--include-repos
 ## Not using Copilot? Use the prompt
 
 Claude Code, Codex, OpenClaw, Gemini CLI, and most other coding agents also keep local history, in their own formats.
-Choose **Prompt** under **Add AI usage (optional)**, copy the prompt for your selected year, and paste it into the coding
+Choose **Prompt** under **AI usage** → **Export your usage**, copy the prompt for your selected year, and paste it into the coding
 agent on your computer. Review any permissions the agent requests. You can also copy the text between the lines in
 [`prompts/export-agent-usage.md`](../prompts/export-agent-usage.md), replacing `YEAR` with the year you want.
 The prompt asks the agent to read **only its own** history (never another tool's folders), read-only with a small local script,
@@ -100,11 +100,11 @@ card and scenes lead with prompts, models, and tokens instead.
 
 ## Add it to GitHub Flashback
 
-1. On a computer, select **Developer profile** and expand **Add AI usage (optional)** under the username form with the **+** or the Enter key.
-2. Drop your export on the drop zone, or click it to pick the file. You can also drop it anywhere on the page.
-3. Enter your username. If the file is for a different year, the year switches to match it.
+1. On a computer, select **Developer profile**, sign in with GitHub, and leave your own username in the form.
+2. Expand **Add AI usage (optional)** and drop your export there, or click to choose the file. The year switches to match the export.
+3. Select **Start my flashback**. Your local export is only included on your own live profile, never someone else’s.
 
-To see your AI usage on its own, choose **AI usage**. Expand **Export your usage** for instructions or **Paste an export instead**
+To see your AI usage without signing in, including on builds without GitHub sign-in, choose **AI usage**. Expand **Export your usage** for instructions or **Paste an export instead**
 to use the text directly. Press Escape to close a section without clearing the pasted text. Loading an export opens its own
 report at `#/copilot/report?year=`.
 

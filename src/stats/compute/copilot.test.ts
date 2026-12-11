@@ -84,6 +84,14 @@ describe('computeCopilot', () => {
     expect(none.topAgentRepos).toEqual([])
   })
 
+  it('does not infer a PR share when conflicting search results hide the opened count', () => {
+    const copilot = run({
+      counts: { pullRequests: counted(2, { incomplete: true }), pullRequestsMerged: counted(50) },
+      copilot: { codingAgentPrs: counted(3), reviewedByCopilot: counted(5) },
+    })
+    expect(copilot.archetype.id).toBe('copilot-curious')
+  })
+
   it('treats premium-only usage as a Copilot signal', () => {
     const copilot = computeStats(
       makeZeroActivityData({ boost: { copilotPremium: { totalRequests: 5, byModel: [{ model: 'gpt-4.1', requests: 5 }] } } }),

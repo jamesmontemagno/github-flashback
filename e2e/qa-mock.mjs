@@ -68,6 +68,8 @@ export async function mockNetwork(page, mode = 'ok', opts = {}) {
   await page.route('https://avatars.githubusercontent.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4" fill="#8250df"/></svg>' }),
   )
+  // The public profile graph stays offline too; without it the calendar is the search estimate the tests expect.
+  await page.route('https://github.com/*.contribs', (route) => route.fulfill({ status: 404, headers: cors, body: '' }))
 }
 
 /** Advance the browser clock through the real search pacing while network responses remain mocked. */
@@ -83,7 +85,8 @@ export async function showChapter(page, label, navigationLabel = 'Your Flashback
   const chapter = page
     .getByRole('navigation', { name: navigationLabel })
     .getByRole('button', { name: `Show ${label} chapter` })
-  if ((await chapter.getAttribute('aria-current')) !== 'step') await chapter.click()
+  await chapter.click()
+  await expect(chapter).toHaveAttribute('aria-current', 'step')
 }
 
 export async function showRepoChapter(page, label) {

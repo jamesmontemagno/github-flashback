@@ -58,8 +58,9 @@ export function LandingImport({
   const panelId = `${useId()}-copilot-panel`;
   const cli = useCopilotCliUsage();
   const imp = useCopilotImport((usage) => onYear?.(usage.year));
-  const [open, setOpen] = useState(openRequest > 0);
-  const [seenOpenRequest, setSeenOpenRequest] = useState(openRequest);
+  const [open, setOpen] = useState(false);
+  // Rematching the owner's login while typing must not replay an earlier dialog request.
+  const [dismissedRequest, setDismissedRequest] = useState(openRequest);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement | null>(null);
   const chooseFile = useRef<HTMLButtonElement | null>(null);
@@ -68,14 +69,10 @@ export function LandingImport({
       ? cli.usage
       : null;
   const { acceptFile } = imp;
-  if (openRequest !== seenOpenRequest) {
-    setSeenOpenRequest(openRequest);
-    setOpen(true);
-  }
 
   useEffect(() => {
-    if (openRequest > 0) chooseFile.current?.focus();
-  }, [openRequest]);
+    if (openRequest !== dismissedRequest) chooseFile.current?.focus();
+  }, [openRequest, dismissedRequest]);
 
   // A file dropped anywhere on the page is used instead of being opened by the browser.
   useEffect(() => {
@@ -109,21 +106,23 @@ export function LandingImport({
     };
   }, [acceptFile]);
 
-  const shown = open || imp.errors.length > 0;
+  const shown = open || openRequest !== dismissedRequest || imp.errors.length > 0;
   const surfaces = loaded ? surfaceShares(loaded).map((s) => s.label) : [];
   const maxMb = COPILOT_CLI_LIMITS.maxBytes / 1024 / 1024;
 
   return (
     <div
-      className={`wr-copbar wr-tracks ${loaded ? "is-on" : ""} ${dragging ? "is-dragging" : ""}`}
+      className={`wr-copbar ${loaded ? "is-on" : ""} ${dragging ? "is-dragging" : ""}`}
       data-testid="landing-copilot"
     >
       <TrackDisclosure
-        as="h2"
         title={loaded ? `${usageBrand(loaded)} usage added` : "Add AI usage (optional)"}
-        icon={loaded ? "check" : undefined}
+        icon={loaded ? "check" : "sparkle"}
         open={shown}
-        handleOpen={setOpen}
+        handleOpen={(next) => {
+          setOpen(next);
+          if (!next) setDismissedRequest(openRequest);
+        }}
         panelId={panelId}
       >
         {loaded ? (
@@ -193,7 +192,7 @@ export function LandingImport({
               aria-labelledby={`${panelId}-how`}
             >
               <Heading
-                as="h3"
+                as="h4"
                 size="6"
                 id={`${panelId}-how`}
                 className="wr-copbar__how-title"

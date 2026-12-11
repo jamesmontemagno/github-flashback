@@ -4,6 +4,7 @@ import { routeHref } from '../app/router.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { ReportSun } from '../app/components/ReportSun.tsx'
 import type { WrappedStats } from '../stats/types.ts'
+import { comparePublicNotice } from './copy.ts'
 import { groupOrder, groupTitles, rowSummary, type CompareRow, type RowSide, type Side } from './rows.ts'
 import type { Verdict } from './verdict.ts'
 
@@ -177,8 +178,7 @@ export function CompareView({ a, b, verdict, year, demo, headingRef }: CompareVi
         <span>
           Edge marks a round win that counts toward the score. Ahead marks a bonus row, such as total contributions,
           busiest month, or the Copilot review and co-author counts, that is just for fun. ≈ means an estimate, and n/a
-          means GitHub could not tell us. Public GitHub activity only for both profiles. Private activity is never
-          included.
+          means GitHub could not tell us. {comparePublicNotice}
         </span>
       </p>
     </div>

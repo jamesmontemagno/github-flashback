@@ -57,7 +57,7 @@ test.describe('brand accessibility', () => {
   test('every report type block selection has no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./')
-    const kinds = page.getByRole('radiogroup', { name: 'What do you want to flash back on?' })
+    const kinds = page.getByRole('radiogroup', { name: '1. Choose a Flashback' })
     for (const kind of ['Developer profile', 'Head to head', 'Repository', 'AI usage']) {
       await kinds.getByRole('radio', { name: kind }).click()
       await expect(kinds.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'true')
@@ -88,7 +88,7 @@ test.describe('brand accessibility', () => {
       await expect(levels.getByRole('radio', { name: /^February:/ })).toBeChecked()
       await expect(page.locator('.fb-mix__reading')).toContainText('February')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-      const { violations } = await new AxeBuilder({ page }).include('.fb-mix').withTags(tags).analyze()
+      const { violations } = await new AxeBuilder({ page }).include('.fb-mix').include('.wr-chapter-progress').withTags(tags).analyze()
       expect(violations.map((v) => `${kind}: ${v.id}`)).toEqual([])
     }
   })
@@ -113,15 +113,44 @@ test.describe('brand accessibility', () => {
     expect(violations.map((v) => `loading ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   })
 
+  test('video audio preparation is accessible in both players with reduced motion', async ({ page }) => {
+    await mockNetwork(page)
+    await page.addInitScript(() => {
+      OfflineAudioContext.prototype.startRendering = () => new Promise(() => {})
+    })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
+    await showRepoChapter(page, 'Video')
+    const panel = page.getByTestId('video-panel')
+    await panel.getByRole('tab', { name: 'Video', exact: true }).click()
+    await panel.getByRole('button', { name: 'Play video', exact: true }).click()
+    const studioStatus = panel.getByRole('status').filter({ hasText: 'Preparing audio…' })
+    await expect(studioStatus).toBeVisible()
+    await expect(studioStatus.locator('[aria-hidden="true"]')).toHaveCSS('animation-name', 'none')
+    expect((await new AxeBuilder({ page }).include('#vp-mode-panel').withTags(tags).analyze()).violations).toEqual([])
+    await panel.getByRole('button', { name: 'Pause', exact: true }).click()
+    await expect(studioStatus).toBeHidden()
+
+    await page.locator('#section-video').getByRole('button', { name: 'Play recap full screen' }).click()
+    const theater = page.getByTestId('video-theater')
+    await theater.getByRole('button', { name: 'Play recap', exact: true }).click()
+    const theaterStatus = theater.getByRole('status').filter({ hasText: 'Preparing audio…' })
+    await expect(theaterStatus).toBeVisible()
+    await expect(theaterStatus.locator('[aria-hidden="true"]')).toHaveCSS('animation-name', 'none')
+    expect((await new AxeBuilder({ page }).include('[data-testid="video-theater"]').withTags(tags).analyze()).violations).toEqual([])
+    await theater.getByRole('button', { name: 'Pause', exact: true }).click()
+    await expect(theaterStatus).toBeHidden()
+  })
+
   test('every AI usage report chapter has no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/copilot/report?year=2025&demo=1')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your Copilot usage, 2025 Flashback')
     for (const chapter of ['Overview', 'Rhythm', 'Models', 'Teamwork', 'Persona']) {
       await showChapter(page, chapter, 'AI usage Flashback chapters')
-      const slide = page.locator('#ai-carousel-slide')
-      await expect(slide).toHaveAttribute('aria-label', new RegExp(`^${chapter}, `))
-      const { violations } = await new AxeBuilder({ page }).include('#ai-carousel-slide').withTags(tags).analyze()
+      const section = page.getByRole('group', { name: chapter, exact: true })
+      await expect(section).toBeInViewport()
+      const { violations } = await new AxeBuilder({ page }).include(`#${await section.getAttribute('id')}`).withTags(tags).analyze()
       expect(violations.map((v) => `${chapter} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
     }
     await expect(page.getByRole('heading', { name: 'Flash back on more' })).toBeVisible()
@@ -131,7 +160,7 @@ test.describe('brand accessibility', () => {
 
   test('AI import tracks support Escape and preserve the file and paste controls', async ({ page }) => {
     await mockNetwork(page)
-    await page.goto('./')
+    await page.goto('./harness/signed-in.html')
     const optional = page.getByTestId('landing-copilot')
     const summary = optional.locator('summary')
     await summary.press('Space')
@@ -286,6 +315,6 @@ test.describe('brand accessibility', () => {
     await page.getByTestId('repo-share').getByRole('button', { name: 'Next card', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Shareable card: Ship Log' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-    expect((await new AxeBuilder({ page }).include('#section-share').withTags(tags).analyze()).violations).toEqual([])
+    expect((await new AxeBuilder({ page }).include('#section-share').include('.wr-chapter-progress').withTags(tags).analyze()).violations).toEqual([])
   })
 })

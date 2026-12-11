@@ -139,11 +139,17 @@ test.describe('copilot export', () => {
   test('the profile flow blends a local export into the dashboard and Copilot downloads', async ({ page }, testInfo) => {
     const uploads: string[] = []
     page.on('request', (r) => {
-      if (r.method() !== 'GET' && r.method() !== 'HEAD') uploads.push(`${r.method()} ${r.url()}`)
+      if (r.method() === 'GET' || r.method() === 'HEAD') return
+      // Signed-in profile reads use POST for GraphQL, never for the local export.
+      if (r.method() === 'POST' && r.url() === 'https://api.github.com/graphql') {
+        const body = r.postDataJSON()
+        if (/^query\b/.test(body.query) && !/github-wrapped\.copilot|"surfaces"|"turns"/.test(r.postData() ?? '')) return
+      }
+      uploads.push(`${r.method()} ${r.url()}`)
     })
     await mockNetwork(page, 'ok')
     await page.clock.install()
-    await page.goto('./')
+    await page.goto('./harness/signed-in.html')
     await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2024')
     await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
     await page.getByRole('button', { name: 'Start my flashback' }).click()

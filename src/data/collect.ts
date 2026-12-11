@@ -2,8 +2,9 @@
  * `collectAll`: gathers everything the Flashback stats need from public GitHub data, entirely in the browser.
  *
  * Flow: validate -> (usable saved result and no refresh? done) -> profile (fails fast, saves search budget) -> fan out the
- * repos/orgs, stars, and the Search plan concurrently -> assemble `CollectedData`. The calendar is rebuilt from the
- * dated search results unless a token's GraphQL calendar is available. Every request goes to api.github.com.
+ * repos/orgs, stars, and the Search plan concurrently -> assemble `CollectedData`. Public reports prefer the profile
+ * graph; private reports prefer the signed-in GraphQL calendar. Dated search results are the last resort.
+ * Every request goes to api.github.com, except the credential-free profile graph read from github.com.
  *
  * Failure policy: only an unknown user, an unsupported account, a bad token, cancellation, or a rate limit that
  * hits before anything useful was fetched rejects. Every other problem degrades the affected stat
@@ -27,6 +28,7 @@ import { collectCopilot } from './collectors/copilot.ts'
 import { fetchYearHistory } from './collectors/history.ts'
 import { collectRepoLanguages } from './collectors/languages.ts'
 import { fetchOrgs, fetchProfile } from './collectors/profile.ts'
+import { fetchProfileGraph, graphCanCover, type ProfileGraph } from './collectors/profileGraph.ts'
 import { fetchRepos } from './collectors/repos.ts'
 import { fetchStarsGiven } from './collectors/starred.ts'
 import { throughFor, yearStart } from './dates.ts'
@@ -186,29 +188,40 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       return languages
     })
 
-    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven, repoLanguages] =
-      await Promise.all([
-        commitsWork,
-        prsWork,
-        issuesWork,
-        reviewsWork,
-        copilotWork,
-        communityWork,
-        historyWork,
-        boostWork,
-        reposWork,
-        starsWork,
-        repoLanguagesWork,
-      ])
+    const apiWork = Promise.all([
+      commitsWork,
+      prsWork,
+      issuesWork,
+      reviewsWork,
+      copilotWork,
+      communityWork,
+      historyWork,
+      boostWork,
+      reposWork,
+      starsWork,
+      repoLanguagesWork,
+    ])
+    const readProfileGraph = async (): Promise<ProfileGraph | null> => {
+      if (!graphCanCover(span, now.toISOString().slice(0, 10))) return null
+      // Private reports only need the public fallback if the signed-in calendar failed.
+      if (includePrivate && (await boostWork)?.calendarDays) return null
+      return attempt(ctx, 'the public contribution graph', () =>
+        fetchProfileGraph(deps.fetch ?? fetch, profile.login, span, signal, apiWork),
+      )
+    }
+    const [apiResults, graph] = await Promise.all([apiWork, readProfileGraph()])
+    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven, repoLanguages] = apiResults
 
     if (repoBundle.listed && !repoBundle.listed.complete) {
       ctx.warn(`You have more than ${MAX_LISTED_REPOS} public repositories; repository stats use the ${MAX_LISTED_REPOS} most recently pushed.`)
     }
 
-    // Boost's exact calendar replaces the estimate rebuilt from search results.
     const exact = reconcileBoost(boost)
     let calendar: CollectedData['calendar']
-    if (exact.calendar) {
+    if (graph) {
+      const previousYearTotal = exact.calendar?.previousYearTotal ?? history?.find((entry) => entry.year === year - 1)?.total ?? null
+      calendar = { days: graph.days, source: 'profile', previousYearTotal }
+    } else if (exact.calendar) {
       calendar = exact.calendar
     } else {
       const observed = [

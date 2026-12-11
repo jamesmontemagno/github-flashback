@@ -8,7 +8,7 @@ test('one entry point switches report types without overflow', async ({ page }) 
   await mockNetwork(page)
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('./#/')
-  const kinds = page.getByRole('radiogroup', { name: 'What do you want to flash back on?' })
+  const kinds = page.getByRole('radiogroup', { name: '1. Choose a Flashback' })
   await expect(kinds.getByRole('radio', { name: 'Developer profile' })).toBeInViewport()
   await kinds.getByRole('radio', { name: 'Head to head' }).click()
   await expect(page.getByRole('heading', { name: 'Two devs. One tape.' })).toBeVisible()
@@ -56,8 +56,8 @@ test.describe('lookup flows (mocked)', () => {
     await page.clock.install()
     await page.goto('./')
     await page.getByRole('textbox', { name: 'GitHub username' }).first().fill('monalisa')
+    await expect(page.getByTestId('landing-copilot')).toHaveCount(0)
     await page.getByRole('button', { name: /start my flashback/i }).first().click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Continue without AI usage' }).click()
     await expect(page.locator('#loading-title')).toBeVisible()
     await expect(page.getByRole('progressbar', { name: 'Loading progress' })).toBeVisible()
     await expect(page).toHaveURL(/#\/u\/monalisa/)
@@ -94,7 +94,7 @@ test.describe('lookup flows (mocked)', () => {
       ['Overview', ['numbers']],
       ['Activity', ['calendar', 'rhythm']],
       ['Work', ['work', 'voice', 'boost']],
-      ['AI', ['copilot', 'copilot-cli']],
+      ['AI', ['copilot']],
       ['Persona', ['you']],
       ['Video', ['video']],
       ['Share', ['cards', 'badge']],
@@ -102,6 +102,7 @@ test.describe('lookup flows (mocked)', () => {
     for (const [label, ids] of chapters) {
       await showChapter(page, label)
       for (const id of ids) await expect(page.locator(`#section-${id}`), `section ${id}`).toBeAttached()
+      if (label === 'AI') await expect(page.locator('#section-copilot-cli')).toHaveCount(0)
     }
     await showChapter(page, 'Video')
     await expect(page.getByRole('heading', { name: 'Your year as a video' })).toBeAttached()

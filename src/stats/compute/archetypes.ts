@@ -182,7 +182,7 @@ export function scoreArchetypes(input: ArchetypeInput): ArchetypeScore[] {
       f.reviews / Math.max(f.prs, 1),
       r.theReviewer.bar,
       r.theReviewer.ceiling,
-      f.reviews >= r.theReviewer.minReviews,
+      input.totals.pullRequests.provenance !== 'unavailable' && f.reviews >= r.theReviewer.minReviews,
     ),
     conversationalist: bandScore(
       f.commentedThreads / Math.max(f.commits, 1),

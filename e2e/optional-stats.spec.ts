@@ -20,7 +20,9 @@ async function fillForm(page: Page, year = '2024') {
 test('validates before offering local AI usage and waits to look up until continuing', async ({ page }) => {
   const calls: string[] = []
   await mockNetwork(page, 'ratelimit', { log: calls })
-  await page.goto('./')
+  await page.goto('./harness/signed-in.html')
+  await page.getByRole('textbox', { name: 'GitHub username' }).clear()
+  await expect(page.getByTestId('landing-copilot')).toHaveCount(0)
   await submit(page)
   await expect(page.getByRole('textbox', { name: 'GitHub username' })).toHaveAttribute('aria-invalid', 'true')
   await expect(dialog(page)).toHaveCount(0)
@@ -48,10 +50,36 @@ test('validates before offering local AI usage and waits to look up until contin
   expect(calls).not.toContain('calendar')
 })
 
+test('a matching-year export stays out of another developer’s profile', async ({ page }) => {
+  await mockNetwork(page, 'ok')
+  await page.route('https://api.github.com/users/hubot', (route) => route.fulfill({
+    json: { login: 'hubot', id: 2, type: 'User', created_at: '2011-01-01T00:00:00Z' },
+  }))
+  await page.clock.install()
+  await page.goto('./harness/signed-in.html')
+  const upload = page.getByTestId('landing-copilot')
+  await upload.locator('input[type="file"]').setInputFiles(exportFile(2024))
+  await expect(upload).toContainText('Copilot usage added')
+  const name = page.getByRole('textbox', { name: 'GitHub username' })
+  await name.fill('hubot')
+  await expect(upload).toHaveCount(0)
+  await submit(page)
+  await expect(page).toHaveURL(/#\/u\/hubot\?year=2024/)
+  await waitForMockedReport(page, '[data-testid="report-ready"]')
+  await page.getByRole('button', { name: 'View stats instead' }).click()
+  await page.getByRole('button', { name: 'Show AI chapter' }).click()
+  await expect(page.locator('#section-copilot')).toBeVisible()
+  await expect(page.locator('#section-copilot-cli')).toHaveCount(0)
+  await expect(page.getByTestId('copilot-surface-list')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show Video chapter' }).click()
+  await expect(page.getByTestId('video-panel')).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'AI usage only' })).toHaveCount(0)
+})
+
 test('the AI usage prompt explains local handling and keeps the decision simple', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockNetwork(page, 'ratelimit')
-  await page.goto('./')
+  await page.goto('./harness/signed-in.html')
   await fillForm(page)
   await submit(page)
   await expect(dialog(page)).toContainText('Your export is read in your browser and never uploaded.')
@@ -60,10 +88,27 @@ test('the AI usage prompt explains local handling and keeps the decision simple'
   await expect(dialog(page).getByRole('button', { name: 'Continue without AI usage' })).toBeVisible()
 })
 
+test('typing past the owner login does not reopen the import or steal focus', async ({ page }) => {
+  await mockNetwork(page)
+  await page.goto('./harness/signed-in.html')
+  await submit(page)
+  await dialog(page).getByRole('button', { name: 'Add AI usage' }).click()
+  await expect(page.getByTestId('landing-copilot-drop')).toBeFocused()
+  const name = page.getByRole('textbox', { name: 'GitHub username' })
+  await name.fill('monalis')
+  await page.keyboard.type('ax')
+  await expect(name).toHaveValue('monalisax')
+  await expect(page.getByTestId('landing-copilot')).toHaveCount(0)
+  await name.press('Backspace')
+  await expect(name).toBeFocused()
+  await expect(page.getByTestId('landing-copilot').locator('summary')).toBeVisible()
+  await expect(page.getByTestId('landing-copilot-drop')).toBeHidden()
+})
+
 test('adding AI usage opens the import without losing the profile form', async ({ page }) => {
   const calls: string[] = []
   await mockNetwork(page, 'ratelimit', { log: calls })
-  await page.goto('./')
+  await page.goto('./harness/signed-in.html')
   await fillForm(page)
   await submit(page)
   await dialog(page).getByRole('button', { name: 'Add AI usage' }).click()
@@ -85,9 +130,9 @@ test('adding AI usage opens the import without losing the profile form', async (
   await expect(dialog(page)).toHaveCount(0)
 })
 
-test('a saved matching-year JSON counts as added, including after reload', async ({ page }) => {
+test('a saved matching-year JSON counts as added when the owner signs back in', async ({ page }) => {
   await mockNetwork(page, 'ratelimit')
-  await page.goto('./')
+  await page.goto('./harness/signed-in.html')
   await fillForm(page)
   await submit(page)
   await dialog(page).getByRole('button', { name: 'Add AI usage' }).click()
@@ -95,7 +140,11 @@ test('a saved matching-year JSON counts as added, including after reload', async
   await landing.locator('input[type="file"]').setInputFiles(exportFile(2024))
   await expect(landing).toContainText('Copilot usage added')
   await landing.getByRole('checkbox', { name: 'Remember on this device' }).check()
-  await page.reload()
+  await page.goto('./')
+  await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
+  await expect(landing).toHaveCount(0)
+  await page.goto('./harness/signed-in.html')
+  await expect(landing).toContainText('Copilot usage added')
   await expect(page.getByRole('combobox', { name: 'Year', exact: true })).toHaveValue('2024')
   await page.getByRole('textbox', { name: 'GitHub username' }).fill('monalisa')
   await submit(page)
@@ -106,7 +155,7 @@ test('a saved matching-year JSON counts as added, including after reload', async
 test('a different-year JSON explains the mismatch and focuses its replacement control', async ({ page }) => {
   const calls: string[] = []
   await mockNetwork(page, 'ratelimit', { log: calls })
-  await page.goto('./')
+  await page.goto('./harness/signed-in.html')
   await fillForm(page, '2025')
   await submit(page)
   await dialog(page).getByRole('button', { name: 'Add AI usage' }).click()
@@ -126,7 +175,7 @@ for (const valid of [true, false]) {
   test(`dropping ${valid ? 'valid' : 'invalid'} JSON on the import ${valid ? 'loads' : 'rejects'} it`, async ({ page }) => {
     const calls: string[] = []
     await mockNetwork(page, 'ratelimit', { log: calls })
-    await page.goto('./')
+    await page.goto('./harness/signed-in.html')
     await fillForm(page, valid ? '2024' : '2025')
     await submit(page)
     await dialog(page).getByRole('button', { name: 'Add AI usage' }).click()
@@ -153,12 +202,12 @@ for (const valid of [true, false]) {
 
 test('demo AI stats are not mistaken for a personal AI usage file', async ({ page }) => {
   await mockNetwork(page, 'ok')
-  await page.goto('./#/demo')
+  await page.goto('./harness/signed-in.html#/demo')
   await page.getByRole('navigation', { name: 'Your Flashback chapters' }).getByRole('button', { name: 'Show AI chapter' }).click()
   await expect(dialog(page)).toHaveCount(0)
   const cli = page.locator('#section-copilot-cli')
   await expect(cli.getByRole('button', { name: 'Choose usage files' })).toBeVisible()
-  await page.goto('./#/')
+  await page.goto('./harness/signed-in.html#/')
   await fillForm(page, '2024')
   await submit(page)
   await expect(dialog(page).getByRole('button', { name: 'Add AI usage' })).toBeVisible()
@@ -179,8 +228,9 @@ test('a report saved in this browser asks before reusing it, and Refresh fetches
   await page.goto('./#/')
   await fillForm(page)
   await submit(page)
-  const modal = page.getByRole('dialog', { name: 'Before you start' })
+  const modal = page.getByRole('dialog', { name: 'Use the saved copy?' })
   await expect(modal).toBeVisible()
+  await expect(modal.getByRole('button', { name: 'Add AI usage' })).toHaveCount(0)
   await expect(modal).toContainText('Saved in this browser')
   const choice = modal.getByRole('radiogroup', { name: 'Saved copy' })
   await expect(choice.getByRole('radio', { name: 'Use saved copy' })).toHaveAttribute('aria-checked', 'true')
@@ -190,7 +240,7 @@ test('a report saved in this browser asks before reusing it, and Refresh fetches
   await page.keyboard.press('ArrowRight')
   await expect(choice.getByRole('radio', { name: 'Refresh from GitHub' })).toHaveAttribute('aria-checked', 'true')
   calls.length = 0
-  await modal.getByRole('button', { name: 'Continue without AI usage' }).click()
+  await modal.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page).toHaveURL(/#\/u\/monalisa\?year=2024/)
   await expect.poll(() => calls.length).toBeGreaterThan(0)
 })
@@ -201,7 +251,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await page.setViewportSize(viewport)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await mockNetwork(page, 'ratelimit')
-    await page.goto('./')
+    await page.goto('./harness/signed-in.html')
     await fillForm(page)
     await expect(page.getByTestId('landing-copilot')).toHaveCount(phone ? 0 : 1)
     await submit(page)

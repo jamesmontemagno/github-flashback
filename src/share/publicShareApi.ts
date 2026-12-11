@@ -183,7 +183,7 @@ async function upload(stats: WrappedStats, snapshot: PublicWrappedSnapshot): Pro
 }
 
 export const PUBLISH_CONSENT = (year: number) =>
-  `Publish your ${year} Flashback? Anyone with the link can watch your full video and see your public stats highlights. It uses public activity only: private contributions, Copilot billing, and local Copilot imports are left out. You can unpublish this link later.`
+  `Publish your ${year} Flashback? Anyone with the link can watch your full video and see your public stats. The calendar may include private contribution counts you show on your profile. Private repository details, Copilot billing, and local Copilot imports are left out. You can unpublish this link later.`
 
 /** Publishes only for the signed-in GitHub owner; asks for consent only when no snapshot exists yet. */
 export async function publishPublicShare(stats: WrappedStats, confirmFirst = true): Promise<string | null> {

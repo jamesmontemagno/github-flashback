@@ -10,14 +10,15 @@ const cspFor = (connectExtra: string[]) =>
     "img-src 'self' data: blob: https://avatars.githubusercontent.com https://github.com",
     "media-src 'self' blob:",
     "font-src 'self' data:",
-    ["connect-src 'self' https://api.github.com", ...connectExtra].join(' '),
+    // github.com serves only the public profile contribution graph (`<login>.contribs`).
+    ["connect-src 'self' https://api.github.com https://github.com", ...connectExtra].join(' '),
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
   ].join('; ')
 
-/** The sign-in token broker is the only other origin the page may call, and only when this build is configured for it. */
+/** The sign-in token broker is the only non-GitHub origin the page may call, and only when this build is configured for it. */
 function brokerOrigin(url: string | undefined): string[] {
   if (!url?.trim()) return []
   const parsed = new URL(url.trim())

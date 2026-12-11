@@ -181,28 +181,9 @@
   to { stroke-dashoffset: 0; }
 }
 
-@keyframes fb-vu {
-  0% { transform: scaleY(0.35); }
-  50% { transform: scaleY(1.05); }
-  75% { transform: scaleY(0.8); }
-  100% { transform: none; }
-}
-
 @keyframes fb-print {
   from { transform: translateX(-0.15em); opacity: 0.2; }
   to { transform: none; opacity: 1; }
-}
-
-/* Brief overshoot in the direction the viewer scrubbed. */
-@keyframes fb-scrub {
-  from { transform: translateX(var(--seek)); }
-  65% { transform: translateX(calc(var(--seek) * -0.12)); }
-  to { transform: none; }
-}
-
-@keyframes fb-trace {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0); }
 }
 
 @keyframes fb-osd-in {
@@ -241,42 +222,9 @@
   .fb-sleeve__sample svg { transition: transform var(--dur) var(--ease-out); }
   .fb-sleeve__sample:is(:hover, :focus-visible) svg { transform: translateX(4px); }
 
-  .fb-kind {
-    animation: fb-feed-in 0.55s var(--ease-out) backwards;
-    animation-delay: calc(0.3s + var(--n, 0) * 80ms);
-  }
-
-  .fb-kind:nth-child(2) {
-    --n: 1;
-  }
-
-  .fb-kind:nth-child(3) {
-    --n: 2;
-  }
-
-  .fb-kind:nth-child(4) {
-    --n: 3;
-  }
-
   .fb-kind[aria-checked="true"] .fb-kind__check {
     animation: wr-pop 280ms var(--ease-out) backwards;
   }
-
-  .fb-kind:is(:hover, :focus-visible):is([data-kind="repo"], [data-kind="compare"]) .fb-kind__art {
-    animation: fb-trace 540ms var(--ease-out) backwards;
-  }
-
-  .fb-kind:is(:hover, :focus-visible)[data-kind="profile"] .fb-kind__art path,
-  .fb-kind:is(:hover, :focus-visible) .fb-kind__art rect {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: fb-vu 600ms var(--ease-out) var(--pulse-delay, 0ms) backwards;
-  }
-
-  .fb-kind:is(:hover, :focus-visible)[data-kind="profile"] .fb-kind__art path { transform-origin: bottom; }
-
-  .fb-kind__art :nth-child(3n) { --pulse-delay: 70ms; }
-  .fb-kind__art :nth-child(4n) { --pulse-delay: 140ms; }
 
   /* "Your Flashback is ready": the title develops like a print. */
   .wr-ready__title {
@@ -291,13 +239,6 @@
   .fb-arrive {
     animation: fb-develop-page 0.9s var(--ease-out) backwards;
   }
-
-  .wr-story__slide[data-seek] {
-    --seek: 2rem;
-    animation: fb-scrub 300ms var(--ease-out) backwards;
-  }
-
-  .wr-story__slide[data-seek="back"] { --seek: -2rem; }
 
   .fb-osd {
     animation: fb-osd-in 0.4s var(--ease-out) 0.2s backwards;

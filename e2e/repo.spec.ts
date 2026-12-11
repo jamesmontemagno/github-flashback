@@ -5,38 +5,39 @@ import { PNG } from 'pngjs'
 import { unzipSync } from 'fflate'
 import { mockNetwork, showRepoChapter } from './qa-mock.mjs'
 
-test('repository chapters match profile bars and open each section at the top', async ({ page }, testInfo) => {
+test('repository chapters share the sticky bar and keep every section on the page', async ({ page }, testInfo) => {
   await mockNetwork(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
   const nav = page.getByRole('navigation', { name: 'Repository Flashback chapters' })
-  const slide = page.locator('#repo-carousel-slide')
+  const report = page.getByRole('region', { name: 'Your repository Flashback story' })
+  const chapter = (label: string) => report.locator('.wr-story__chapter').and(report.getByRole('group', { name: label, exact: true }))
   const labels = ['Overview', 'Timeline', 'Contributors', 'Releases', 'Video', 'Share']
   await expect(nav.locator('.wr-chapter-progress__label')).toHaveText(labels)
-  await expect(nav.getByRole('button', { name: 'Show Overview chapter' })).toHaveAttribute('aria-controls', 'repo-carousel-slide')
-  await expect(slide).toHaveAttribute('aria-label', 'Overview, 1 of 6')
-  await expect(slide.locator('#section-numbers')).toBeVisible()
-  await expect(slide.locator('#section-stack')).toBeAttached()
-  await expect(slide.locator('#section-personality')).toBeAttached()
+  await expect(nav.getByRole('button', { name: 'Show Overview chapter' })).toHaveAttribute('aria-controls', 'repo-chapters-0')
+  await expect(chapter('Overview')).toBeInViewport()
+  await expect(report.locator('#section-numbers')).toBeVisible()
+  await expect(report.locator('#section-stack')).toBeAttached()
+  await expect(report.locator('#section-personality')).toBeAttached()
   await page.screenshot({ path: testInfo.outputPath('repo-chapters-desktop.png'), animations: 'disabled' })
 
   const sections = ['numbers', 'rhythm', 'people', 'releases', 'video', 'share']
   for (const [index, label] of labels.entries()) {
     await showRepoChapter(page, label)
-    await expect(slide).toHaveAttribute('aria-label', `${label}, ${index + 1} of 6`)
-    await expect(slide.locator(`#section-${sections[index]}`)).toBeVisible()
+    await expect(chapter(label)).toBeInViewport()
+    await expect(chapter(label).locator(`#section-${sections[index]}`)).toBeVisible()
     await expect(nav.getByRole('button', { name: `Show ${label} chapter` })).toHaveAttribute('aria-current', 'step')
     await expect(nav.locator('[data-filled="true"]')).toHaveCount(index + 1)
   }
   await showRepoChapter(page, 'Timeline')
-  await expect(slide.locator('#section-speed')).toBeAttached()
-  await expect(slide.locator('#section-numbers')).toHaveCount(0)
+  await expect(report.locator('#section-speed')).toBeAttached()
+  await expect(report.locator('#section-numbers')).toBeAttached()
   await showRepoChapter(page, 'Contributors')
-  await expect(slide.locator('#section-copilot')).toBeAttached()
+  await expect(report.locator('#section-copilot')).toBeAttached()
   expect((await new AxeBuilder({ page }).include('.wr-story').analyze()).violations).toEqual([])
   await showRepoChapter(page, 'Releases')
-  const releases = slide.locator('#section-releases')
+  const releases = report.locator('#section-releases')
   const months = releases.getByRole('list', { name: 'Monthly release counts' })
   await expect(months.getByRole('listitem')).toHaveCount(12)
   await expect(months.getByText('May: 0 stable releases, 1 pre-release.')).toBeAttached()
@@ -45,32 +46,52 @@ test('repository chapters match profile bars and open each section at the top', 
   await showRepoChapter(page, 'Contributors')
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await slide.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await showRepoChapter(page, 'Contributors')
   await page.screenshot({ path: testInfo.outputPath('repo-chapters-mobile.png'), animations: 'disabled' })
   await page.evaluate(() => window.scrollBy(0, 650))
   const contributors = nav.getByRole('button', { name: 'Show Contributors chapter' })
   await contributors.click()
-  const gap = () => slide.evaluate((el) => el.getBoundingClientRect().top - document.querySelector('.wr-chapter-progress')!.getBoundingClientRect().bottom)
-  expect(Math.abs(await gap())).toBeLessThanOrEqual(1)
+  const gap = (label: string) => chapter(label).evaluate((el) => el.getBoundingClientRect().top - document.querySelector('.wr-chapter-progress')!.getBoundingClientRect().bottom)
+  expect(Math.abs(await gap('Contributors'))).toBeLessThanOrEqual(1)
   await contributors.press('ArrowRight')
   await expect(nav.getByRole('button', { name: 'Show Releases chapter' })).toBeFocused()
-  await expect(slide).toHaveAttribute('aria-label', 'Releases, 4 of 6')
-  expect(Math.abs(await gap())).toBeLessThanOrEqual(1)
+  await expect(chapter('Releases')).toBeInViewport()
+  expect(Math.abs(await gap('Releases'))).toBeLessThanOrEqual(1)
   await page.keyboard.press('End')
   await expect(nav.getByRole('button', { name: 'Show Share chapter' })).toBeFocused()
   await page.keyboard.press('Home')
   await expect(nav.getByRole('button', { name: 'Show Overview chapter' })).toBeFocused()
   await page.setViewportSize({ width: 320, height: 780 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-  await slide.dispatchEvent('touchstart', { touches: [{ identifier: 0, clientX: 240, clientY: 120 }] })
-  await slide.dispatchEvent('touchend', { changedTouches: [{ identifier: 0, clientX: 80, clientY: 125 }] })
-  await expect(slide).toHaveAttribute('aria-label', 'Timeline, 2 of 6')
-  await slide.dispatchEvent('touchstart', { touches: [{ identifier: 0, clientX: 240, clientY: 120 }] })
-  await slide.dispatchEvent('touchend', { changedTouches: [{ identifier: 0, clientX: 200, clientY: 280 }] })
-  await expect(slide).toHaveAttribute('aria-label', 'Timeline, 2 of 6')
   await showRepoChapter(page, 'Releases')
   await page.getByRole('combobox', { name: 'Year' }).selectOption('2023')
-  await expect(slide).toHaveAttribute('aria-label', 'Overview, 1 of 6')
+  await expect(chapter('Overview')).toBeInViewport()
+  await expect(nav.getByRole('button', { name: 'Show Overview chapter' })).toHaveAttribute('aria-current', 'step')
+})
+
+test('a jump to Share stays aligned when the earlier video studio finishes loading', async ({ page }) => {
+  await mockNetwork(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  let releaseVideo!: () => void
+  const videoReady = new Promise<void>((resolve) => { releaseVideo = resolve })
+  await page.route('**/assets/RepoVideoPanel-*.js', async (route) => {
+    await videoReady
+    await route.continue()
+  })
+  try {
+    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
+    await showRepoChapter(page, 'Share')
+    await expect(page.getByTestId('repo-share')).toBeVisible()
+    await expect(page.getByTestId('video-panel')).toHaveCount(0)
+    releaseVideo()
+    await expect(page.getByTestId('video-panel')).toBeAttached()
+    await expect.poll(() => page.locator('#repo-chapters-5').evaluate((chapter) =>
+      Math.abs(chapter.getBoundingClientRect().top - document.querySelector('.wr-chapter-progress')!.getBoundingClientRect().bottom)
+    )).toBeLessThanOrEqual(1)
+    await expect(page.getByRole('button', { name: 'Show Share chapter' })).toHaveAttribute('aria-current', 'step')
+  } finally {
+    releaseVideo()
+  }
 })
 
 test('a cold contributor endpoint recovers a yearly lower bound, then Refresh picks up finished statistics', async ({ page }) => {

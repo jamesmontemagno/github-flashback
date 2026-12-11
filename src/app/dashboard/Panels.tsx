@@ -21,13 +21,12 @@ function PanelSkeleton({ label }: { label: string }) {
   )
 }
 
-/** Loads the panel's code only when its chapter is about to scroll into view (or straight away when `eager`). `kind` reserves the panel's real height (see story.css) so nothing jumps when it arrives. */
-function Deferred({ kind, label, eager = false, children }: { kind: 'video' | 'cards'; label: string; eager?: boolean; children: ReactNode }) {
+/** Loads the panel's code only when its chapter is about to scroll into view. `kind` reserves the panel's real height (see story.css) so nothing jumps when it arrives. */
+function Deferred({ kind, label, children }: { kind: 'video' | 'cards'; label: string; children: ReactNode }) {
   const [ref, inView] = useInView<HTMLDivElement>({ rootMargin: '600px 0px', threshold: 0 })
-  const near = eager || inView
   return (
     <div ref={ref} className={`wr-deferred wr-deferred--${kind}`}>
-      {near ? (
+      {inView ? (
         <ErrorBoundary
           fallback={(reset) => (
             <div className="wr-card wr-panel-error" role="alert">
@@ -54,7 +53,7 @@ export function VideoSection({ stats }: { stats: WrappedStats }) {
       eyebrow="Video"
       title="Your year as a video"
     >
-      <Deferred kind="video" label="Loading the video studio" eager>
+      <Deferred kind="video" label="Loading the video studio">
         <VideoPanel stats={stats} />
       </Deferred>
     </Section>

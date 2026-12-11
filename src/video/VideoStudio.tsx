@@ -9,6 +9,7 @@ import { prepareSoundtrack } from './audio/prepare.ts'
 import { playSoundtrack } from './audio/playback.ts'
 import { nextPlayhead, type AudioClock } from './clock.ts'
 import { defaultVideoAspect } from './aspect.ts'
+import { PreparingAudio } from './PreparingAudio.tsx'
 import { useFullscreen } from './useFullscreen.ts'
 import './VideoPanel.css'
 
@@ -128,16 +129,22 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
     playbackRef.current = null
   }, [])
 
-  useEffect(() => {
-    let cancelled = false
+  // A new cut or aspect starts over from its poster. Reset during render so no frame shows the previous project's state.
+  const [shownProject, setShownProject] = useState(project)
+  if (shownProject !== project) {
+    setShownProject(project)
     setReadyProject(null)
     setLoadError(null)
     setPlaying(false)
+    setTime(0)
+    setSlide(0)
+  }
+
+  useEffect(() => {
+    let cancelled = false
     playingRef.current = false
     stopAudio()
     tRef.current = 0
-    setTime(0)
-    setSlide(0)
     const done = () => {
       if (cancelled) return
       setReadyProject(project)
@@ -191,7 +198,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   useEffect(() => {
     let cancelled = false
     void ensureAudio().then((buffer) => {
-      if (!cancelled) setAudioStatus((current) => current?.project === project && current.state === 'unavailable'
+      if (!cancelled && !playbackRef.current) setAudioStatus((current) => current?.project === project && current.state === 'unavailable'
         ? current : { project, state: buffer ? 'ready' : 'unavailable' })
     })
     return () => {
@@ -452,6 +459,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
             onClick={() => mode === 'video' && toggle()}
           />
           {!ready && <div className="vp-loading" role={loadError ? 'alert' : 'status'}>{loadError ?? 'Loading your story…'}</div>}
+          {ready && mode === 'video' && playing && audioState === 'loading' && <PreparingAudio />}
           {ready && mode === 'video' && !playing && time === 0 && (
             <button type="button" className="vp-bigplay" aria-label="Play video" onClick={play}>
               <Icon name="play" size={32} fill="currentColor" />
@@ -474,7 +482,6 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
             <span className="vp-time">
               {fmt(time)} / {fmt(project.duration)}
             </span>
-            {audioState === 'loading' && <span className="vp-note" role="status">Preparing audio…</span>}
             {audioState === 'unavailable' && <span className="vp-note" role="status">audio unavailable</span>}
           </>
         ) : (

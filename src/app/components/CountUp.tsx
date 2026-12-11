@@ -12,7 +12,7 @@ interface ParsedCount {
 }
 
 /** Splits already-formatted text such as "≈1,747", "45%", or "12.5K" around its first number. */
-export function parseCount(text: string): ParsedCount | null {
+function parseCount(text: string): ParsedCount | null {
   const match = NUMBER.exec(text)
   if (!match) return null
   const raw = match[0]
