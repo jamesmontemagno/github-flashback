@@ -1,3 +1,4 @@
+import { brandConfig } from '../../brand/brand.config.ts'
 import {
   type BigNumberOptions,
   type BigNumberResult,
@@ -90,6 +91,8 @@ export interface FrameOptions {
   scrim?: number
   /** Confine header, footer and body to a horizontal column of the safe area. */
   column?: { x: number; w: number }
+  /** Header chip text. Defaults to "Year in review {year}"; AI usage cards say "AI usage {year}". */
+  chip?: string
 }
 
 /** Background + brand header (lockup, year chip, partial-year badge) + footer (@user, hashtag). Returns the body. */
@@ -114,7 +117,7 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
   const footerSize = f(26)
   drawLockup(env, safe.x, safe.y, logoH)
   const chipY = safe.y + (logoH - chipSize * 1.8) / 2
-  const year = drawChip(env, `Unwrapped ${stats.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
+  const year = drawChip(env, opts.chip ?? `Year in review ${stats.year}`, safe.x + safe.w, chipY, { size: chipSize, align: 'right', weight: 650, maxWidth: safe.w * 0.5 })
   if (stats.isPartialYear) {
     drawChip(env, `Through ${formatShortDate(stats.through)}`, year.x - f(12), chipY, {
       size: chipSize,
@@ -126,7 +129,7 @@ export function beginFrame(env: RenderEnv, stats: WrappedStats, L: Layout, opts:
     })
   }
   const footerY = safe.y + safe.h
-  const tag = '#GitHubUnwrapped'
+  const tag = brandConfig.hashtag
   const tagW = measureText(env, tag, { size: footerSize, weight: 600 })
   drawText(env, tag, safe.x + safe.w, footerY, { size: footerSize, weight: 600, color: theme.textMuted, align: 'right' })
   const faceR = footerSize * 0.72

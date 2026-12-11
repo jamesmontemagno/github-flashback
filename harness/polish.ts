@@ -2,8 +2,8 @@
  * Composes the social preview, PWA icons, and featured sample cards from the actual renderers.
  *   harness/polish.html?job=og|icons|featured -> window.__polishReady = true, window.__polishOut = { name: dataURL }
  */
-import { gray, green } from '../src/brand/colors.ts'
-import { brandConfig } from '../src/brand/brand.config.ts'
+import { flashback, gray, green } from '../src/brand/colors.ts'
+import { MARK_H, MARK_PATH, MARK_STROKE, MARK_W } from '../src/brand/flashbackMark.ts'
 import { font, loadFonts, SANS } from '../src/render/index.ts'
 import { renderCard } from '../src/cards/render.ts'
 import { sampleStats } from '../src/stats/sample.ts'
@@ -12,20 +12,26 @@ import { demoRepoStats } from '../src/repo/demo.ts'
 
 const w = window as unknown as { __polishReady?: boolean; __polishOut?: Record<string, string> }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new Error(`image ${url}`))
-    img.src = url
-  })
-}
-
 function canvas(width: number, height: number) {
   const c = document.createElement('canvas')
   c.width = width
   c.height = height
   return { c, ctx: c.getContext('2d')! }
+}
+
+/** Draws the Flashback mark `width` px wide with its top-left at (x, y). */
+function mark(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, color: string) {
+  const path = new Path2D(MARK_PATH)
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(width / MARK_W, width / MARK_W)
+  ctx.fillStyle = color
+  ctx.strokeStyle = color
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = MARK_STROKE
+  ctx.fill(path)
+  ctx.stroke(path)
+  ctx.restore()
 }
 
 function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha: number) {
@@ -36,22 +42,23 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
 }
 
-async function icon(size: number, padFraction: number, cat: HTMLImageElement) {
+async function icon(size: number, padFraction: number) {
   const { c, ctx } = canvas(size, size)
-  ctx.fillStyle = gray[6]
+  ctx.fillStyle = flashback.night
   ctx.fillRect(0, 0, size, size)
-  const catW = size * (1 - padFraction * 2)
-  const catH = catW * (96 / 98)
-  ctx.drawImage(cat, (size - catW) / 2, (size - catH) / 2, catW, catH)
+  const markW = size * (1 - padFraction * 2)
+  const markH = markW * (MARK_H / MARK_W)
+  mark(ctx, (size - markW) / 2, (size - markH) / 2, markW, green[4])
   return c.toDataURL('image/png')
 }
 
-async function og(cat: HTMLImageElement) {
+async function og() {
   const { c, ctx } = canvas(1200, 630)
-  ctx.fillStyle = gray[6]
+  ctx.fillStyle = flashback.night
   ctx.fillRect(0, 0, 1200, 630)
-  glow(ctx, 900, 330, 520, green[4], 0.28)
-  glow(ctx, 120, 40, 360, green[4], 0.12)
+  glow(ctx, 900, 330, 520, green[4], 0.22)
+  glow(ctx, 1160, 600, 420, flashback.magenta, 0.16)
+  glow(ctx, 120, 40, 360, flashback.cyan, 0.1)
 
   const thumbs = await Promise.all([
     renderCard({ kind: 'heatmap', size: 'square', theme: 'dark', stats: sampleStats('heavy'), scale: 0.4 }),
@@ -88,9 +95,8 @@ async function og(cat: HTMLImageElement) {
   place(thumbs[1]!, 1050, 300, 440, 6)
   place(thumbs[2]!, 880, 300, 500, -1)
 
-  // Invertocat with clear space, never scaled non-uniformly.
-  const catH = 76
-  ctx.drawImage(cat, 72, 72, catH * (98 / 96), catH)
+  // The mark, never scaled non-uniformly.
+  mark(ctx, 72, 72, 76 * (MARK_W / MARK_H), green[4])
 
   ctx.fillStyle = '#ffffff'
   ctx.textBaseline = 'alphabetic'
@@ -98,16 +104,16 @@ async function og(cat: HTMLImageElement) {
   ctx.fillText('GitHub', 72, 330)
   ctx.fillStyle = green[3]
   ctx.font = font(800, 72)
-  ctx.fillText('Unwrapped', 72, 420)
+  ctx.fillText('Flashback', 72, 420)
 
   ctx.fillStyle = gray[3]
   ctx.font = font(500, 28)
-  ctx.fillText('Your year on GitHub, in a video', 72, 490)
+  ctx.fillText('Rewind your year on GitHub, with a video', 72, 490)
   ctx.fillText('and a few shareable cards.', 72, 528)
 
   ctx.fillStyle = gray[4]
   ctx.font = `600 22px ${SANS}`
-  ctx.fillText('Made in your browser. No sign-in.', 72, 580)
+  ctx.fillText('Unofficial. Made in your browser. No sign-in.', 72, 580)
   return c.toDataURL('image/png')
 }
 
@@ -135,14 +141,13 @@ async function featured(): Promise<Record<string, string>> {
 async function main() {
   await loadFonts()
   const job = new URLSearchParams(location.search).get('job') ?? 'og'
-  const cat = await loadImage(brandConfig.assets.invertocatWhite)
   const out: Record<string, string> = {}
-  if (job === 'og') out['og-image.png'] = await og(cat)
+  if (job === 'og') out['og-image.png'] = await og()
   else if (job === 'featured') Object.assign(out, await featured())
   else {
-    out['icon-192.png'] = await icon(192, 0.22, cat)
-    out['icon-512.png'] = await icon(512, 0.22, cat)
-    out['apple-touch-icon.png'] = await icon(180, 0.22, cat)
+    out['icon-192.png'] = await icon(192, 0.2)
+    out['icon-512.png'] = await icon(512, 0.2)
+    out['apple-touch-icon.png'] = await icon(180, 0.2)
   }
   w.__polishOut = out
   w.__polishReady = true

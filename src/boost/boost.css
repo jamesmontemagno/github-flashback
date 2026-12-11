@@ -669,7 +669,6 @@
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
-  font-stretch: 106%;
   font-variant-numeric: tabular-nums;
 }
 
@@ -710,7 +709,6 @@
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
-  font-stretch: 106%;
   font-variant-numeric: tabular-nums;
 }
 
@@ -785,7 +783,6 @@
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
-  font-stretch: 104%;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }

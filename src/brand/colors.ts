@@ -1,4 +1,7 @@
-/** Official GitHub brand palette (brand.github.com/foundations/color). Do not invent new colours. */
+/**
+ * GitHub Flashback palette. This is an independent, unofficial project: the emerald is deliberately a little off
+ * GitHub's green (hue ~150 instead of ~136). Every canvas colour comes from this file; do not invent new ones.
+ */
 
 export const gray = {
   1: '#F2F5F3',
@@ -10,29 +13,63 @@ export const gray = {
 } as const
 
 export const green = {
-  1: '#BFFFD1',
-  2: '#8CF2A6',
-  3: '#5FED83',
-  4: '#0FBF3E', // GitHub Green
-  5: '#08872B',
-  6: '#0A241B',
+  1: '#BFFFE0',
+  2: '#8CF2BE',
+  3: '#5FEDA4',
+  4: '#0FBF67', // Flashback emerald
+  5: '#088749',
+  6: '#0A2421',
 } as const
 
-export const githubGreen = green[4]
+export const brandGreen = green[4]
 
-/** Fixed App'd campaign colours for the Unwrapped share-card canvas and metric blocks. */
+/**
+ * Flashback accents: tape, film and sunset colours for share artwork, the video and the decorative site layer.
+ * Neon values suit large display text, borders and chart marks on near-black; body text stays near-white.
+ * The `deep*` variants are for the cream Polaroid theme, where the neon values would not be legible.
+ */
+export const flashback = {
+  night: '#0E1112',
+  magenta: '#FF3FA4',
+  cyan: '#2FE3E8',
+  orange: '#FF7A3D',
+  yellow: '#FFD24A',
+  sepia: '#B98B5E',
+  cream: '#F6EEDC',
+  ink: '#1A1512',
+  inkMuted: '#5A4E43',
+  deepGreen: '#087A45',
+  deepMagenta: '#B8146E',
+  deepCyan: '#0B6F7A',
+  deepOrange: '#B5471A',
+  deepYellow: '#8A6500',
+  /** Sunset theme stops: dusk sky to ember. */
+  dusk: '#1A1020',
+  plum: '#3B1636',
+  ember: '#7A2E2A',
+} as const
+
+/** The look of each report kind: one tape colourway per kind (Pearl is reserved for AI usage). */
+export const kindColorways = {
+  profile: { from: green[4], to: flashback.cyan },
+  compare: { from: flashback.magenta, to: flashback.cyan },
+  repo: { from: flashback.orange, to: flashback.yellow },
+  ai: { from: '#B3C1FD', to: '#DBBFFD' },
+} as const
+
+/** Fixed campaign colours for the share-card canvas and metric blocks (identifier kept for compatibility). */
 export const appd = {
-  canvasDark: '#0f1511',
-  canvasLight: '#f2f5f3',
+  canvasDark: '#0f1512',
+  canvasLight: '#f2f5f4',
   dividerDark: '#353d37',
   dividerLight: '#b6bfb8',
-  panelDark: '#191f1b',
-  panelLight: '#e4ebe6',
+  panelDark: '#191f1c',
+  panelLight: '#e4ebe8',
   pink: '#ff4ac0',
   blue: '#3094ff',
   indigo: '#6a7df0',
-  green: '#23ea57',
-  greenLight: '#0fbf3e',
+  green: '#23ea85',
+  greenLight: '#0fbf67',
   orange: '#fe4c25',
   purple: '#b870ff',
   ink: '#000000',

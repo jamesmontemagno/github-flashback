@@ -1,4 +1,4 @@
-/** Builds the playable/exportable Unwrapped video for a stats object. `renderFrame` is a pure function of `t`. */
+/** Builds the playable/exportable Flashback video for a stats object. `renderFrame` is a pure function of `t`. */
 import {
   type Theme,
   drawLockup,
@@ -98,7 +98,7 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
 
     const env = { ctx, theme: baseTheme }
     drawLockup(env, layout.safe.x, layout.safe.y, layout.s(32))
-    drawText(env, 'Unwrapped', layout.safe.x + layout.safe.w, layout.safe.y + layout.s(24), {
+    drawText(env, kind === 'copilot' ? 'AI usage' : 'Year in review', layout.safe.x + layout.safe.w, layout.safe.y + layout.s(24), {
       size: layout.s(28), weight: 500, color: baseTheme.textMuted, align: 'right',
     })
 

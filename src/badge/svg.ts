@@ -5,14 +5,14 @@
  * no external references of any kind (no hrefs, <image>, @import, web fonts, scripts or foreignObject), and the only
  * `url(...)` references point at in-file gradients and clip paths.
  *
- * Fonts: Mona Sans cannot be embedded (it would need a remote or base64 font file, which READMEs and size limits
+ * Fonts: Geist cannot be embedded (it would need a remote or base64 font file, which READMEs and size limits
  * make impractical), so the badge uses the system font stack and every layout leaves slack for font differences.
  *
  * Colours come only from src/brand/colors.ts (plus the one muted grey the image cards already use for light-mode
  * secondary text, which is what keeps small text above 4.5:1 contrast).
  */
 import { gray, green } from '../brand/colors.ts'
-import { INVERTOCAT_H, INVERTOCAT_PATH, INVERTOCAT_W } from '../render/logo-paths.ts'
+import { MARK_H, MARK_PATH, MARK_STROKE, markWidth } from '../brand/flashbackMark.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import type { BadgeFact, BadgeFacts, BadgeHeat } from './summary.ts'
 import { collectFacts } from './summary.ts'
@@ -114,14 +114,14 @@ function text(
   return `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}"${weight}${anchor} fill="${fill}">${esc(content)}</text>`
 }
 
-/** The official Invertocat, uniformly scaled to `height` (never distorted), drawn from the 98x96 artwork box. */
+/** The Flashback mark, uniformly scaled to `height` (never distorted), drawn from the 64x48 artwork box. */
 function logo(x: number, y: number, height: number, p: Palette): string {
-  const scale = height / INVERTOCAT_H
-  return `<path transform="translate(${r1(x)} ${r1(y)}) scale(${scale.toFixed(4)})" fill="${p.logo}" d="${INVERTOCAT_PATH}"/>`
+  const scale = height / MARK_H
+  return `<path transform="translate(${r1(x)} ${r1(y)}) scale(${scale.toFixed(4)})" fill="${p.logo}" stroke="${p.logo}" stroke-width="${MARK_STROKE}" stroke-linejoin="round" d="${MARK_PATH}"/>`
 }
 
 function logoWidth(height: number): number {
-  return (height * INVERTOCAT_W) / INVERTOCAT_H
+  return markWidth(height)
 }
 
 function sparkle(cx: number, cy: number, r: number, fill: string): string {
@@ -230,7 +230,7 @@ function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
   const logoH = 30
   parts.push(logo(PAD, 15, logoH, p))
   const tx = PAD + logoWidth(logoH) + 11
-  parts.push(text(tx, 29.5, `GitHub Unwrapped ${f.year}`, 12, p.text, { weight: 700 }))
+  parts.push(text(tx, 29.5, `GitHub Flashback ${f.year}`, 12, p.text, { weight: 700 }))
   parts.push(text(tx, 43.5, fitText(`@${f.login}`, 11.5, 170), 11.5, p.muted))
   const listX = 240
   parts.push(languageChip(f, listX, 34, 12, p, W - PAD - listX, 'start'))
@@ -239,7 +239,7 @@ function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
     parts.push(heroText(f.hero, PAD, 89, 38, 188, p))
     parts.push(text(PAD, 107.5, f.hero.label, 12, p.muted))
   } else {
-    parts.push(text(PAD, 89, 'Unwrapped', 30, p.text, { weight: 700 }))
+    parts.push(text(PAD, 89, 'Flashback', 30, p.text, { weight: 700 }))
     parts.push(text(PAD, 107.5, 'Stats are still loading for this year', 12, p.muted))
   }
 
@@ -283,7 +283,7 @@ function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
   const logoH = 44
   parts.push(logo(PAD, 24, logoH, p))
   const tx = PAD + logoWidth(logoH) + 16
-  parts.push(text(tx, 44, `GitHub Unwrapped ${f.year}`, 14, p.text, { weight: 700 }))
+  parts.push(text(tx, 44, `GitHub Flashback ${f.year}`, 14, p.text, { weight: 700 }))
   parts.push(text(tx, 64, fitText(`@${f.login}`, 13, 170), 13, p.muted))
   parts.push(languageChip(f, tx, 112, 12.5, p, 150, 'start'))
 
@@ -321,7 +321,7 @@ function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
 function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; width: number; height: number } {
   const H = BADGE_SIZES.pill.height
   const logoH = 22
-  const leftLabel = `Unwrapped ${f.year}`
+  const leftLabel = `Flashback ${f.year}`
   const textX = 14 + logoWidth(logoH) + 8
   const leftW = Math.ceil(textX + estimateWidth(leftLabel, 13, true) + 14)
 
@@ -366,12 +366,12 @@ export function renderBadge(stats: WrappedStats, options: BadgeOptions): Rendere
   }
   const { defs, body, width, height, animated } = layout
 
-  const title = `GitHub Unwrapped ${f.year} for @${f.login}`
+  const title = `GitHub Flashback ${f.year} for @${f.login}`
   const style = animated ? `<style>${SHIMMER_CSS}</style>` : ''
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" ` +
     `role="img" aria-labelledby="gw-title gw-desc" font-family="${BADGE_FONT_STACK}">` +
-    `<!-- GitHub Unwrapped badge: generated in the browser, no scripts or external references. System fonts only (Mona Sans cannot be embedded in an image). -->` +
+    `<!-- GitHub Flashback badge: generated in the browser, no scripts or external references. System fonts only (Geist cannot be embedded in an image). -->` +
     `<title id="gw-title">${esc(title)}</title>` +
     `<desc id="gw-desc">${esc(f.description)}</desc>` +
     `<defs>${defs}${style}</defs>` +

@@ -1,39 +1,41 @@
 /*
- * GitHub Wrapped: Primer Brand tokens + base styles.
- * App'd colors are reserved for share artwork; site UI uses Primer's semantic palette.
+ * GitHub Flashback: Primer Brand tokens + base styles. An independent, unofficial project.
+ * Campaign colors are reserved for share artwork; site UI uses Primer's semantic palette plus the Flashback tokens.
  */
 
 /* Fonts live in public/fonts so the UI and the canvas renderers share one cached download (preloaded in index.html). */
 @font-face {
-  font-family: "Mona Sans";
-  src: url("/fonts/MonaSansVF-wdth-wght-opsz.woff2") format("woff2");
-  font-weight: 200 900;
-  font-stretch: 75% 125%;
-  font-display: swap;
-  font-synthesis: none;
-  font-feature-settings: "liga" 0;
-}
-
-@font-face {
-  font-family: "Mona Sans Mono";
-  src: url("/fonts/MonaSansMonoVF-wght.woff2") format("woff2");
-  font-weight: 200 900;
+  font-family: "Geist";
+  src: url("/fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
   font-display: swap;
   font-synthesis: none;
 }
 
-/* Metric-matched fallbacks keep the layout from shifting when Mona Sans swaps in. */
 @font-face {
-  font-family: "MonaSansFallback";
-  size-adjust: 104.5%;
-  ascent-override: 71%;
+  font-family: "Geist Mono";
+  src: url("/fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  font-synthesis: none;
+}
+
+/* Metric-matched fallbacks keep the layout from shifting when Geist swaps in. */
+@font-face {
+  font-family: "GeistFallback";
+  size-adjust: 104%;
+  ascent-override: 92%;
+  descent-override: 24%;
+  line-gap-override: 0%;
   src: local(Arial);
 }
 
 @font-face {
-  font-family: "MonaSansHeaderFallback";
-  size-adjust: 103.1%;
-  ascent-override: 70%;
+  font-family: "GeistHeaderFallback";
+  size-adjust: 103%;
+  ascent-override: 92%;
+  descent-override: 24%;
+  line-gap-override: 0%;
   src: local(Arial Bold);
 }
 
@@ -41,14 +43,14 @@
   color-scheme: dark;
 
   /* Fixed App'd campaign colors used by share artwork only. */
-  --appd-canvas: #0f1511;
-  --appd-canvas-light: #f2f5f3;
+  --appd-canvas: #0f1512;
+  --appd-canvas-light: #f2f5f4;
   --appd-divider: #353d37;
-  --appd-panel: #191f1b;
+  --appd-panel: #191f1c;
   --appd-pink: #ff4ac0;
   --appd-blue: #3094ff;
   --appd-indigo: #6a7df0;
-  --appd-green: #23ea57;
+  --appd-green: #23ea85;
   --appd-orange: #fe4c25;
   --appd-purple: #b870ff;
   --appd-ink: #000;
@@ -56,19 +58,32 @@
   --appd-eyebrow: #d2d9d4;
   --appd-grid: rgb(255 255 255 / 0.05);
 
-  /* Brand palette: Gray + GitHub Green */
+  /* Brand palette: Gray + Flashback emerald (a little off GitHub's green; keep in sync with src/brand/colors.ts) */
   --gh-gray-1: #f2f5f3;
   --gh-gray-2: #e4ebe6;
   --gh-gray-3: #b6bfb8;
   --gh-gray-4: #909692;
   --gh-gray-5: #232925;
   --gh-gray-6: #101411;
-  --gh-green-1: #bfffd1;
-  --gh-green-2: #8cf2a6;
-  --gh-green-3: #5fed83;
-  --gh-green-4: #0fbf3e; /* GitHub Green */
-  --gh-green-5: #08872b;
-  --gh-green-6: #0a241b;
+  --gh-green-1: #bfffe0;
+  --gh-green-2: #8cf2be;
+  --gh-green-3: #5feda4;
+  --gh-green-4: #0fbf67; /* Flashback emerald */
+  --gh-green-5: #088749;
+  --gh-green-6: #0a2421;
+
+  /* Flashback accents: tape, film and sunset (keep in sync with `flashback` in src/brand/colors.ts) */
+  --fb-night: #0e1112;
+  --fb-magenta: #ff3fa4;
+  --fb-cyan: #2fe3e8;
+  --fb-orange: #ff7a3d;
+  --fb-yellow: #ffd24a;
+  --fb-sepia: #b98b5e;
+  --fb-cream: #f6eedc;
+  --fb-ink: #1a1512;
+  /* The report-kind colorway in effect: set by `.fb-kind--*` on a block, screen or card. */
+  --kind-from: var(--gh-green-4);
+  --kind-to: var(--fb-cyan);
 
   /* Wider spectrum (accents for archetypes, charts) */
   --gh-blue-1: #8dd6ff;
@@ -125,8 +140,8 @@
   --progress-inactive: color-mix(in srgb, var(--text-muted) 55%, var(--surface-page));
 
   /* Type */
-  --font-sans: var(--brand-fontStack-sansSerif, "Mona Sans", sans-serif);
-  --font-mono: var(--brand-fontStack-monospace, "Mona Sans Mono", monospace);
+  --font-sans: var(--brand-fontStack-sansSerif, "Geist", sans-serif);
+  --font-mono: var(--brand-fontStack-monospace, "Geist Mono", monospace);
   --fs-display: var(--brand-text-size-900, 3rem);
   --fs-h1: var(--brand-text-size-800, 2.5rem);
   --fs-h2: var(--brand-text-size-600, 2rem);
@@ -170,6 +185,30 @@
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
+
+/*
+ * Primer Brand ships GitHub's green and Mona Sans. GitHub Flashback is unofficial, so re-point those tokens to the
+ * Flashback emerald and Geist. The extra `html:root` specificity beats Primer's own `[data-color-mode]` rules
+ * wherever its stylesheet is loaded.
+ */
+html:root,
+html:root [data-color-mode="dark"] {
+  --brand-fontStack-sansSerif: "Geist", "GeistFallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --brand-fontStack-sansSerifAlt: "Geist", "GeistHeaderFallback", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  --brand-fontStack-monospace: "Geist Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --base-color-scale-green-0: #cdfce4;
+  --base-color-scale-green-1: #8cf2be;
+  --base-color-scale-green-2: #5feda4;
+  --base-color-scale-green-3: #23ea85;
+  --base-color-scale-green-4: #0fbf67;
+  --base-color-scale-green-5: #088749;
+  --base-color-scale-green-6: #0d6746;
+  --base-color-scale-green-7: #0e4238;
+  --base-color-scale-green-8: #0d302c;
+  --base-color-scale-green-9: #0a2421;
+  --brand-color-success-muted: #0d302c99;
+  --brand-color-success-subtle: #0e4238d9;
 }
 
 .wrapped-theme {

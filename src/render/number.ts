@@ -72,7 +72,7 @@ export interface BigNumberOptions {
   tabular?: boolean
   /** Shrinks the whole group so it never exceeds this width px. */
   maxWidth?: number
-  /** Use Mona Sans Mono. */
+  /** Use Geist Mono. */
   mono?: boolean
   alpha?: number
 }

@@ -18,7 +18,7 @@ const step = async (name, fn) => {
 
 await step('landing', async () => {
   await page.goto(BASE)
-  await page.waitForSelector('text=Unwrap my year')
+  await page.waitForSelector('text=Start my flashback')
 })
 for (const variant of ['heavy', 'light', 'no-copilot']) {
   await step(`demo ${variant}`, async () => {

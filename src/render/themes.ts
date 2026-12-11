@@ -2,15 +2,15 @@
  * Visual themes for image cards and video frames. A theme is plain data so the same renderer
  * draws every look. Colours come only from src/brand/colors.ts.
  */
-import { accents, gray, green, spectrum } from '../brand/colors.ts'
+import { accents, flashback, gray, green, spectrum } from '../brand/colors.ts'
 import type { AccentKey } from '../stats/types.ts'
 
-export type ThemeId = 'dark' | 'light' | 'spectrum' | 'mona-purple' | 'high-contrast' | 'pearl'
+export type ThemeId = 'dark' | 'light' | 'spectrum' | 'mona-purple' | 'high-contrast' | 'pearl' | 'vhs' | 'polaroid' | 'sunset'
 
 export interface Theme {
   id: ThemeId
   label: string
-  /** true when the background is dark (decides white vs black Invertocat). */
+  /** true when the background is dark (decides the white vs black mark). */
   dark: boolean
   bg: string
   /** Optional radial glow blobs drawn over bg: [x 0..1, y 0..1, radius as fraction of the short side, colour]. */
@@ -28,7 +28,7 @@ export interface Theme {
   heat: [string, string, string, string, string]
   /** Categorical palette for charts. */
   chart: string[]
-  /** Which Invertocat to draw. */
+  /** Which colour to draw the Flashback mark in. */
   logo: 'white' | 'black' | 'green'
 }
 
@@ -93,7 +93,7 @@ export const themes: Record<ThemeId, Theme> = {
   },
   'mona-purple': {
     id: 'mona-purple',
-    label: 'Mona Purple',
+    label: 'Violet hour',
     dark: true,
     bg: '#1c0f3a',
     glows: [
@@ -144,6 +144,61 @@ export const themes: Record<ThemeId, Theme> = {
     accentSoft: green[3],
     heat: ['rgba(255,255,255,0.08)', green[5], green[4], green[3], '#FFFFFF'],
     chart: chartDark,
+    logo: 'white',
+  },
+  // Flashback looks: tape, instant photo and dusk. Neon colours are for display numbers and marks; text stays legible.
+  vhs: {
+    id: 'vhs',
+    label: 'VHS',
+    dark: true,
+    bg: flashback.night,
+    glows: [
+      { x: 0.05, y: 0.08, r: 0.75, color: flashback.magenta, alpha: 0.28 },
+      { x: 0.98, y: 0.92, r: 0.75, color: flashback.cyan, alpha: 0.24 },
+    ],
+    gradient: null,
+    text: '#FFFFFF',
+    textMuted: gray[3],
+    card: 'rgba(14,17,18,0.72)',
+    cardBorder: 'rgba(255,255,255,0.22)',
+    accent: flashback.cyan,
+    accentSoft: flashback.magenta,
+    heat: ['rgba(255,255,255,0.08)', green[5], green[4], green[3], green[2]],
+    chart: [flashback.cyan, flashback.magenta, flashback.yellow, green[3]],
+    logo: 'white',
+  },
+  polaroid: {
+    id: 'polaroid',
+    label: 'Polaroid',
+    dark: false,
+    bg: flashback.cream,
+    glows: [],
+    gradient: null,
+    text: flashback.ink,
+    textMuted: flashback.inkMuted,
+    card: '#FFFFFF',
+    cardBorder: '#D9CDB4',
+    accent: flashback.deepGreen,
+    accentSoft: flashback.deepOrange,
+    heat: ['#E8DFC9', green[2], green[3], green[4], green[5]],
+    chart: [flashback.deepGreen, flashback.deepMagenta, flashback.deepCyan, flashback.deepOrange],
+    logo: 'black',
+  },
+  sunset: {
+    id: 'sunset',
+    label: 'Sunset',
+    dark: true,
+    bg: flashback.dusk,
+    glows: [{ x: 0.9, y: 0.95, r: 0.8, color: flashback.orange, alpha: 0.4 }],
+    gradient: { stops: [[0, flashback.dusk], [0.6, flashback.plum], [1, flashback.ember]], angleDeg: 160 },
+    text: '#FFFFFF',
+    textMuted: gray[2],
+    card: 'rgba(14,17,18,0.55)',
+    cardBorder: 'rgba(255,255,255,0.22)',
+    accent: flashback.yellow,
+    accentSoft: flashback.orange,
+    heat: ['rgba(255,255,255,0.08)', flashback.deepOrange, flashback.orange, flashback.yellow, '#FFFFFF'],
+    chart: [flashback.yellow, flashback.orange, flashback.magenta, flashback.cyan],
     logo: 'white',
   },
 }

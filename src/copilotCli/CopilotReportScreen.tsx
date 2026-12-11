@@ -1,5 +1,5 @@
 /**
- * AI usage Unwrapped: `#/copilot/report?year=&demo=1`. The export loaded on the AI usage form, shown as a chaptered
+ * AI usage Flashback: `#/copilot/report?year=&demo=1`. The export loaded on the AI usage form, shown as a chaptered
  * report like the profile and repository ones. It reads the in-memory import (or, with `demo=1`, the made-up example
  * without touching the import), so nothing is fetched or uploaded. Without a loaded export it offers the import again.
  */
@@ -47,7 +47,7 @@ export default function CopilotReportScreen({ year, demo = false, navigate, reve
   const example = useMemo(() => (demo ? exampleUsage(year) : null), [demo, year])
   const usage = example ?? (cli.usage && cli.source !== 'example' ? cli.usage : null)
   const brand = usageBrand(usage)
-  useDocumentTitle(usage ? `Your ${brand} usage, ${usage.year} Unwrapped · GitHub Unwrapped` : 'AI usage Unwrapped · GitHub Unwrapped')
+  useDocumentTitle(usage ? `Your ${brand} usage, ${usage.year} Flashback · GitHub Flashback` : 'AI usage Flashback · GitHub Flashback')
   // An export covers one year, so an address naming another year follows the export that is loaded.
   const followYear = !example && usage && usage.year !== year ? usage.year : null
   useEffect(() => {
@@ -78,7 +78,7 @@ function Missing({ year, navigate }: { year: number; navigate: Navigate }) {
           </Heading>
           <Text as="p" size="300" variant="muted" className="wr-hero__lead">
             Your export is read in this tab only, so it is gone after a reload or in a new tab unless you chose “Remember
-            on this device”. Add it again to unwrap {year}.
+            on this device”. Add it again to flash back on {year}.
           </Text>
           <div className="wr-lookup">
             <AiUsageStart year={year} onUnwrap={(usageYear) => navigate({ name: 'copilotReport', year: usageYear })} />
@@ -183,7 +183,7 @@ function AiReport({ usage, source, remembered, notes, navigate }: AiReportProps)
     <div className="wr-dashboard wr-cli-report">
       <AiHeader usage={usage} source={source} />
       <ChapterCarousel key={`${usage.year}:${usage.generatedAt}:${source}`} id="ai-carousel-slide"
-        label={`Your ${brand} usage Unwrapped story`} navigationLabel="AI usage Unwrapped chapters" chapters={chapters} />
+        label={`Your ${brand} usage Flashback story`} navigationLabel="AI usage Flashback chapters" chapters={chapters} />
       <AiControls usage={usage} isExample={isExample} remembered={remembered} navigate={navigate} />
     </div>
   )
@@ -201,7 +201,7 @@ function AiHeader({ usage, source }: { usage: CopilotCliUsage; source: CopilotCl
     <header className="wr-dash-head wr-container rp-head">
       <div className="wr-dash-head__names">
         <Heading as="h1" size="2" weight="medium" textWrap="balance" id="ai-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-          Your {brand} usage, <span className="wr-dash-title__year">{usage.year} Unwrapped</span>
+          Your {brand} usage, <span className="wr-dash-title__year">{usage.year} Flashback</span>
         </Heading>
         <p className="wr-dash-handle">
           <Icon name={isExample ? 'sparkle' : 'lock'} size={16} />
@@ -236,7 +236,7 @@ function AiControls({ usage, isExample, remembered, navigate }: { usage: Copilot
   return (
     <section className="wr-container rp-more" aria-labelledby="ai-more-title">
       <div className="rp-more__intro">
-        <Heading as="h2" size="3" id="ai-more-title">Unwrap more</Heading>
+        <Heading as="h2" size="3" id="ai-more-title">Flash back on more</Heading>
         <p>Keep exploring another year or another export.</p>
       </div>
       <div className="rp-more__grid">

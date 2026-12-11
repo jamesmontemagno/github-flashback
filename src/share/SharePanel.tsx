@@ -33,6 +33,7 @@ import {
   videoKey,
 } from './exportStore.ts'
 import { usageBrand } from '../copilotCli/blend.ts'
+import { brandConfig } from '../brand/brand.config.ts'
 import {
   canPublishPublicShare,
   canPublishSnapshot,
@@ -150,7 +151,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
   const def = getCard(kind)
   const dims = imageSizes[size]
   const validInstance = normalizeInstance(instance)
-  const title = `GitHub Unwrapped ${stats.year}`
+  const title = `${brandConfig.productName} ${stats.year}`
   const strategy = pickStrategy(caps)
   const previewReady = readyKey === `${kind}:${size}`
 
@@ -369,7 +370,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
     } else if (job.error) setStatus(job.error)
   }, [job])
   const onUnpublish = async () => {
-    if (!window.confirm(`Unpublish your ${stats.year} Unwrapped? The public link will stop working.`)) return
+    if (!window.confirm(`Unpublish your ${stats.year} Flashback? The public link will stop working.`)) return
     setPublicBusy('unpublish')
     try {
       await unpublishPublicShare(stats.username, stats.year)
@@ -378,7 +379,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
       setPublicLink('')
       setStatus('Your public link has been unpublished.')
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Unwrapped.')
+      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Flashback.')
     } finally {
       setPublicBusy(null)
     }
@@ -417,7 +418,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
         },
         { onProgress: (done, total) => setZip({ done, total }) },
       )
-      downloadBlob(blob, `github-unwrapped-${stats.year}-${stats.username}-${size}.zip`)
+      downloadBlob(blob, `${brandConfig.fileSlug}-${stats.year}-${stats.username}-${size}.zip`)
       setStatus('ZIP download started.')
     } catch {
       setStatus('Could not build the ZIP.')
@@ -427,7 +428,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
   }
 
   return (
-    <section className="sp" data-testid="share-panel" aria-label="Share your Unwrapped">
+    <section className="sp" data-testid="share-panel" aria-label="Share your Flashback">
       {publicMode && (
         <PublicLinkCard
           mode={publicMode}
@@ -494,7 +495,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
           <div className="sp-primary">
             <Btn primary busy={busy === 'primary'} onClick={() => void onPrimary()} className="sp-btn--big">
               <Icon name="share" size={20} />
-              {busy === 'primary' ? 'Getting your card ready…' : 'Share my Unwrapped'}
+              {busy === 'primary' ? 'Getting your card ready…' : 'Share my Flashback'}
             </Btn>
             <p className="sp-hint">
               {strategy === 'native-files'
@@ -594,7 +595,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
                   className="sp-link"
                   readOnly
                   value={visibleLink}
-                  aria-label="Link to your Unwrapped"
+                  aria-label="Link to your Flashback"
                   onFocus={(e) => e.currentTarget.select()}
                   data-testid={publicMode ? undefined : 'share-link'}
                 />
@@ -909,7 +910,7 @@ function VideoShare({
               controls
               playsInline
               preload="metadata"
-              aria-label={`Your Unwrapped video, ${aspectShort[prepared.aspect]}`}
+              aria-label={`Your Flashback video, ${aspectShort[prepared.aspect]}`}
             />
           )}
           <div className="sp-ready-actions">

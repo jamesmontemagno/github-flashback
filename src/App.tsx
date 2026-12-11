@@ -91,7 +91,7 @@ function App() {
             {route.name === 'shared' && <PublicShareScreen username={route.username} year={route.year} />}
             {route.name === 'results' &&
               (needsSignIn ? (
-                <SignInGate title={`Sign in to unwrap @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
+                <SignInGate title={`Sign in to flash back on @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
               ) : (
                 <ResultsScreen key={key} username={route.username} year={route.year} navigate={openReport}
                   reveal={reportLaunch === key} onArrive={clearReportLaunch} />
@@ -109,7 +109,7 @@ function App() {
                 <Landing key="repo" navigate={openReport} initialKind="repo" initialYear={route.year} />
               ) : needsSignIn && !route.demo ? (
                 <SignInGate
-                  title="Sign in for Repository Unwrapped"
+                  title="Sign in for Repository Flashback"
                   onDemo={() => openReport({ name: 'repo', year: route.year, demo: true })}
                 />
               ) : (

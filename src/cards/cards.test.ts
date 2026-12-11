@@ -83,7 +83,7 @@ describe('registry', () => {
 describe('export naming', () => {
   it('sanitises file names', () => {
     expect(fileNameFor({ year: 2025, username: 'Octo Cat/../x', kind: 'summary', size: 'story', theme: 'dark' })).toBe(
-      'github-unwrapped-2025-octo-cat-x-summary-story-dark.png',
+      'github-flashback-2025-octo-cat-x-summary-story-dark.png',
     )
   })
   it('plans and zips with an injected renderer, deduping the copilot card', async () => {

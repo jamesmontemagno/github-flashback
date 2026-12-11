@@ -10,7 +10,7 @@ test('repository chapters match profile bars and open each section at the top', 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
-  const nav = page.getByRole('navigation', { name: 'Repository Unwrapped chapters' })
+  const nav = page.getByRole('navigation', { name: 'Repository Flashback chapters' })
   const slide = page.locator('#repo-carousel-slide')
   const labels = ['Overview', 'Timeline', 'Contributors', 'Releases', 'Video', 'Share']
   await expect(nav.locator('.wr-chapter-progress__label')).toHaveText(labels)
@@ -121,9 +121,9 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await page.getByRole('textbox', { name: 'Repository', exact: true }).fill('acme/widgets')
   const filter = page.getByRole('checkbox', { name: 'Hide bots/agents from contributors' })
   await expect(filter).toHaveCount(0)
-  await page.getByRole('button', { name: 'Unwrap this repo' }).click()
-  await expect(page.getByRole('heading', { name: 'Your repository is ready.' })).toBeVisible({ timeout: 90_000 })
-  await page.getByRole('button', { name: 'Unwrap', exact: true }).click()
+  await page.getByRole('button', { name: 'Flash back on this repo' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Flashback is ready.' })).toBeVisible({ timeout: 90_000 })
+  await page.getByRole('button', { name: 'Press play', exact: true }).click()
   const contributors = page.locator('.wr-tile').filter({ has: page.locator('.wr-tile__label', { hasText: /^Contributors$/ }) })
   const waitForContributors = async (count: string) => {
     await expect(contributors.locator('.rp-count .wr-sr-only')).toHaveText(count, { timeout: 90_000 })
@@ -180,7 +180,7 @@ test('repository videos offer both cuts and every format, with accessible reduce
   await expect(panel.getByRole('button', { name: 'Next slide' })).toBeVisible()
   await expect(panel.getByRole('radio', { name: 'Repo recap' })).toHaveAttribute('aria-checked', 'true')
   await panel.getByRole('radio', { name: 'Contributor thanks' }).click()
-  await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene octocat\/Hello-World · 2024 Unwrapped/)
+  await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene octocat\/Hello-World · 2024 Flashback/)
   await panel.getByRole('button', { name: 'Next slide' }).click()
   await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene Contributors by commits · 1 of 2/)
   await panel.getByRole('button', { name: 'Next slide' }).click()
@@ -212,21 +212,21 @@ test('repository videos offer both cuts and every format, with accessible reduce
   expect(apiCalls).toEqual([])
 })
 
-test('only an explicit unwrap offers the reveal, with a skip and replay path', async ({ page }, testInfo) => {
+test('only an explicit flashback offers the reveal, with a skip and replay path', async ({ page }, testInfo) => {
   await mockNetwork(page, 'ratelimit')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/repo/acme/limited?year=2024')
   // The design keeps the demo as a recovery action, not a second submit button.
   await page.getByRole('button', { name: 'Try the demo' }).click()
   const ready = page.getByTestId('report-ready')
-  await expect(ready.getByRole('heading', { name: 'Your repository is ready.' })).toBeFocused()
+  await expect(ready.getByRole('heading', { name: 'Your Flashback is ready.' })).toBeFocused()
   await expect(ready).toContainText('octocat/Hello-World')
   await expect(page.getByTestId('video-theater')).toHaveCount(0)
-  await expect(ready.getByRole('button', { name: 'Unwrap', exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(ready.getByRole('button', { name: 'Press play', exact: true })).toBeInViewport({ ratio: 1 })
   await expect(ready.getByRole('button', { name: 'View stats instead' })).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: testInfo.outputPath('repo-ready-desktop.png'), animations: 'disabled' })
-  await ready.getByRole('button', { name: 'Unwrap', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: /Repo Unwrapped recap/ })
+  await ready.getByRole('button', { name: 'Press play', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: /Repo Flashback recap/ })
   await expect(dialog.getByRole('button', { name: 'Play recap' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Pause', exact: true })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Skip to repo stats' }).click()
@@ -356,10 +356,10 @@ highDensity('browses six designs and downloads the selected theme, design and si
   const pendingZip = page.waitForEvent('download')
   await share.getByRole('button', { name: 'Download all', exact: true }).click()
   const archive = await pendingZip
-  expect(archive.suggestedFilename()).toBe('github-unwrapped-repo-2024-octocat-hello-world-all-square-light.zip')
+  expect(archive.suggestedFilename()).toBe('github-flashback-repo-2024-octocat-hello-world-all-square-light.zip')
   const files = unzipSync(await readFile((await archive.path())!))
   expect(Object.keys(files).sort()).toEqual(['crew', 'pace', 'pulse', 'ship', 'stack', 'yearbook'].map((design) =>
-    `github-unwrapped-repo-2024-octocat-hello-world-${design}-square-light.png`))
+    `github-flashback-repo-2024-octocat-hello-world-${design}-square-light.png`))
   for (const bytes of Object.values(files)) {
     const png = PNG.sync.read(Buffer.from(bytes))
     expect([png.width, png.height]).toEqual([1080, 1080])

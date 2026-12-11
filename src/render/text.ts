@@ -16,7 +16,7 @@ export interface TextStyle {
   size: number
   /** 200..900 (default 600). */
   weight?: number
-  /** 'sans' (Mona Sans, default), 'mono' (Mona Sans Mono) or a full CSS family stack. */
+  /** 'sans' (Geist, default), 'mono' (Geist Mono) or a full CSS family stack. */
   family?: string
   /** Fill colour / gradient (default `theme.text`). */
   color?: string | CanvasGradient | CanvasPattern

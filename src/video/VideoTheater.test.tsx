@@ -108,7 +108,7 @@ describe("video theater", () => {
     });
     const end = host.querySelector(".vt-overlay--end")!;
     expect(end).not.toBeNull();
-    expect(host.textContent).not.toMatch(/share|download|publish|replay|unwrap my year/i);
+    expect(host.textContent).not.toMatch(/share|download|publish|replay|flash back on my year/i);
     expect([...host.querySelectorAll("button")].map((button) => button.textContent?.trim())).toEqual(["Go to stats"]);
     expect(host.querySelector("a")).toBeNull();
     expect(detectExportSupport).not.toHaveBeenCalled();

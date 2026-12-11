@@ -12,11 +12,12 @@
   min-width: 0;
 }
 
-/* ───────── Header (Primer Brand SubdomainNavBar) ───────── */
+/* ───────── Header ───────── */
 .wr-header {
   position: sticky;
   top: 0;
   z-index: 50;
+  background: var(--surface-page);
   border-block-end: var(--brand-borderWidth-thin) solid var(--gridline);
 }
 
@@ -39,54 +40,111 @@
 }
 
 .wr-header__account {
-  position: absolute;
-  inset-inline-end: var(--gutter);
-  inset-block-start: var(--space-3);
+  margin-inline-start: auto;
 }
 
 .wr-header__account:empty {
   display: none;
 }
 
-.wr-header a[class*="SubdomainNavBar-title"] {
-  min-height: var(--base-size-44);
+.wr-skip {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  z-index: 2;
+  padding: var(--space-2) var(--space-4);
+  background: var(--accent);
+  color: var(--fb-night);
+  font-weight: 650;
+  text-decoration: none;
 }
 
-/* No nav links, so the title stands on its own without gridline cells. */
-.wr-header li[class*="SubdomainNavBar-title-item"],
-.wr-header div[class*="SubdomainNavBar-menu-wrapper"] {
-  border-inline: 0;
+/* Visually hidden until focused (clipped, not moved, so it stays reachable and axe skips it). */
+.wr-skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.wr-header div[class*="SubdomainNavBar-menu-wrapper"] {
-  display: none;
+.wr-skip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wr-header__bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 64px;
+  padding-block: var(--space-2);
+}
+
+.wr-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  color: var(--text-strong);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.wr-brand__mark {
+  flex: none;
+  color: var(--gh-green-4);
+}
+
+.wr-brand__gh {
+  color: var(--text-muted);
+  font-weight: 450;
+}
+
+/* The project is independent of GitHub, Inc.: say so in the header, not only in the footer. */
+.wr-unofficial {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--fb-yellow);
+  color: var(--fb-yellow);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  cursor: help;
+}
+
+/* Wordmark used in a few DOM places: the mark plus the word, in one line. */
+.wr-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.wr-wordmark__text {
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .wr-breadcrumbs {
   padding-block: var(--space-4);
 }
 
+@media (max-width: 480px) {
+  /* "GitHub" stays in the link's accessible name; the visible word is dropped to keep one row. */
+  .wr-brand__gh {
+    display: none;
+  }
+}
+
 @media (max-width: 560px) {
-  .wr-header nav[class*="title-navigation"] {
-    width: 100%;
-    min-width: 0;
-    max-width: 100vw;
-  }
-
-  .wr-header ol[class*="title-area"],
-  .wr-header li[class*="title-item"] {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .wr-header a[class*="SubdomainNavBar-title"],
-  .wr-header span[class*="title-label"] {
-    min-width: 0;
-    max-width: 100%;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
   .wr-breadcrumbs ol {
     flex-wrap: wrap;
     max-width: 100%;
@@ -189,6 +247,87 @@
 .wr-data-details {
   padding-block: var(--base-size-64) var(--base-size-80);
   max-width: calc(44rem + 2 * var(--gutter));
+}
+
+.wr-footer__bar {
+  position: relative;
+  border-top: var(--brand-borderWidth-thin) solid var(--gridline);
+}
+
+.wr-footer__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding-block: var(--space-6);
+}
+
+.wr-footer__credit {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.wr-footer__mark {
+  flex: none;
+  color: var(--gh-green-4);
+}
+
+.wr-footer__made {
+  color: var(--text-strong);
+  font-size: var(--fs-lead);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.wr-footer__legal {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.wr-footer__bar p a {
+  color: var(--text-accent);
+  font-weight: 600;
+}
+
+.wr-footer__repo {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-default);
+  color: var(--text-default);
+  font-size: var(--fs-small);
+  text-decoration: none;
+}
+
+.wr-footer__repo:hover {
+  border-color: var(--text-muted);
+  background: var(--surface-hover);
+}
+
+.wr-footer__notice {
+  grid-column: 1 / -1;
+  max-width: 76ch;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  line-height: 1.55;
+}
+
+@media (max-width: 640px) {
+  .wr-footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wr-footer__repo {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
 }
 
 /* ───────── Sections & text patterns ───────── */

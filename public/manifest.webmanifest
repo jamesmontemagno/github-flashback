@@ -1,7 +1,7 @@
 {
-  "name": "GitHub Unwrapped",
-  "short_name": "Unwrapped",
-  "description": "Your year on GitHub, in a video and a few shareable cards.",
+  "name": "GitHub Flashback",
+  "short_name": "Flashback",
+  "description": "Rewind your year on GitHub, in a video and a few shareable cards. An independent, unofficial project.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

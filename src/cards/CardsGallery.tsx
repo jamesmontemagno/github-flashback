@@ -1,6 +1,7 @@
 import { CarouselPagination, Heading } from '@primer/react-brand/esm'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { WrappedStats } from '../stats/types.ts'
+import { brandConfig } from '../brand/brand.config.ts'
 import { imageSizes } from '../render/index.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
 import { cards, copilotKinds, selectableThemeIds } from './registry.ts'
@@ -116,7 +117,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
-      downloadBlob(blob, `github-unwrapped-${stats.year}-${stats.username}-${size}-${theme}.zip`)
+      downloadBlob(blob, `${brandConfig.fileSlug}-${stats.year}-${stats.username}-${size}-${theme}.zip`)
       setStatus('ZIP download started.')
     } catch {
       setStatus('Could not build the ZIP.')
@@ -131,7 +132,7 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
       const blob = await buildZip(stats, { sizes: sizeIds, themes: ['dark'], kinds: copilotKinds }, {
         onProgress: (done, total) => setZip({ done, total }),
       })
-      downloadBlob(blob, `github-unwrapped-${stats.year}-${stats.username}-copilot.zip`)
+      downloadBlob(blob, `${brandConfig.fileSlug}-${stats.year}-${stats.username}-copilot.zip`)
       setStatus(`${usageBrand(stats.localCopilot)} set download started.`)
     } catch {
       setStatus(`Could not build the ${usageBrand(stats.localCopilot)} set.`)

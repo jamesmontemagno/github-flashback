@@ -11,6 +11,9 @@ import { MoreStatsDialog, type SavedChoice } from "../components/MoreStatsDialog
 import { findSavedComparison, findSavedProfile, findSavedRepo, type SavedCopy } from "../savedCopy.ts";
 import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh } from "../refreshIntent.ts";
 import { FeaturedWraps } from "../components/FeaturedWraps.tsx";
+import { ReportKindPicker } from "../components/ReportKindPicker.tsx";
+import { reportKindById, type ReportKind } from "../reportKinds.ts";
+import { brandConfig } from "../../brand/brand.config.ts";
 import {
   getBoostToken,
   getIncludePrivate,
@@ -35,13 +38,7 @@ import "../../compare/compare.css";
 import "../styles/landing.css";
 
 const AiUsageStart = lazy(() => import("../../copilotCli/AiUsageStart.tsx").then((module) => ({ default: module.AiUsageStart })));
-type WrapKind = "profile" | "compare" | "repo" | "ai";
-const headings: Record<WrapKind, string> = {
-  profile: "Your year, unwrapped",
-  compare: "Head to head",
-  repo: "Unwrap a public repository",
-  ai: "Your Copilot usage, unwrapped",
-};
+type WrapKind = ReportKind;
 
 interface PendingWrapped {
   route: PendingRoute;
@@ -67,7 +64,7 @@ const refreshKeyFor = (route: PendingRoute): string =>
 const savedChoice = (saved: SavedCopy | null): SavedChoice | null => (saved ? { ...saved, refresh: false } : null);
 
 export function Landing({ navigate, initialKind = "profile", initialYear }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number }) {
-  useDocumentTitle("GitHub Unwrapped");
+  useDocumentTitle(brandConfig.productName);
   const year = currentYear();
   const cli = useCopilotCliUsage();
   const kindId = useId();
@@ -166,7 +163,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   }, [unwrapRequest]);
   return (
     <>
-      <section ref={heroRef} className="wr-hero wr-hero--lookup" aria-labelledby="hero-title">
+      <section ref={heroRef} className={`wr-hero wr-hero--lookup fb-kind-scope--${kind}`} aria-labelledby="hero-title">
         <div className="wr-container wr-hero__inner">
           <div className="wr-hero__copy">
             <Heading
@@ -176,22 +173,13 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
               tabIndex={-1}
               className="wr-hero__heading"
             >
-              {headings[kind]}
+              {reportKindById(kind).heading}
             </Heading>
+            <p className="wr-hero__lead">{brandConfig.tagline} Pick what to flash back on, then press play: stats, a video and share cards, all made in your browser.</p>
+            <p id={kindId} className="wr-hero__pick">What do you want to flash back on?</p>
+            <ReportKindPicker value={kind} onChange={setKind} labelledBy={kindId} />
             <div className="wr-lookup">
               <div className="wr-lookup__selectors">
-              <FormControl id={kindId} fullWidth>
-                <FormControl.Label>What do you want unwrapped?</FormControl.Label>
-                <Select fullWidth value={kind} onChange={(event) => {
-                  const value = event.target.value;
-                  if (value === "profile" || value === "compare" || value === "repo" || value === "ai") setKind(value);
-                }}>
-                  <Select.Option value="profile">GitHub Profile</Select.Option>
-                  <Select.Option value="compare">Compare</Select.Option>
-                  <Select.Option value="repo">Repo</Select.Option>
-                  <Select.Option value="ai">AI usage</Select.Option>
-                </Select>
-              </FormControl>
               <FormControl id={`${kindId}-year`} fullWidth>
                 <FormControl.Label>Year</FormControl.Label>
                 <Select size="medium" fullWidth name="year" value={String(selectedYear)} onChange={(event) => setSelectedYear(Number(event.target.value))}>

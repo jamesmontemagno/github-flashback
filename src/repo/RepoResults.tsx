@@ -159,7 +159,7 @@ function RepoHeader({ stats }: { stats: RepoStats }) {
     <header className="wr-dash-head wr-container rp-head">
       <div className="wr-dash-head__names">
         <Heading as="h1" size="2" weight="medium" textWrap="balance" id="rp-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-          {repo.name}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
+          {repo.name}, <span className="wr-dash-title__year">{stats.year} Flashback</span>
         </Heading>
         <p className="wr-dash-handle">
           <Face src={repo.avatarUrl ?? ''} label={repo.owner} size={24} />
@@ -210,7 +210,7 @@ function RepoControls({ stats, navigate, onRefresh }: {
   return (
     <section className="wr-container rp-more" aria-labelledby="rp-more-title">
       <div className="rp-more__intro">
-        <Heading as="h2" size="3" id="rp-more-title">Unwrap more</Heading>
+        <Heading as="h2" size="3" id="rp-more-title">Flash back on more</Heading>
         <p>Keep exploring another year or another repository.</p>
       </div>
       <div className="rp-more__grid">
@@ -727,7 +727,7 @@ function Nothing({ stats }: { stats: RepoStats }) {
         <p>
           {stats.notYetCreated
             ? `Try a later year to see ${stats.repo.fullName}'s story.`
-            : `There is nothing to unwrap yet. Once ${stats.repo.fullName} has a few commits, come back and this page will fill up.`}
+            : `There is nothing to flash back on yet. Once ${stats.repo.fullName} has a few commits, come back and this page will fill up.`}
         </p>
       </div>
     </section>
@@ -771,7 +771,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
         <Nothing stats={stats} />
       ) : (
         <ChapterCarousel key={`${stats.repo.fullName}:${stats.year}`} id="repo-carousel-slide"
-          label="Your repository Unwrapped story" navigationLabel="Repository Unwrapped chapters"
+          label="Your repository Flashback story" navigationLabel="Repository Flashback chapters"
           chapters={[
             { label: 'Overview', content: <><Numbers stats={stats} /><Stack stats={stats} /><PersonalityCard stats={stats} /></> },
             { label: 'Timeline', content: <><Rhythm stats={stats} /><Speed stats={stats} /></> },

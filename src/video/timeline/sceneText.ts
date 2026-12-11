@@ -80,6 +80,6 @@ export function sceneText(stats: WrappedStats, id: SceneId, kind: VideoKind, asp
     case 'archetype':
       return ['You are', stats.archetype.title, stats.archetype.tagline, ...stats.archetype.evidence.slice(0, 3)]
     case 'outro':
-      return ['GitHub Unwrapped', `@${stats.username}`, 'Get yours', ...(kind === 'copilot' && usage ? [`${localHighlights(usage).prompts} prompts`, `${localHighlights(usage).tokens} tokens`, 'models used', `${localHighlights(usage).activeDays} active days`] : [`${t.contributions.value} contributions`, `${t.commits.value} commits`, `${stats.calendar.longestStreak.days} best streak`, `${stats.languages[0]?.name ?? ''} top language`])]
+      return ['GitHub Flashback', `@${stats.username}`, 'Get yours', ...(kind === 'copilot' && usage ? [`${localHighlights(usage).prompts} prompts`, `${localHighlights(usage).tokens} tokens`, 'models used', `${localHighlights(usage).activeDays} active days`] : [`${t.contributions.value} contributions`, `${t.commits.value} commits`, `${stats.calendar.longestStreak.days} best streak`, `${stats.languages[0]?.name ?? ''} top language`])]
   }
 }

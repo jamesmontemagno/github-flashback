@@ -61,7 +61,7 @@ export function PublicLinkCard({
           )}
         </p>
         <Heading as="h3" size="6" id="pl-title" className="pl-title">
-          {live ? 'Your Unwrapped has its own link.' : 'Give your year a link worth sharing.'}
+          {live ? 'Your Flashback has its own link.' : 'Give your year a link worth sharing.'}
         </Heading>
         <p className="pl-lead">
           {live

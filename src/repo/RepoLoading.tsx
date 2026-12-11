@@ -39,7 +39,7 @@ interface RepoLoadingProps {
 }
 
 export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadingProps) {
-  useDocumentTitle(`Unwrapping ${owner}/${repo}… · GitHub Unwrapped`)
+  useDocumentTitle(`Flashing back on ${owner}/${repo}… · GitHub Flashback`)
   const compact = useMatchMedia('(max-width: 640px)')
   const cols = compact ? COLS_NARROW : COLS_WIDE
   const total = cols * 7
@@ -73,7 +73,7 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
         {owner}/{repo} · {year}
       </span>
       <Heading as="h1" size="1" id="loading-title" className="wr-h1 wr-loading__title">
-        Unwrapping the repo’s year…
+        Flashing back on the repo’s year…
       </Heading>
 
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">

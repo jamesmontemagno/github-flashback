@@ -28,12 +28,12 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
             <p>
               {stats.mode === 'boost' ? (
                 <>
-                  Unwrapped reads <strong>public</strong> GitHub data, plus the extra numbers{' '}
+                  Flashback reads <strong>public</strong> GitHub data, plus the extra numbers{' '}
                   your GitHub sign-in can access.
                 </>
               ) : (
                 <>
-                  Unwrapped only reads <strong>public</strong> GitHub data, straight from GitHub&rsquo;s own APIs.
+                  Flashback only reads <strong>public</strong> GitHub data, straight from GitHub&rsquo;s own APIs.
                 </>
               )}{' '}
               {isEstimatedCalendar(stats) ? (
@@ -41,8 +41,8 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
                   Your daily calendar is built from public search results, so it is an <strong>estimate</strong> and a lower
                   bound: quiet days can look quieter than they were.{' '}
                   {signIn
-                    ? 'Signed in with GitHub, your own Unwrapped gets the exact calendar and yearly totals.'
-                    : 'Signing in to your own Unwrapped would give the exact calendar and yearly totals.'}{' '}
+                    ? 'Signed in with GitHub, your own Flashback gets the exact calendar and yearly totals.'
+                    : 'Signing in to your own Flashback would give the exact calendar and yearly totals.'}{' '}
                 </>
               ) : (
                 <>

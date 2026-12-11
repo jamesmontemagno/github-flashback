@@ -49,7 +49,7 @@ it('copies the agent instructions for the chosen year, not the surrounding guide
   expect(copied).toContain('Summarise calendar year **2024**')
   expect(copied).toContain('github-wrapped.agent-usage/1')
   expect(copied).not.toContain('## Merge prompt')
-  expect(copied).not.toContain('# Export your agent usage for GitHub Unwrapped')
+  expect(copied).not.toContain('# Export your agent usage for GitHub Flashback')
   expect(host.textContent).toContain('Prompt for 2024 copied')
 
   act(() => root.render(<ExportInstructions year={2025} />))

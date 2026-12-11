@@ -46,14 +46,14 @@ const isEmpty = (boost: BoostStats) =>
 const isStrict = (boost: BoostStats) => boost.includesPrivate === false
 
 /**
- * The "see your own numbers" action: wrap the signed-in account, or sign in. Builds without sign-in configured
+ * The "see your own numbers" action: flash back on the signed-in account, or sign in. Builds without sign-in configured
  * (forks, local dev) have no way to add one, so they get no action.
  */
 function useOwnAction(navigate: Navigate): { label: string; run: () => void } | null {
   const login = useTokenLogin()
   if (login) {
     return {
-      label: `Unwrap @${login}`,
+      label: `Flash back on @${login}`,
       run: () => {
         requestUnwrap(login)
         navigate({ name: 'landing' })
@@ -540,7 +540,7 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
 
 /**
  * Exact numbers when the run used a sign-in; otherwise an invitation to sign in. Boost only ever counts the
- * signed-in account, so a signed-in visitor looking at someone else's Unwrapped gets no section at all.
+ * signed-in account, so a signed-in visitor looking at someone else's Flashback gets no section at all.
  */
 export function BoostSection({ stats, mode, navigate }: BoostSectionProps) {
   const login = useTokenLogin()

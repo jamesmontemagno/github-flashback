@@ -183,7 +183,7 @@ export function collectFacts(stats: WrappedStats, includeCopilot = true): BadgeF
   if (commits && !heroIsCommits) altParts.push(`${commits.value} commits`)
   if (pullRequests) altParts.push(`${pullRequests.value} pull requests`)
   const alt = speak(
-    `GitHub Unwrapped ${year} for @${login}${altParts.length > 0 ? `: ${altParts.join(', ')}` : ''}`,
+    `GitHub Flashback ${year} for @${login}${altParts.length > 0 ? `: ${altParts.join(', ')}` : ''}`,
   )
 
   const descParts: string[] = []
@@ -195,7 +195,7 @@ export function collectFacts(stats: WrappedStats, includeCopilot = true): BadgeF
   if (language) descParts.push(`top language ${language.name}`)
   if (copilot) descParts.push(copilot.sentence)
   const description = speak(
-    `GitHub Unwrapped ${year} for @${login}. ${descParts.length > 0 ? `${descParts.join(', ')}.` : 'Nothing to show yet.'}`,
+    `GitHub Flashback ${year} for @${login}. ${descParts.length > 0 ? `${descParts.join(', ')}.` : 'Nothing to show yet.'}`,
   )
 
   return { login, year, hero, commits, pullRequests, streak, busiestDay: busiest, activeDays, language, copilot, heat, alt, description }

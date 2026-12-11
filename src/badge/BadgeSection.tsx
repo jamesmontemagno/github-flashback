@@ -356,7 +356,7 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
             )}
             <label className="bd-check">
               <input type="checkbox" checked={link} onChange={(e) => setLink(e.target.checked)} />
-              <span>Link the badge to my Unwrapped page</span>
+              <span>Link the badge to my Flashback page</span>
             </label>
             <button type="button" className="bd-btn bd-btn--primary" onClick={onCopy}>
               {copied ? <Icon name="check" size={18} /> : <CopyIcon />}
@@ -380,7 +380,7 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
           </li>
           <li>
             <Icon name="info" size={16} />
-            <span>GitHub shows SVGs as plain images, so the badge uses each reader’s system font rather than Mona Sans.</span>
+            <span>GitHub shows SVGs as plain images, so the badge uses each reader’s system font rather than Geist.</span>
           </li>
           {animate && layout !== 'pill' && (
             <li>

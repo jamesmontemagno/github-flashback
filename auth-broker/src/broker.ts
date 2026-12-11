@@ -1,5 +1,5 @@
 /**
- * Token broker for "Sign in with GitHub" on the static Unwrapped site.
+ * Token broker for "Sign in with GitHub" on the static GitHub Flashback site (an independent, unofficial project).
  *
  * GitHub's code-for-token exchange needs the app's client secret and is not callable from a browser, so this
  * function performs that one exchange (and an optional revoke) on the site's behalf. It is deliberately stateless:

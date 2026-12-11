@@ -18,7 +18,7 @@ import { usePublicSharingEnabled } from './config.ts'
 import { getTokenLogin } from '../boost/tokenStore.ts'
 import './SharePanel.css'
 
-/** Publish, copy, update or unpublish the public Unwrapped page. Renders nothing when there is nothing to offer. */
+/** Publish, copy, update or unpublish the public Flashback page. Renders nothing when there is nothing to offer. */
 export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
   return usePublicSharingEnabled() ? <EnabledLinkPanel stats={stats} /> : null
 }
@@ -85,7 +85,7 @@ function EnabledLinkPanel({ stats }: { stats: WrappedStats }) {
   }
 
   const onUnpublish = async () => {
-    if (!window.confirm(`Unpublish your ${stats.year} Unwrapped? The public link will stop working.`)) return
+    if (!window.confirm(`Unpublish your ${stats.year} Flashback? The public link will stop working.`)) return
     setBusy('unpublish')
     try {
       await unpublishPublicShare(stats.username, stats.year)
@@ -94,7 +94,7 @@ function EnabledLinkPanel({ stats }: { stats: WrappedStats }) {
       setPublicLink('')
       setStatus('Your public link has been unpublished.')
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Unwrapped.')
+      setStatus(error instanceof Error ? error.message : 'Could not unpublish this Flashback.')
     } finally {
       setBusy(null)
     }

@@ -344,7 +344,6 @@
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
-  font-stretch: 108%;
   font-variant-numeric: tabular-nums;
 }
 
@@ -474,7 +473,6 @@
   font-family: var(--brand-fontStack-sansSerif, var(--font-sans));
   font-size: clamp(2rem, 1rem + 3vw, 3.75rem);
   font-weight: 600;
-  font-stretch: 100%;
   font-variant-numeric: normal;
   line-height: 1;
   letter-spacing: -0.03em;

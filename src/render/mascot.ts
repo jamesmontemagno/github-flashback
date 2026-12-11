@@ -1,6 +1,6 @@
 /**
  * Mascot slots. The 'pearl' slot is GitHub Copilot, drawn as the official Copilot octicon, and is reserved for the
- * Copilot / AI chapter. `monaDefault` is still null, so the 'default' slot draws the Invertocat in a soft glow.
+ * Copilot / AI chapter. `monaDefault` is still null, so the 'default' slot draws the Flashback mark in a soft glow.
  */
 import { brandConfig } from '../brand/brand.config.ts'
 import { green, pearl } from '../brand/colors.ts'
@@ -69,7 +69,7 @@ export interface MascotOptions extends CopilotMarkOptions {
 
 /**
  * Draws a mascot centred at `(cx, cy)` fitting a `size x size` box. 'pearl' is always the Copilot octicon. 'default'
- * draws approved art undistorted, or the Invertocat on a soft GitHub Green glow disc when there is none.
+ * draws approved art undistorted, or the Flashback mark on a soft emerald glow disc when there is none.
  */
 export function drawMascot(env: DrawEnv, slot: MascotSlot, cx: number, cy: number, size: number, opts: MascotOptions = {}): void {
   const { ctx, theme } = env

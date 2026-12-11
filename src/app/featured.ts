@@ -22,11 +22,11 @@ type FeaturedDesign = Omit<FeaturedWrap, 'id'>
 // Octocat demo cards, rendered with `node harness/polish-assets.mjs featured`; keep replacement images ~480px tall WebP.
 const PLACEHOLDERS: FeaturedDesign[] = [
   { kind: 'profile', label: '@octocat', src: profileCardPortrait, width: 384, height: 480, alt: 'Sample developer card for The Octocat: The Daily Driver, with commits, pull requests, reviews and streak bars.' },
-  { kind: 'repo', label: 'octocat/Hello-World', src: repoCardGreen, width: 480, height: 480, alt: 'Sample Repo Unwrapped yearbook for octocat/Hello-World, with yearly activity and a language breakdown.' },
+  { kind: 'repo', label: 'octocat/Hello-World', src: repoCardGreen, width: 480, height: 480, alt: 'Sample Repo Flashback for octocat/Hello-World, with yearly activity and a language breakdown.' },
   { kind: 'profile', label: '@octocat', src: profileDailyDriverWide, width: 914, height: 480, alt: 'Landscape sample developer card for The Octocat: The Daily Driver.' },
   { kind: 'repo', label: 'octocat/Hello-World', src: repoCommitPulse, width: 914, height: 480, alt: 'Sample commit pulse for octocat/Hello-World, showing weekly commits and the busiest week.' },
   { kind: 'profile', label: '@octocat', src: profileContributionsLight, width: 480, height: 480, alt: 'Sample contribution calendar for The Octocat, showing contributions and streaks throughout 2025.' },
-  { kind: 'repo', label: 'octocat/Hello-World', src: repoCardPurple, width: 480, height: 480, alt: 'Sample Repo Unwrapped yearbook for octocat/Hello-World in purple.' },
+  { kind: 'repo', label: 'octocat/Hello-World', src: repoCardPurple, width: 480, height: 480, alt: 'Sample Repo Flashback for octocat/Hello-World in purple.' },
   { kind: 'profile', label: '@octocat', src: profileCardSquare, width: 480, height: 480, alt: 'Square sample developer card for The Octocat with commits, pull requests, reviews and streak bars.' },
 ]
 

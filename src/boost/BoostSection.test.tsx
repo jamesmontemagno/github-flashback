@@ -58,7 +58,7 @@ describe('BoostSection', () => {
     expect(html).not.toContain('type="password"')
   })
 
-  it("hides the section when the signed-in visitor is looking at someone else's Unwrapped", () => {
+  it("hides the section when the signed-in visitor is looking at someone else's Flashback", () => {
     setBoostToken(TOKEN, { login: 'hubot' })
     expect(renderLive(sampleStats('heavy'), 'live')).toBe('')
     expect(renderLive(sampleStats('boost'), 'live')).toBe('')

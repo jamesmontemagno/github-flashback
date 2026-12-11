@@ -9,11 +9,11 @@ import { useFileDrop } from './useFileDrop.ts'
 import './copilotCli.css'
 
 export interface CopilotCliSectionProps {
-  /** The Unwrapped year (or, standalone, the year the how-to command exports). */
+  /** The Flashback year (or, standalone, the year the how-to command exports). */
   year: number
-  /** True when the loaded export was blended into the surrounding Unwrapped. */
+  /** True when the loaded export was blended into the surrounding Flashback. */
   blended?: boolean
-  /** On its own page (`#/copilot`): no Unwrapped to blend into and no year mismatch to explain. */
+  /** On its own page (`#/copilot`): no Flashback to blend into and no year mismatch to explain. */
   standalone?: boolean
 }
 
@@ -39,7 +39,7 @@ export function CopilotCliSection({ year, blended: blendedIn = false, standalone
       <div className={`wr-cli ${dragging ? 'is-dragging' : ''}`} {...dropHandlers}>
         {otherYear && usage && (
           <p className="wr-cli-note wr-cli-yearnote" role="note" data-testid="copilot-year-mismatch">
-            This export is for {usage.year}, so it is not blended into this {year} Unwrapped. Pick {usage.year} at the top to see it in the video and cards.
+            This export is for {usage.year}, so it is not blended into this {year} Flashback. Pick {usage.year} at the top to see it in the video and cards.
           </p>
         )}
         {usage ? (
@@ -113,7 +113,7 @@ export function CopilotCliSection({ year, blended: blendedIn = false, standalone
     <Section id="copilot-cli" eyebrow="AI usage" title={`Your ${brand} usage`}
       lead={usage
         ? blended ? 'Your local usage is included in your video and cards.' : 'From your local export. Nothing was uploaded.'
-        : 'Add a local usage export to include AI activity in this Unwrapped.'}>
+        : 'Add a local usage export to include AI activity in this Flashback.'}>
       {content}
     </Section>
   )

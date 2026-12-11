@@ -93,7 +93,7 @@ interface LoadingScreenProps {
 }
 
 export function LoadingScreen({ username, year, progress, onCancel }: LoadingScreenProps) {
-  useDocumentTitle(`Unwrapping @${username}… · GitHub Unwrapped`)
+  useDocumentTitle(`Rewinding @${username}… · GitHub Flashback`)
   const compact = useMatchMedia('(max-width: 640px)')
   const cols = compact ? COLS_NARROW : COLS_WIDE
   const total = cols * 7
@@ -116,7 +116,7 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
 
   const cells = useMemo(() => Array.from({ length: total }, (_, i) => i), [total])
   const percent = Math.round(fraction * 100)
-  const label = withoutTrailingEllipsis(progress?.label ?? 'Warming up the contribution graph…')
+  const label = withoutTrailingEllipsis(progress?.label ?? 'Rewinding to January 1…')
   const boosting = progress?.step === 'boost'
   const caption = withoutTrailingEllipsis(
     boosting ? boostCaptions[captionIndex % boostCaptions.length] : captions[captionIndex % captions.length],
@@ -137,7 +137,7 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
         @{username} · {year}
       </span>
       <Heading as="h1" size="1" id="loading-title" className="wr-h1 wr-loading__title">
-        Unwrapping your year
+        Rewinding your year
       </Heading>
 
       <div className="wr-fill" style={{ ['--cols' as string]: cols }} aria-hidden="true">

@@ -7,7 +7,7 @@ import { drawChip, roundRect } from './shapes.ts'
 import { drawText, measureText } from './text.ts'
 
 export interface HeaderOptions {
-  /** Right-aligned chip text, e.g. "Unwrapped 2025". Defaults to the product name. */
+  /** Right-aligned chip text, e.g. "Year in review 2025". Defaults to "Year in review". */
   label?: string
   /** Lockup height in design units (1080-based, default 34). */
   logoUnits?: number
@@ -16,14 +16,14 @@ export interface HeaderOptions {
 }
 
 /**
- * Brand header on the top edge of `layout.safe`: official Lockup (Invertocat + GitHub) at the left, a label chip at
+ * Brand header on the top edge of `layout.safe`: the Flashback lockup (mark + wordmark) at the left, a label chip at
  * the right. Respects the social-UI safe band on tall formats. Returns the header rect.
  */
 export function drawBrandHeader(env: DrawEnv, layout: Layout, opts: HeaderOptions = {}): Rect {
   const { safe, s } = layout
   const logoH = s(opts.logoUnits ?? 34)
   const lockup = drawLockup(env, safe.x, safe.y, logoH, { alpha: opts.alpha })
-  const label = opts.label ?? brandConfig.productName.replace(/^GitHub\s+/i, '')
+  const label = opts.label ?? 'Year in review'
   const size = s(20)
   const padY = size * 0.55
   const chipH = size + padY * 2

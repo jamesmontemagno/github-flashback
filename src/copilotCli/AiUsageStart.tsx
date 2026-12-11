@@ -42,7 +42,7 @@ export function AiUsageStart({ year, onUnwrap }: AiUsageStartProps) {
           </Text>
           <div className="wr-form__actions">
             <Button type="button" variant="primary" size="medium" trailingVisual={<Icon name="arrow-right" />} onClick={() => onUnwrap(ready.year)}>
-              Unwrap my AI usage
+              Flash back on my AI usage
             </Button>
             <Button type="button" variant="secondary" size="medium" onClick={() => picker.current?.click()}>
               Choose another file

@@ -122,7 +122,7 @@ function surfaceChips(m: SurfaceModel, color: string): ChipSpec[] {
 
 export function drawCopilotSurface(id: MainCopilotSurface): (env: RenderEnv, stats: WrappedStats, L: Layout) => void {
   return (env, stats, L) => {
-    const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28 })
+    const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28, chip: `AI usage ${stats.year}` })
     const { body, f, theme } = fr
     const m = stats.localCopilot ? surfaceModel(stats.localCopilot, id) : null
     if (!m) {
@@ -184,7 +184,7 @@ function modelHero(fr: Frame, m: ModelsModel, rect: Rect, numSize: number): void
 }
 
 export function drawCopilotModels(env: RenderEnv, stats: WrappedStats, L: Layout): void {
-  const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28 })
+  const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28, chip: `AI usage ${stats.year}` })
   const { body, f } = fr
   const m = stats.localCopilot ? modelsModel(stats.localCopilot) : null
   if (!m) {

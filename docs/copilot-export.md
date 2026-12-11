@@ -2,14 +2,14 @@
 
 GitHub's public data can't see how you use Copilot day to day. Your own computer can: the **Copilot app**, the
 **Copilot CLI** and **Copilot in VS Code** all keep local history. This optional step turns that history into a small
-JSON file of aggregate numbers, which you drop on GitHub Unwrapped. It is blended into your stats, dashboard, video and
+JSON file of aggregate numbers, which you drop on GitHub Flashback. It is blended into your stats, dashboard, video and
 cards, and it unlocks a few Copilot-only downloads.
 
 Nothing leaves your machine. The script makes no network requests, and the site reads the file in your browser.
 
 ## Make the file
 
-Choose **PowerShell** or **Bash** under **Add Local AI Usage** on the site to copy the command for your selected year.
+Choose **PowerShell** or **Bash** under **Add AI usage (optional)** on the site to copy the command for your selected year.
 Both use Node.js 22.13 or newer (Node 24 LTS recommended); no npm packages are needed.
 
 ```bash
@@ -68,7 +68,7 @@ and credentials. Repository names are included only if you pass `--include-repos
 ## Not using Copilot? Use the prompt
 
 Claude Code, Codex, OpenClaw, Gemini CLI and most other coding agents also keep local history, in their own formats.
-Choose **Prompt** under **Add Local AI Usage**, copy the prompt for your selected year, and paste it into the coding
+Choose **Prompt** under **Add AI usage (optional)**, copy the prompt for your selected year, and paste it into the coding
 agent on your computer. Review any permissions the agent requests. You can also copy the text between the lines in
 [`prompts/export-agent-usage.md`](../prompts/export-agent-usage.md), replacing `YEAR` with the year you want.
 The prompt asks the agent to read **only its own** history (never another tool's folders), read-only with a small local script,
@@ -97,13 +97,13 @@ The Copilot app and the CLI record premium requests, so their numbers are exact.
 When your file includes VS Code, the premium-request figure is a floor, shown as "at least about N", and the VS Code
 card and scenes lead with prompts, models and tokens instead.
 
-## Add it to GitHub Unwrapped
+## Add it to GitHub Flashback
 
-1. On the landing page, with **GitHub Profile** selected, open **Add AI usage (optional)** under the username form.
+1. On the landing page, with **Developer profile** selected, open **Add AI usage (optional)** under the username form.
 2. Drop your export on the drop zone, or click it to pick the file. You can also drop it anywhere on the page.
 3. Enter your username. If the file is for a different year, the year switches to match it.
 
-To see your AI usage on its own instead, choose **AI usage** in "What do you want unwrapped?". Loading the file there
+To see your AI usage on its own instead, choose **AI usage** under "What do you want to flash back on?". Loading the file there
 opens its own report at `#/copilot/report?year=`.
 
 No file handy? **Try an example** (Dashboard, Copilot section) loads sample data so you can see everything.
@@ -146,7 +146,7 @@ The Copilot cards always use the Pearl theme.
 | "No Copilot activity found for 2026" (exit `4`) | Pick another year with `--year`, or check `--db`. |
 | VS Code isn't listed | VS Code may keep its data elsewhere. Pass the `User` folder with `--vscode-dir`. |
 | "Access … is denied" or `EPERM` when run from `C:\` | Windows doesn't let normal users create files in the root of the system drive. Run `cd ~` first, then the command. |
-| "This does not look like a GitHub Unwrapped Copilot export" | The site accepts `copilot-usage.json` from this script (and older `copilot-cli-usage.json` files). |
+| "This does not look like a GitHub Flashback Copilot export" | The site accepts `copilot-usage.json` from this script (and older `copilot-cli-usage.json` files). |
 | "larger than 8 MB" | A real export is tens of kilobytes. This is probably the wrong file. |
 
 ## Schema reference

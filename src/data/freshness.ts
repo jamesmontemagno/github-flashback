@@ -1,5 +1,5 @@
 /**
- * When is a saved result still worth showing? Pure rules shared by Unwrapped, Compare and Repo Unwrapped.
+ * When is a saved result still worth showing? Pure rules shared by Flashback, Compare and Repo Flashback.
  *
  *  - Current year: usable until the UTC day rolls over (a new day means new activity), and never past 24 hours.
  *  - Past years: the numbers are settled, so a copy is usable for 30 days, unless it was saved before the year ended.

@@ -48,7 +48,7 @@ export function RepoError(props: RepoErrorProps) {
 }
 
 function RepoNotFound({ slug, year, navigate }: RepoErrorProps) {
-  useDocumentTitle(`${slug} not found · GitHub Unwrapped`)
+  useDocumentTitle(`${slug} not found · GitHub Flashback`)
   return (
     <StatusPanel
       glyph="question"
@@ -59,14 +59,14 @@ function RepoNotFound({ slug, year, navigate }: RepoErrorProps) {
     >
       <p>
         Check the spelling, or paste a link to the repository. If it is <strong>private</strong>, GitHub answers exactly like it does for a repository that does not exist, and
-        Repository Unwrapped only reads public data. Your own private work is never read here.
+        Repository Flashback only reads public data. Your own private work is never read here.
       </p>
     </StatusPanel>
   )
 }
 
 function RepoBlocked({ slug, navigate, year }: RepoErrorProps) {
-  useDocumentTitle(`${slug} is unavailable · GitHub Unwrapped`)
+  useDocumentTitle(`${slug} is unavailable · GitHub Flashback`)
   return (
     <StatusPanel
       glyph="building"
@@ -88,7 +88,7 @@ function RepoBlocked({ slug, navigate, year }: RepoErrorProps) {
 }
 
 function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
-  useDocumentTitle('GitHub needs a breather · GitHub Unwrapped')
+  useDocumentTitle('GitHub needs a breather · GitHub Flashback')
   const remaining = useCountdown(error.resetAt ?? null)
   const ready = remaining !== null && remaining <= 0
   const authenticated = error.authenticated === true
@@ -144,7 +144,7 @@ function RepoRateLimited({ error, onRetry, navigate, year }: RepoErrorProps) {
 }
 
 function RepoNetwork({ onRetry, navigate, year }: RepoErrorProps) {
-  useDocumentTitle('Connection problem · GitHub Unwrapped')
+  useDocumentTitle('Connection problem · GitHub Flashback')
   useEffect(() => {
     const retryWhenBack = () => onRetry()
     window.addEventListener('online', retryWhenBack)
@@ -176,7 +176,7 @@ function RepoNetwork({ onRetry, navigate, year }: RepoErrorProps) {
 }
 
 function RepoInvalidToken() {
-  useDocumentTitle('Sign-in expired · GitHub Unwrapped')
+  useDocumentTitle('Sign-in expired · GitHub Flashback')
   return (
     <StatusPanel
       glyph="bang"
@@ -201,7 +201,7 @@ function RepoInvalidToken() {
 }
 
 function RepoGeneric({ error, onRetry, navigate, year }: RepoErrorProps) {
-  useDocumentTitle('Something went sideways · GitHub Unwrapped')
+  useDocumentTitle('Something went sideways · GitHub Flashback')
   return (
     <StatusPanel
       glyph="bang"

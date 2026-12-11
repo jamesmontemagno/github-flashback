@@ -38,7 +38,7 @@ param environmentName string
 })
 param location string
 
-@description('Client ID of the GitHub App that Wrapped signs in with. Public value, not a secret.')
+@description('Client ID of the GitHub App that GitHub Flashback signs in with. Public value, not a secret.')
 param githubClientId string
 
 @description('Comma-separated browser origins allowed to call the broker, e.g. https://jamesmontemagno.github.io,http://localhost:5173')

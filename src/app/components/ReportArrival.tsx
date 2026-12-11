@@ -5,7 +5,7 @@ import { Icon } from './icons.tsx'
 import '../styles/status.css'
 
 interface ReportArrivalProps {
-  /** What is ready, as in “Your {kind} is ready.” */
+  /** Which report is ready; exposed as `data-kind` for tests and styling hooks. The heading always reads “Your Flashback is ready.” */
   kind: 'profile' | 'repository' | 'Copilot usage' | 'AI usage'
   subject: string
   year: number
@@ -39,16 +39,16 @@ export function ReportArrival({ kind, subject, year, reveal, canPlayVideo = true
   return (
     <div ref={host}>
       {phase === 'ready' ? (
-        <section className="wr-ready wr-container" aria-labelledby="ready-title" data-testid="report-ready">
+        <section className="wr-ready wr-container" aria-labelledby="ready-title" data-testid="report-ready" data-kind={kind}>
           <div className="wr-ready__seal" aria-hidden="true"><Icon name="check" size={40} /></div>
           <Heading as="h1" size="1" id="ready-title" tabIndex={-1} className="wr-h1 wr-ready__title">
-            Your {kind} is <span>ready.</span>
+            Your Flashback is <span>ready.</span>
           </Heading>
           <p className="wr-ready__subject">{subject} <span aria-hidden="true">/</span> {year}</p>
           {!canPlayVideo && <p className="wr-ready__copy">Your report is ready. Open it to explore the details.</p>}
           <div className="wr-ready__actions">
             <Button variant="primary" size="large" trailingVisual={<Icon name="arrow-right" />} onClick={() => open(canPlayVideo)}>
-              Unwrap
+              Press play
             </Button>
             {canPlayVideo && <Button variant="secondary" size="large" onClick={() => open(false)}>View stats instead</Button>}
           </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accents, gray, green } from './colors.ts'
+import { accents, flashback, gray, green, kindColorways } from './colors.ts'
 import { seriesColors, themeForAccent, themes, type Theme } from '../render/themes.ts'
 import type { AccentKey } from '../stats/types.ts'
 
@@ -119,9 +119,39 @@ describe('page chrome tokens (src/index.css)', () => {
     }
   })
 
-  it('button label on GitHub Green is legible (dark text on green)', () => {
+  it('button label on the Flashback emerald is legible (dark text on green)', () => {
     expect(contrast(rgb(gray[6]), rgb(green[4]))).toBeGreaterThanOrEqual(4.5)
-    // white on #0FBF3E is the known failing pairing: guard that nothing relies on it
+    // white on the emerald is the known failing pairing: guard that nothing relies on it
     expect(contrast(rgb('#ffffff'), rgb(green[4]))).toBeLessThan(4.5)
+  })
+})
+
+describe('Flashback palette (src/brand/colors.ts)', () => {
+  const night = rgb(flashback.night)
+  const neon = { emerald: green[4], magenta: flashback.magenta, cyan: flashback.cyan, orange: flashback.orange, yellow: flashback.yellow, sepia: flashback.sepia }
+
+  it.each(Object.entries(neon))('%s reads as text (>= 4.5:1) on the Flashback night background', (_name, color) => {
+    expect(contrast(rgb(color), night)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('every colorway end meets 3:1 on night, so stripes, borders and chart marks stay visible', () => {
+    for (const { from, to } of Object.values(kindColorways)) {
+      expect(contrast(rgb(from), night)).toBeGreaterThanOrEqual(3)
+      expect(contrast(rgb(to), night)).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('the Polaroid cream paper carries ink text and the deep accents at 4.5:1', () => {
+    const cream = rgb(flashback.cream)
+    for (const color of [flashback.ink, flashback.inkMuted, flashback.deepGreen, flashback.deepMagenta, flashback.deepCyan, flashback.deepOrange, flashback.deepYellow]) {
+      expect(contrast(rgb(color), cream)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('the neon accents are NOT used as text on cream (they would fail)', () => {
+    const cream = rgb(flashback.cream)
+    for (const color of [flashback.magenta, flashback.cyan, flashback.orange, flashback.yellow]) {
+      expect(contrast(rgb(color), cream)).toBeLessThan(4.5)
+    }
   })
 })

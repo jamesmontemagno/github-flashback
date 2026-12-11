@@ -47,7 +47,7 @@ const toast = () => document.querySelector('.wr-egg-toast')
 const addFooterMark = () => {
   const footer = document.createElement('footer')
   footer.className = 'wr-footer'
-  footer.innerHTML = '<a href="#/" aria-label="GitHub"><svg aria-hidden="true"></svg></a>'
+  footer.innerHTML = '<svg class="wr-footer__mark" aria-hidden="true"></svg>'
   document.body.appendChild(footer)
   return footer.querySelector('svg') as SVGSVGElement
 }
@@ -196,7 +196,7 @@ describe('Mona cameo', () => {
       await vi.dynamicImportSettled()
     })
 
-  it('appears after seven clicks on the footer Invertocat, hidden from assistive tech but announced', async () => {
+  it('appears after seven clicks on the footer mark, hidden from assistive tech but announced', async () => {
     await mount()
     const mark = addFooterMark()
     await click(mark, 6)

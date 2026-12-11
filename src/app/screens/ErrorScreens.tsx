@@ -44,7 +44,7 @@ function DemoButton({ navigate }: { navigate: Navigate }) {
 }
 
 export function UserNotFound({ username, year, navigate }: ScreenProps) {
-  useDocumentTitle(`@${username} not found · GitHub Unwrapped`)
+  useDocumentTitle(`@${username} not found · GitHub Flashback`)
   return (
     <StatusPanel
       glyph="question"
@@ -69,7 +69,7 @@ export function UserNotFound({ username, year, navigate }: ScreenProps) {
 
 export function UnsupportedAccount({ error, username, navigate }: ScreenProps) {
   const type = error.accountType ?? 'Organization'
-  useDocumentTitle(`@${username} is an ${type.toLowerCase()} · GitHub Unwrapped`)
+  useDocumentTitle(`@${username} is an ${type.toLowerCase()} · GitHub Flashback`)
   return (
     <StatusPanel
       glyph="building"
@@ -86,7 +86,7 @@ export function UnsupportedAccount({ error, username, navigate }: ScreenProps) {
       }
     >
       <p>
-        Unwrapped tells a <strong>personal</strong> story: commits, reviews and streaks. Organizations do not have those, but
+        A Flashback tells a <strong>personal</strong> story: commits, reviews and streaks. Organizations do not have those, but
         the people who work there do.
       </p>
     </StatusPanel>
@@ -94,7 +94,7 @@ export function UnsupportedAccount({ error, username, navigate }: ScreenProps) {
 }
 
 export function RateLimited({ error, username, onRetry, navigate }: ScreenProps) {
-  useDocumentTitle('GitHub needs a breather · GitHub Unwrapped')
+  useDocumentTitle('GitHub needs a breather · GitHub Flashback')
   const remaining = useCountdown(error.resetAt ?? null)
   const ready = remaining !== null && remaining <= 0
   const authenticated = error.authenticated === true
@@ -152,7 +152,7 @@ export function RateLimited({ error, username, onRetry, navigate }: ScreenProps)
 }
 
 export function NetworkProblem({ onRetry, navigate }: ScreenProps) {
-  useDocumentTitle('Connection problem · GitHub Unwrapped')
+  useDocumentTitle('Connection problem · GitHub Flashback')
   useEffect(() => {
     const retryWhenBack = () => onRetry()
     window.addEventListener('online', retryWhenBack)
@@ -186,7 +186,7 @@ export function NetworkProblem({ onRetry, navigate }: ScreenProps) {
 }
 
 export function InvalidToken({ navigate }: ScreenProps) {
-  useDocumentTitle('Sign-in expired · GitHub Unwrapped')
+  useDocumentTitle('Sign-in expired · GitHub Flashback')
   return (
     <StatusPanel
       glyph="bang"
@@ -217,7 +217,7 @@ export function InvalidToken({ navigate }: ScreenProps) {
 }
 
 export function GenericError({ error, onRetry, navigate }: ScreenProps) {
-  useDocumentTitle('Something went sideways · GitHub Unwrapped')
+  useDocumentTitle('Something went sideways · GitHub Flashback')
   return (
     <StatusPanel
       glyph="bang"
@@ -235,7 +235,7 @@ export function GenericError({ error, onRetry, navigate }: ScreenProps) {
         </>
       }
     >
-      <p>We hit a snag while building your Unwrapped. Trying again usually does the trick.</p>
+      <p>Tracking lost. We hit a snag while building your Flashback. Trying again usually does the trick.</p>
       {error.message && <small>Details: {error.message}</small>}
     </StatusPanel>
   )

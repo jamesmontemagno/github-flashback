@@ -102,7 +102,7 @@ function invite(fr: Frame, text: string, rect: Rect): void {
 }
 
 export function drawCopilot(env: RenderEnv, stats: WrappedStats, L: Layout): void {
-  const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28 })
+  const fr = beginFrame(env, stats, L, { dots: 0.3, scrim: 0.28, chip: `AI usage ${stats.year}` })
   const { body, f, theme } = fr
   if (!stats.copilot.detected) {
     zero(fr)

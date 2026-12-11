@@ -1,0 +1,177 @@
+/* Report-type blocks: the four things you can flash back on, each in its own tape colorway. */
+
+/* Per-kind colorways. Display accents only: body text always stays near-white. Pearl (indigo/lilac) is Copilot/AI. */
+.fb-kind--profile,
+.fb-kind-scope--profile {
+  --kind-from: var(--gh-green-4);
+  --kind-to: var(--fb-cyan);
+}
+
+.fb-kind--compare,
+.fb-kind-scope--compare {
+  --kind-from: var(--fb-magenta);
+  --kind-to: var(--fb-cyan);
+}
+
+.fb-kind--repo,
+.fb-kind-scope--repo {
+  --kind-from: var(--fb-orange);
+  --kind-to: var(--fb-yellow);
+}
+
+.fb-kind--ai,
+.fb-kind-scope--ai {
+  --kind-from: var(--gh-indigo-1);
+  --kind-to: var(--gh-purple-1);
+}
+
+.fb-kinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.fb-kind {
+  appearance: none;
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  padding-block-start: calc(var(--space-4) + 4px);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-default);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+/* The colorway stripe: a tape label along the top edge. */
+.fb-kind::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--kind-from), var(--kind-to));
+  content: "";
+  opacity: 0.55;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.fb-kind:hover {
+  border-color: var(--kind-from);
+  background: var(--surface-hover);
+}
+
+.fb-kind:hover::before,
+.fb-kind[aria-checked="true"]::before {
+  opacity: 1;
+}
+
+.fb-kind[aria-checked="true"] {
+  border-color: var(--kind-from);
+  background: color-mix(in srgb, var(--kind-from) 11%, var(--surface-raised));
+  box-shadow: inset 0 0 0 1px var(--kind-from);
+}
+
+.fb-kind:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.fb-kind__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fb-kind__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--kind-from) 55%, transparent);
+  background: color-mix(in srgb, var(--kind-from) 14%, transparent);
+  color: var(--kind-from);
+}
+
+.fb-kind__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-lead);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.fb-kind__check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border-default);
+  color: transparent;
+}
+
+.fb-kind[aria-checked="true"] .fb-kind__check {
+  border-color: var(--kind-from);
+  background: var(--kind-from);
+  color: var(--fb-night);
+}
+
+.fb-kind__blurb {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.fb-kind__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+.fb-kind__stat {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-page);
+  color: var(--text-default);
+  font-size: var(--fs-micro);
+  line-height: 1.4;
+}
+
+@media (max-width: 1100px) {
+  .fb-kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .fb-kinds {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Phones get the title and one line, not all six stats, so the form stays near the top. */
+  .fb-kind:not([aria-checked="true"]) .fb-kind__stats {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fb-kind:active {
+    transform: translateY(1px);
+  }
+}

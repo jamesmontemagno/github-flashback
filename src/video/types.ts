@@ -144,7 +144,7 @@ export interface ExportResult {
   codec: string
   durationSeconds: number
   hasAudio: boolean
-  /** Suggested file name, e.g. "github-unwrapped-2026-octocat-vertical.mp4" */
+  /** Suggested file name, e.g. "github-flashback-2026-octocat-vertical.mp4" */
   fileName: string
   /** Which pipeline produced the file. */
   engine?: 'webcodecs' | 'mediarecorder'

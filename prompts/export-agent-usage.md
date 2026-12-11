@@ -1,9 +1,9 @@
-# Export your agent usage for GitHub Unwrapped
+# Export your agent usage for GitHub Flashback
 
 Copy everything between the two lines below into the coding agent you use (Claude Code, Codex, OpenClaw, GitHub
 Copilot, Cursor, Gemini CLI, or anything else that keeps local history). The agent reads **only its own** history on
 your machine and writes `agent-usage.<harness>.jsonl` (for example `agent-usage.claude-code.jsonl`): one line per
-session per day, counts only. Drop that file on GitHub Unwrapped in the same place as `copilot-usage.json`. The site adds
+session per day, counts only. Drop that file on GitHub Flashback in the same place as `copilot-usage.json`. The site adds
 up the totals, streaks and charts in your browser.
 
 **Use several agents?** Run this same prompt in each one. Each agent reads only its own history, so no single agent
@@ -16,7 +16,7 @@ If you only use GitHub Copilot, the [export script](../docs/copilot-export.md) i
 ---
 
 You are going to export privacy-safe usage statistics about **this coding agent** (the harness you are running in) for
-GitHub Unwrapped. Follow every rule below exactly. The output is a single JSON Lines file. Do not do anything else.
+GitHub Flashback. Follow every rule below exactly. The output is a single JSON Lines file. Do not do anything else.
 
 ## Year
 
@@ -136,10 +136,10 @@ Example:
    no value contains a path separator, `@`, a URL, or any text other than model names, tool names and timestamps.
 2. Show me a short summary: your harness, sessions, active days, prompts, model calls, total tokens, top three
    models and the date range. Then show me the first three lines of the file so I can see what it holds.
-3. Tell me where the file is, and that I can drop it on GitHub Unwrapped (the "Add Local AI Usage" drop zone on the
+3. Tell me where the file is, and that I can drop it on GitHub Flashback (the "Add AI usage (optional)" drop zone on the
    landing page accepts it).
 4. End with this tip, word for word: "To include all your agents, run this same prompt in each one (Claude Code, Codex,
-   Copilot, …). Each writes its own `agent-usage.<harness>.jsonl`. Then drop them all on GitHub Unwrapped at once, or ask
+   Copilot, …). Each writes its own `agent-usage.<harness>.jsonl`. Then drop them all on GitHub Flashback at once, or ask
    any one agent to merge them with the merge prompt."
 
 ---
@@ -149,7 +149,7 @@ Example:
 Optional: the page also accepts several `agent-usage.*.jsonl` files dropped at once. To get one file instead, copy this
 into any one agent, in the folder that holds the files:
 
-> Merge my GitHub Unwrapped agent-usage exports. Use **only** the `agent-usage.*.jsonl` files in this folder (ignore
+> Merge my GitHub Flashback agent-usage exports. Use **only** the `agent-usage.*.jsonl` files in this folder (ignore
 > `agent-usage.jsonl` itself). Do not read any agent logs or any other files, and make no network requests. For each
 > file, check that its first line is a header with `"schema":"github-wrapped.agent-usage/1"`. Skip files that fail,
 > files for a different `year` than the others, and a second file for a `harness` you already have (keep the one

@@ -36,7 +36,6 @@
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.03em;
-  font-stretch: 108%;
   font-variant-numeric: tabular-nums;
 }
 
@@ -67,7 +66,6 @@
   color: var(--text-strong);
   font-size: 1.0625rem;
   font-weight: 700;
-  font-stretch: 106%;
 }
 
 .wr-years__rank {
@@ -341,7 +339,6 @@
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.02em;
-  font-stretch: 106%;
   font-variant-numeric: tabular-nums;
 }
 

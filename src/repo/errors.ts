@@ -21,7 +21,7 @@ export function classifyRepoError(error: unknown, slug?: string): RepoErrorInfo 
   if (error instanceof RepoNotFoundError || (error instanceof HttpError && error.status === 404)) {
     return {
       kind: 'not-found',
-      message: `We couldn't find ${slug ?? 'that repository'}. Check the spelling. Private repositories look exactly like missing ones to GitHub, so Repository Unwrapped can only read public repositories.`,
+      message: `We couldn't find ${slug ?? 'that repository'}. Check the spelling. Private repositories look exactly like missing ones to GitHub, so Repository Flashback can only read public repositories.`,
       ...named,
     }
   }

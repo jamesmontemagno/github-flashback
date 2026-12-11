@@ -72,7 +72,7 @@ export async function waitForMockedReport(page, selector = '#section-numbers') {
   await page.clock.resume()
 }
 
-export async function showChapter(page, label, navigationLabel = 'Your Unwrapped chapters') {
+export async function showChapter(page, label, navigationLabel = 'Your Flashback chapters') {
   const chapter = page
     .getByRole('navigation', { name: navigationLabel })
     .getByRole('button', { name: `Show ${label} chapter` })
@@ -80,5 +80,5 @@ export async function showChapter(page, label, navigationLabel = 'Your Unwrapped
 }
 
 export async function showRepoChapter(page, label) {
-  await showChapter(page, label, 'Repository Unwrapped chapters')
+  await showChapter(page, label, 'Repository Flashback chapters')
 }

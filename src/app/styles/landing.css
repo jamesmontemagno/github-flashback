@@ -69,19 +69,30 @@
   padding-block: var(--space-7);
 }
 
+/* The landing hero is wider than the other screens' heroes: it holds the four report-type blocks. */
 .wr-hero--lookup .wr-hero__inner {
-  max-width: calc(44rem + 2 * var(--gutter));
+  max-width: var(--container);
 }
 
+.wr-hero__pick {
+  margin-block-start: var(--space-3);
+  color: var(--text-strong);
+  font-size: var(--fs-small);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+/* The form and the optional invitations under the blocks keep a readable measure. */
 .wr-lookup {
   display: grid;
   gap: var(--space-3);
   width: 100%;
+  max-width: 44rem;
 }
 
 .wr-lookup__selectors {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem;
+  grid-template-columns: 7rem;
   align-items: end;
   gap: var(--space-3);
 }
@@ -96,7 +107,9 @@
 
 /* The optional invitations under the form share one width instead of each fitting its own text. */
 .wr-hero__invite {
-  justify-self: stretch;
+  justify-self: start;
+  width: 100%;
+  max-width: 44rem;
   min-width: 0;
 }
 

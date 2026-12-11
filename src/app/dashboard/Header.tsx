@@ -47,7 +47,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
     <header className="wr-dash-head wr-container">
       <div className="wr-dash-head__names">
         <Heading as="h1" size="2" weight="medium" textWrap="balance" id="dash-title" tabIndex={-1} className="wr-h1 wr-dash-title">
-          {display}, <span className="wr-dash-title__year">{stats.year} Unwrapped</span>
+          {display}, <span className="wr-dash-title__year">{stats.year} Flashback</span>
         </Heading>
         <div className="wr-dash-handle">
           <Face src={profile.avatarUrl} label={display} size={24} />
@@ -75,7 +75,7 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
   )
 }
 
-export function ChapterProgress({ current, onChange, chapters = progressChapters, controls = 'wrapped-carousel-slide', label = 'Your Unwrapped chapters' }: {
+export function ChapterProgress({ current, onChange, chapters = progressChapters, controls = 'wrapped-carousel-slide', label = 'Your Flashback chapters' }: {
   current: number
   onChange: (chapter: number) => void
   chapters?: readonly { label: string }[]

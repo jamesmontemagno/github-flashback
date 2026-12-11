@@ -38,18 +38,30 @@ test.describe('brand accessibility', () => {
     })
   }
 
+  test('every report type block selection has no axe violations', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./')
+    const kinds = page.getByRole('radiogroup', { name: 'What do you want to flash back on?' })
+    for (const kind of ['Developer profile', 'Head to head', 'Repository', 'AI usage']) {
+      await kinds.getByRole('radio', { name: kind }).click()
+      await expect(kinds.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'true')
+      const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
+      expect(violations.map((v) => `${kind} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    }
+  })
+
   test('every AI usage report chapter has no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/copilot/report?year=2025&demo=1')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your Copilot usage, 2025 Unwrapped')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your Copilot usage, 2025 Flashback')
     for (const chapter of ['Overview', 'Rhythm', 'Models', 'Teamwork', 'Persona']) {
-      await showChapter(page, chapter, 'AI usage Unwrapped chapters')
+      await showChapter(page, chapter, 'AI usage Flashback chapters')
       const slide = page.locator('#ai-carousel-slide')
       await expect(slide).toHaveAttribute('aria-label', new RegExp(`^${chapter}, `))
       const { violations } = await new AxeBuilder({ page }).include('#ai-carousel-slide').withTags(tags).analyze()
       expect(violations.map((v) => `${chapter} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
     }
-    await expect(page.getByRole('heading', { name: 'Unwrap more' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Flash back on more' })).toBeVisible()
     const { violations } = await new AxeBuilder({ page }).include('.rp-more').withTags(tags).analyze()
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   })
@@ -64,7 +76,7 @@ test.describe('brand accessibility', () => {
     await expect(question).toBeVisible()
     await expect(page.getByRole('main').getByText(title)).toHaveCount(0)
     await expect(sample).not.toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Unwrap more' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Flash back on more' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Another year' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Another repository' })).toBeVisible()
     const { violations: moreViolations } = await new AxeBuilder({ page }).include('.rp-more').withTags(tags).analyze()

@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 import { ChapterProgress } from './Header.tsx'
 
-export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label = 'Your GitHub Unwrapped story', navigationLabel = 'Your Unwrapped chapters' }: {
+export function ChapterCarousel({ chapters, id = 'wrapped-carousel-slide', label = 'Your GitHub Flashback story', navigationLabel = 'Your Flashback chapters' }: {
   chapters: readonly { label: string; content: ReactNode }[]
   id?: string
   label?: string

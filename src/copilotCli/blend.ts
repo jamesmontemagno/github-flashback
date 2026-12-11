@@ -191,7 +191,7 @@ export function withLocalCopilot(stats: WrappedStats, usage: CopilotCliUsage): W
 export type DashboardMode = 'live' | 'demo'
 
 /**
- * Whether an export should be blended into a dashboard. A live Unwrapped only uses a real file (never the made-up
+ * Whether an export should be blended into a dashboard. A live Flashback only uses a real file (never the made-up
  * example), and a demo uses anything so people can see the result.
  */
 export function shouldBlend(mode: DashboardMode, source: 'file' | 'example' | 'saved' | null): boolean {

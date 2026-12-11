@@ -17,7 +17,7 @@ function ClearCacheButton({ publicSharing }: { publicSharing: boolean }) {
       <div>
         <Heading as="h3" size="6" className="wr-privacy__title">Clear my cached data</Heading>
         <p className="wr-muted">
-          Removes the results Unwrapped saved in this browser.
+          Removes the results Flashback saved in this browser.
           {publicSharing && ' Clearing this cache does not remove a published snapshot; unpublish it under Your public links.'}
         </p>
         <p className="wr-muted" role="status">
@@ -110,7 +110,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'eye',
     title: 'Aggregate totals, not analytics',
-    text: 'No cookies, analytics scripts or ad pixels. When sign-in is configured, the site keeps four anonymous totals: authenticated fresh Unwrapped reports, completed Comparisons, Repository Unwrapped reports and newly published public profiles. The counter requests contain only the counter type; the broker briefly verifies your GitHub token but stores no login, lookup target or individual event. Totals are stored in Azure Table Storage and may be missed if the counter service is unavailable.',
+    text: 'No cookies, analytics scripts or ad pixels. When sign-in is configured, the site keeps four anonymous totals: authenticated fresh Flashbacks, completed Comparisons, Repository Flashbacks and newly published public profiles. The counter requests contain only the counter type; the broker briefly verifies your GitHub token but stores no login, lookup target or individual event. Totals are stored in Azure Table Storage and may be missed if the counter service is unavailable.',
   },
   {
     icon: 'globe',
@@ -119,23 +119,23 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   },
   {
     icon: 'users',
-    title: 'Compare and Repository Unwrapped',
-    text: 'Compare loads two public profiles exactly the way a single Unwrapped does, so both usernames go to api.github.com. Repository Unwrapped reads the public data of the repository you enter from api.github.com. Both run in your browser and are not included in public Unwrapped snapshots.',
+    title: 'Compare and Repository Flashback',
+    text: 'Compare loads two public profiles exactly the way a single Flashback does, so both usernames go to api.github.com. Repository Flashback reads the public data of the repository you enter from api.github.com. Both run in your browser and are not included in public Flashback snapshots.',
   },
   {
     icon: 'clock',
     title: 'Cached in your browser',
-    text: 'To spare GitHub’s rate limit, finished Unwrapped, Compare and Repository Unwrapped results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
+    text: 'To spare GitHub’s rate limit, finished Flashback, Compare and Repository Flashback results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
   },
   {
     icon: 'user',
     title: 'Public data by default',
-    text: 'We only read what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Unwrapped is built from, and it needs no sign-in. The daily calendar is an estimate built from public search results and is labelled that way.',
+    text: 'We only read what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Flashback is built from, and it needs no sign-in. The daily calendar is an estimate built from public search results and is labelled that way.',
   },
   {
     icon: 'bolt',
     title: 'Boost: exact numbers for your own account',
-    text: 'Boost adds stats public data cannot provide, such as an exact contribution calendar, lines changed and eligible Copilot usage. It needs “Sign in with GitHub”, which this build does not have set up, so here Unwrapped shows public data only and never asks for a token.',
+    text: 'Boost adds stats public data cannot provide, such as an exact contribution calendar, lines changed and eligible Copilot usage. It needs “Sign in with GitHub”, which this build does not have set up, so here Flashback shows public data only and never asks for a token.',
   },
   {
     icon: 'lock',
@@ -159,15 +159,15 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
 const signInOverrides: Record<string, { title: string; text: string }> = {
   'Cached in your browser': {
     title: 'Cached in your browser',
-    text: 'To spare GitHub’s rate limit, finished Unwrapped, Compare and Repository Unwrapped results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
+    text: 'To spare GitHub’s rate limit, finished Flashback, Compare and Repository Flashback results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
   },
   'Public data by default': {
     title: 'Public data unless it is your own account',
-    text: 'For anyone else’s profile we only read what anyone can see publicly, using GitHub’s own APIs. That is what most of Unwrapped is built from. The daily calendar is then an estimate built from public search results and is labelled that way. For your own account, signing in turns it into GitHub’s exact contribution calendar.',
+    text: 'For anyone else’s profile we only read what anyone can see publicly, using GitHub’s own APIs. That is what most of Flashback is built from. The daily calendar is then an estimate built from public search results and is labelled that way. For your own account, signing in turns it into GitHub’s exact contribution calendar.',
   },
   'Boost: exact numbers for your own account': {
     title: 'Boost: exact numbers for your own account',
-    text: 'Signed in, your own Unwrapped adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Unwrapped only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your sign-in is held only in this tab’s memory and sent only to api.github.com, and the rate limit is your own account’s allowance.',
+    text: 'Signed in, your own Flashback adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Flashback only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your sign-in is held only in this tab’s memory and sent only to api.github.com, and the rate limit is your own account’s allowance.',
   },
   'Stats stay in your browser': {
     title: 'A small server for sign-in and counters',
@@ -175,7 +175,7 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Why there is no “Sign in with GitHub”': {
     title: 'How “Sign in with GitHub” works',
-    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache or a log, and a reload forgets it. Signing out revokes it with GitHub. The stats counted while signed in stay saved in this browser for your account until you clear them (see “Cached in your browser”). Sign-in fills in your username, but you can still unwrap or compare anyone. Private contributions are only ever counted for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
+    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache or a log, and a reload forgets it. Signing out revokes it with GitHub. The stats counted while signed in stay saved in this browser for your account until you clear them (see “Cached in your browser”). Sign-in fills in your username, but you can still flash back on or compare anyone. Private contributions are only ever counted for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
   },
 }
 
@@ -193,6 +193,14 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
           <FAQ.Heading>Frequently asked questions</FAQ.Heading>
           <>
             {reportFaqItem}
+            <Block id="about-unofficial" title="Is this an official GitHub product?">
+              <div className="wr-legal">
+                <p>
+                  No. {brandConfig.unofficialNotice} GitHub did not make, review or endorse it. It is a community project by{' '}
+                  {brandConfig.author.name}, built with {brandConfig.builtWith.name}.
+                </p>
+              </div>
+            </Block>
             <Block id="about-legend" title="How to read the stats">
               <ul className="wr-legendcards">
                 {legend.map((item) => (
@@ -209,8 +217,8 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
               title="Where every number comes from"
               lead={
                 isSignInEnabled()
-                  ? "Official GitHub APIs, plus GitHub's GraphQL for your own account when you are signed in. Here is each stat, its source and the fine print."
-                  : 'Official GitHub APIs, reading public data. Here is each stat, its source and the fine print.'
+                  ? 'GitHub’s public APIs, plus its GraphQL API for your own account when you are signed in. Here is each stat, its source and the fine print.'
+                  : 'GitHub’s public APIs, reading public data only. Here is each stat, its source and the fine print.'
               }
             >
               <ol className="wr-sources">
@@ -319,14 +327,22 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
 
             <Block id="about-legal" title="Brand and trademarks">
               <div className="wr-legal">
-                <p>{brandConfig.showUnofficialDisclaimer ? brandConfig.disclaimer : brandConfig.trademarkNotice}</p>
-                <p className="wr-muted">
-                  Logos and marks are used here for identification, in line with{' '}
-                  <a href="https://brand.github.com" target="_blank" rel="noopener noreferrer">
-                    GitHub&rsquo;s brand guidelines
+                <p>{brandConfig.unofficialNotice}</p>
+                <p>
+                  Made by{' '}
+                  <a href={brandConfig.author.url} target="_blank" rel="noopener noreferrer">
+                    {brandConfig.author.name}
+                    <span className="wr-sr-only"> (opens in a new tab)</span>
+                  </a>{' '}
+                  ({brandConfig.company}) and built with{' '}
+                  <a href={brandConfig.builtWith.url} target="_blank" rel="noopener noreferrer">
+                    {brandConfig.builtWith.name}
                     <span className="wr-sr-only"> (opens in a new tab)</span>
                   </a>
-                  . Learn about GitHub&rsquo;s{' '}
+                  .
+                </p>
+                <p className="wr-muted">
+                  {brandConfig.trademarkNotice} Learn about GitHub&rsquo;s{' '}
                   <a
                     href="https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api"
                     target="_blank"

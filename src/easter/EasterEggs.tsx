@@ -14,8 +14,8 @@ import './easter.css'
 // The cameo (and its pearl-orb drawing code) and the confetti engine only load the first time they are needed.
 const MonaCameo = lazy(() => import('./MonaCameo.tsx'))
 
-/** The footer Invertocat in `SiteFooter`; matched by delegation so the footer needs no hook-in. */
-const FOOTER_MARK_SELECTOR = '.wr-footer img.wr-invertocat, .wr-footer img[src*="Invertocat"], .wr-footer a[aria-label="GitHub"] svg'
+/** The Flashback mark in `SiteFooter`; matched by delegation so the footer needs no hook-in. */
+const FOOTER_MARK_SELECTOR = '.wr-footer .wr-footer__mark'
 
 const NEW_YEAR_DELAY_MS = 1200
 

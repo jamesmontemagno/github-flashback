@@ -143,7 +143,7 @@ describe('PublicShareScreen', () => {
     setAuthConfigForTests({ clientId: 'client', brokerUrl: 'https://broker.example' })
     await act(async () => root.render(<PublicShareScreen username="octocat" year={2026} />))
     expect(host.textContent).toContain('not public right now')
-    expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.textContent).toContain('Create your own Unwrapped')
+    expect(host.querySelector('[data-testid="public-wrap-missing-cta"] a')?.textContent).toContain('Create your own Flashback')
   })
 
   it('explains disabled links without fetching the snapshot or blaming the owner', async () => {

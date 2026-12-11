@@ -31,8 +31,8 @@ for (const [name, hash, expect] of routes) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} (${text.length} chars)`)
 }
 
-const font = await page.evaluate(() => document.fonts.check('16px "Mona Sans"'))
-console.log(`Mona Sans loaded: ${font}`)
+const font = await page.evaluate(() => document.fonts.check('16px "Geist"'))
+console.log(`Geist loaded: ${font}`)
 if (failures.length) console.log('issues:\n' + [...new Set(failures)].join('\n'))
 await browser.close()
 process.exit(bad || failures.length ? 1 : 0)

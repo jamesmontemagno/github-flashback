@@ -58,7 +58,7 @@ export function startPublish(stats: WrappedStats, kind: 'publish' | 'update' = '
       kind,
       status: 'error',
       url: null,
-      error: error instanceof Error ? error.message : 'Could not publish your Unwrapped.',
+      error: error instanceof Error ? error.message : 'Could not publish your Flashback.',
     }),
   )
   const settled = run.then((job) => {

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { INVERTOCAT_PATH } from '../render/logo-paths.ts'
+import { MARK_PATH } from '../brand/flashbackMark.ts'
 import { type SampleVariant, sampleStats } from '../stats/sample.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { BADGE_PALETTES, BADGE_SIZES, type BadgeLayout, type BadgeTheme, renderBadge, renderBadgeSvg } from './svg.ts'
@@ -72,9 +72,9 @@ describe('badge svg', () => {
       },
     )
 
-    it.each(LAYOUTS)('%s uses the official Invertocat path, only brand colours and no fake zeros', (layout) => {
+    it.each(LAYOUTS)('%s uses the Flashback mark path, only brand colours and no fake zeros', (layout) => {
       const svg = renderBadgeSvg(stats, { layout, theme: 'dark' })
-      expect(svg).toContain(INVERTOCAT_PATH)
+      expect(svg).toContain(MARK_PATH)
       expect(svg).not.toMatch(/(^|[^\d.,])0 (commits|pull requests|contributions)/)
       expect(textOf(svg)).not.toMatch(/\bNaN\b|undefined|null|Infinity/)
     })
@@ -104,10 +104,11 @@ describe('badge svg', () => {
     }
   })
 
-  it('inlines exactly the Invertocat from the brand asset', () => {
-    const file = fs.readFileSync(path.resolve(process.cwd(), 'public/brand/GitHub_Invertocat_White.svg'), 'utf8')
+  it('inlines exactly the Flashback mark from the brand asset', () => {
+    const file = fs.readFileSync(path.resolve(process.cwd(), 'public/brand/flashback-mark.svg'), 'utf8')
     const d = /<path[^>]*\sd="([^"]+)"/.exec(file)?.[1]
-    expect(d).toBe(INVERTOCAT_PATH)
+    expect(d).toBe(MARK_PATH)
+    expect(d).toBe('M30 4V44L6 24ZM58 4V44L34 24Z')
   })
 
   describe('animation', () => {

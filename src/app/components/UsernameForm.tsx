@@ -121,7 +121,7 @@ export function UsernameForm({
       )}
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="medium">
-          Unwrap my year
+          Start my flashback
         </Button>
       </div>
     </form>

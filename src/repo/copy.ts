@@ -1,4 +1,4 @@
-/** Words for Repository Unwrapped: headlines, alt text and share text. Celebratory, never a scoreboard. */
+/** Words for Repository Flashback: headlines, alt text and share text. Celebratory, never a scoreboard. */
 import { brandConfig } from '../brand/brand.config.ts'
 import type { RepoCardTheme } from './card.ts'
 import { routeHref } from '../app/router.ts'
@@ -30,11 +30,11 @@ export function repoLink(stats: Pick<RepoStats, 'repo' | 'year'>): string {
 const safeSegment = (text: string): string => text.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
 
 export function repoFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, design: RepoDesign = 'yearbook', theme: RepoCardTheme = 'dark'): string {
-  return `github-unwrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}${theme === 'dark' ? '' : `-${theme}`}.png`
+  return `${brandConfig.fileSlug}-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-${design}-${size}${theme === 'dark' ? '' : `-${theme}`}.png`
 }
 
 export function repoZipFileName(stats: Pick<RepoStats, 'repo' | 'year'>, size: CardSizeName, theme: RepoCardTheme): string {
-  return `github-unwrapped-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-all-${size}-${theme}.zip`
+  return `${brandConfig.fileSlug}-repo-${stats.year}-${safeSegment(stats.repo.owner)}-${safeSegment(stats.repo.name)}-all-${size}-${theme}.zip`
 }
 
 /** One celebratory sentence for the top of the page. */

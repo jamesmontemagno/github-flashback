@@ -47,7 +47,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const label = repo ? `${repo}'s ${year} Repo Unwrapped recap` : viewer ? `${viewer.name}'s ${year} GitHub Unwrapped video` : `Your ${year} GitHub Unwrapped video`;
+  const label = repo ? `${repo}'s ${year} Repo Flashback recap` : viewer ? `${viewer.name}'s ${year} GitHub Flashback video` : `Your ${year} GitHub Flashback video`;
   const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
   const [phase, setPhase] = useState<"start" | "playing" | "paused" | "ended">(

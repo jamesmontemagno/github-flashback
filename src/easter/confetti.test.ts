@@ -36,7 +36,7 @@ describe('createBurst', () => {
     const used = new Set(createBurst(mulberry32(3), desktop).map((p) => p.color))
     expect(used.size).toBeGreaterThan(5)
     expect([...used].every((color) => brand.has(color))).toBe(true)
-    expect(used.has(palette.githubGreen)).toBe(true)
+    expect(used.has(palette.brandGreen)).toBe(true)
   })
 
   it('never flutters fast enough to flicker above 3 Hz', () => {

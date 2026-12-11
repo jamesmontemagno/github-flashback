@@ -3,6 +3,7 @@
  * Everything here is pure: stats in, strings out. Zero or low activity always gets kind, still-fun copy.
  */
 import type { Provenance, Stat, WrappedStats } from './types.ts'
+import { brandConfig } from '../brand/brand.config.ts'
 import { localCopilotLines } from '../copilotCli/blend.ts'
 import {
   formatDurationHours,
@@ -285,8 +286,8 @@ export function buildShareText(stats: WrappedStats, url: string): string {
 
   const render = (parts: readonly { text: string }[]): string =>
     parts.length > 0
-      ? `My #GitHubUnwrapped ${stats.year}: ${parts.map((p) => p.text).join(', ')}.${tail}`
-      : `My #GitHubUnwrapped ${stats.year}.${tail}`
+      ? `My ${brandConfig.hashtag} ${stats.year}: ${parts.map((p) => p.text).join(', ')}.${tail}`
+      : `My ${brandConfig.hashtag} ${stats.year}.${tail}`
 
   const dropOrder: readonly ('day' | 'prs' | 'commits')[] = ['day', 'prs', 'commits']
   let parts = optional
@@ -310,7 +311,7 @@ function topLanguagesText(stats: WrappedStats): string {
 export function altTextSummary(stats: WrappedStats, cardKind = 'summary'): string {
   const kind = cardKind.toLowerCase()
   const who = `@${stats.username}`
-  const lead = `GitHub Unwrapped ${stats.year} for ${who}`
+  const lead = `GitHub Flashback ${stats.year} for ${who}`
   const { calendar, totals } = stats
 
   if (kind.includes('copilot')) {
