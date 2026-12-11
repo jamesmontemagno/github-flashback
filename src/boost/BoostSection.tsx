@@ -427,11 +427,11 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
                 value={boost.privateContributions}
                 sub={
                   boost.privateContributions === 0
-                    ? 'Zero can also mean “Include private contributions on my profile” is switched off.'
+                    ? 'Zero can mean “Include private contributions on my profile” is off and the Flashback app is not installed where your private repositories live.'
                     : 'Counted by GitHub. Names and details of private work are never shown.'
                 }
-                note="Needs “Include private contributions on my profile” to be on."
-                whyMissing="GitHub did not return a private contribution count. It needs read:user and the profile setting for private contributions."
+                note="Repositories where the Flashback app is installed are counted in full. Elsewhere, GitHub only shares a total when “Include private contributions on my profile” is on."
+                whyMissing="GitHub did not return a private contribution count. Turn on “Include private contributions on my profile,” or install the Flashback app on the account or organization that owns the repositories."
               />
             )}
             <BoostTile

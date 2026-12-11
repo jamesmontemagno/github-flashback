@@ -219,7 +219,10 @@ export const dataSources: DataSourceNote[] = [
       'Flashback only looks at public data. If you do most of your work in private repositories, the numbers will understate it; ' +
       'the contribution calendar may still include private activity if your profile shows it. ' +
       'Signed in with that switch off, searches are limited to public repositories and nothing derived from private work is used. ' +
-      'With it on, private contribution counts, lines changed, and review outcomes are added, and private repository names and pull request titles are still never shown.',
+      'With it on, Flashback adds what your sign-in can read, and private repository names and pull request titles are still never shown. ' +
+      'Signing in does not install the Flashback app, and GitHub only lets the app read private repositories on accounts and organizations where it is installed. ' +
+      'Elsewhere, GitHub shares a single private total, and only when "Include private contributions on my profile" is on, so lines changed, review outcomes, and search totals stay public-only. ' +
+      'Organizations that use SAML single sign-on may also need an active SSO session before you sign in, and Enterprise Managed User accounts are separate from your personal one.',
   },
   {
     id: 'copilot-usage',
