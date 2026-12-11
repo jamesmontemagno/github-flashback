@@ -129,16 +129,22 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
     playbackRef.current = null
   }, [])
 
-  useEffect(() => {
-    let cancelled = false
+  // A new cut or aspect starts over from its poster. Reset during render so no frame shows the previous project's state.
+  const [shownProject, setShownProject] = useState(project)
+  if (shownProject !== project) {
+    setShownProject(project)
     setReadyProject(null)
     setLoadError(null)
     setPlaying(false)
+    setTime(0)
+    setSlide(0)
+  }
+
+  useEffect(() => {
+    let cancelled = false
     playingRef.current = false
     stopAudio()
     tRef.current = 0
-    setTime(0)
-    setSlide(0)
     const done = () => {
       if (cancelled) return
       setReadyProject(project)

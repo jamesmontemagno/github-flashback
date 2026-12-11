@@ -66,22 +66,19 @@ function isNotableWait(message: string | undefined): boolean {
 /** Seconds left on a "waiting 12s" style message, restarting when the message changes. */
 function useWaitCountdown(message: string | undefined): { seconds: number | null; text: string | null } {
   const parsed = waitSecondsOf(message)
-  const [deadline, setDeadline] = useState<number | null>(null)
-  const [now, setNow] = useState(() => Date.now())
+  const [elapsed, setElapsed] = useState({ message, seconds: 0 })
+  // A new message restarts the countdown during render, so the banner never shows the previous wait.
+  if (elapsed.message !== message) setElapsed({ message, seconds: 0 })
 
   useEffect(() => {
-    if (parsed === null) {
-      setDeadline(null)
-      return
-    }
-    setDeadline(Date.now() + parsed * 1000)
-    setNow(Date.now())
-    const id = window.setInterval(() => setNow(Date.now()), 500)
+    if (parsed === null) return
+    const started = Date.now()
+    const id = window.setInterval(() => setElapsed({ message, seconds: (Date.now() - started) / 1000 }), 500)
     return () => window.clearInterval(id)
   }, [message, parsed])
 
   return {
-    seconds: deadline === null ? null : Math.max(0, (deadline - now) / 1000),
+    seconds: parsed === null ? null : Math.max(0, parsed - (elapsed.message === message ? elapsed.seconds : 0)),
     text: message ?? null,
   }
 }

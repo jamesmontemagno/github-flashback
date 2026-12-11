@@ -1,7 +1,7 @@
 import type { WrappedStats } from '../../stats/types.ts'
 import { Icon } from '../components/icons.tsx'
 import { TrackDisclosure } from '../components/TrackDisclosure.tsx'
-import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { isEstimatedCalendar } from './calendarSource.ts'
 import { isSignInEnabled } from '../../auth/config.ts'
 
 export function Accuracy({ stats }: { stats: WrappedStats }) {

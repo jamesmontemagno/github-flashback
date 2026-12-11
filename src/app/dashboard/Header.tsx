@@ -6,27 +6,10 @@ import type { Navigate } from '../router.ts'
 import type { SampleVariant } from '../../stats/sample.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { ExternalLink, Face } from './common.tsx'
-import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { isEstimatedCalendar } from './calendarSource.ts'
 import { MonthlyMix } from './MonthlyMix.tsx'
 import { ReportSun } from '../components/ReportSun.tsx'
-
-export const progressChapters = [
-  { label: 'Overview' },
-  { label: 'Activity' },
-  { label: 'Work' },
-  { label: 'AI' },
-  { label: 'Persona' },
-  { label: 'Video' },
-  { label: 'Share' },
-] as const
-
-/** Scrolls to a chapter and moves focus there. Plain `#anchor` links would fight the hash router. */
-export function jumpTo(id: string) {
-  const el = document.getElementById(`section-${id}`)
-  if (!el) return
-  el.scrollIntoView({ behavior: 'instant', block: 'start' })
-  el.focus({ preventScroll: true })
-}
+import { progressChapters } from './chapters.ts'
 
 interface HeaderProps {
   stats: WrappedStats

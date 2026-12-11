@@ -491,5 +491,3 @@ main().catch((err: unknown) => {
   statusEl.style.color = '#ff7b72'
   window.__renderReady = true
 })
-
-export {}
