@@ -49,6 +49,28 @@ test.describe('phase 2 (demo data)', () => {
     await expect(snippet).not.toContainText('<a href=')
   })
 
+  test('reduced motion pauses the badge preview without changing the selected SVG download', async ({ page }) => {
+    await mockNetwork(page)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto('./#/demo')
+    await showChapter(page, 'Share')
+    const badge = page.locator('#section-badge')
+    const preview = badge.getByRole('figure', { name: 'Dark mode README' }).getByRole('img')
+    const source = () => preview.evaluate((img: HTMLImageElement) => img.src)
+    const original = await source()
+    await badge.getByRole('checkbox', { name: 'Rainbow shimmer' }).check()
+    await expect(preview).toHaveAttribute('src', /keyframes/)
+    const selected = await source()
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(badge.getByText(/Reduced motion is on/)).toBeVisible()
+    await expect(preview).toHaveAttribute('src', original)
+    const download = page.waitForEvent('download')
+    await badge.getByRole('button', { name: 'Download dark SVG' }).click()
+    const file = await download
+    expect(decodeURIComponent(selected)).toContain(readFileSync(await file.path(), 'utf8'))
+  })
+
   test('Copilot CLI importer does not preload demo data as personal usage', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/demo')

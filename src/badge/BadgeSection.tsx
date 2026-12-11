@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Icon } from '../app/components/icons.tsx'
 import { ExternalLink, Section } from '../app/dashboard/common.tsx'
+import { useReducedMotion } from '../app/hooks.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { copyText, downloadSvg, downloadSvgs, svgByteSize, svgDataUrl } from './browser.ts'
 import {
@@ -169,6 +170,8 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
   const codeRef = useRef<HTMLPreElement>(null)
 
   const facts = useMemo(() => collectFacts(stats, copilot), [stats, copilot])
+  const canShimmer = layout !== 'pill' && facts.heat?.cells.some((cell) => cell.level > 0)
+  const pausePreview = useReducedMotion() && animate && canShimmer
   const hasCopilot = useMemo(() => collectFacts(stats, true).copilot !== null, [stats])
   const dark = useMemo(() => renderBadge(stats, { layout, copilot, animate, theme: 'dark' }), [stats, layout, copilot, animate])
   const light = useMemo(() => renderBadge(stats, { layout, copilot, animate, theme: 'light' }), [stats, layout, copilot, animate])
@@ -232,6 +235,11 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
 
   const repoUrl = profileRepoUrl(stats)
   const shown = theme === 'pair' ? (['dark', 'light'] as const) : ([theme] as const)
+  // An embedded SVG may not inherit the page's motion preference. Keep the download as selected.
+  const preview = (t: BadgeTheme) => {
+    if (pausePreview) return renderBadge(stats, { theme: t, layout, copilot })
+    return t === 'dark' ? dark : light
+  }
 
   return (
     <Section
@@ -251,18 +259,21 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
                 <span>Show my Copilot stat</span>
               </label>
             )}
-            {layout !== 'pill' && facts.heat && (
+            {canShimmer && (
               <label className="bd-check">
                 <input type="checkbox" checked={animate} onChange={(e) => setAnimate(e.target.checked)} />
-                <span>Gentle shimmer</span>
+                <span>Rainbow shimmer</span>
               </label>
             )}
           </div>
         </div>
 
+        {pausePreview && (
+          <p className="bd-step__hint" role="status">Reduced motion is on. The preview stays still, but the SVG includes the shimmer.</p>
+        )}
         <div className="bd-stage" data-count={shown.length} data-layout={layout}>
           {shown.map((t) => (
-            <ReadmeMock key={t} theme={t} badge={t === 'dark' ? dark : light} alt={facts.alt} login={facts.login} layout={layout} />
+            <ReadmeMock key={t} theme={t} badge={preview(t)} alt={facts.alt} login={facts.login} layout={layout} />
           ))}
         </div>
 
@@ -382,12 +393,12 @@ export function BadgeSection({ stats }: { stats: WrappedStats }) {
             <Icon name="info" size={16} />
             <span>GitHub shows SVGs as plain images, so the badge uses each reader’s system font rather than Geist.</span>
           </li>
-          {animate && layout !== 'pill' && (
+          {animate && canShimmer && (
             <li>
               <Icon name="info" size={16} />
               <span>
-                The shimmer is a small CSS animation inside the SVG. Browsers don’t reliably pass “reduce motion” into README images, so
-                it’s off unless you choose it.
+                A rainbow sweeps across active days in the SVG. Shimmer is off by default because some browsers don’t pass
+                reduced-motion preferences to README images.
               </span>
             </li>
           )}

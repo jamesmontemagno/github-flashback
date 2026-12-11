@@ -12,7 +12,7 @@
  * secondary text, which is what keeps small text above 4.5:1 contrast).
  */
 import { brandConfig } from '../brand/brand.config.ts'
-import { gray, green } from '../brand/colors.ts'
+import { flashback, gray, green } from '../brand/colors.ts'
 import { MARK_H, MARK_PATH, MARK_STROKE, markWidth } from '../brand/flashbackMark.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import type { BadgeFact, BadgeFacts, BadgeHeat } from './summary.ts'
@@ -61,6 +61,7 @@ interface Palette {
   logo: string
   heat: readonly [string, string, string, string, string]
   heatOpacity: readonly [number, number, number, number, number]
+  shimmer: readonly string[]
   pillLeft: string
   pillLeftText: string
   pillRight: string
@@ -78,6 +79,7 @@ export const BADGE_PALETTES: Record<BadgeTheme, Palette> = {
     logo: '#FFFFFF',
     heat: [gray[5], green[5], green[4], green[3], green[2]],
     heatOpacity: [1, 0.5, 1, 1, 1],
+    shimmer: [flashback.violet, flashback.magenta, flashback.gold, flashback.paper, flashback.cyan, flashback.mint],
     pillLeft: gray[5],
     pillLeftText: gray[1],
     pillRight: green[4],
@@ -93,6 +95,7 @@ export const BADGE_PALETTES: Record<BadgeTheme, Palette> = {
     logo: '#000000',
     heat: [gray[2], green[2], green[3], green[4], green[5]],
     heatOpacity: [1, 1, 1, 1, 1],
+    shimmer: [flashback.violet, flashback.deepMagenta, flashback.orange, flashback.gold, flashback.deepCyan, flashback.violet],
     pillLeft: '#FFFFFF',
     pillLeftText: gray[6],
     pillRight: green[4],
@@ -131,56 +134,55 @@ function sparkle(cx: number, cy: number, r: number, fill: string): string {
   return `<path fill="${fill}" d="${d}"/>`
 }
 
-interface Heatmap {
-  svg: string
-  animated: boolean
+interface SvgLayer {
+  defs: string
+  body: string
 }
 
-/** Contribution squares as one rounded-square path per level (stroke + fill trick keeps the file small). */
-function heatmap(heat: BadgeHeat, x: number, y: number, pitch: number, p: Palette, animate: boolean): Heatmap {
+function square(x: number, y: number, size: number, inset: number): string {
+  const side = r1(size - 2 * inset)
+  return `M${r1(x + inset)} ${r1(y + inset)}h${side}v${side}h-${side}z`
+}
+
+/** One static path per level. A single moving band catches the active cells, leaving their edges and empty days intact. */
+function heatmap(heat: BadgeHeat, x: number, y: number, pitch: number, p: Palette, animate: boolean): SvgLayer {
   const cell = pitch * 0.8
   const stroke = cell * 0.34
-  const side = cell - stroke
-  const buckets = new Map<string, string[]>()
-  const add = (key: string, d: string): void => {
-    const list = buckets.get(key)
-    if (list) list.push(d)
-    else buckets.set(key, [d])
-  }
+  const buckets = p.heat.map((): string[] => [])
+  const active: string[] = []
   for (const c of heat.cells) {
-    const cx = x + c.col * pitch + stroke / 2
-    const cy = y + c.row * pitch + stroke / 2
-    const d = `M${r1(cx)} ${r1(cy)}h${r1(side)}v${r1(side)}h${r1(-side)}z`
-    const shimmer = animate && c.level >= 3
-    add(shimmer ? `${c.level}:${c.col % 3}` : `${c.level}`, d)
+    const cx = x + c.col * pitch
+    const cy = y + c.row * pitch
+    buckets[c.level].push(square(cx, cy, cell, stroke / 2))
+    if (animate && c.level > 0) active.push(square(cx, cy, cell, stroke / 4))
   }
-  const out: string[] = []
-  const phaseClass = ['gw-a', 'gw-a gw-b', 'gw-a gw-c'] as const
-  let animated = false
-  for (let level = 0; level <= 4; level++) {
-    const color = p.heat[level] as string
-    const opacity = p.heatOpacity[level] as number
-    const wrap = (d: string, cls?: string): string => {
-      const op = opacity < 1 ? ` opacity="${opacity}"` : ''
-      const klass = cls ? ` class="${cls}"` : ''
-      return `<g${klass}${op}><path fill="${color}" stroke="${color}" stroke-width="${r1(stroke)}" stroke-linejoin="round" d="${d}"/></g>`
-    }
-    const plain = buckets.get(`${level}`)
-    if (plain) out.push(wrap(plain.join('')))
-    for (let phase = 0; phase < 3; phase++) {
-      const shimmered = buckets.get(`${level}:${phase}`)
-      if (shimmered) {
-        animated = true
-        out.push(wrap(shimmered.join(''), phaseClass[phase]))
-      }
-    }
-  }
-  return { svg: out.join(''), animated }
-}
+  const body = buckets.map((paths, level) => {
+    if (!paths.length) return ''
+    const color = p.heat[level]
+    const opacity = p.heatOpacity[level]
+    const op = opacity < 1 ? ` opacity="${opacity}"` : ''
+    return `<g${op}><path fill="${color}" stroke="${color}" stroke-width="${r1(stroke)}" stroke-linejoin="round" d="${paths.join('')}"/></g>`
+  }).join('')
+  if (!active.length) return { body, defs: '' }
 
-const SHIMMER_CSS =
-  '@keyframes gw-p{0%,100%{opacity:1}50%{opacity:.5}}' +
-  '@media (prefers-reduced-motion:no-preference){.gw-a{animation:gw-p 5s ease-in-out infinite}.gw-b{animation-delay:-1.7s}.gw-c{animation-delay:-3.3s}}'
+  // Start off the left edge and clear the trailing corner before looping, even on a 54-week calendar.
+  const band = pitch * 18
+  const height = pitch * 7
+  const travel = r1(heat.cols * pitch + band + height / 2)
+  const stops = p.shimmer.map((color, i) =>
+    `<stop offset="${r1(100 * (i + 1) / (p.shimmer.length + 1))}%" stop-color="${color}"/>`,
+  ).join('')
+  const defs =
+    `<clipPath id="gw-active"><path d="${active.join('')}"/></clipPath>` +
+    `<linearGradient id="gw-foil"><stop stop-color="${p.shimmer[0]}" stop-opacity="0"/>${stops}` +
+    `<stop offset="1" stop-color="${p.shimmer.at(-1)}" stop-opacity="0"/></linearGradient>` +
+    `<style>@keyframes gw-sweep{85%,100%{transform:translateX(${travel}px)}}` +
+    '@media (prefers-reduced-motion:no-preference){.gw-shimmer{animation:gw-sweep 2.8s linear infinite}}</style>'
+  const sweep =
+    `<g clip-path="url(#gw-active)"><g transform="translate(${x} ${y}) skewX(-26)">` +
+    `<rect class="gw-shimmer" x="${r1(-band)}" width="${r1(band)}" height="${r1(height)}" fill="url(#gw-foil)"/></g></g>`
+  return { defs, body: body + sweep }
+}
 
 /** Language dot + name, either right-aligned to `x` or starting at `x`. */
 function languageChip(
@@ -209,11 +211,11 @@ function languageChip(
   )
 }
 
-function backdrop(w: number, h: number, p: Palette): { defs: string; body: string } {
-  const body =
+function backdrop(w: number, h: number, p: Palette): string {
+  return (
     `<rect width="${w}" height="${h}" fill="${p.bg}"/>` +
     `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" fill="none" stroke="${p.border}" stroke-opacity="${p.borderOpacity}"/>`
-  return { defs: '', body }
+  )
 }
 
 function heroText(hero: BadgeFact, x: number, baseline: number, size: number, maxWidth: number, p: Palette): string {
@@ -222,11 +224,10 @@ function heroText(hero: BadgeFact, x: number, baseline: number, size: number, ma
   return text(x, baseline, hero.value, s, p.accent, { weight: 700 })
 }
 
-function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string; body: string; animated: boolean } {
+function renderCard(f: BadgeFacts, p: Palette, animate: boolean): SvgLayer {
   const { width: W, height: H } = BADGE_SIZES.card
   const PAD = 24
-  const bd = backdrop(W, H, p)
-  const parts: string[] = [bd.body]
+  const parts = [backdrop(W, H, p)]
 
   const logoH = 30
   parts.push(logo(PAD, 15, logoH, p))
@@ -264,23 +265,15 @@ function renderCard(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
     }
   })
 
-  let animated = false
-  if (f.heat) {
-    const pitchX = Math.min((W - PAD * 2) / f.heat.cols, 8.4)
-    const hm = heatmap(f.heat, PAD, 123, pitchX, p, animate)
-    parts.push(hm.svg)
-    animated = hm.animated
-  } else {
-    parts.push(text(PAD, 158, 'Contribution calendar unavailable right now', 11.5, p.muted))
-  }
-  return { defs: bd.defs, body: parts.join(''), animated }
+  const grid = f.heat && heatmap(f.heat, PAD, 123, Math.min((W - PAD * 2) / f.heat.cols, 8.4), p, animate)
+  parts.push(grid?.body ?? text(PAD, 158, 'Contribution calendar unavailable right now', 11.5, p.muted))
+  return { defs: grid?.defs ?? '', body: parts.join('') }
 }
 
-function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string; body: string; animated: boolean } {
+function renderWide(f: BadgeFacts, p: Palette, animate: boolean): SvgLayer {
   const { width: W, height: H } = BADGE_SIZES.wide
   const PAD = 28
-  const bd = backdrop(W, H, p)
-  const parts: string[] = [bd.body]
+  const parts = [backdrop(W, H, p)]
 
   const logoH = 44
   parts.push(logo(PAD, 24, logoH, p))
@@ -302,26 +295,19 @@ function renderWide(f: BadgeFacts, p: Palette, animate: boolean): { defs: string
   for (const fact of [f.commits, f.pullRequests, f.streak]) if (fact) stats.push(fact)
   for (const fact of [f.copilot, f.busiestDay, f.activeDays]) if (fact && stats.length < 4) stats.push(fact)
 
-  let animated = false
-  let statY = 99
-  if (f.heat) {
-    const pitch = Math.min(zoneW / f.heat.cols, 7)
-    const hm = heatmap(f.heat, zoneX, 24, pitch, p, animate)
-    parts.push(hm.svg)
-    animated = hm.animated
-  } else {
-    statY = 70
-  }
+  const grid = f.heat && heatmap(f.heat, zoneX, 24, Math.min(zoneW / f.heat.cols, 7), p, animate)
+  if (grid) parts.push(grid.body)
+  const statY = grid ? 99 : 70
   const colW = zoneW / 4
   stats.slice(0, 4).forEach((fact, i) => {
     const x = zoneX + i * colW
     parts.push(text(x, statY, fitText(fact.value, 15, colW - 8, true), 15, p.text, { weight: 700 }))
     parts.push(text(x, statY + 15.5, fitText(fact.short ?? fact.label, 10.5, colW - 8), 10.5, p.muted))
   })
-  return { defs: bd.defs, body: parts.join(''), animated }
+  return { defs: grid?.defs ?? '', body: parts.join('') }
 }
 
-function renderPill(f: BadgeFacts, p: Palette): { defs: string; body: string; width: number; height: number } {
+function renderPill(f: BadgeFacts, p: Palette): SvgLayer & { width: number; height: number } {
   const H = BADGE_SIZES.pill.height
   const logoH = 22
   const leftLabel = `${brandConfig.siteLabel} · ${f.year}`
@@ -360,24 +346,23 @@ export function renderBadge(stats: WrappedStats, options: BadgeOptions): Rendere
   const f = collectFacts(stats, options.copilot !== false)
   const animate = options.animate === true
 
-  let layout: { defs: string; body: string; width: number; height: number; animated: boolean }
+  let layout: SvgLayer & { width: number; height: number }
   if (options.layout === 'pill') {
-    layout = { ...renderPill(f, p), animated: false }
+    layout = renderPill(f, p)
   } else {
     const size = BADGE_SIZES[options.layout === 'wide' ? 'wide' : 'card']
     layout = { ...(options.layout === 'wide' ? renderWide(f, p, animate) : renderCard(f, p, animate)), ...size }
   }
-  const { defs, body, width, height, animated } = layout
+  const { defs, body, width, height } = layout
 
   const title = `GitHub Flashback ${f.year} for @${f.login}`
-  const style = animated ? `<style>${SHIMMER_CSS}</style>` : ''
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" ` +
     `role="img" aria-labelledby="gw-title gw-desc" font-family="${BADGE_FONT_STACK}">` +
     `<!-- GitHub Flashback badge: generated in the browser, no scripts or external references. System fonts only (Geist cannot be embedded in an image). -->` +
     `<title id="gw-title">${esc(title)}</title>` +
     `<desc id="gw-desc">${esc(f.description)}</desc>` +
-    `<defs>${defs}${style}</defs>` +
+    `<defs>${defs}</defs>` +
     body +
     `</svg>`
   return { svg, width, height }

@@ -124,6 +124,24 @@ describe('badge svg', () => {
       }
     })
 
+    it.each(['card', 'wide'] as const)('%s shimmers on quiet days, but not on empty dates', (layout) => {
+      const stats = sampleStats('light', 2026)
+      const options = { layout, theme: 'dark', animate: true } as const
+      stats.calendar.days = [
+        { date: '2026-01-01', count: 1, level: 1 },
+        { date: '2026-01-02', count: 0, level: 0 },
+        { date: '2026-01-03', count: 3, level: 2 },
+      ]
+      const animated = renderBadgeSvg(stats, options)
+      const clip = parse(animated).querySelector('clipPath path')?.getAttribute('d')
+      expect(clip?.match(/M/g)).toHaveLength(2)
+      expect(animated).not.toMatch(/url\((?!#)|\shref=|<script|foreignObject/i)
+      expect(textOf(animated)).toBe(textOf(renderBadgeSvg(stats, { ...options, animate: false })))
+
+      stats.calendar.days = stats.calendar.days.filter((day) => !day.count)
+      expect(renderBadgeSvg(stats, options)).toBe(renderBadgeSvg(stats, { ...options, animate: false }))
+    })
+
     it('opt-in shimmer is guarded by prefers-reduced-motion', () => {
       const stats = sampleStats('heavy', 2025)
       const animated = renderBadgeSvg(stats, { layout: 'card', theme: 'dark', animate: true })
