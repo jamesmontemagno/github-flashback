@@ -45,7 +45,7 @@ it('marks the active chapter and keeps the selected segment labelled', () => {
   expect(buttons).toHaveLength(progressChapters.length)
   expect(buttons[2]?.getAttribute('aria-current')).toBe('step')
   expect(buttons[2]?.getAttribute('aria-label')).toBe('Show Work chapter')
-  expect(buttons[2]?.getAttribute('aria-controls')).toBe('wrapped-carousel-slide')
+  expect(buttons[2]?.getAttribute('aria-controls')).toBe('report-chapters-2')
 })
 
 it('shows a one-word text label on every chapter segment', () => {

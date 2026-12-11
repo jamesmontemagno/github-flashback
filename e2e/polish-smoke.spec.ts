@@ -288,7 +288,7 @@ test("hero and results titles scale and wrap at 200% text size", async ({
   expect(await page.locator(".wr-dash-title").evaluate(textFits)).toBe(true);
 });
 
-test("short-viewport carousel navigation stays keyboard accessible", async ({
+test("short-viewport chapter navigation stays keyboard accessible", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 256 });
@@ -298,7 +298,7 @@ test("short-viewport carousel navigation stays keyboard accessible", async ({
   const activity = nav.getByRole("button", { name: "Show Activity chapter" });
   await activity.click();
   await expect(activity).toHaveAttribute("aria-current", "step");
-  await expect(page.getByRole("group", { name: "Activity, 2 of 7" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Activity", exact: true })).toBeInViewport();
   await expect(page.locator("#section-calendar")).toBeAttached();
 
   const work = nav.getByRole("button", { name: "Show Work chapter" });
@@ -320,29 +320,89 @@ test("tapping a chapter tab jumps to the top of that chapter", async ({ page }) 
   await page.setViewportSize({ width: 390, height: 760 });
   await page.goto("./#/demo");
   const nav = page.getByRole("navigation", { name: "Your Flashback chapters" });
-  const slide = page.locator("#wrapped-carousel-slide");
-  await expect(slide).toBeVisible();
-  const gapUnderBar = () =>
-    page.evaluate(() => {
+  const chapter = page.getByRole("group", { name: "AI", exact: true });
+  await expect(chapter).toBeAttached();
+  const gapUnderBar = () => chapter.evaluate((element) => {
       const bar = document.querySelector(".wr-chapter-progress")!.getBoundingClientRect();
-      return document.getElementById("wrapped-carousel-slide")!.getBoundingClientRect().top - bar.bottom;
+      return element.getBoundingClientRect().top - bar.bottom;
     });
 
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  expect(await gapUnderBar()).toBeLessThan(-200);
   await nav.getByRole("button", { name: "Show AI chapter" }).click();
-  await expect(page.getByRole("group", { name: "AI, 4 of 7" })).toBeVisible();
-  expect(Math.abs(await gapUnderBar())).toBeLessThanOrEqual(1);
-  await expect(slide).toBeInViewport();
+  await expect.poll(async () => Math.abs(await gapUnderBar())).toBeLessThanOrEqual(1);
+  await expect(chapter).toBeInViewport();
+  await expect(chapter).toBeFocused();
 
   await page.evaluate(() => window.scrollBy(0, 600));
   expect(await gapUnderBar()).toBeLessThan(-200);
   await nav.getByRole("button", { name: "Show AI chapter" }).click();
-  expect(Math.abs(await gapUnderBar())).toBeLessThanOrEqual(1);
+  await expect.poll(async () => Math.abs(await gapUnderBar())).toBeLessThanOrEqual(1);
 
   await page.evaluate(() => window.scrollTo(0, 0));
   await nav.getByRole("button", { name: "Show Work chapter" }).click();
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByRole("group", { name: "Work", exact: true })).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect(page).toHaveURL(/#\/demo$/);
+});
+
+for (const [kind, path, navLabel, labels] of [
+  ["profile", "./#/demo", "Your Flashback chapters", ["Overview", "Activity", "Work", "AI", "Persona", "Video", "Share"]],
+  ["repository", "./#/repo/octocat/Hello-World?year=2024&demo=1", "Repository Flashback chapters", ["Overview", "Timeline", "Contributors", "Releases", "Video", "Share"]],
+  ["AI usage", "./#/copilot/report?year=2025&demo=1", "AI usage Flashback chapters", ["Overview", "Rhythm", "Models", "Teamwork", "Persona"]],
+] as const) {
+  test(`${kind} report scrolls through every chapter with a sticky, synchronized bar`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(path);
+    const nav = page.getByRole("navigation", { name: navLabel });
+    const reportChapter = (label: string) => page.locator(".wr-story__chapter").and(page.getByRole("group", { name: label, exact: true }));
+    for (const label of labels) {
+      await expect(reportChapter(label)).toBeAttached();
+    }
+    if (kind === "profile") {
+      await expect(page.getByTestId("video-panel")).toHaveCount(0);
+      await expect(page.getByTestId("cards-gallery")).toHaveCount(0);
+    }
+    // Reading with the keyboard must not lose focus when the highlighted chapter changes.
+    await page.locator("main").focus();
+    for (const label of [...labels, ...[...labels].reverse()]) {
+      const chapter = reportChapter(label);
+      await chapter.evaluate((element) => {
+        const bar = document.querySelector(".wr-chapter-progress")!;
+        const pinnedBottom = parseFloat(getComputedStyle(bar).top) + bar.getBoundingClientRect().height;
+        window.scrollBy({ top: element.getBoundingClientRect().top - pinnedBottom + 1, behavior: "instant" });
+      });
+      const selected = nav.getByRole("button", { name: `Show ${label} chapter` });
+      await expect(selected).toHaveAttribute("aria-current", "step");
+      await expect(page.locator("main")).toBeFocused();
+      expect(await nav.evaluate((bar) => Math.abs(bar.getBoundingClientRect().top - document.querySelector(".wr-header")!.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
+      expect(await selected.evaluate((button) => {
+        const { left, right } = button.getBoundingClientRect();
+        return left >= -1 && right <= window.innerWidth + 1;
+      })).toBe(true);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const last = nav.getByRole("button", { name: `Show ${labels.at(-1)} chapter` });
+    await last.click();
+    await page.setViewportSize({ width: 320, height: 780 });
+    await expect.poll(() => last.evaluate((button) => {
+      const { left, right } = button.getBoundingClientRect();
+      return left >= -1 && right <= window.innerWidth + 1;
+    })).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+}
+
+test("jumping between chapters keeps expanded report details", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("./#/demo");
+  await showChapter(page, "Activity");
+  const years = page.locator("#section-years details").first();
+  await years.locator("summary").click();
+  await expect(years).toHaveAttribute("open", "");
+  await showChapter(page, "Work");
+  await showChapter(page, "Activity");
+  await expect(years).toHaveAttribute("open", "");
 });
 
 test("summary tiles remain readable at a narrow viewport with enlarged text", async ({

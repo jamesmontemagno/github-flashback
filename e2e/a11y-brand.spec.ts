@@ -88,7 +88,7 @@ test.describe('brand accessibility', () => {
       await expect(levels.getByRole('radio', { name: /^February:/ })).toBeChecked()
       await expect(page.locator('.fb-mix__reading')).toContainText('February')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-      const { violations } = await new AxeBuilder({ page }).include('.fb-mix').withTags(tags).analyze()
+      const { violations } = await new AxeBuilder({ page }).include('.fb-mix').include('.wr-chapter-progress').withTags(tags).analyze()
       expect(violations.map((v) => `${kind}: ${v.id}`)).toEqual([])
     }
   })
@@ -148,9 +148,9 @@ test.describe('brand accessibility', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your Copilot usage, 2025 Flashback')
     for (const chapter of ['Overview', 'Rhythm', 'Models', 'Teamwork', 'Persona']) {
       await showChapter(page, chapter, 'AI usage Flashback chapters')
-      const slide = page.locator('#ai-carousel-slide')
-      await expect(slide).toHaveAttribute('aria-label', new RegExp(`^${chapter}, `))
-      const { violations } = await new AxeBuilder({ page }).include('#ai-carousel-slide').withTags(tags).analyze()
+      const section = page.getByRole('group', { name: chapter, exact: true })
+      await expect(section).toBeInViewport()
+      const { violations } = await new AxeBuilder({ page }).include(`#${await section.getAttribute('id')}`).withTags(tags).analyze()
       expect(violations.map((v) => `${chapter} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
     }
     await expect(page.getByRole('heading', { name: 'Flash back on more' })).toBeVisible()
@@ -315,6 +315,6 @@ test.describe('brand accessibility', () => {
     await page.getByTestId('repo-share').getByRole('button', { name: 'Next card', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Shareable card: Ship Log' })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
-    expect((await new AxeBuilder({ page }).include('#section-share').withTags(tags).analyze()).violations).toEqual([])
+    expect((await new AxeBuilder({ page }).include('#section-share').include('.wr-chapter-progress').withTags(tags).analyze()).violations).toEqual([])
   })
 })

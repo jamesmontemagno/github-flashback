@@ -193,13 +193,6 @@
   to { transform: none; opacity: 1; }
 }
 
-/* Brief overshoot in the direction the viewer scrubbed. */
-@keyframes fb-scrub {
-  from { transform: translateX(var(--seek)); }
-  65% { transform: translateX(calc(var(--seek) * -0.12)); }
-  to { transform: none; }
-}
-
 @keyframes fb-trace {
   from { clip-path: inset(0 100% 0 0); }
   to { clip-path: inset(0); }
@@ -291,13 +284,6 @@
   .fb-arrive {
     animation: fb-develop-page 0.9s var(--ease-out) backwards;
   }
-
-  .wr-story__slide[data-seek] {
-    --seek: 2rem;
-    animation: fb-scrub 300ms var(--ease-out) backwards;
-  }
-
-  .wr-story__slide[data-seek="back"] { --seek: -2rem; }
 
   .fb-osd {
     animation: fb-osd-in 0.4s var(--ease-out) 0.2s backwards;
