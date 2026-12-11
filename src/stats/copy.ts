@@ -24,7 +24,8 @@ export const SHARE_TEXT_MAX_LENGTH = 280
 const MAX_FUN_FACTS = 12
 
 /** "" for exact numbers (no footnote needed), otherwise a short label for the stat's provenance. */
-export function provenanceLabel(stat: { provenance: Provenance }): string {
+export function provenanceLabel(stat: { provenance: Provenance; atLeast?: boolean }): string {
+  if (stat.atLeast && stat.provenance !== 'unavailable') return 'at least'
   switch (stat.provenance) {
     case 'exact':
       return ''
@@ -41,6 +42,7 @@ export function provenanceLabel(stat: { provenance: Provenance }): string {
 /** A stat as display text, with unavailable values kept distinct from zero. */
 export function formatStatNumber(stat: Stat<number>): string {
   if (stat.provenance === 'unavailable') return 'n/a'
+  if (stat.atLeast) return `${formatNumber(stat.value)}+`
   return `${stat.provenance === 'sampled' || stat.provenance === 'estimated' ? '≈' : ''}${formatNumber(stat.value)}`
 }
 

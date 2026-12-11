@@ -1,8 +1,6 @@
 import type { WrappedStats } from '../../stats/types.ts'
+import { isEstimatedCalendar } from './calendarSource.ts'
 import './calendarEstimate.css'
-
-/** True when the calendar is rebuilt from search results rather than GitHub's exact (Boost) one. */
-export const isEstimatedCalendar = (stats: WrappedStats) => stats.calendar.source === 'search-fallback'
 
 /** One quiet line under calendar-derived numbers (streaks, busiest day) while they are estimates. */
 export function EstimateNote({ stats }: { stats: WrappedStats }) {

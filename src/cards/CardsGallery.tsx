@@ -34,9 +34,8 @@ export default function CardsGallery({ stats }: { stats: WrappedStats }) {
   const stage = useRef<HTMLDivElement>(null)
   const shareBlobs = useRef(new Map<string, Promise<Blob>>())
 
-  useEffect(() => {
-    if (index >= available.length) setIndex(0)
-  }, [available.length, index])
+  // Fall back to the first card when the list shrinks (adjusted during render, not in an effect).
+  if (index >= available.length && index !== 0) setIndex(0)
 
   useEffect(() => {
     const host = stage.current

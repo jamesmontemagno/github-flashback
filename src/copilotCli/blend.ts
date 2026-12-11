@@ -73,6 +73,12 @@ export function hasCopilotActivity(usage: CopilotCliUsage): boolean {
   return usage.surfaces.some((s) => isCopilotSurface(s.id) && isActive(s))
 }
 
+/** True when the export says who started its model calls; some sources and older stores leave every count at zero. */
+export function hasTeamwork(usage: CopilotCliUsage): boolean {
+  const { user, agent, subAgent, other } = usage.initiators
+  return user + agent + subAgent + other > 0
+}
+
 /**
  * The word for the visitor's own usage in copy: "Copilot" when every surface with activity is a Copilot one, otherwise
  * "AI", so prompts from Claude Code, Codex, and other agents are never called Copilot prompts.

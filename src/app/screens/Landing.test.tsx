@@ -352,6 +352,7 @@ it('offers private contributions in the power-ups when a signed-in user wraps th
   await submitForm()
   const toggle = host.querySelector<HTMLButtonElement>('[data-testid="include-private"]')
   expect(toggle).not.toBeNull()
+  // Toggling re-checks the saved copy asynchronously, so let that lookup settle inside act.
   await act(async () => toggle!.click())
   expect(getIncludePrivate()).toBe(true)
 })

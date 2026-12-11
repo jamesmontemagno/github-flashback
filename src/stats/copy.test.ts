@@ -46,6 +46,13 @@ describe('provenance helpers', () => {
     expect(formatStatNumber({ value: 0, provenance: 'unavailable' })).toBe('n/a')
   })
 
+  it('marks lower bounds with a "+" instead of a hedge', () => {
+    expect(formatStatNumber({ value: 6651, provenance: 'exact', atLeast: true })).toBe('6,651+')
+    expect(formatStatNumber({ value: 904, provenance: 'sampled', atLeast: true })).toBe('904+')
+    expect(formatStatNumber({ value: 0, provenance: 'unavailable', atLeast: true })).toBe('n/a')
+    expect(provenanceLabel({ provenance: 'exact', atLeast: true })).toBe('at least')
+  })
+
   it('always calls comments "conversations joined"', () => {
     expect(commentedThreadsLabel()).toBe('conversations joined')
   })

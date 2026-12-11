@@ -5,6 +5,7 @@ import { useCountdown } from '../app/hooks.ts'
 import { progressFraction } from '../app/wrappedState.ts'
 import { isSignInEnabled } from '../auth/config.ts'
 import { beginSignIn } from '../auth/session.ts'
+import { formatStatNumber } from '../stats/copy.ts'
 import { estimateSeconds } from './budget.ts'
 import { sideErrorCopy } from './errorCopy.ts'
 import { compareProgressLabel } from './loader.ts'
@@ -37,7 +38,7 @@ function statusLine(state: SideState): string {
       return state.progress?.message ?? compareProgressLabel(state.progress)
     case 'ready': {
       const total = state.stats?.totals.contributions
-      return total && total.provenance !== 'unavailable' ? `Ready · ${formatInt(total.value)} contributions` : 'Ready'
+      return total && total.provenance !== 'unavailable' ? `Ready · ${formatStatNumber(total)} contributions` : 'Ready'
     }
     default:
       return ''

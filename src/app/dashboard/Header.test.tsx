@@ -1,7 +1,8 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ChapterProgress, DashboardHeader, progressChapters } from './Header.tsx'
+import { ChapterProgress, DashboardHeader } from './Header.tsx'
+import { progressChapters } from './chapters.ts'
 import { sampleStats } from '../../stats/sample.ts'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -45,7 +46,7 @@ it('marks the active chapter and keeps the selected segment labelled', () => {
   expect(buttons).toHaveLength(progressChapters.length)
   expect(buttons[2]?.getAttribute('aria-current')).toBe('step')
   expect(buttons[2]?.getAttribute('aria-label')).toBe('Show Work chapter')
-  expect(buttons[2]?.getAttribute('aria-controls')).toBe('wrapped-carousel-slide')
+  expect(buttons[2]?.getAttribute('aria-controls')).toBe('report-chapters-2')
 })
 
 it('shows a one-word text label on every chapter segment', () => {

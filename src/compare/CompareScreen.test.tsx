@@ -70,7 +70,8 @@ describe('CompareScreen demo', () => {
     expect(heading?.textContent).toMatch(/Hubot/)
     expect(host.querySelectorAll('.wr-cmp-profile')).toHaveLength(2)
     expect(host.textContent).toContain('Demo')
-    expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
+    expect(host.textContent).toContain('Both profiles use public data.')
+    expect(host.textContent).toContain('private contribution counts, not private repository details')
     expect(host.textContent).toContain('Commits')
     expect(host.textContent).toContain('Conversations joined')
     expect(host.textContent).not.toMatch(/comment/i)
@@ -216,7 +217,7 @@ describe('CompareScreen form', () => {
 
     expect(host.querySelector('h1')?.textContent).toBe('Compare two developers')
     expect(document.title).toBe('Compare two developers · GitHub Flashback')
-    expect(host.textContent).toContain('Public GitHub activity only for both profiles. Private activity is never included.')
+    expect(host.textContent).toContain('Both profiles use public data.')
     expect(host.textContent).not.toContain('We check both GitHub accounts before comparing.')
     expect([...host.querySelectorAll('a')].some((a) => /try the demo/i.test(a.textContent ?? ''))).toBe(false)
 

@@ -118,7 +118,7 @@ export function UsernameForm({
           <input type="checkbox" checked={includePrivate} onChange={(e) => setIncludePrivate(e.target.checked)} />
           <span>
             Include private contributions
-            <span className="wr-form__private-hint">Counts work in private repositories. Off unless you turn it on.</span>
+            <span className="wr-form__private-hint">Counts private work GitHub shares with your sign-in. Off unless you turn it on.</span>
           </span>
         </label>
       )}

@@ -18,7 +18,7 @@ import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
 import { MonthlyMix } from '../app/dashboard/MonthlyMix.tsx'
-import { ChapterCarousel } from '../app/dashboard/ChapterCarousel.tsx'
+import { ReportChapters } from '../app/dashboard/ReportChapters.tsx'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
 import { ReleaseChart, WeeklyChart } from './RepoChart.tsx'
@@ -767,7 +767,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
       {empty ? (
         <Nothing stats={stats} />
       ) : (
-        <ChapterCarousel key={`${stats.repo.fullName}:${stats.year}`} id="repo-carousel-slide"
+        <ReportChapters key={`${stats.repo.fullName}:${stats.year}`} id="repo-chapters"
           label="Your repository Flashback story" navigationLabel="Repository Flashback chapters"
           chapters={[
             { label: 'Overview', content: <><Numbers stats={stats} /><Stack stats={stats} /><PersonalityCard stats={stats} /></> },

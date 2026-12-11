@@ -107,9 +107,9 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
   const attempt = refreshes.id === id ? refreshes.n : 0
   const [load, setLoad] = useState<Load | null>(null)
   const key = live ? `${id}|${boost ? `token-${tokenVersion}` : 'anon'}|${attempt}` : null
-  // Check freshness on entry, not on rerenders of an already open report.
-  const cached = useMemo(() => live && attempt === 0 ? getCachedReport(owner, repo, year, boost) : undefined,
-    [live, attempt, owner, repo, year, boost, tokenVersion])
+  // Check freshness on entry, not on rerenders of an already open report. `key` changes with the token too.
+  const cached = useMemo(() => live && key !== null && attempt === 0 ? getCachedReport(owner, repo, year, boost) : undefined,
+    [live, key, attempt, owner, repo, year, boost])
 
   useEffect(() => {
     if (!live || !key || cached) return

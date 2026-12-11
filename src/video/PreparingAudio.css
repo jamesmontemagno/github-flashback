@@ -1,0 +1,39 @@
+.vp-audio-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  pointer-events: none;
+}
+
+.vp-audio-wait__card {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--surface-overlay);
+  color: var(--text-strong);
+  font-weight: 600;
+  text-align: center;
+}
+
+.vp-audio-wait__spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--kind-from, var(--accent));
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vp-audio-wait__spinner {
+    animation: vp-audio-spin 0.8s linear 6;
+  }
+
+  @keyframes vp-audio-spin {
+    to { transform: rotate(1turn); }
+  }
+}

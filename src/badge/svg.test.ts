@@ -253,6 +253,13 @@ describe('badge svg', () => {
       expect(card).not.toContain('Pull requests')
     })
 
+    it('marks lower-bound counts with a "+" and reads them as "at least"', () => {
+      const stats = withStats({ totals: { ...exact.totals, commits: { value: 6651, provenance: 'exact', atLeast: true } } })
+      const svg = renderBadgeSvg(stats, { layout: 'card', theme: 'dark' })
+      expect(textOf(svg)).toContain('6,651+')
+      expect(parse(svg).getElementsByTagName('desc')[0]?.textContent).toContain('at least 6,651')
+    })
+
     it('never shows non-exact zeros', () => {
       const stats = withStats({
         totals: { ...exact.totals, commits: { value: 0, provenance: 'estimated' } },

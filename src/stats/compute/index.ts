@@ -79,7 +79,7 @@ export function computeStats(raw: CollectedData, opts: ComputeOptions = {}): Wra
     totals,
     calendar,
     yearOverYear,
-      yearHistory: computeYearHistory(data.history),
+    yearHistory: computeYearHistory(data.history, calendar.source === 'profile' ? { year: data.year, total: calendar.total } : undefined),
     timing,
     prs,
     topRepos,

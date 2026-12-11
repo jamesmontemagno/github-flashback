@@ -9,6 +9,7 @@ import { theaterAspect } from "./theaterPrefs.ts";
 import { buildVideoProject } from "./timeline/index.ts";
 import { nextPlayhead, type AudioClock } from "./clock.ts";
 import { Icon } from "../app/components/icons.tsx";
+import { PreparingAudio } from "./PreparingAudio.tsx";
 import "./VideoTheater.css";
 
 type Playback = AudioClock & { stop(): void; setMuted(m: boolean): void };
@@ -95,7 +96,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
   useEffect(() => {
     let cancelled = false;
     void loadAudio().then((buffer) => {
-      if (!cancelled) setAudioStatus((current) => current?.project === project && current.state === "unavailable"
+      if (!cancelled && !playbackRef.current) setAudioStatus((current) => current?.project === project && current.state === "unavailable"
         ? current : { project, state: buffer ? "ready" : "unavailable" });
     });
     return () => { cancelled = true; };
@@ -327,6 +328,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
             {loadError ? "The recap could not load. Your repo stats are still available." : "Loading your story…"}
           </div>
         )}
+        {ready && phase === "playing" && audioState === "loading" && <PreparingAudio />}
         {ready && phase === "start" && (
           <div className={`vt-overlay${repo ? " vt-overlay--repo-start" : ""}`}>
             <Button variant="primary" size="medium" type="button" className="vt-play" leadingVisual={<Icon name="play" />} onClick={play} autoFocus>
@@ -352,9 +354,7 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
       </div>
 
       {phase !== "ended" && <div className="vt-controls">
-        {audioState !== "ready" && <span role="status">
-          {audioState === "loading" ? "Preparing audio…" : "Audio unavailable"}
-        </span>}
+        {audioState === "unavailable" && <span role="status">Audio unavailable</span>}
         <Button variant="secondary" size="medium"
           type="button"
           className="vt-btn"

@@ -32,6 +32,7 @@ export function computeBoost(raw: RawBoost | null): BoostStats | null {
   const out: BoostStats = {}
   if (raw.includesPrivate !== undefined) out.includesPrivate = raw.includesPrivate
   if (!strict && isCount(raw.privateContributions)) out.privateContributions = raw.privateContributions
+  if (!strict && isCount(raw.restrictedContributions)) out.restrictedContributions = raw.restrictedContributions
   if (isCount(raw.linesAdded)) out.linesAdded = raw.linesAdded
   if (isCount(raw.linesDeleted)) out.linesDeleted = raw.linesDeleted
   if (raw.biggestPr && !(strict && raw.biggestPr.isPrivate === true)) {

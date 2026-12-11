@@ -1,7 +1,7 @@
 import type { WrappedStats } from '../../stats/types.ts'
 import { Icon } from '../components/icons.tsx'
 import { TrackDisclosure } from '../components/TrackDisclosure.tsx'
-import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { isEstimatedCalendar } from './calendarSource.ts'
 import { isSignInEnabled } from '../../auth/config.ts'
 
 export function Accuracy({ stats }: { stats: WrappedStats }) {
@@ -41,8 +41,10 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
                 </>
               ) : (
                 <>
-                  Your daily calendar and contribution total are <strong>exact</strong>, the same numbers your profile graph
-                  shows.{' '}
+                  Your daily calendar and contribution total are <strong>exact</strong> counts from{' '}
+                  {stats.calendar.source === 'profile'
+                    ? 'the public GitHub profile graph.'
+                    : 'GitHub’s signed-in calendar, which can differ from the public profile graph.'}{' '}
                 </>
               )}
               Anything marked <em>≈ estimated</em> is extrapolated from a sample, and <em>detected</em> means we spotted a

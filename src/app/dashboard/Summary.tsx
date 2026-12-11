@@ -3,7 +3,7 @@ import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { commentedThreadsLabel, formatStatNumber } from '../../stats/copy.ts'
 import { formatCompact, formatInt, formatPercent, formatSignedPercent, plural } from '../fmt.ts'
 import { CountUp } from '../components/CountUp.tsx'
-import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { isEstimatedCalendar } from './calendarSource.ts'
 import { ProvChip, Section } from './common.tsx'
 
 function value(stat: Stat<number>): ReactNode {
@@ -31,6 +31,14 @@ function commitsSub(stats: WrappedStats): string | undefined {
   return longestStreak.days > 1 ? `${days} · ${formatInt(longestStreak.days)}-day streak` : days
 }
 
+function pullRequestsSub({ pullRequestsMerged, mergeRate }: WrappedStats['totals']): string | undefined {
+  if (pullRequestsMerged.provenance === 'unavailable') return undefined
+  const merged = `${formatStatNumber(pullRequestsMerged)} merged`
+  if (mergeRate.value === null) return merged
+  const approx = mergeRate.provenance === 'exact' ? '' : '≈'
+  return `${merged} · ${approx}${formatPercent(mergeRate.value)} merge rate`
+}
+
 function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; detail?: ReactNode }) {
   return (
     <div>
@@ -44,9 +52,19 @@ function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; 
   )
 }
 
+/** Private work GitHub only reports as one total, so it is in Contributions but in no per-type count. */
+function hiddenPrivateNote(stats: WrappedStats): string | null {
+  const hidden = stats.boost?.restrictedContributions ?? 0
+  if (hidden <= 0) return null
+  const one = hidden === 1
+  const counted = stats.calendar.source !== 'search-fallback' ? ` ${one ? 'It still counts' : 'They still count'} toward Contributions.` : ''
+  return `Commits, pull requests, issues, and reviews leave out ${formatInt(hidden)} private ${plural(hidden, 'contribution')} in ${one ? 'a repository' : 'repositories'} Flashback can’t access.${counted}`
+}
+
 export function Summary({ stats }: { stats: WrappedStats }) {
   const { totals, yearOverYear } = stats
   const yoy = yearOverYear?.deltaPct ?? null
+  const hidden = hiddenPrivateNote(stats)
   return (
     <Section id="numbers" title="Here’s what you shipped" className="wr-summary">
       <ul className="wr-tiles wr-tiles--summary" aria-label="Summary statistics">
@@ -60,17 +78,7 @@ export function Summary({ stats }: { stats: WrappedStats }) {
           }
         />
         <Tile label="Commits" stat={totals.commits} sub={commitsSub(stats)} />
-        <Tile
-          label="Pull requests"
-          stat={totals.pullRequests}
-          sub={
-            totals.pullRequestsMerged.provenance !== 'unavailable'
-              ? `${formatInt(totals.pullRequestsMerged.value)} merged${
-                  totals.mergeRate.value === null ? '' : ` · ${formatPercent(totals.mergeRate.value)} merge rate`
-                }`
-              : undefined
-          }
-        />
+        <Tile label="Pull requests" stat={totals.pullRequests} sub={pullRequestsSub(totals)} />
         <Tile
           label="Stars earned"
           stat={totals.starsEarned}
@@ -90,6 +98,7 @@ export function Summary({ stats }: { stats: WrappedStats }) {
         <MoreStat label="Reviews" stat={totals.reviews} />
         <MoreStat label={commentedThreadsLabel()} stat={totals.commentedThreads} />
       </dl>
+      {hidden && <p className="wr-summary__hidden">{hidden}</p>}
     </Section>
   )
 }

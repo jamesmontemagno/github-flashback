@@ -356,10 +356,10 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
     await startPublish(stats, kind)
   }
   const job = usePublishJob(stats.username, stats.year)
-  const seenJob = useRef(0)
-  useEffect(() => {
-    if (!job || job.status === 'running' || seenJob.current === job.id) return
-    seenJob.current = job.id
+  // Each finished job is announced once; handled during render so the status lands with the job's own update.
+  const [seenJobId, setSeenJobId] = useState(0)
+  if (job && job.status !== 'running' && seenJobId !== job.id) {
+    setSeenJobId(job.id)
     if (job.status === 'done' && job.url) {
       setPublicLink(job.url)
       setPublished(true)
@@ -369,7 +369,7 @@ export default function SharePanel({ stats, demo = false }: { stats: WrappedStat
           : 'Your public link now shows your latest stats.',
       )
     } else if (job.error) setStatus(job.error)
-  }, [job])
+  }
   const onUnpublish = async () => {
     if (!window.confirm(`Unpublish your ${stats.year} Flashback? The public link will stop working.`)) return
     setPublicBusy('unpublish')

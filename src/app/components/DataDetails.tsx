@@ -80,7 +80,7 @@ const legend: {
     icon: 'check',
     chip: 'Exact',
     title: 'Straight from GitHub',
-    text: 'A real total that GitHub or its exact contribution calendar reports. If you check it yourself, it matches. The default calendar is an estimate until you choose the exact one.',
+    text: 'A count from GitHub for the selected period. The public profile graph and the calendar you see when signed in can differ.',
   },
   {
     tone: 'soft',
@@ -101,7 +101,7 @@ const legend: {
     icon: 'x',
     chip: 'n/a',
     title: 'Not available right now',
-    text: 'GitHub throttled us or the data is private. We show a dash instead of guessing.',
+    text: 'GitHub did not return a reliable count. We show n/a instead of guessing.',
   },
 ]
 
@@ -119,12 +119,12 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'globe',
     title: 'Who sees your username',
-    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity. Ordinary results links contain your username and year, not a copy of your report.',
+    text: 'Your GitHub username is sent to api.github.com to read your public profile and activity, and to github.com to read the contribution graph on your profile. Ordinary results links contain your username and year, not a copy of your report.',
   },
   {
     icon: 'users',
     title: 'Compare and Repository Flashback',
-    text: 'Compare loads two public profiles exactly the way a single Flashback does, so both usernames go to api.github.com. Repository Flashback reads the public data of the repository you enter from api.github.com. Both run in your browser and are not included in public Flashback snapshots.',
+    text: 'Compare loads two public profiles exactly the way a single Flashback does, so both usernames go to GitHub. Repository Flashback reads the public data of the repository you enter from api.github.com. Both run in your browser and are not included in public Flashback snapshots.',
   },
   {
     icon: 'clock',
@@ -134,7 +134,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'user',
     title: 'Public data by default',
-    text: 'We only read what anyone can see on your public profile, using GitHub’s own APIs. That is what most of Flashback is built from, and it needs no sign-in. The daily calendar is an estimate built from public search results and is labelled that way.',
+    text: 'Flashback uses the public GitHub profile graph when it covers the selected year. It can include private contribution counts you show publicly. Otherwise, we label the calendar as an estimate from public search results.',
   },
   {
     icon: 'bolt',
@@ -166,12 +166,12 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
     text: 'To spare GitHub’s rate limit, finished Flashback, Compare, and Repository Flashback results are saved in your browser’s own storage (IndexedDB) with the time they were fetched. Each one shows how old it is, with a Refresh button. This year’s results are reused until the day they cover ends (at most 24 hours) and past years for 30 days, then fetched again; nothing is kept longer than 90 days. Results counted while signed in are saved under that GitHub account and shown again only when the same account is signed in. Your sign-in itself is never written there. Anyone using this browser profile can read what is saved, so on a shared computer use the button below to clear it all.',
   },
   'Public data by default': {
-    title: 'Public data unless it is your own account',
-    text: 'For anyone else’s profile we only read what anyone can see publicly, using GitHub’s own APIs. That is what most of Flashback is built from. The daily calendar is then an estimate built from public search results and is labelled that way. For your own account, signing in turns it into GitHub’s exact contribution calendar.',
+    title: 'Public profiles and Compare',
+    text: 'Even when signed in, public reports and Compare use each profile’s public contribution graph when it covers the selected period. This can include private contribution counts the owner makes public. If the graph is unavailable, Flashback uses your signed-in calendar for your own report when possible, then a labelled search estimate.',
   },
   'Boost: exact numbers for your own account': {
     title: 'Boost: exact numbers for your own account',
-    text: 'Signed in, your own Flashback adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Flashback only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your token stays in this tab’s memory. It goes to GitHub for lookups and to the broker for counter verification, sign-out, and optional public sharing. Lookups use your own account’s rate limit.',
+    text: 'Signing in adds yearly totals, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. “Include private contributions” is off by default. Turning it on uses your signed-in calendar first and adds private work the GitHub App can read. The app needs read access and an installation on the account or organization that owns those repositories. Elsewhere, GitHub shares one private total only if “Include private contributions on my profile” is on. Your token stays in this tab’s memory. It goes to GitHub for read-only lookups and to the broker for counter verification, sign-out, and optional public sharing. Lookups use your own account’s rate limit.',
   },
   'Stats stay in your browser': {
     title: 'A small server for sign-in and counters',
@@ -179,7 +179,7 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Why there is no “Sign in with GitHub”': {
     title: 'How “Sign in with GitHub” works',
-    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache, or a log, and a reload forgets it. Signing out revokes it with GitHub. The stats counted while signed in stay saved in this browser for your account until you clear them (see “Cached in your browser”). Sign-in fills in your username, but you can still flash back on or compare anyone. Private contributions are only ever counted for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
+    text: 'Signing in uses a GitHub App with read-only permissions. The access token lives only in this tab’s memory: it never goes into a URL, local storage, a cache, or a log, and a reload forgets it. Signing out revokes it with GitHub. The stats counted while signed in stay saved in this browser for your account until you clear them (see “Cached in your browser”). Sign-in fills in your username, but you can still flash back on or compare anyone. Private repository searches are only available for your own account, and only when you switch them on. You can review or remove the app any time under Settings → Applications on GitHub.',
   },
 }
 
@@ -338,7 +338,8 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
           <FaqTrack id="about-accessibility" title="Made for everyone to enjoy" lead="We aim for WCAG 2.2 AA.">
             <div className="wr-legal">
               <p>
-                Use the arrow keys to choose a report, explore monthly totals, or move between chapters. Videos play only when you ask. With
+                Scroll to read the whole report. The sticky chapter bar follows along and lets you jump to any section.
+                Use the arrow keys to choose a report, explore monthly totals, or move between chapter buttons. Videos play only when you ask. With
                 reduced motion on, the tape stays still, counts appear immediately, and the video preview opens as still slides. Charts
                 include text descriptions, and shareable images come with alt text you can copy.
               </p>

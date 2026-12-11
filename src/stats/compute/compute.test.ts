@@ -76,6 +76,24 @@ describe('computeStats: provenance mapping', () => {
 
     const missing = compute(makeCollectedData({ calendar: { days: [] } }))
     expect(missing.totals.contributions).toMatchObject({ value: 0, provenance: 'unavailable' })
+
+    const profile = compute(makeCollectedData({ calendar: { source: 'profile' } }))
+    expect(profile.totals.contributions).toMatchObject({ value: profile.calendar.total, provenance: 'exact' })
+    expect(profile.totals.contributions.note).toMatch(/contribution graph of the GitHub profile/)
+    expect(profile.notes.join(' ')).toMatch(/match the graph on the GitHub profile/)
+  })
+
+  it('uses the selected profile calendar for the headline, history, and year-over-year change even with Boost', () => {
+    const data = makeCollectedData({
+      calendar: { source: 'profile', days: [{ date: '2025-01-01', count: 42, level: 4 }], previousYearTotal: 100 },
+      boost: { includesPrivate: false, exactCounts: { contributions: 35 } },
+      history: [{ year: 2024, total: 100 }, { year: 2025, total: 35 }],
+    })
+    const stats = compute(data)
+    expect(stats.totals.contributions).toMatchObject({ value: 42, provenance: 'exact' })
+    expect(stats.yearHistory).toEqual([{ year: 2024, total: 100 }, { year: 2025, total: 42 }])
+    expect(stats.yearOverYear?.deltaPct).toBeCloseTo(-0.58)
+    expect(data.history?.at(-1)?.total).toBe(35)
   })
 
   it('computes merge rate as merged / opened, null without PRs, unavailable when a count failed', () => {
@@ -170,11 +188,11 @@ describe('computeStats: zero-activity user', () => {
 })
 
 describe('computeStats: Boost', () => {
-  it('overrides totals with exact counts and maps boost-only stats', () => {
+  it('uses larger exact counts as lower bounds and maps boost-only stats', () => {
     const stats = compute(
       makeCollectedData({
         boost: {
-          exactCounts: { contributions: 6000, commits: 5000, pullRequests: 100, issues: 20, reviews: 50 },
+          exactCounts: { contributions: 6000, commits: 5000, issues: 20, reviews: 50 },
           privateContributions: 900,
           linesAdded: 12_000,
           linesDeleted: 3000,
@@ -192,10 +210,10 @@ describe('computeStats: Boost', () => {
     )
     expect(stats.mode).toBe('boost')
     expect(stats.totals.contributions).toMatchObject({ value: 6000, provenance: 'exact' })
-    expect(stats.totals.commits).toMatchObject({ value: 5000, provenance: 'exact' })
-    expect(stats.totals.pullRequests).toMatchObject({ value: 100, provenance: 'exact' })
-    expect(stats.totals.issuesOpened).toMatchObject({ value: 20, provenance: 'exact' })
-    expect(stats.totals.reviews).toMatchObject({ value: 50, provenance: 'exact' })
+    expect(stats.totals.commits).toMatchObject({ value: 5000, provenance: 'exact', atLeast: true })
+    expect(stats.totals.issuesOpened).toMatchObject({ value: 20, provenance: 'exact', atLeast: true })
+    expect(stats.totals.reviews).toMatchObject({ value: 50, provenance: 'exact', atLeast: true })
+    expect(stats.notes.join(' ')).toMatch(/Commits, issues opened, and reviews show the larger/)
     expect(stats.boost).toMatchObject({ privateContributions: 900, linesAdded: 12_000, linesDeleted: 3000, reactionsReceived: 31 })
     expect(stats.boost?.biggestPr?.title).toBe('Big')
     expect(stats.boost).not.toHaveProperty('discussions')
@@ -277,11 +295,46 @@ describe('computeStats: Boost', () => {
 
   it('does not let a missing exact count override the search-based total', () => {
     const baseline = compute()
-    const stats = compute(makeCollectedData({ boost: { privateContributions: 3, exactCounts: { commits: 777 } } }))
-    expect(stats.totals.commits).toMatchObject({ value: 777, provenance: 'exact' })
+    const stats = compute(makeCollectedData({ boost: { privateContributions: 3, exactCounts: { commits: 99_999 } } }))
+    expect(stats.totals.commits).toMatchObject({ value: 99_999, provenance: 'exact', atLeast: true })
     expect(stats.totals.pullRequests).toEqual(baseline.totals.pullRequests)
     expect(stats.totals.reviews).toEqual(baseline.totals.reviews)
     expect(stats.notes.join(' ')).not.toMatch(/only sees commits/)
+  })
+
+  it('never lets private stats lower a count, and keeps merged pull requests a subset of opened ones', () => {
+    // A sign-in that can only read public repositories: GitHub's contribution counts are lower than search.
+    const stats = compute(
+      makeCollectedData({
+        counts: { commits: counted(904), pullRequests: counted(384), pullRequestsMerged: counted(304) },
+        boost: { includesPrivate: true, privateContributions: 8000, exactCounts: { commits: 362, issues: 1, reviews: 2 } },
+      }),
+    )
+    expect(stats.totals.commits).toMatchObject({ value: 904, provenance: 'exact', atLeast: true })
+    expect(stats.totals.pullRequests).toMatchObject({ value: 384, provenance: 'exact' })
+    expect(stats.totals.pullRequests.atLeast).toBeUndefined()
+    expect(stats.totals.mergeRate.value).toBeCloseTo(304 / 384)
+  })
+
+  it.each([0, 126])('hides an incomplete opened count of %i that conflicts with 304 merged PRs', (opened) => {
+    const stats = compute(
+      makeCollectedData({ counts: { pullRequests: counted(opened, { incomplete: true }), pullRequestsMerged: counted(304) } }),
+    )
+    expect(stats.totals.pullRequests.provenance).toBe('unavailable')
+    expect(stats.totals.pullRequestsMerged).toMatchObject({ value: 304, provenance: 'exact' })
+    expect(stats.totals.mergeRate).toMatchObject({ value: null, provenance: 'unavailable' })
+    expect(stats.notes.join(' ')).toMatch(/more merged pull requests than opened/)
+    expect(stats.archetype.evidence.join(' ')).not.toMatch(/opened 0/)
+  })
+
+  it.each([true, false])('omits a conflicting merged count when the opened search is complete (merged incomplete: %s)', (incomplete) => {
+    const { totals } = compute(
+      makeCollectedData({ counts: { pullRequests: counted(126), pullRequestsMerged: counted(304, { incomplete }) } }),
+    )
+    expect(totals.pullRequests).toMatchObject({ value: 126, provenance: 'exact' })
+    expect(totals.pullRequestsMerged.provenance).toBe('unavailable')
+    expect(totals.mergeRate).toMatchObject({ value: null, provenance: 'unavailable' })
+    expect(totals.mergeRate.note).toMatch(/more merged pull requests than opened/)
   })
 
   it('adds a caveat for every figure Boost could only partly read', () => {

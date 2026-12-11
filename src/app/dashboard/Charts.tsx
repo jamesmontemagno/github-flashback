@@ -7,7 +7,7 @@ import { Icon } from '../components/icons.tsx'
 import { CountUp } from '../components/CountUp.tsx'
 import { useInView } from '../hooks.ts'
 import { Quiet, Section } from './common.tsx'
-import { isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { isEstimatedCalendar } from './calendarSource.ts'
 
 const CELL = 12
 const GAP = 3

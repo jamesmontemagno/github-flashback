@@ -1,7 +1,9 @@
-/** Share text and alt text for the compare card. Pure: verdict in, strings out. */
+/** Public data notice, share text, and alt text for comparisons. */
 import type { CompareRow } from './rows.ts'
 import type { Verdict } from './verdict.ts'
 import { brandConfig } from '../brand/brand.config.ts'
+
+export const comparePublicNotice = 'Both profiles use public data. Their graphs can include private contribution counts, not private repository details.'
 
 /** The text always ends with the link so `buildNetworkIntent` can keep it intact when shortening for X. */
 export function compareShareText(verdict: Verdict, year: number, url: string): string {

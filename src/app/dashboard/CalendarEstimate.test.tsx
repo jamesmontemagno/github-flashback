@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it } from 'vitest'
 import { sampleStats } from '../../stats/sample.ts'
 import type { WrappedStats } from '../../stats/types.ts'
-import { EstimateNote, isEstimatedCalendar } from './CalendarEstimate.tsx'
+import { EstimateNote } from './CalendarEstimate.tsx'
+import { isEstimatedCalendar } from './calendarSource.ts'
 import { Summary } from './Summary.tsx'
 
 const withSource = (source: WrappedStats['calendar']['source']): WrappedStats => {
@@ -43,6 +44,36 @@ describe('calendar estimate', () => {
       const tiles = host.querySelectorAll('.wr-tiles--summary .wr-tile')
       expect(tiles[1]?.querySelector('.wr-tile__value')?.textContent).toBe('n/a')
       expect(host.querySelector('.wr-summary-more__grid > div:nth-child(2) dd')?.firstChild?.textContent).toBe('≈1,234')
+    })
+
+    it('keeps estimates visible in the PR breakdown and omits a conflicting merged count', () => {
+      const stats = sampleStats('heavy', 2025)
+      const host = document.createElement('div')
+      stats.totals.pullRequestsMerged = { value: 24, provenance: 'sampled' }
+      stats.totals.mergeRate = { value: 0.8, provenance: 'sampled' }
+      host.innerHTML = renderToStaticMarkup(<Summary stats={stats} />)
+      expect(host.querySelectorAll('.wr-tile__sub')[2].textContent).toBe('≈24 merged · ≈80% merge rate')
+
+      stats.totals.pullRequestsMerged = { value: 0, provenance: 'unavailable' }
+      stats.totals.mergeRate = { value: null, provenance: 'unavailable' }
+      host.innerHTML = renderToStaticMarkup(<Summary stats={stats} />)
+      expect(host.querySelectorAll('.wr-tile__sub')[2].textContent?.trim()).toBe('')
+    })
+
+    it('says how many private contributions the per-type counts leave out', () => {
+      const stats = sampleStats('heavy', 2025)
+      const render = (s: WrappedStats) => {
+        const host = document.createElement('div')
+        host.innerHTML = renderToStaticMarkup(<Summary stats={s} />)
+        return host.querySelector('.wr-summary__hidden')?.textContent ?? null
+      }
+      expect(render(stats)).toBeNull()
+      expect(render({ ...stats, boost: { restrictedContributions: 8312 }, calendar: { ...stats.calendar, source: 'graphql' } })).toBe(
+        'Commits, pull requests, issues, and reviews leave out 8,312 private contributions in repositories Flashback can’t access. They still count toward Contributions.',
+      )
+      expect(render({ ...stats, boost: { restrictedContributions: 1 }, calendar: { ...stats.calendar, source: 'search-fallback' } })).toBe(
+        'Commits, pull requests, issues, and reviews leave out 1 private contribution in a repository Flashback can’t access.',
+      )
     })
   })
 
