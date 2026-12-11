@@ -1,4 +1,4 @@
-/** The Copilot chapter: signals, premium usage and the Copilot archetype. */
+/** The Copilot chapter: signals, premium usage, and the Copilot archetype. */
 import type { CollectedData } from '../../data/types.ts'
 import type { CopilotArchetypeId, CopilotStats, Totals } from '../types.ts'
 import type { CleanSamples } from './shared.ts'

@@ -97,7 +97,7 @@ describe('stepParticle', () => {
     expect(stepParticle(p, 0.016).vy).toBeCloseTo(p.vy, 3)
   })
 
-  it('advances age, rotation and tilt', () => {
+  it('advances age, rotation, and tilt', () => {
     const next = stepParticle(particle, 0.5)
     expect(next.age).toBeCloseTo(particle.age + 0.5)
     expect(next.rotation).not.toBe(particle.rotation)
@@ -163,7 +163,7 @@ describe('runConfetti', () => {
     expect(onDone).toHaveBeenCalledTimes(1)
   })
 
-  it('stop() cleans up immediately, cancels the frame loop and is idempotent', async () => {
+  it('stop() cleans up immediately, cancels the frame loop, and is idempotent', async () => {
     const frames = stubAnimationFrames()
     const remove = vi.spyOn(window, 'removeEventListener')
     const onDone = vi.fn()

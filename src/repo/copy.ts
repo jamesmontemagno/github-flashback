@@ -1,4 +1,4 @@
-/** Words for Repository Flashback: headlines, alt text and share text. Celebratory, never a scoreboard. */
+/** Words for Repository Flashback: headlines, alt text, and share text. Celebratory, never a scoreboard. */
 import { brandConfig } from '../brand/brand.config.ts'
 import type { RepoCardTheme } from './card.ts'
 import { routeHref } from '../app/router.ts'
@@ -9,7 +9,7 @@ import type { RepoDesign } from './highlights.ts'
 
 export type CardSizeName = 'landscape' | 'square'
 
-/** "n/a", "≈1,234", "100+" or "1,234": the number as a reader should see it. */
+/** "n/a", "≈1,234", "100+", or "1,234": the number as a reader should see it. */
 export function statText(stat: RepoStat<number>, format: (n: number) => string = formatInt): string {
   if (stat.provenance === 'unavailable') return 'n/a'
   const text = format(stat.value)

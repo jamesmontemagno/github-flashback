@@ -265,14 +265,14 @@ test('preflight from an allowed origin answers 204, leaving CORS headers to the 
   assert.equal(response.headers.Vary, 'Origin')
 })
 
-test('rejects bad content type, oversized and malformed bodies', async () => {
+test('rejects bad content type, oversized, and malformed bodies', async () => {
   assert.equal((await exchangeCode(post({}, { contentType: 'text/plain' }), config, neverFetch)).status, 415)
   assert.equal((await exchangeCode(post({}, { body: 'x'.repeat(5000) }), config, neverFetch)).status, 413)
   assert.equal((await exchangeCode(post({}, { body: '{nope' }), config, neverFetch)).status, 400)
   assert.equal((await exchangeCode(post({}, { body: '[]' }), config, neverFetch)).status, 400)
 })
 
-test('requires a valid code, PKCE verifier and allow-listed redirect', async () => {
+test('requires a valid code, PKCE verifier, and allow-listed redirect', async () => {
   const base = {
     code: 'abc123def456',
     code_verifier: VERIFIER,
@@ -470,7 +470,7 @@ test('accepts full public-only stats so the shared page can play the whole video
   assert.equal((rows.get('monalisa:2025') as PublicSnapshotV2).stats.username, 'monalisa')
 })
 
-test('rejects full snapshots with private data, foreign links or another owner', async () => {
+test('rejects full snapshots with private data, foreign links, or another owner', async () => {
   const { store } = memoryStore()
   const base = v2Snapshot()
   const bad: unknown[] = [

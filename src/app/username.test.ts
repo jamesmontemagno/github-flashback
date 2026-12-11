@@ -8,7 +8,7 @@ function ok(input: string) {
 }
 
 describe('parseUsernameInput', () => {
-  it('accepts plain usernames, @handles and padded input', () => {
+  it('accepts plain usernames, @handles, and padded input', () => {
     expect(ok('octocat').username).toBe('octocat')
     expect(ok('  @octocat ').username).toBe('octocat')
     expect(ok('a').username).toBe('a')

@@ -67,7 +67,7 @@ function drawSmoothBackground(env: RenderEnv, opts: { dots: number; dotFocus: { 
   })
 }
 
-/** Everything a card design needs: env, layout helpers and the body rect between header and footer. */
+/** Everything a card design needs: env, layout helpers, and the body rect between header and footer. */
 export interface Frame {
   env: RenderEnv
   stats: WrappedStats
@@ -89,7 +89,7 @@ export interface FrameOptions {
   bare?: boolean
   /** Darkening scrim (0..1) over the background, for light backgrounds that carry white text (pearl). */
   scrim?: number
-  /** Confine header, footer and body to a horizontal column of the safe area. */
+  /** Confine header, footer, and body to a horizontal column of the safe area. */
   column?: { x: number; w: number }
   /** Header chip text. Defaults to "Year in review {year}"; AI usage cards say "AI usage {year}". */
   chip?: string
@@ -208,7 +208,7 @@ export interface RankRow {
   tag?: ChipSpec
 }
 
-/** Ranked list rows with colour dot, label, proportional bar and right-aligned value. Rows fill `rect` evenly. */
+/** Ranked list rows with colour dot, label, proportional bar, and right-aligned value. Rows fill `rect` evenly. */
 export function drawRankRows(fr: Frame, rows: readonly RankRow[], rect: Rect, opts: { numbered?: boolean; startRank?: number } = {}): void {
   const { env, theme, f } = fr
   const { ctx } = env
@@ -268,7 +268,7 @@ export function onAccent(theme: Theme): string {
 
 export const cap = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 
-/** Stat-tile header: coloured dot, caption label and an optional right-aligned note (dropped when it would crowd the label). */
+/** Stat-tile header: coloured dot, caption label, and an optional right-aligned note (dropped when it would crowd the label). */
 export function tileHeader(fr: Frame, rect: Rect, pad: number, size: number, label: string, note: string, color: string): void {
   const { ctx } = fr.env
   ctx.fillStyle = color

@@ -2,7 +2,7 @@
  * Developer archetype: every `ArchetypeId` is scored with a transparent rule, the best qualifying one wins.
  *
  * Scoring (score is always 0..1):
- * - Each rule has a `bar` (the value that earns the archetype), a `ceiling` (the value that maxes it out)
+ * - Each rule has a `bar` (the value that earns the archetype), a `ceiling` (the value that maxes it out),
  *   and an eligibility guard (minimum volume, so tiny samples cannot win).
  * - Qualifying (eligible and metric >= bar): `score = 0.5 + 0.5 * (metric - bar) / (ceiling - bar)`.
  * - Not qualifying: `score = 0.5 * min(metric / bar, 1)` — always below any qualifier.
@@ -40,7 +40,7 @@ export const ARCHETYPE_ORDER: readonly ArchetypeId[] = [
 ]
 
 /**
- * Thresholds, exported for docs, tests and the Methodology page. Time-of-day habits (night owl, early bird) are not
+ * Thresholds, exported for docs, tests, and the Methodology page. Time-of-day habits (night owl, early bird) are not
  * archetypes: they live in "Your rhythm", so the two chapters never repeat each other.
  */
 export const ARCHETYPE_RULES = {

@@ -1,4 +1,4 @@
-/** Percussion and noise-based voices: kick, hats, clap, crash and the quiet scene-transition sweeps (rising noise, and the downward tape rewind). */
+/** Percussion and noise-based voices: kick, hats, clap, crash, and the quiet scene-transition sweeps (rising noise and the downward tape rewind). */
 import { mulberry32 } from '../../util/rng.ts'
 import type { DrumEvent, SweepEvent } from './planTypes.ts'
 import { connectVoice, decayEnvelope, noiseSource, oscillator } from './graph.ts'

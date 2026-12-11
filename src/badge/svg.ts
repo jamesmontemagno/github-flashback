@@ -2,7 +2,7 @@
  * README badge renderer: `WrappedStats` in, a self-contained SVG string out. Pure and deterministic.
  *
  * Built to survive `<img src="badge.svg">` inside a GitHub README, where SVGs run in a locked-down image context:
- * no external references of any kind (no hrefs, <image>, @import, web fonts, scripts or foreignObject), and the only
+ * no external references of any kind (no hrefs, <image>, @import, web fonts, scripts, or foreignObject), and the only
  * `url(...)` references point at in-file gradients and clip paths.
  *
  * Fonts: Geist cannot be embedded (it would need a remote or base64 font file, which READMEs and size limits

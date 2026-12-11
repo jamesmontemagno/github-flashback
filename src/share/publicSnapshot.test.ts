@@ -3,7 +3,7 @@ import { sampleStats } from '../stats/sample.ts'
 import { isPublicWrappedSnapshot, publicSnapshotFor } from './publicSnapshot.ts'
 
 describe('public Flashback snapshots', () => {
-  it('publishes the public stats so the full video can play, without Boost, billing or local Copilot data', () => {
+  it('publishes the public stats so the full video can play, without Boost, billing, or local Copilot data', () => {
     const stats = sampleStats('heavy')
     const snapshot = publicSnapshotFor({
       ...stats,
@@ -25,7 +25,7 @@ describe('public Flashback snapshots', () => {
     expect(publicSnapshotFor({ ...stats, mode: 'boost', boost: { includesPrivate: false } }).stats.mode).toBe('public')
   })
 
-  it('rejects unknown fields, foreign URLs, mismatched owners and private data', () => {
+  it('rejects unknown fields, foreign URLs, mismatched owners, and private data', () => {
     const snapshot = publicSnapshotFor(sampleStats('heavy'))
     expect(isPublicWrappedSnapshot({ ...snapshot, extra: 1 })).toBe(false)
     expect(isPublicWrappedSnapshot({ ...snapshot, stats: { ...snapshot.stats, username: 'mona' } })).toBe(false)

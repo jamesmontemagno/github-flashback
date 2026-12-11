@@ -48,7 +48,7 @@ describe('findAnchor', () => {
 })
 
 describe('tempo selection', () => {
-  it('stays in range, is deterministic and prefers beat-aligned scene cuts', () => {
+  it('stays in range, is deterministic, and prefers beat-aligned scene cuts', () => {
     const starts = [4, 9, 14, 19]
     const bpm = chooseTempo(7, starts, 29)
     expect(bpm).toBeGreaterThanOrEqual(TEMPO_RANGE.min)
@@ -148,7 +148,7 @@ describe('planSoundtrack', () => {
     }
   })
 
-  it('copes with unknown scene ids, no scenes and no cues', () => {
+  it('copes with unknown scene ids, no scenes, and no cues', () => {
     const odd: SoundtrackInput = {
       duration: 20,
       seed: 5,
@@ -203,7 +203,7 @@ describe('archetype music styles', () => {
     expect(chill.bpm).toBeLessThan(punchy.bpm)
     const kicks = (p: typeof chill): number => p.drums.filter((d) => d.kind === 'kick').length
     expect(kicks(chill)).toBeLessThan(kicks(punchy))
-    // Half-time: kicks only on beat 1, beat 3 or the and-of-3 pickup; the backbeat clap sits alone on beat 3.
+    // Half-time: kicks only on beat 1, beat 3, or the and-of-3 pickup; the backbeat clap sits alone on beat 3.
     const stepOf = (t: number): number => Math.round(((t - chill.anchorT) / (chill.beat / 4)) % 16 + 16) % 16
     const groove = chill.drums.filter((d) => d.t < chill.anchorT - 1e-6)
     const kickSteps = new Set(groove.filter((d) => d.kind === 'kick').map((d) => stepOf(d.t)))

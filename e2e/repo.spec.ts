@@ -254,7 +254,7 @@ test('only an explicit flashback offers the reveal, with a skip and replay path'
   await expect(dialog).toHaveCount(0)
 })
 
-test('old bot-filter links show the standard report, cards and video credits', async ({ page }) => {
+test('old bot-filter links show the standard report, cards, and video credits', async ({ page }) => {
   await mockNetwork(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const apiCalls: string[] = []
@@ -296,7 +296,7 @@ test('old bot-filter links show the standard report, cards and video credits', a
 })
 
 const highDensity = test.extend({ deviceScaleFactor: 2 })
-highDensity('browses six designs and downloads the selected theme, design and size', async ({ page }) => {
+highDensity('browses six designs and downloads the selected theme, design, and size', async ({ page }) => {
   await mockNetwork(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')

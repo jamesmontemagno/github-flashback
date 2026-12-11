@@ -40,7 +40,7 @@ export type RowId =
   | 'copilot-coauthored'
 
 export interface RowSide {
-  /** Headline text: "1,010", "≈420", "n/a", a month name or a language. */
+  /** Headline text: "1,010", "≈420", "n/a", a month name, or a language. */
   display: string
   /** Quieter second line: "134 opened", "Mar 4 to Mar 22", "34%". */
   sub?: string

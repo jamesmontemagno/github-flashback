@@ -1,4 +1,4 @@
-/** React wrapper around the loader: one state machine for the budget check, two side loads, retries and demo mode. */
+/** React wrapper around the loader: one state machine for the budget check, two side loads, retries, and demo mode. */
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
 import { getBoostToken, useBoostTokenVersion } from '../boost/tokenStore.ts'
 import { recordActivity } from '../stats/activityApi.ts'
@@ -215,7 +215,7 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       phaseRef.current = 'loading'
       const alreadyReady = SIDES.filter((side) => !sides.includes(side) && sidesRef.current[side].status === 'ready')
       const expectedToken = getBoostToken()
-      // The token may have been added, replaced or forgotten since the last run; the loader reads it just in time.
+      // The token may have been added, replaced, or forgotten since the last run; the loader reads it just in time.
       dispatch({ type: 'budget', budget: null, uncached: sides.length, authenticated: Boolean(getBoostToken()) })
       dispatch({ type: 'queue', sides })
       dispatch({ type: 'phase', phase: 'loading' })

@@ -132,7 +132,7 @@ export interface CopilotCliInitiators {
   other: number
 }
 
-/** HydraFusion runs: several models draft, critique and revise one prompt. Their calls are already counted in `models`. */
+/** HydraFusion runs: several models draft, critique, and revise one prompt. Their calls are already counted in `models`. */
 export interface CopilotFusionUsage {
   prompts: number
   /** Model calls HydraFusion made for those prompts, when the session log recorded them. */
@@ -181,7 +181,7 @@ export interface CopilotSurfaceUsage extends CopilotUsageBody {
 /**
  * The validated, in-memory shape of an exported Copilot usage file. The top-level body is every surface merged
  * together (what the headline numbers use); `surfaces` keeps the per-surface split. Collections are arrays, never
- * dictionaries. The name is historical: it covers the Copilot app, CLI and VS Code.
+ * dictionaries. The name is historical: it covers the Copilot app, CLI, and VS Code.
  */
 export interface CopilotCliUsage extends CopilotUsageBody {
   schema: typeof COPILOT_CLI_SCHEMA | typeof COPILOT_USAGE_SCHEMA

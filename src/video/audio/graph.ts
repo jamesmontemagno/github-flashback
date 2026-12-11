@@ -1,4 +1,4 @@
-/** Shared synth graph: buses, ducking, ping-pong delay, convolution reverb and the pre-mastering compressor/saturator. */
+/** Shared synth graph: buses, ducking, ping-pong delay, convolution reverb, and the pre-mastering compressor/saturator. */
 import { mulberry32 } from '../../util/rng.ts'
 import type { Rng } from '../../util/rng.ts'
 import { generateImpulse, generateNoise, saturationCurve } from './fx.ts'

@@ -1,6 +1,6 @@
 /**
  * Layout maths. One drawing routine adapts to every format by working in the universal unit `u = min(w, h) / 1080`
- * (so a 1080x1920 story, a 1920x1080 video and a 1200x630 OG card all share one design grid). Origin is the
+ * (so a 1080x1920 story, a 1920x1080 video, and a 1200x630 OG card all share one design grid). Origin is the
  * top-left corner, y grows downwards, everything is in canvas (logical) pixels.
  */
 import type { Size } from './types.ts'

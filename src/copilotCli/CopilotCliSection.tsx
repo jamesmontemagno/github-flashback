@@ -18,7 +18,7 @@ export interface CopilotCliSectionProps {
 }
 
 /**
- * The visitor's own Copilot usage (the Copilot app, the CLI and VS Code Chat), imported from a JSON export. Never
+ * The visitor's own Copilot usage (the Copilot app, the CLI, and VS Code Chat), imported from a JSON export. Never
  * fetched, never uploaded.
  */
 export function CopilotCliSection({ year, blended: blendedIn = false, standalone = false }: CopilotCliSectionProps) {

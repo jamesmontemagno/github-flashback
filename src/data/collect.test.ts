@@ -224,7 +224,7 @@ describe('collectAll: calendar', () => {
     const { calendar } = await collect()
 
     const active = calendar.days.filter((day) => day.count > 0)
-    // Two commits, two PRs and one issue: nothing invented, nothing spread out.
+    // Two commits, two PRs, and one issue: nothing invented, nothing spread out.
     expect(active.map((day) => [day.date, day.count])).toEqual([
       ['2025-01-01', 1],
       ['2025-03-10', 1],
@@ -463,7 +463,7 @@ describe('collectAll: Boost', () => {
     expect(data.warnings).toEqual([])
   })
 
-  it('upgrades a token run with private contributions on to exact counts, private work and the GraphQL calendar', async () => {
+  it('upgrades a token run with private contributions on to exact counts, private work, and the GraphQL calendar', async () => {
     const { collect, fake } = setupBoost({ viewer: USERNAME, previousYearTotal: 1234 })
     const data = await collect({ token: TOKEN, includePrivate: true })
 

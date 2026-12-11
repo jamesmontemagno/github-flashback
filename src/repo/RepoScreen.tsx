@@ -91,7 +91,7 @@ function withRateLimitNote(stats: RepoStats, storedAt: number): RepoStats {
 /**
  * Loads one live report: this tab's memory first, then a usable copy saved in the browser, then GitHub. `refresh`
  * goes straight to GitHub (a saved copy is still the fallback when the rate limit gets in the way). `key` changes
- * whenever the repository, year, token (added, replaced or forgotten) or refresh count does.
+ * whenever the repository, year, token (added, replaced, or forgotten), or refresh count does.
  */
 function useLiveReport(owner: string | undefined, repo: string | undefined, year: number, enabled: boolean) {
   const boost = useHasBoostToken()

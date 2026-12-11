@@ -1,4 +1,4 @@
-/** Parsing for the repository box: `owner/name`, `github.com/owner/name` and pasted GitHub URLs. */
+/** Parsing for the repository box: `owner/name`, `github.com/owner/name`, and pasted GitHub URLs. */
 import { isValidRepoName, isValidUsername } from '../app/username.ts'
 
 export type RepoInputIssue = 'empty' | 'missing-name' | 'invalid-owner' | 'invalid-name' | 'not-a-repo-url'

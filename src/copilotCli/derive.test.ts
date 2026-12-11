@@ -33,7 +33,7 @@ describe('hour-of-week helpers', () => {
     expect(peakSlot(hours)).toEqual({ weekday: 3, hour: 14, count: 9 })
   })
 
-  it('tells night owls, early birds and daytime coders apart', () => {
+  it('tells night owls, early birds, and daytime coders apart', () => {
     const owl = empty()
     ;(owl[2] as number[])[23] = 30
     ;(owl[2] as number[])[10] = 70

@@ -44,7 +44,7 @@ describe('badge svg', () => {
     const stats = sampleStats(variant, 2025)
 
     it.each(LAYOUTS.flatMap((layout) => THEMES.map((theme) => [layout, theme] as const)))(
-      '%s/%s is well-formed, accessible and self-contained',
+      '%s/%s is well-formed, accessible, and self-contained',
       (layout, theme) => {
         const { svg, width, height } = renderBadge(stats, { layout, theme })
         const doc = parse(svg)
@@ -72,7 +72,7 @@ describe('badge svg', () => {
       },
     )
 
-    it.each(LAYOUTS)('%s uses the Flashback mark path, only brand colours and no fake zeros', (layout) => {
+    it.each(LAYOUTS)('%s uses the Flashback mark path, only brand colours, and no fake zeros', (layout) => {
       const svg = renderBadgeSvg(stats, { layout, theme: 'dark' })
       expect(svg).toContain(MARK_PATH)
       expect(svg).not.toMatch(/(^|[^\d.,])0 (commits|pull requests|contributions)/)

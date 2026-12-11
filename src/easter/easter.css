@@ -1,6 +1,6 @@
 /* Easter eggs: the toast and Mona's cameo. The confetti canvas styles itself (see confetti.ts). */
 
-/* Keeps rapid taps on the footer Flashback mark from selecting it, dragging it or zooming the page. */
+/* Keeps rapid taps on the footer Flashback mark from selecting it, dragging it, or zooming the page. */
 .wr-footer .wr-footer__mark {
   user-select: none;
   -webkit-user-select: none;

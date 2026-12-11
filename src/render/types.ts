@@ -23,7 +23,7 @@ export const videoSizes: Record<VideoAspectId, Size & { label: string }> = {
   square: { width: 1080, height: 1080, label: '1:1 Square' },
 }
 
-/** Anything we can draw on: a visible canvas, OffscreenCanvas or a test double. */
+/** Anything we can draw on: a visible canvas, OffscreenCanvas, or a test double. */
 export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
 export interface RenderEnv {

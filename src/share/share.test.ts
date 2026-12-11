@@ -50,7 +50,7 @@ describe('buildNetworkIntent', () => {
     expect(decode(bs.href as string, 'text')).toBe(`Hello ${URL_}`)
   })
 
-  it('shortens long text without cutting the link, a hashtag or an emoji', () => {
+  it('shortens long text without cutting the link, a hashtag, or an emoji', () => {
     const long = `My #GitHubFlashback 2026 ${'🚀 shipping #everything '.repeat(30)}Get yours: ${URL_}`
     for (const n of ['x', 'bluesky', 'threads', 'mastodon'] as const) {
       const intent = buildNetworkIntent(n, { text: long, url: URL_, instance: 'mastodon.social' })
@@ -96,7 +96,7 @@ describe('normalizeInstance', () => {
     expect(normalizeInstance('hachyderm.io')).toBe('hachyderm.io')
     expect(normalizeInstance('social.example-site.co.uk')).toBe('social.example-site.co.uk')
   })
-  it('rejects schemes, paths, ports, users and spaces', () => {
+  it('rejects schemes, paths, ports, users, and spaces', () => {
     for (const bad of ['', 'localhost', 'https://mastodon.social', 'mastodon.social/@me', 'mastodon.social:443', '@me@mastodon.social', 'mast odon.social', 'a..b.com', '-a.com', 'a.com-', 'exa_mple.com', 'méxico.mx', 'javascript:alert(1)', 'a.b.1']) {
       expect(normalizeInstance(bad), bad).toBeNull()
     }
@@ -107,7 +107,7 @@ describe('exportStore', () => {
   afterEach(() => clear())
   const entry = (name: string) => ({ blob: new Blob(['x'], { type: 'video/mp4' }), fileName: name, aspect: 'vertical' as const })
 
-  it('keys by user, year and aspect, and notifies subscribers', () => {
+  it('keys by user, year, and aspect, and notifies subscribers', () => {
     const fn = vi.fn()
     const off = subscribe(fn)
     const key = videoKey('OctoCat', 2026, 'vertical')

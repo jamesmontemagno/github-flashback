@@ -73,7 +73,7 @@ it('develops the stats in only after an explicit lookup, never on links or when 
   expect(host.firstElementChild?.classList.contains('fb-arrive')).toBe(false)
 })
 
-it('bypasses the ready screen on links, reloads and refreshes', () => {
+it('bypasses the ready screen on links, reloads, and refreshes', () => {
   render(false)
   expect(host.querySelector('[data-testid="report-ready"]')).toBeNull()
   expect(renderReport).toHaveBeenLastCalledWith(false)

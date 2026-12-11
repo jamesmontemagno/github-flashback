@@ -108,7 +108,7 @@ describe('createWrappedStore', () => {
     expect(onFresh).toHaveBeenCalledWith(false)
   })
 
-  it('runs one job for duplicate subscribers, replays progress and caches the result', async () => {
+  it('runs one job for duplicate subscribers, replays progress, and caches the result', async () => {
     let calls = 0
     let report: (p: ReturnType<typeof progress>) => void = () => {}
     let finish: () => void = () => {}

@@ -15,7 +15,7 @@ function base(): Mutable {
   return { schema: COPILOT_CLI_SCHEMA, year: example.year, generatedAt: example.generatedAt, ...cli }
 }
 
-/** A v2 file with the app, CLI and VS Code surfaces. */
+/** A v2 file with the app, CLI, and VS Code surfaces. */
 function baseV2(): Mutable {
   return JSON.parse(JSON.stringify(buildExampleExport(2025, TODAY)))
 }
@@ -30,7 +30,7 @@ function errorsOf(result: ParseResult): string[] {
 }
 
 describe('parseCopilotCliUsage: valid files', () => {
-  it('accepts the synthetic example and derives the streak, busiest day and active days', () => {
+  it('accepts the synthetic example and derives the streak, busiest day, and active days', () => {
     const raw = base()
     const result = parse(raw)
     expect(result.ok).toBe(true)
@@ -122,7 +122,7 @@ describe('parseCopilotCliUsage: rejected files', () => {
     }
   })
 
-  it('rejects impossible, malformed and out-of-year dates', () => {
+  it('rejects impossible, malformed, and out-of-year dates', () => {
     const cases: Array<[string, RegExp]> = [
       ['2025-02-30', /not a valid date/],
       ['2025-13-01', /not a valid date/],
@@ -138,7 +138,7 @@ describe('parseCopilotCliUsage: rejected files', () => {
     }
   })
 
-  it('rejects negative, fractional, non-numeric and absurd counts', () => {
+  it('rejects negative, fractional, non-numeric, and absurd counts', () => {
     const date = '2025-06-01'
     for (const turns of [-1, 0.5, '12', null, Number.MAX_SAFE_INTEGER, true, [1]]) {
       const raw = base()
@@ -147,7 +147,7 @@ describe('parseCopilotCliUsage: rejected files', () => {
     }
   })
 
-  it('requires days, hours and the headline totals', () => {
+  it('requires days, hours, and the headline totals', () => {
     for (const key of ['days', 'hours', 'totals']) {
       const raw = base()
       delete raw[key]
@@ -197,7 +197,7 @@ describe('parseCopilotCliUsage: rejected files', () => {
 })
 
 describe('parseCopilotCliUsage: hostile input', () => {
-  it('drops __proto__, constructor and prototype keys everywhere and never pollutes Object.prototype', () => {
+  it('drops __proto__, constructor, and prototype keys everywhere and never pollutes Object.prototype', () => {
     const text = JSON.stringify(base())
       .replace('"models":{', '"models":{"__proto__":{"requests":1},"constructor":{"requests":2},"prototype":{"requests":3},')
       .replace('"tools":{', '"tools":{"__proto__":4,"constructor":5,')
@@ -220,7 +220,7 @@ describe('parseCopilotCliUsage: hostile input', () => {
     expect(validateCopilotCliUsage(raw).ok).toBe(false)
   })
 
-  it('strips control characters, collapses whitespace and clamps long names', () => {
+  it('strips control characters, collapses whitespace, and clamps long names', () => {
     const raw = base()
     raw.models = {
       'gpt\u0000-5\u202e   x': { requests: 3, tokens: 10 },

@@ -34,7 +34,7 @@ function StartSlot() {
   return <div className="wr-landing-start">{useContext(Start)}</div>
 }
 
-/** The Primer hero, live form and "What you'll get" pillars shared by the Repo, Compare and AI Usage start pages. */
+/** The Primer hero, live form, and "What you'll get" pillars shared by the Repo, Compare, and AI Usage start pages. */
 export function ToolHero({ headingId, headingRef, label, heading, description, start, trust, gets, getsHeading, note }: ToolHeroProps) {
   return (
     <>

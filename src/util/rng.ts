@@ -1,4 +1,4 @@
-/** Small deterministic PRNG (mulberry32) + string hashing, shared by sample data, visuals and audio. */
+/** Small deterministic PRNG (mulberry32) + string hashing, shared by sample data, visuals, and audio. */
 
 export type Rng = () => number
 

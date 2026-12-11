@@ -1,6 +1,6 @@
 /**
  * Removes the per-pixel dither the browser adds to canvas gradients, but only in smooth regions (backgrounds, glows,
- * panels). Edges, text and artwork are left untouched. This makes exported PNGs far smaller without visible banding.
+ * panels). Edges, text, and artwork are left untouched. This makes exported PNGs far smaller without visible banding.
  */
 export function denoiseSmoothRegions(canvas: HTMLCanvasElement | OffscreenCanvas): void {
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null

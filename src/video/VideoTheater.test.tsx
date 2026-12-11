@@ -62,7 +62,7 @@ afterEach(async () => {
 });
 
 describe("video theater", () => {
-  it("opens full screen with the local badge, a play button and a skip to the stats", async () => {
+  it("opens full screen with the local badge, a play button, and a skip to the stats", async () => {
     const onClose = vi.fn();
     await act(async () =>
       root.render(<VideoTheater stats={stats} onClose={onClose} />),

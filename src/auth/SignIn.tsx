@@ -6,7 +6,7 @@ import { isSignInEnabled } from './config.ts'
 import { beginSignIn, signOut, useSignInStatus } from './session.ts'
 import './auth.css'
 
-/** The "Sign in with GitHub" call to action, its progress and errors. */
+/** The "Sign in with GitHub" call to action, its progress, and errors. */
 export function SignInPanel({ onDemo, returnHash, compact = false }: { onDemo?: () => void; returnHash?: string; compact?: boolean }) {
   const status = useSignInStatus()
   const busy = status.kind === 'working' || status.kind === 'redirecting'

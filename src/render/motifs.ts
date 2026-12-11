@@ -1,6 +1,6 @@
 /**
  * Reusable GitHub-flavoured motifs: contribution-square burst, terminal typing line / window, pull-request branch
- * graph and a decorative commit grid. All are pure functions of their inputs (progress, optional `t`, seed).
+ * graph, and a decorative commit grid. All are pure functions of their inputs (progress, optional `t`, seed).
  */
 import { spectrum } from '../brand/colors.ts'
 import { hashSeed, mulberry32 } from '../util/rng.ts'

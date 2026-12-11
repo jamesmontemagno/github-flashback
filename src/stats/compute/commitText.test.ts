@@ -5,7 +5,7 @@ import { makeCommit } from './fixtures.ts'
 const commits = (...messages: string[]) => messages.map((message, i) => makeCommit({ sha: String(i).padStart(40, '0'), message }))
 
 describe('computeCommitText', () => {
-  it('keeps conventional-commit types, skips merge commits and counts each word once per commit', () => {
+  it('keeps conventional-commit types, skips merge commits, and counts each word once per commit', () => {
     const result = computeCommitText(
       commits(
         'fix: login bug',
@@ -33,7 +33,7 @@ describe('computeCommitText', () => {
     expect(result.topWords.map((w) => w.word)).toEqual(['thing', 'parser', 'refactor'])
   })
 
-  it('drops urls, hashes, versions and single letters', () => {
+  it('drops urls, hashes, versions, and single letters', () => {
     expect(extractWords('bump to v2 for a1b2c3d4 see https://example.com/x now')).toEqual(['bump', 'see', 'now'])
   })
 

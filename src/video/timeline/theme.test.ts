@@ -25,7 +25,7 @@ vi.mock('./scenes.ts', async (importOriginal) => {
 
 beforeEach(() => vi.clearAllMocks())
 
-it('keeps general, archetype and AI chapters on the same neutral campaign canvas', () => {
+it('keeps general, archetype, and AI chapters on the same neutral campaign canvas', () => {
   const stats = sampleStats('heavy')
   stats.archetype = { ...stats.archetype, accent: 'purple' }
   const project = buildVideoProject(stats, { aspect: 'vertical' })

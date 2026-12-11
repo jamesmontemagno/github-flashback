@@ -6,7 +6,7 @@
  * (+ 4 for Copilot, see copilot.ts). Each function issues its requests synchronously, so the order in which
  * `collectAll` calls them is the order in which they drain the throttle queue: most important first.
  *
- * Date qualifiers: `created:` is used for PRs, issues, reviews and comments because it is immutable, so past
+ * Date qualifiers: `created:` is used for PRs, issues, reviews, and comments because it is immutable, so past
  * years never drift. The trade-off: a PR opened in December and merged in January counts for December, and a
  * review or comment on an older PR only counts when that PR was opened this year. `closed:` is used for closed
  * issues. Commits use `author-date:`, the date the author wrote the commit (not when it was pushed).

@@ -1,5 +1,5 @@
 /**
- * Canvas text primitives: measure, fit, draw, wrap and block layout. Robust to emoji, CJK, RTL, control characters
+ * Canvas text primitives: measure, fit, draw, wrap, and block layout. Robust to emoji, CJK, RTL, control characters,
  * and lone surrogates (text is sanitised and cut on grapheme boundaries); never draws wider/taller than asked.
  *
  * Alignment convention: `align` says which side of `x` the text hangs from; `baseline` defaults to 'alphabetic'
@@ -16,7 +16,7 @@ export interface TextStyle {
   size: number
   /** 200..900 (default 600). */
   weight?: number
-  /** 'sans' (Geist, default), 'mono' (Geist Mono) or a full CSS family stack. */
+  /** 'sans' (Geist, default), 'mono' (Geist Mono), or a full CSS family stack. */
   family?: string
   /** Fill colour / gradient (default `theme.text`). */
   color?: string | CanvasGradient | CanvasPattern

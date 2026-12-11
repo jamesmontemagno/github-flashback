@@ -23,7 +23,7 @@ const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[
 
 /**
  * Makes arbitrary user text safe to draw: drops control / bidi-override characters, replaces lone surrogates
- * with U+FFFD, normalises newlines and (optionally) collapses all whitespace to single spaces.
+ * with U+FFFD, normalises newlines, and (optionally) collapses all whitespace to single spaces.
  */
 export function sanitizeText(text: string, opts: { singleLine?: boolean } = {}): string {
   let out = String(text ?? '')

@@ -1,8 +1,8 @@
 /**
- * Flashback canvas kit: tape/VHS, film and Polaroid effects for cards and video frames.
+ * Flashback canvas kit: tape/VHS, film, and Polaroid effects for cards and video frames.
  *
  * Every primitive follows the render conventions (see env.ts): a pure function of its arguments, with time as an
- * explicit `t` (seconds) and randomness as an explicit `seed`, so previews, exports and golden images agree. The
+ * explicit `t` (seconds) and randomness as an explicit `seed`, so previews, exports, and golden images agree. The
  * effects are decorative: they never carry data, and callers keep the numbers and text legible on top of them.
  */
 import { flashback } from '../brand/colors.ts'
@@ -163,7 +163,7 @@ const OSD_LABEL: Record<OsdKind, string> = { play: 'PLAY', rew: 'REW', rec: 'REC
 
 const osdGlyphWidth = (kind: OsdKind, size: number): number => (kind === 'rew' ? size * 1.25 : size * 0.8)
 
-/** Width of an OSD label (glyph, gap and word) at `size`, so callers can right-align or chain them. */
+/** Width of an OSD label (glyph, gap, and word) at `size`, so callers can right-align or chain them. */
 export function measureOsd(env: DrawEnv, kind: OsdKind, size: number, label: string = OSD_LABEL[kind]): number {
   const { ctx } = env
   return withState(ctx, () => {
@@ -335,7 +335,7 @@ export function drawFilmEdge(env: DrawEnv, rect: Rect, opts: { t?: number; color
   })
 }
 
-/** Thin seek bar: a track, the played part and a thumb, with optional chapter ticks. */
+/** Thin seek bar: a track, the played part, and a thumb, with optional chapter ticks. */
 export function drawSeekBar(env: DrawEnv, rect: Rect, p: number, opts: { color?: string; track?: string; ticks?: number } = {}): void {
   const { ctx, theme } = env
   const k = clamp(p)

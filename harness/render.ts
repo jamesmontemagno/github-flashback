@@ -87,7 +87,7 @@ interface MountOptions {
   parent?: HTMLElement
 }
 
-/** Creates a DOM canvas, draws into it and appends it with a caption. */
+/** Creates a DOM canvas, draws into it, and appends it with a caption. */
 function mount(caption: string, size: Size, draw: (env: RenderEnv) => void, opts: MountOptions): HTMLCanvasElement {
   const surface = createSurface(size.width, size.height, { dom: true, dpr: opts.dpr ?? 1, opaque: true })
   const env = surfaceEnv(surface, opts.theme)

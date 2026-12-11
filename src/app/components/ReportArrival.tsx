@@ -17,7 +17,7 @@ interface ReportArrivalProps {
   children: (openVideo: boolean) => ReactNode
 }
 
-/** An explicit lookup gets one reveal; links, refreshes and history visits go straight to the report. */
+/** An explicit lookup gets one reveal; links, refreshes, and history visits go straight to the report. */
 export function ReportArrival({ kind, subject, year, reveal, canPlayVideo = true, onArrive, children }: ReportArrivalProps) {
   const [phase, setPhase] = useState<'ready' | 'video' | 'stats'>(() => reveal ? 'ready' : 'stats')
   const [requested] = useState(reveal)

@@ -1,5 +1,5 @@
 import { Heading } from '@primer/react-brand/esm'
-/** Shared layout for loading, error and empty screens: pixel-glyph art made of contribution squares + copy + actions. */
+/** Shared layout for loading, error, and empty screens: pixel-glyph art made of contribution squares + copy + actions. */
 import type { ReactNode } from 'react'
 import '../styles/status.css'
 import '../styles/motion.css'

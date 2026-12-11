@@ -148,7 +148,7 @@ describe('EasterEggs', () => {
     expect(toast()).toBeNull()
   })
 
-  it('does not react to ordinary typing, arrow keys or Esc', async () => {
+  it('does not react to ordinary typing, arrow keys, or Esc', async () => {
     await mount()
     for (const key of ['h', 'e', 'l', 'l', 'o', 'ArrowDown', 'ArrowUp', 'Escape', 'Tab']) await press(key)
     expect(toast()).toBeNull()
@@ -336,7 +336,7 @@ describe('new year greeting', () => {
 })
 
 describe('teardown and console', () => {
-  it('leaves no canvas, cameo, toast or listeners behind after unmount', async () => {
+  it('leaves no canvas, cameo, toast, or listeners behind after unmount', async () => {
     const live = new Map<string, number>()
     const track = (target: EventTarget, add: boolean) => {
       const original = (add ? target.addEventListener : target.removeEventListener).bind(target)

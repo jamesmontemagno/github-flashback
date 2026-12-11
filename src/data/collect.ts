@@ -2,7 +2,7 @@
  * `collectAll`: gathers everything the Flashback stats need from public GitHub data, entirely in the browser.
  *
  * Flow: validate -> (usable saved result and no refresh? done) -> profile (fails fast, saves search budget) -> fan out the
- * repos/orgs, stars and the Search plan concurrently -> assemble `CollectedData`. The calendar is rebuilt from the
+ * repos/orgs, stars, and the Search plan concurrently -> assemble `CollectedData`. The calendar is rebuilt from the
  * dated search results unless a token's GraphQL calendar is available. Every request goes to api.github.com.
  *
  * Failure policy: only an unknown user, an unsupported account, a bad token, cancellation, or a rate limit that

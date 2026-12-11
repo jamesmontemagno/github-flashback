@@ -46,7 +46,7 @@ interface LandingImportProps {
 
 /**
  * The landing page's optional Copilot export: a quiet one-line invitation under the username form that opens a drop
- * zone. A loaded export is blended into the video, the cards and the dashboard. It is read in this tab and never sent
+ * zone. A loaded export is blended into the video, the cards, and the dashboard. It is read in this tab and never sent
  * anywhere; "Remember on this device" is the only way it outlives the tab.
  */
 export function LandingImport({

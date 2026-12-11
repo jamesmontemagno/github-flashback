@@ -186,7 +186,7 @@ describe('routeHref / routeKey', () => {
     expect(routeKey({ name: 'demo', variant: 'light' })).toBe(routeKey({ name: 'demo', variant: 'heavy' }))
   })
 
-  it('keys compare and repo by lower-cased names, year and demo flag', () => {
+  it('keys compare and repo by lower-cased names, year, and demo flag', () => {
     expect(routeKey({ name: 'compare', a: 'A', b: 'B', year: 2024 })).toBe(routeKey({ name: 'compare', a: 'a', b: 'b', year: 2024 }))
     expect(routeKey({ name: 'compare', a: 'a', b: 'b', year: 2024, demo: true })).not.toBe(
       routeKey({ name: 'compare', a: 'a', b: 'b', year: 2024 }),

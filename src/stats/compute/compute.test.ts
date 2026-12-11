@@ -104,7 +104,7 @@ describe('computeStats: provenance mapping', () => {
   })
 })
 
-describe('computeStats: partial year, anniversary and year-over-year', () => {
+describe('computeStats: partial year, anniversary, and year-over-year', () => {
   const now = new Date('2025-06-15T09:30:00.000Z')
   const partialData = (createdAt = '2011-01-25T18:44:36Z') =>
     makeCollectedData({
@@ -234,7 +234,7 @@ describe('computeStats: Boost', () => {
     expect(stats.notes.join(' ')).toMatch(/premium request usage isn't available/i)
   })
 
-  it('uses the exact GraphQL calendar for the busiest day, streaks and the year-over-year delta', () => {
+  it('uses the exact GraphQL calendar for the busiest day, streaks, and the year-over-year delta', () => {
     const publicDays = makeCalendarDays(2025, '2025-12-31', (date) => (date === '2025-03-14' ? 42 : 3))
     const exactDays = makeCalendarDays(2025, '2025-12-31', (date) => (date === '2025-07-09' ? 77 : date >= '2025-02-01' && date <= '2025-02-10' ? 0 : 2))
     const exactTotal = exactDays.reduce((sum, day) => sum + day.count, 0)
@@ -257,7 +257,7 @@ describe('computeStats: Boost', () => {
     expect(pub.calendar.source).toBe('graphql')
   })
 
-  it('maps review outcomes, discussions and a private biggest PR without inventing fields', () => {
+  it('maps review outcomes, discussions, and a private biggest PR without inventing fields', () => {
     const stats = compute(
       makeCollectedData({
         boost: {
@@ -301,7 +301,7 @@ describe('computeStats: Boost', () => {
 })
 
 describe('computeStats: notes', () => {
-  it('surfaces unavailable and sampled stats, sampling and collector warnings without duplicates', () => {
+  it('surfaces unavailable and sampled stats, sampling, and collector warnings without duplicates', () => {
     const stats = compute(
       makeCollectedData({
         counts: { reviews: counted(0, { ok: false }), commits: counted(1000, { incomplete: true }) },
@@ -317,8 +317,8 @@ describe('computeStats: notes', () => {
   })
 })
 
-describe('computeStats: PRs, repos, languages and people', () => {
-  it('finds the fastest merge, longest-lived PR, median merge time and hottest thread', () => {
+describe('computeStats: PRs, repos, languages, and people', () => {
+  it('finds the fastest merge, longest-lived PR, median merge time, and hottest thread', () => {
     const stats = compute(
       makeCollectedData({
         samples: {

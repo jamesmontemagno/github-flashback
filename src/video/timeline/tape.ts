@@ -41,7 +41,7 @@ export function chromaOffset(p: number, maxPx: number): number {
   return maxPx * scrubIntensity(q) * (1 - q)
 }
 
-/** Where the REC read-out sits: right-aligned in the empty row under the header, clear of the lockup, the label and every scene. */
+/** Where the REC read-out sits: right-aligned in the empty row under the header, clear of the lockup, the label, and every scene. */
 export interface TapeHudPlacement {
   right: number
   baseline: number
@@ -68,7 +68,7 @@ interface Scratch {
 }
 
 /**
- * Applies the tape-scrub look to what is already on the canvas: a red/cyan split, head-switching tears and a faint
+ * Applies the tape-scrub look to what is already on the canvas: a red/cyan split, head-switching tears, and a faint
  * tracking band, all scaled by the scrub intensity. Scratch surfaces are made on first use and reused after that.
  */
 export function createScrubber(size: Size, seed: number, unit: (units: number) => number): (ctx: Ctx2D, theme: Theme, state: ScrubState, t: number) => void {

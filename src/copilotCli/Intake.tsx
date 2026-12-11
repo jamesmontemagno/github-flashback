@@ -16,7 +16,7 @@ interface IntakeProps {
   dragging: boolean
 }
 
-/** The local AI usage intake card, with the how-to, a drop zone and a paste box when opened. */
+/** The local AI usage intake card, with the how-to, a drop zone, and a paste box when opened. */
 export function Intake({ year, open, onToggle, onFile, onPaste, errors, dragging }: IntakeProps) {
   const uid = useId()
   const fileInput = useRef<HTMLInputElement | null>(null)

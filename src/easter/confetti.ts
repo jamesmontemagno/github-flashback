@@ -224,7 +224,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: readonly
     ctx.fillStyle = p.color
     const flat = Math.max(MIN_FLAT, Math.abs(Math.cos(p.phase)))
     if (p.shape === 'polaroid') {
-      // Cream paper, a coloured photo and a deeper bottom strip.
+      // Cream paper, a coloured photo, and a deeper bottom strip.
       const w = p.size
       const h = p.size * 1.2 * flat
       ctx.fillStyle = flashback.cream

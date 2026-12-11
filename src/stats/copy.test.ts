@@ -146,7 +146,7 @@ describe('headline lines', () => {
 })
 
 describe('funFacts', () => {
-  it('is data-driven, unique and capped', () => {
+  it('is data-driven, unique, and capped', () => {
     const facts = funFacts(stats)
     expect(facts.length).toBeGreaterThanOrEqual(5)
     expect(facts.length).toBeLessThanOrEqual(12)

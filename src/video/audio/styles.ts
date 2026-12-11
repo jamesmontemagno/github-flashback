@@ -1,6 +1,6 @@
 /**
  * Per-archetype music styles. Each style steers the generative soundtrack (tempo, harmony, groove, energy) while
- * the seed still picks the key, melody and exact pattern, so two people with the same archetype get different songs.
+ * the seed still picks the key, melody, and exact pattern, so two people with the same archetype get different songs.
  */
 import type { ArchetypeId } from '../../stats/types.ts'
 

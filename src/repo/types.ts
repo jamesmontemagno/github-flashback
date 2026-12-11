@@ -146,7 +146,7 @@ export interface RepoCopilot {
   commits: RepoStat<number>
   /** Commits authored by the Copilot coding agent. */
   agentCommits: RepoStat<number>
-  /** Commits with a `Co-authored-by: Copilot` trailer (Copilot in VS Code, the CLI and the app). */
+  /** Commits with a `Co-authored-by: Copilot` trailer (Copilot in VS Code, the CLI, and the app). */
   coAuthoredCommits: RepoStat<number>
   /** Pull requests the Copilot coding agent opened. */
   agentPullRequests: RepoStat<number>
@@ -181,7 +181,7 @@ export interface RepoStats {
   languages: RepoStat<LanguageSlice[]>
   releases: RepoStat<ReleaseEntry[]>
   personality: Personality
-  /** Footnotes for sampled, estimated or unavailable numbers. */
+  /** Footnotes for sampled, estimated, or unavailable numbers. */
   notes: string[]
   warnings: string[]
   budget: RepoBudget

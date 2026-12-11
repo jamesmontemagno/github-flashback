@@ -20,7 +20,7 @@ describe('colour helpers', () => {
     expect(parseColor('not-a-colour')).toEqual({ r: 0, g: 0, b: 0, a: 1 })
   })
 
-  it('mixes, fades and measures contrast', () => {
+  it('mixes, fades, and measures contrast', () => {
     expect(mixColors('#000000', '#ffffff', 0.5)).toBe('rgba(128,128,128,1)')
     expect(withAlpha('rgba(255,255,255,0.5)', 0.5)).toBe('rgba(255,255,255,0.25)')
     expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 0)
@@ -103,7 +103,7 @@ describe('line + ring maths', () => {
     expect(linePoints([3, 3, 3], rect).every((p) => Number.isFinite(p.y))).toBe(true)
   })
 
-  it('donut spans sum to a full turn, start at 12 o\u2019clock and ignore negatives', () => {
+  it('donut spans sum to a full turn, start at 12 o\u2019clock, and ignore negatives', () => {
     const spans = donutSpans([1, 1, 2])
     expect(spans[0]?.start).toBeCloseTo(-Math.PI / 2)
     expect(spans[2]!.end - spans[0]!.start).toBeCloseTo(Math.PI * 2)

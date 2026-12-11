@@ -24,14 +24,14 @@ interface Announcement {
   text: string
 }
 
-/** Mounted once at the app root: Konami code, Mona cameo and other small surprises. Must never block the UI. */
+/** Mounted once at the app root: Konami code, Mona cameo, and other small surprises. Must never block the UI. */
 export function EasterEggs(_props: { route: Route }) {
   const [toast, setToast] = useState<ToastData | null>(null)
   const [cameo, setCameo] = useState<number | null>(null)
   const [announcement, setAnnouncement] = useState<Announcement | null>(null)
   const [confettiOn, setConfettiOn] = useState(false)
   const confetti = useRef<ConfettiHandle | null>(null)
-  // Bumped whenever a launch is superseded, dismissed or unmounted, so a late chunk load does nothing.
+  // Bumped whenever a launch is superseded, dismissed, or unmounted, so a late chunk load does nothing.
   const launch = useRef(0)
   const ids = useRef(0)
 

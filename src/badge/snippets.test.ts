@@ -15,7 +15,7 @@ const stats = sampleStats('heavy', 2025)
 const link = deepLinkFor(stats)
 
 describe('badge snippets', () => {
-  it('names files by year, layout and theme', () => {
+  it('names files by year, layout, and theme', () => {
     expect(badgeFilename(2025, 'card', 'dark')).toBe('github-flashback-2025-dark.svg')
     expect(badgeFilename(2025, 'card', 'light')).toBe('github-flashback-2025-light.svg')
     expect(badgeFilename(2025, 'wide', 'dark')).toBe('github-flashback-2025-wide-dark.svg')

@@ -610,7 +610,7 @@ export function parseCreditUsage(json: unknown): Credits | null {
 }
 
 /**
- * Optional extra: it only exists for personally billed Copilot plans, so an empty answer, a 400/403/404 or any other
+ * Optional extra: it only exists for personally billed Copilot plans, so an empty answer, a 400/403/404, or any other
  * hiccup is a quiet `null` (no warning, no error). Only cancellation and a rejected token still propagate.
  */
 async function collectCredits(ctx: CollectContext): Promise<Credits | null> {

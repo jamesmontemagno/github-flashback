@@ -43,7 +43,7 @@ export function scheduleSoundtrack(ctx: BaseAudioContext, plan: SoundtrackPlan):
 
 /**
  * Render with voices created in small batches via `OfflineAudioContext.suspend`, and finished voices disconnected.
- * Browsers pull every node still connected to the destination on every render quantum (idle, not-yet-started
+ * Browsers pull every node still connected to the destination on every render quantum (idle, not-yet-started,
  * and long-finished voices alike), so scheduling the whole track up front, or never disconnecting, grows the cost
  * quadratically with the number of notes.
  */

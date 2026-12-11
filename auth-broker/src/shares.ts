@@ -86,7 +86,7 @@ function nonNegativeInt(value: unknown): value is number {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Bounded depth, array and string sizes; every `*url` field must point at GitHub. Free text is left alone. */
+/** Bounded depth, array, and string sizes; every `*url` field must point at GitHub. Free text is left alone. */
 function safeTree(value: unknown, key: string, depth: number): boolean {
   if (depth > 10) return false
   if (typeof value === 'string') return value.length <= 2000 && (!/url$/i.test(key) || SAFE_URL.test(value))

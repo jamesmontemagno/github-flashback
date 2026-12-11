@@ -1,6 +1,6 @@
 /**
  * The Flashback mark: two left-pointing triangles, the "rewind" symbol. It is original artwork (not derived from any
- * GitHub logo), kept as path data so the DOM, the canvas renderers and the README badge draw exactly the same shape.
+ * GitHub logo), kept as path data so the DOM, the canvas renderers, and the README badge draw exactly the same shape.
  * The shapes are filled and stroked with round joins in one colour; see `public/brand/flashback-mark.svg`.
  */
 

@@ -92,7 +92,7 @@ describe('collectBoost: happy path', () => {
     expect(await result).toEqual(expected)
   })
 
-  it('collects exact counts, the exact calendar and every Boost-only figure', async () => {
+  it('collects exact counts, the exact calendar, and every Boost-only figure', async () => {
     const { ctx, fake, warnings } = setup()
     const boost = await collectBoost(ctx)
 
@@ -135,7 +135,7 @@ describe('collectBoost: happy path', () => {
     expect(warnings).toEqual([])
     expect(isEmptyBoost(boost)).toBe(false)
 
-    // A handful of requests: summary, private, one page each, two discussion lists and billing.
+    // A handful of requests: summary, private, one page each, two discussion lists, and billing.
     expect(fake.requests.map((request) => request.document).sort()).toEqual([
       'billing',
       'discussionsAnswered',
@@ -291,7 +291,7 @@ describe('collectBoost: private contributions on or off', () => {
     expect(boost.linesDeleted).toBe(51)
     expect(boost.biggestPr).toMatchObject({ title: 'Add widget', repo: 'monalisa/demo', isPrivate: false })
     expect(boost.reviewOutcomes).toEqual({ approved: 3, changesRequested: 0, commented: 0 })
-    // 3 reactions on public pull requests, 4 on the three public issues and 5 on public discussions.
+    // 3 reactions on public pull requests, 4 on the three public issues, and 5 on public discussions.
     expect(boost.reactionsReceived).toBe(3 + 4 + 5)
     expect(JSON.stringify(boost)).not.toMatch(/octo-org|engine/)
     expect(warnings).toEqual([])
@@ -305,7 +305,7 @@ describe('collectBoost: private contributions on or off', () => {
     expect(boost.linesAdded).toBe(100)
   })
 
-  it('still reads everything public: calendar, premium usage and public reviews', async () => {
+  it('still reads everything public: calendar, premium usage, and public reviews', async () => {
     const { ctx } = setupStrict()
     const boost = await collectBoost(ctx)
     expect(boost.calendarDays).toHaveLength(365)
@@ -405,7 +405,7 @@ describe('collectBoost: tokens and rate limits', () => {
     expect(warnings).toEqual([])
   })
 
-  it('never lets the token reach a warning, an error message or the returned data', async () => {
+  it('never lets the token reach a warning, an error message, or the returned data', async () => {
     const scenarios: Partial<BoostFakeOptions>[] = [
       {},
       { respond: failing('pullRequests', () => jsonResponse({ message: `Bad gateway for ${TOKEN}` }, { status: 502 })) },

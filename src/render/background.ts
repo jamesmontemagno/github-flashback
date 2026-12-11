@@ -1,4 +1,4 @@
-/** Backgrounds: theme gradient/flat fill, soft glows, optional dither grain, dot grid and vignette. */
+/** Backgrounds: theme gradient/flat fill, soft glows, optional dither grain, dot grid, and vignette. */
 import { type DrawEnv, withState } from './env.ts'
 import { createSurface } from './surface.ts'
 import { drawGlow } from './shapes.ts'
@@ -75,7 +75,7 @@ export function gradientLine(w: number, h: number, angleDeg: number): { x0: numb
 
 /**
  * Paints the full canvas background for `env.theme`: gradient (or flat `bg`), the theme's radial glows scaled by
- * `opts.glow`, then optional dot grid, vignette and grain. Pure function of `(env, opts)`; call it first each frame.
+ * `opts.glow`, then optional dot grid, vignette, and grain. Pure function of `(env, opts)`; call it first each frame.
  */
 export function drawBackground(env: RenderEnv, opts: BackgroundOptions = {}): void {
   const { ctx, theme, size } = env

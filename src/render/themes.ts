@@ -151,7 +151,7 @@ export const themes: Record<ThemeId, Theme> = {
     chart: chartDark,
     logo: 'white',
   },
-  // Flashback looks: tape, instant photo and dusk. Neon colours are for display numbers and marks; text stays legible.
+  // Flashback looks: tape, instant photo, and dusk. Neon colours are for display numbers and marks; text stays legible.
   vhs: {
     id: 'vhs',
     label: 'VHS',

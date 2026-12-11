@@ -20,7 +20,7 @@ interface FakeIndexedDbOptions {
   existing?: { version: number; stores: Record<string, Record<string, unknown>> }
 }
 
-/** Just enough of IndexedDB for cache.ts: versioned key/value stores, count, clear and a `storedAt` key cursor. */
+/** Just enough of IndexedDB for cache.ts: versioned key/value stores, count, clear, and a `storedAt` key cursor. */
 function createFakeIndexedDB(options: FakeIndexedDbOptions = {}) {
   const stores = new Map<string, Map<string, unknown>>(
     Object.entries(options.existing?.stores ?? {}).map(([name, values]) => [name, new Map(Object.entries(values))]),

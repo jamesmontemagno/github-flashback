@@ -94,7 +94,7 @@ describe('REC read-out', () => {
     expect(drawn(40, 75, 'landscape')).toContain('REC')
   })
 
-  it('sits inside the safe area, under the lockup and label row and above the scene content, in every format', () => {
+  it('sits inside the safe area, under the lockup and label row, and above the scene content, in every format', () => {
     for (const aspect of Object.keys(videoSizes) as (keyof typeof videoSizes)[]) {
       const size = videoSizes[aspect]
       const L = makeLayout(size)

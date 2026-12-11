@@ -347,7 +347,7 @@ interface TileOptions {
   format?: (n: number) => string
 }
 
-/** A rule, a counting number, a caption and an optional mini bar. Needs about s(120) of height. */
+/** A rule, a counting number, a caption, and an optional mini bar. Needs about s(120) of height. */
 function tile(c: SceneCtx, r: Rect, at: number, value: number, label: string, o: TileOptions = {}): void {
   const { L, env } = c
   reveal(c, at, () => {
@@ -364,7 +364,7 @@ function tile(c: SceneCtx, r: Rect, at: number, value: number, label: string, o:
   })
 }
 
-/** Label, right-aligned value and a bar underneath. */
+/** Label, right-aligned value, and a bar underneath. */
 function barRow(c: SceneCtx, x: number, y: number, w: number, at: number, label: string, value: string, frac: number, color: string, o: { size?: number; swatch?: string; muted?: string } = {}): void {
   const { L, env } = c
   reveal(c, at, () => {

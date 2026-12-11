@@ -29,7 +29,7 @@ const TOTAL_KEYS: ReadonlyArray<keyof CopilotCliTotals> = [
   'sessionMinutes',
 ]
 
-/** Adds the values that follow from the days themselves: the streak, the busiest day and the active-day count. */
+/** Adds the values that follow from the days themselves: the streak, the busiest day, and the active-day count. */
 export function completeBody(input: BodyInput): CopilotUsageBody {
   let busiest: CopilotCliDay | null = null
   for (const day of input.days) {
@@ -71,7 +71,7 @@ function mergeAutoRouting(bodies: readonly CopilotUsageBody[]): CopilotAutoRouti
   }
 }
 
-/** Combines surface bodies into one: sums counts, merges days, models and tools, and recomputes everything derived. */
+/** Combines surface bodies into one: sums counts, merges days, models, and tools, and recomputes everything derived. */
 export function mergeBodies(bodies: readonly CopilotUsageBody[]): CopilotUsageBody {
   const totals = Object.fromEntries(TOTAL_KEYS.map((k) => [k, 0])) as unknown as CopilotCliTotals
   const days = new Map<string, CopilotCliDay>()

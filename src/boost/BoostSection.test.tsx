@@ -128,7 +128,7 @@ describe('BoostSection', () => {
     expect(html).not.toContain('Boost only counts public activity')
   })
 
-  it('shows no private card, figure or note of private work for a strictly public run', () => {
+  it('shows no private card, figure, or note of private work for a strictly public run', () => {
     const stats = sampleStats('boost')
     const { privateContributions: _dropped, ...rest } = stats.boost!
     const html = render({ ...stats, boost: { ...rest, includesPrivate: false, biggestPr: { ...stats.boost!.biggestPr!, isPrivate: false } } }, 'live')

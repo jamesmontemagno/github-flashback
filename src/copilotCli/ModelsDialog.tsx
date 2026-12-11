@@ -4,7 +4,7 @@ import { trapDialogTabKeyDown } from '../app/dialogKeys.ts'
 import { formatCompact, formatInt, formatPercent, plural } from '../app/fmt.ts'
 import type { ModelRow } from './derive.ts'
 
-/** Every model the export saw, with calls, tokens and premium requests. Mount it to open; onClose unmounts it. */
+/** Every model the export saw, with calls, tokens, and premium requests. Mount it to open; onClose unmounts it. */
 export function ModelsDialog({ rows, onClose }: { rows: readonly ModelRow[]; onClose: () => void }) {
   const id = useId()
   const dialogRef = useRef<HTMLDialogElement>(null)

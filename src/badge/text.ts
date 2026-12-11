@@ -1,6 +1,6 @@
 /**
  * Text safety and measurement for the README badge. Everything dynamic that reaches the SVG goes through
- * `cleanText` (drop characters XML 1.0 forbids, bidi controls and lone surrogates) and `escapeXml`.
+ * `cleanText` (drop characters XML 1.0 forbids, bidi controls, and lone surrogates) and `escapeXml`.
  */
 
 const ELLIPSIS = '…'
@@ -21,7 +21,7 @@ function isAllowedCodePoint(cp: number): boolean {
   return cp <= 0x10ffff
 }
 
-/** Strips unsafe characters, collapses whitespace and clamps to `maxChars` code points (ellipsis when cut). */
+/** Strips unsafe characters, collapses whitespace, and clamps to `maxChars` code points (ellipsis when cut). */
 export function cleanText(input: unknown, maxChars = 80): string {
   const raw = typeof input === 'string' ? input : input == null ? '' : String(input)
   let out = ''
@@ -72,7 +72,7 @@ function charEm(ch: string): number {
 
 /**
  * Conservative width estimate (px) for the system font stack. Real fonts differ per OS, so layouts pin the
- * left edge, right-align trailing items and leave slack instead of trusting this to the pixel.
+ * left edge, right-align trailing items, and leave slack instead of trusting this to the pixel.
  */
 export function estimateWidth(text: string, fontSize: number, bold = false): number {
   let em = 0

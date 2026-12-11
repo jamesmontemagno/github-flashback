@@ -1,7 +1,7 @@
 /**
  * The Repository Flashback share card (landscape 1200x630 and square 1080x1080), drawn with the shared render
  * primitives and themes. The card is a celebration of the project: the headline number, a few friendly totals, the
- * year's rhythm, the repository's personality and its languages. It never ranks people.
+ * year's rhythm, the repository's personality, and its languages. It never ranks people.
  */
 import { type PaintedCard, cardBlob, withThemeFx } from '../cards/themeFx.ts'
 import { stampDateFor } from '../render/flashback.ts'

@@ -1,7 +1,7 @@
 /**
  * Contribution calendar.
  *
- * Default source: a calendar rebuilt from the dated commits, pull requests and issues fetched from GitHub's own
+ * Default source: a calendar rebuilt from the dated commits, pull requests, and issues fetched from GitHub's own
  * APIs (see `fallbackDays`). It is a lower bound: a day only shows what we actually saw on it. A token's GraphQL
  * calendar (`boost.ts`) is the exact source and goes through `normaliseDays`.
  */

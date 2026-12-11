@@ -177,7 +177,7 @@ export function isPrivateInclusive(stats: WrappedStats): boolean {
 }
 
 /**
- * The public copy of a Flashback report: Boost-only numbers, personal Copilot billing and the visitor's local Copilot import
+ * The public copy of a Flashback report: Boost-only numbers, personal Copilot billing, and the visitor's local Copilot import
  * are dropped, so what's left is what anyone could see on GitHub.
  */
 export function publicStatsFor(stats: WrappedStats): WrappedStats {

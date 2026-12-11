@@ -371,7 +371,7 @@ export function getSharedCache(): WrappedCache {
 }
 
 /**
- * Removes every cached HTTP response, stored result and repository report (IndexedDB and the in-memory fallback).
+ * Removes every cached HTTP response, stored result, and repository report (IndexedDB and the in-memory fallback).
  * Resolves quietly when IndexedDB is unavailable or blocked.
  */
 export async function clearCache(): Promise<void> {

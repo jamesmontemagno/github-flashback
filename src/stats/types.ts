@@ -309,7 +309,7 @@ export interface WrappedStats {
   archetype: Archetype
   boost: BoostStats | null
   /**
-   * The visitor's own Copilot export (app, CLI and VS Code), blended in memory by `withLocalCopilot`. It is never
+   * The visitor's own Copilot export (app, CLI, and VS Code), blended in memory by `withLocalCopilot`. It is never
    * fetched, never part of the computed stats, and always stripped before saving or sharing.
    */
   localCopilot?: CopilotCliUsage

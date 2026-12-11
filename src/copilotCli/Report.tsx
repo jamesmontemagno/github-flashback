@@ -390,7 +390,7 @@ export function Surfaces({ usage }: { usage: CopilotCliUsage }) {
   )
 }
 
-/** The headline tiles and highlights for an export: sessions, prompts, tokens, premium requests, streaks and more. */
+/** The headline tiles and highlights for an export: sessions, prompts, tokens, premium requests, streaks, and more. */
 export function UsageNumbers({ usage }: { usage: CopilotCliUsage }) {
   const { totals } = usage
   const perPrompt = totals.turns > 0 ? totals.modelCalls / totals.turns : 0

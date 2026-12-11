@@ -1,4 +1,4 @@
-/** Pure export planning: bitrates, codec preference and engine choice from an injected capability probe. */
+/** Pure export planning: bitrates, codec preference, and engine choice from an injected capability probe. */
 import type { Size, VideoAspectId } from '../../render/types.ts'
 import type { ExportFormat } from '../types.ts'
 

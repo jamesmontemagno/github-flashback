@@ -1,5 +1,5 @@
 /**
- * Playful, data-driven copy shared by the UI, image cards, video and share text.
+ * Playful, data-driven copy shared by the UI, image cards, video, and share text.
  * Everything here is pure: stats in, strings out. Zero or low activity always gets kind, still-fun copy.
  */
 import type { Provenance, Stat, WrappedStats } from './types.ts'

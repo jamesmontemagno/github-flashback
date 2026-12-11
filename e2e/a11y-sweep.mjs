@@ -1,5 +1,5 @@
 // Accessibility sweep: axe (WCAG 2.0-2.2 A/AA + best practices) over every route and the interesting states, plus the
-// checks axe cannot make: structure, target size, reflow and zoom.
+// checks axe cannot make: structure, target size, reflow, and zoom.
 // Usage: POLISH_BASE=http://localhost:4174/wrapped/ node e2e/a11y-sweep.mjs [filter]
 import AxeBuilder from '@axe-core/playwright'
 import { BASE, launch } from './polish-util.mjs'

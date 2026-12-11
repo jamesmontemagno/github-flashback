@@ -20,7 +20,7 @@ function getStore(): WrappedStore {
         if (token) void recordActivity('wrapped', token)
       },
     })
-    // Whenever the token is added, changed or forgotten, nothing produced under the old one may be served again.
+    // Whenever the token is added, changed, or forgotten, nothing produced under the old one may be served again.
     subscribeBoostToken(() => store.invalidateBoost())
     defaultStore = store
   }
@@ -36,7 +36,7 @@ export interface UseWrapped {
 }
 
 /**
- * Pass `null` for username to stay idle (landing, demo and about routes). While a Boost token is held the load is
+ * Pass `null` for username to stay idle (landing, demo, and about routes). While a Boost token is held the load is
  * a separate, token-authenticated request, so adding or forgetting the token re-runs the same route. The same goes
  * for allowing private contributions, which re-runs the lookup under its own key.
  */

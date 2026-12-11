@@ -1,4 +1,4 @@
-/** Radial charts: donut, progress ring, 24h clock and the hour histogram. */
+/** Radial charts: donut, progress ring, 24h clock, and the hour histogram. */
 import { withAlpha } from './color.ts'
 import { type DrawEnv, withState } from './env.ts'
 import type { Rect } from './layout.ts'

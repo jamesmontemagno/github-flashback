@@ -66,7 +66,7 @@ describe('share copy', () => {
     expect(text.endsWith('https://example.test/#/compare/mona/hubot?year=2025')).toBe(true)
   })
 
-  it('writes alt text with both names, the headline and every row', () => {
+  it('writes alt text with both names, the headline, and every row', () => {
     const rows = buildRows(person({ name: 'Mona' }), person({ name: 'Hubot' }))
     const alt = compareAlt(verdict, 2025, rows)
     expect(alt).toContain('GitHub Flashback 2025 head to head: Mona versus Hubot.')

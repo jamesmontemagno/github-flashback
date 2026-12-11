@@ -1,5 +1,5 @@
 /**
- * Deterministic sample `WrappedStats` for the `#/demo` route, tests and for sub-agents building UI/cards/video
+ * Deterministic sample `WrappedStats` for the `#/demo` route, tests, and for sub-agents building UI/cards/video
  * before the real data layer exists. Pure function of `variant` (seeded RNG, fixed dates, fixed generatedAt).
  */
 import { languageColor } from '../brand/languageColors.ts'

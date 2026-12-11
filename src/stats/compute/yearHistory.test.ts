@@ -10,7 +10,7 @@ describe('computeYearHistory', () => {
     expect(computeYearHistory([{ year: Number.NaN, total: 5 }, { year: 2024, total: Number.POSITIVE_INFINITY }])).toBeNull()
   })
 
-  it('sorts oldest first, rounds, clamps negatives and lets the last duplicate win', () => {
+  it('sorts oldest first, rounds, clamps negatives, and lets the last duplicate win', () => {
     expect(
       computeYearHistory([
         { year: 2025, total: 10.4 },

@@ -154,7 +154,7 @@ function ReadmeMock(props: { theme: BadgeTheme; badge: RenderedBadge; alt: strin
   )
 }
 
-/** README badge chapter: preview, download, copy-paste snippets and the three steps to publish it. */
+/** README badge chapter: preview, download, copy-paste snippets, and the three steps to publish it. */
 export function BadgeSection({ stats }: { stats: WrappedStats }) {
   const uid = useId()
   const [layout, setLayout] = useState<BadgeLayout>('card')

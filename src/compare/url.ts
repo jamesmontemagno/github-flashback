@@ -1,4 +1,4 @@
-/** Compare route + share-link builders. Pure, so the form, the share panel and the tests agree on one format. */
+/** Compare route + share-link builders. Pure, so the form, the share panel, and the tests agree on one format. */
 import { routeHref, type Route } from '../app/router.ts'
 import { brandConfig } from '../brand/brand.config.ts'
 

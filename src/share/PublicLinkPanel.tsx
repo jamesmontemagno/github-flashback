@@ -18,7 +18,7 @@ import { usePublicSharingEnabled } from './config.ts'
 import { getTokenLogin } from '../boost/tokenStore.ts'
 import './SharePanel.css'
 
-/** Publish, copy, update or unpublish the public Flashback page. Renders nothing when there is nothing to offer. */
+/** Publish, copy, update, or unpublish the public Flashback page. Renders nothing when there is nothing to offer. */
 export function PublicLinkPanel({ stats }: { stats: WrappedStats }) {
   return usePublicSharingEnabled() ? <EnabledLinkPanel stats={stats} /> : null
 }

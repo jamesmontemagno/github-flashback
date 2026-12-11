@@ -74,7 +74,7 @@ describe('computeRepoStats with daily data (the demo fixture)', () => {
     expect(weeks.value.reduce((total, w) => total + w.commits, 0)).toBe(stats.totals.commits.value)
   })
 
-  it('keeps months, weekdays and the commit total consistent with the days', () => {
+  it('keeps months, weekdays, and the commit total consistent with the days', () => {
     const { months, weekdays, busiestDay, busiestMonth, busiestWeekday, activeWeeks } = stats.activity
     expect(months.provenance).toBe('exact')
     const total = months.value.reduce((a, b) => a + b, 0)

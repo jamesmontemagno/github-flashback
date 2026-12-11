@@ -1,6 +1,6 @@
 /**
  * Provenance badges for stat tiles. `src/stats/copy.ts` owns the canonical chip wording via `provenanceLabel`
- * (empty for exact numbers); this wrapper adds the UI-only parts: a positive "Exact" chip, tooltip sentence and tone.
+ * (empty for exact numbers); this wrapper adds the UI-only parts: a positive "Exact" chip, tooltip sentence, and tone.
  */
 import { provenanceLabel } from '../stats/copy.ts'
 import type { Provenance, Stat } from '../stats/types.ts'

@@ -5,7 +5,7 @@ export const AGENT_PROMPT_URL = 'https://github.com/jamesmontemagno/wrapped/blob
 
 export type Platform = 'powershell' | 'bash'
 
-/** The one-liner that exports a year of local Copilot usage (app, CLI and VS Code), per platform. */
+/** The one-liner that exports a year of local Copilot usage (app, CLI, and VS Code), per platform. */
 export function exportCommand(platform: Platform, year: number): string {
   const run = `node export-copilot-usage.mjs --year ${year}`
   if (platform === 'bash') return `curl -fsSLO ${RAW_SCRIPT_URL} && ${run}`

@@ -71,7 +71,7 @@
   margin-inline: auto;
 }
 
-/* Card options: share, theme and size side by side, styled like the README badge controls. */
+/* Card options: share, theme, and size side by side, styled like the README badge controls. */
 .cg-controls {
   display: flex;
   flex-wrap: wrap;

@@ -10,7 +10,7 @@ const STILL_FRAME_T = 2.4
 const FALLBACK_CSS_SIZE = 128
 
 /**
- * Mona's cameo: the Copilot mark peeks in from the corner, bobs, says hello and leaves after about four seconds. It is
+ * Mona's cameo: the Copilot mark peeks in from the corner, bobs, says hello, and leaves after about four seconds. It is
  * decorative (the same words are announced by the app's live region), so it is hidden from assistive tech and never
  * takes pointer events.
  */

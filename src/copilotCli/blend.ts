@@ -11,7 +11,7 @@ import type { CopilotCliUsage, CopilotSurfaceId, CopilotSurfaceUsage, SurfaceId 
  *
  * The export never changes what GitHub reported: `withLocalCopilot` returns a copy that carries the export as
  * `localCopilot`, marks the Copilot chapter as detected and swaps in an archetype read from the export. The video,
- * the cards and the dashboard all read that copy. `withoutLocalCopilot` hands the original back, which is what saving
+ * the cards, and the dashboard all read that copy. `withoutLocalCopilot` hands the original back, which is what saving
  * and sharing use, so a private export can never leave the device through them.
  */
 
@@ -75,7 +75,7 @@ export function hasCopilotActivity(usage: CopilotCliUsage): boolean {
 
 /**
  * The word for the visitor's own usage in copy: "Copilot" when every surface with activity is a Copilot one, otherwise
- * "AI", so prompts from Claude Code, Codex and other agents are never called Copilot prompts.
+ * "AI", so prompts from Claude Code, Codex, and other agents are never called Copilot prompts.
  */
 export function usageBrand(usage: CopilotCliUsage | null | undefined): 'Copilot' | 'AI' {
   if (!usage) return 'AI'
@@ -144,7 +144,7 @@ export function localHighlights(usage: CopilotCliUsage): LocalHighlights {
   }
 }
 
-/** Short sentences about the visitor's own Copilot export, for the Copilot chapter, the cards and alt text. */
+/** Short sentences about the visitor's own Copilot export, for the Copilot chapter, the cards, and alt text. */
 export function localCopilotLines(usage: CopilotCliUsage): string[] {
   const high = localHighlights(usage)
   const lines: string[] = []

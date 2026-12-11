@@ -1,6 +1,6 @@
 /**
  * Swappable brand configuration. GitHub Flashback is an independent, unofficial project: everything that names the
- * product, its author or its legal copy lives here so it can be changed in one place.
+ * product, its author, or its legal copy lives here so it can be changed in one place.
  */
 const BASE = import.meta.env.BASE_URL
 

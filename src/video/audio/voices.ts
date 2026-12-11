@@ -1,4 +1,4 @@
-/** Melodic voices: detuned-saw pad, filtered pluck and sub bass. All fire-and-forget (nodes are scheduled up front). */
+/** Melodic voices: detuned-saw pad, filtered pluck, and sub bass. All fire-and-forget (nodes are scheduled up front). */
 import type { NoteEvent, PadEvent } from './planTypes.ts'
 import { connectVoice, createFilter, decayEnvelope, oscillator, sustainEnvelope } from './graph.ts'
 import type { SynthGraph } from './graph.ts'

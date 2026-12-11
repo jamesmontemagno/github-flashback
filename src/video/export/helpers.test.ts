@@ -16,7 +16,7 @@ describe('exportFileName', () => {
     )
   })
 
-  it('defaults the year, skips an unknown username and never leaks path characters', () => {
+  it('defaults the year, skips an unknown username, and never leaks path characters', () => {
     const now = new Date(2030, 5, 1)
     expect(exportFileName('square', 'mp4', undefined, now)).toBe('github-flashback-2030-square.mp4')
     expect(exportFileName('square', 'mp4', { username: '../x\\y z' }, now)).toBe('github-flashback-2030-x-y-z-square.mp4')

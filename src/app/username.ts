@@ -50,7 +50,7 @@ export function isValidUsername(value: string): boolean {
   return USERNAME_RE.test(value)
 }
 
-/** Repository names: letters, digits, `.`, `_` and `-`, up to 100 chars, and not `.` or `..`. */
+/** Repository names: letters, digits, `.`, `_`, and `-`, up to 100 chars, and not `.` or `..`. */
 const REPO_NAME_RE = /^[\w.-]{1,100}$/
 
 export function isValidRepoName(value: string): boolean {

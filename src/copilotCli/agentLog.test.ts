@@ -87,7 +87,7 @@ describe('parseCopilotCliUsage: agent-usage logs', () => {
     if (!shared.ok) expect(shared.errors.join(' ')).toMatch(/counted twice/)
   })
 
-  it('rejects zoned timestamps, unknown harnesses and missing prompt counts', () => {
+  it('rejects zoned timestamps, unknown harnesses, and missing prompt counts', () => {
     const zoned = parseCopilotCliUsage(log(line({ session: 1, start: '2026-01-02T10:00Z' })))
     expect(zoned.ok).toBe(false)
     if (!zoned.ok) expect(zoned.errors[0]).toMatch(/no time zone/)

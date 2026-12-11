@@ -86,7 +86,7 @@ describe('shouldIgnoreKey', () => {
     expect(shouldIgnoreKey(keydown({ key: 'b', ...modifier }))).toBe(true)
   })
 
-  it('ignores bare modifier presses, held-down repeats and IME composition', () => {
+  it('ignores bare modifier presses, held-down repeats, and IME composition', () => {
     expect(shouldIgnoreKey(keydown({ key: 'Shift' }))).toBe(true)
     expect(shouldIgnoreKey(keydown({ key: 'ArrowUp', repeat: true }))).toBe(true)
     expect(shouldIgnoreKey(keydown({ key: 'a', isComposing: true }))).toBe(true)
@@ -100,7 +100,7 @@ describe('shouldIgnoreKey', () => {
     expect(shouldIgnoreKey(event)).toBe(true)
   })
 
-  it('ignores typing in form controls, editable regions and open dialogs', () => {
+  it('ignores typing in form controls, editable regions, and open dialogs', () => {
     document.body.innerHTML =
       '<input id="i"><textarea id="t"></textarea><select id="s"></select><div id="c" contenteditable="true"><b id="inner"></b></div><div id="plain"></div>'
     for (const id of ['i', 't', 's', 'c', 'inner']) {

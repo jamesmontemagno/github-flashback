@@ -1,4 +1,4 @@
-/** Bar charts (horizontal / vertical), the stacked language bar and legends. */
+/** Bar charts (horizontal / vertical), the stacked language bar, and legends. */
 import { withAlpha } from './color.ts'
 import { type DrawEnv, withState } from './env.ts'
 import type { Rect } from './layout.ts'
