@@ -2,7 +2,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearBoostToken } from '../boost/tokenStore.ts'
+import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { createWrappedCache, type WrappedCache } from '../data/cache.ts'
 import { cacheReport, clearCachedReports, getCachedReport, resetReportCache, setReportCache } from './session.ts'
 import { demoRepoStats } from './demo.ts'
@@ -97,6 +97,13 @@ describe('RepoScreen without a repository', () => {
     await mount({})
     expect(host.textContent).toMatch(/about 19 of GitHub's 60 free requests/)
     expect(host.querySelector('h1')?.textContent).toContain('public repository')
+  })
+
+  it('quotes the signed-in budget when a GitHub sign-in is held', async () => {
+    setBoostToken('ghu_test', { login: 'octocat' })
+    await mount({})
+    expect(host.textContent).toMatch(/about 13 of your 5,000 hourly requests while signed in/)
+    expect(host.textContent).not.toMatch(/60 free requests/)
   })
 })
 

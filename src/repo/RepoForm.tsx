@@ -2,6 +2,8 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { currentYear, yearOptions } from '../app/years.ts'
+import { useHasBoostToken } from '../boost/tokenStore.ts'
+import { REPO_REQUEST_BUDGET } from './budget.ts'
 import { parseRepoInput } from './parse.ts'
 import './repo.css'
 
@@ -20,6 +22,7 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
   const [localYear, setYear] = useState(String(initialYear ?? currentYear()))
   const year = String(selectedYear ?? Number(localYear))
   const [error, setError] = useState<string | null>(null)
+  const signedIn = useHasBoostToken()
   const years = yearOptions()
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]
 
@@ -79,7 +82,11 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
           Flash back on this repo
         </Button>
       </div>
-      <p className="rp-budget">Uses about 19 of GitHub's 60 free requests.</p>
+      <p className="rp-budget">
+        {signedIn
+          ? `Uses about ${REPO_REQUEST_BUDGET.authenticatedTypical} of your 5,000 hourly requests while signed in.`
+          : `Uses about ${REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests.`}
+      </p>
       <p id={errorId} className="wr-form__error" role="status" aria-live="polite">
         {error ?? ''}
       </p>
