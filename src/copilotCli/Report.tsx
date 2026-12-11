@@ -7,7 +7,7 @@ import type { IconName } from '../app/components/icons.tsx'
 import { formatCompact, formatDate, formatInt, formatPercent, hourLabel, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
 import { formatList } from '../stats/format.ts'
 import { useCountUp, useInView } from '../app/hooks.ts'
-import { surfaceShares, localHighlights, usageBrand } from './blend.ts'
+import { surfaceShares, localHighlights, hasTeamwork, usageBrand } from './blend.ts'
 import {
   calendarLayout,
   describeDay,
@@ -308,6 +308,7 @@ const TEAM: ReadonlyArray<{ key: keyof CopilotCliUsage['initiators']; label: str
 
 export function Teamwork({ usage }: { usage: CopilotCliUsage }) {
   const total = TEAM.reduce((sum, t) => sum + usage.initiators[t.key], 0)
+  if (total === 0) return null
   const perPrompt = usage.totals.turns > 0 ? usage.totals.modelCalls / usage.totals.turns : 0
   return (
     <div className="wr-card wr-cli-panel">
@@ -317,26 +318,20 @@ export function Teamwork({ usage }: { usage: CopilotCliUsage }) {
           ? `For every prompt you typed, about ${Math.round(perPrompt)} model calls happened behind the scenes.`
           : 'Who started each model call.'}
       </p>
-      {total === 0 ? (
-        <p className="wr-muted">No breakdown in this file.</p>
-      ) : (
-        <>
-          <div className="wr-cli-stack" role="img" aria-label={TEAM.map((t) => `${t.label}: ${formatPercent(usage.initiators[t.key] / total, 1)}`).join('. ')}>
-            {TEAM.filter((t) => usage.initiators[t.key] > 0).map((t) => (
-              <i key={t.key} className={`wr-cli-seg wr-cli-seg--${t.className}`} style={{ flexGrow: usage.initiators[t.key] }} />
-            ))}
-          </div>
-          <ul className="wr-cli-teamlist">
-            {TEAM.map((t) => (
-              <li key={t.key}>
-                <i className={`wr-cli-swatch wr-cli-seg--${t.className}`} aria-hidden="true" />
-                <span>{t.label}</span>
-                <strong>{formatPercent(usage.initiators[t.key] / total, usage.initiators[t.key] > 0 && usage.initiators[t.key] / total < 0.1 ? 1 : 0)}</strong>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <div className="wr-cli-stack" role="img" aria-label={TEAM.map((t) => `${t.label}: ${formatPercent(usage.initiators[t.key] / total, 1)}`).join('. ')}>
+        {TEAM.filter((t) => usage.initiators[t.key] > 0).map((t) => (
+          <i key={t.key} className={`wr-cli-seg wr-cli-seg--${t.className}`} style={{ flexGrow: usage.initiators[t.key] }} />
+        ))}
+      </div>
+      <ul className="wr-cli-teamlist">
+        {TEAM.map((t) => (
+          <li key={t.key}>
+            <i className={`wr-cli-swatch wr-cli-seg--${t.className}`} aria-hidden="true" />
+            <span>{t.label}</span>
+            <strong>{formatPercent(usage.initiators[t.key] / total, usage.initiators[t.key] > 0 && usage.initiators[t.key] / total < 0.1 ? 1 : 0)}</strong>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -558,7 +553,7 @@ export function Report({ cli, rememberFailed, onForget, onPickFile, onUseOwn, on
       <HourHeatmap hours={usage.hours} />
       <YearCalendar usage={usage} />
 
-      <div className="wr-cli-trio">
+      <div className={hasTeamwork(usage) ? 'wr-cli-trio' : 'wr-cli-duo'}>
         <ModelMix usage={usage} />
         <ToolsCard usage={usage} />
         <Teamwork usage={usage} />
