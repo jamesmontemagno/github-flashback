@@ -114,7 +114,7 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'eye',
     title: 'Aggregate totals, not analytics',
-    text: 'No cookies, analytics scripts, or ad pixels. When sign-in is configured, the site keeps four anonymous totals: authenticated fresh Flashbacks, completed Comparisons, Repository Flashbacks, and newly published public profiles. The counter requests contain only the counter type; the broker briefly verifies your GitHub token but stores no login, lookup target, or individual event. Totals are stored in Azure Table Storage and may be missed if the counter service is unavailable.',
+    text: 'No cookies, analytics scripts, or ad pixels. Flashback Stats shows all-time counts of fresh profile reports, repo reports, and comparisons completed while signed in. These count reports, not unique people. Reading the totals doesn’t require signing in. The site also counts newly published public profiles separately. Each increment sends only the counter type and a GitHub token for verification. The broker stores anonymous totals in Azure Table Storage, not logins, lookup targets, or individual events. A report can go uncounted if the service is unavailable.',
   },
   {
     icon: 'globe',
@@ -171,7 +171,7 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Boost: exact numbers for your own account': {
     title: 'Boost: exact numbers for your own account',
-    text: 'Signed in, your own Flashback adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Flashback only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your sign-in is held only in this tab’s memory and sent only to api.github.com, and the rate limit is your own account’s allowance.',
+    text: 'Signed in, your own Flashback adds stats public data cannot provide: an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Flashback only sends read requests, with the read-only access you approved for the GitHub App. The “Include private contributions” switch is off by default. With it off, only public activity counts; with it on, private contribution counts and permitted private-repository details are added. Private repository names and pull request titles are never shown. The calendar follows your GitHub profile setting, Include private contributions on my profile, which GitHub also applies to your public profile. Your token stays in this tab’s memory. It goes to GitHub for lookups and to the broker for counter verification, sign-out, and optional public sharing. Lookups use your own account’s rate limit.',
   },
   'Stats stay in your browser': {
     title: 'A small server for sign-in and counters',

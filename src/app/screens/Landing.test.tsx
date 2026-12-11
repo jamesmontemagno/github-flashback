@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { setAuthConfigForTests } from '../../auth/config.ts'
+import { resetActivityCountsForTests, updateKnownActivityCount } from '../../stats/activityApi.ts'
 import { clearBoostToken, getIncludePrivate, setBoostToken } from '../../boost/tokenStore.ts'
 import { loadCopilotCliText, resetCopilotCliStore } from '../../copilotCli/store.ts'
 import { buildExampleExport } from '../../copilotCli/fixture.ts'
@@ -59,6 +60,7 @@ let root: Root
 beforeEach(() => {
   localStorage.clear()
   resetCopilotCliStore()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })))
   setAuthConfigForTests({ clientId: 'test', brokerUrl: 'https://auth.example.com' })
   mockMedia()
   host = document.createElement('div')
@@ -74,6 +76,8 @@ afterEach(() => {
   vi.mocked(findSavedProfile).mockReset().mockResolvedValue(null)
   vi.mocked(findSavedRepo).mockReset().mockResolvedValue(null)
   setAuthConfigForTests(null)
+  resetActivityCountsForTests()
+  vi.unstubAllGlobals()
   Reflect.deleteProperty(window, 'matchMedia')
 })
 
@@ -104,8 +108,8 @@ const pickKind = async (kind: string) => {
   })
 }
 
-it('keeps the home entry focused on report selection', () => {
-  act(() => root.render(<Landing navigate={vi.fn()} />))
+it('keeps the home entry focused on report selection', async () => {
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
   const hero = host.querySelector('.wr-hero')!
   expect(hero.querySelector('[data-testid="open-saved-button"]')).toBeNull()
   expect(hero.textContent).not.toContain('See a demo')
@@ -117,8 +121,38 @@ it('keeps the home entry focused on report selection', () => {
   expect([...group.querySelectorAll('.fb-kind__title')].map((title) => title.textContent)).toEqual(['Developer profile', 'Head to head', 'Repository', 'AI usage'])
 })
 
-it('lists the stats each report tracks in its block and exposes them as the radio description', () => {
-  act(() => root.render(<Landing navigate={vi.fn()} />))
+it('shows the three public totals between entry and Featured Flashbacks without sending a token', async () => {
+  setBoostToken('test-token', { login: 'mona', source: 'github' })
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ wrapped: 1234, repo: 1, compare: 0, shared: 987 }))
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
+  const stats = host.querySelector('.wr-hero + .wr-activity-lane .wr-activity')!
+  expect(stats.querySelector('h2')?.textContent).toBe('Flashback Stats')
+  expect(host.querySelector('.wr-activity-lane + [data-testid="featured-wraps"]')).not.toBeNull()
+  expect([...stats.querySelectorAll('dt')].map((el) => el.textContent)).toEqual(['Profile reports', 'Repo report', 'Comparisons'])
+  expect([...stats.querySelectorAll('dd')].map((el) => el.textContent)).toEqual(['1,234', '1', '0'])
+  expect(stats.textContent).not.toContain('987')
+  await pickKind('repo')
+  act(() => updateKnownActivityCount('repo', 2))
+  expect(stats.textContent).toContain('Repo reports')
+  expect(stats.querySelectorAll('dd')[1]?.textContent).toBe('2')
+  expect(fetch).toHaveBeenCalledOnce()
+  expect(fetch).toHaveBeenCalledWith('https://auth.example.com/api/stats', {
+    credentials: 'omit', referrerPolicy: 'no-referrer', headers: { Accept: 'application/json' },
+  })
+})
+
+it('never substitutes zero for missing totals, and omits the strip on builds without a broker', async () => {
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
+  expect(host.querySelector('.wr-activity')?.textContent).toContain('Totals unavailable')
+  expect(host.querySelector('.wr-activity')?.textContent).not.toContain('0')
+  setAuthConfigForTests(null)
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
+  expect(host.querySelector('.wr-activity')).toBeNull()
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+it('lists the stats each report tracks in its block and exposes them as the radio description', async () => {
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
   for (const [kind, stat] of [['profile', 'top languages'], ['compare', 'rounds won'], ['repo', 'contributors'], ['ai', 'tools']]) {
     const radio = kindRadio(kind)
     const stats = document.getElementById(radio.getAttribute('aria-describedby')!)!
@@ -185,8 +219,8 @@ it('offers optional AI usage, collapsed, beside the Developer profile form only'
   }
 })
 
-it('keeps optional AI usage out of the sign-in prompt, which leaves the page', () => {
-  act(() => root.render(<Landing navigate={vi.fn()} />))
+it('keeps optional AI usage out of the sign-in prompt, which leaves the page', async () => {
+  await act(async () => root.render(<Landing navigate={vi.fn()} />))
   expect(host.querySelector('.wr-signin__button')).not.toBeNull()
   expect(host.querySelector('[data-testid="landing-copilot"]')).toBeNull()
 })
@@ -205,8 +239,8 @@ it.each([
   expect(host.querySelector('input[name="username"]')).toBeNull()
 })
 
-it('keeps selected live modes gated when sign-in is configured', () => {
-  act(() => root.render(<Landing initialKind="compare" navigate={vi.fn()} />))
+it('keeps selected live modes gated when sign-in is configured', async () => {
+  await act(async () => root.render(<Landing initialKind="compare" navigate={vi.fn()} />))
   expect(host.querySelector('h1')?.textContent).toBe('Two devs. One tape.')
   expect(host.querySelector('form')).toBeNull()
   expect(host.querySelector('.wr-signin__button')).not.toBeNull()

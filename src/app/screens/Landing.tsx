@@ -11,6 +11,7 @@ import { MoreStatsDialog, type SavedChoice } from "../components/MoreStatsDialog
 import { findSavedComparison, findSavedProfile, findSavedRepo, type SavedCopy } from "../savedCopy.ts";
 import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh } from "../refreshIntent.ts";
 import { FeaturedWraps } from "../components/FeaturedWraps.tsx";
+import { FlashbackStats } from "../components/FlashbackStats.tsx";
 import { ReportKindPicker } from "../components/ReportKindPicker.tsx";
 import { TapeArtwork } from "../components/FlashbackTape.tsx";
 import { Icon } from "../components/icons.tsx";
@@ -28,7 +29,7 @@ import {
   takeUnwrapRequest,
   useUnwrapRequestVersion,
 } from "../unwrapRequest.ts";
-import { isSignInEnabled } from "../../auth/config.ts";
+import { getPublicBrokerUrl, isSignInEnabled } from "../../auth/config.ts";
 import { SignInPanel } from "../../auth/SignIn.tsx";
 import { LandingImport } from "../../copilotCli/LandingImport.tsx";
 import { getCopilotCliState, useCopilotCliUsage } from "../../copilotCli/store.ts";
@@ -228,6 +229,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
           </div>
         </div>
       </section>
+      {getPublicBrokerUrl() && <div className="wr-container wr-activity-lane"><FlashbackStats /></div>}
       <FeaturedWraps />
       {pending && (
         <MoreStatsDialog

@@ -39,6 +39,21 @@ test.describe('brand accessibility', () => {
     })
   }
 
+  test('Flashback Stats shows accessible totals without motion on a public broker build', async ({ page }) => {
+    test.skip(!process.env.VITE_AUTH_BROKER_URL, 'Requires a build with VITE_AUTH_BROKER_URL')
+    await mockNetwork(page)
+    await page.goto('./')
+    const stats = page.getByRole('region', { name: 'Flashback Stats' })
+    await expect(stats.locator('dd')).toHaveText(['1,234', '20', '0'])
+    await expect(stats.locator('.wr-count__live')).toHaveCount(0)
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await stats.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const { violations } = await new AxeBuilder({ page }).include('.wr-activity').withTags(tags).analyze()
+      expect(violations.map((v) => v.id)).toEqual([])
+    }
+  })
+
   test('every report type block selection has no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./')

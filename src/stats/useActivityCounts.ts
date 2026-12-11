@@ -1,11 +1,15 @@
-import { useEffect, useSyncExternalStore } from 'react'
-import { getActivityCounts, loadActivityCounts, subscribeActivityCounts, type ActivityCounts } from './activityApi.ts'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { getActivityCounts, loadActivityCounts, subscribeActivityCounts } from './activityApi.ts'
 
-/** Public community counters; readable without signing in, null until (or unless) the broker answers. */
-export function useActivityCounts(): ActivityCounts | null {
+export function useActivityCounts() {
   const counts = useSyncExternalStore(subscribeActivityCounts, getActivityCounts, () => null)
+  const [unavailable, setUnavailable] = useState(false)
   useEffect(() => {
-    void loadActivityCounts()
+    let active = true
+    void loadActivityCounts().then((result) => {
+      if (active && !result) setUnavailable(true)
+    })
+    return () => { active = false }
   }, [])
-  return counts
+  return { counts, loading: !counts && !unavailable }
 }

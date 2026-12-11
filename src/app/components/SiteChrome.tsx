@@ -49,6 +49,7 @@ export function SiteHeader() {
           View on GitHub <Icon name="arrow-up-right" size={16} />
         </a>
         <div className="wr-header__account"><AccountControl /></div>
+        <span className="wr-header__promise">No Ads. No Tracking. <strong>Just Stats</strong></span>
       </div>
     </header>
   )

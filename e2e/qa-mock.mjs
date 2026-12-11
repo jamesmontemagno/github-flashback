@@ -37,8 +37,15 @@ const rl = (resource) => ({
 const json = (route, data, status = 200, headers = {}) =>
   route.fulfill({ status, contentType: 'application/json', headers: { ...rl('core'), ...headers }, body: JSON.stringify(data) })
 
+export function mockActivityCounts(page) {
+  return page.route('**/api/stats', (route) => route.fulfill({
+    json: { wrapped: 1234, repo: 20, compare: 0, shared: 9 }, headers: cors,
+  }))
+}
+
 /** mode: ok | zero | notfound | ratelimit | offline. `opts.log` collects requested paths. */
 export async function mockNetwork(page, mode = 'ok', opts = {}) {
+  await mockActivityCounts(page)
   const log = (opts.log = opts.log ?? [])
   await page.route('https://api.github.com/**', async (route) => {
     const url = new URL(route.request().url())

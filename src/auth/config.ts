@@ -7,14 +7,15 @@ export interface AuthConfig {
   brokerUrl: string
 }
 
-const fromEnv = (): AuthConfig | null => {
-  const env = import.meta.env as Record<string, string | undefined>
-  const clientId = env.VITE_GITHUB_APP_CLIENT_ID?.trim() ?? ''
-  const brokerUrl = env.VITE_AUTH_BROKER_URL?.trim().replace(/\/+$/, '') ?? ''
-  return clientId && brokerUrl ? { clientId, brokerUrl } : null
-}
+const env = import.meta.env as Record<string, string | undefined>
+const clientId = env.VITE_GITHUB_APP_CLIENT_ID?.trim()
+const brokerUrl = env.VITE_AUTH_BROKER_URL?.trim().replace(/\/+$/, '')
+let config: AuthConfig | null = clientId && brokerUrl ? { clientId, brokerUrl } : null
 
-let config: AuthConfig | null = fromEnv()
+/** Public totals can be read even on a build without GitHub App sign-in. */
+export function getPublicBrokerUrl(): string | undefined {
+  return config?.brokerUrl ?? brokerUrl
+}
 
 export function getAuthConfig(): AuthConfig | null {
   return config

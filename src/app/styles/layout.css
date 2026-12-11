@@ -42,8 +42,30 @@
   .wr-header__account { margin-inline-start: auto; }
 }
 
-.wr-header__account:empty {
+.wr-header__account:empty,
+.wr-header__promise {
   display: none;
+}
+
+@container (min-width: 58rem) {
+  .wr-header__promise {
+    display: block;
+    margin-inline-start: var(--space-2);
+    padding-inline-start: var(--space-5);
+    border-inline-start: 1px solid var(--border-subtle);
+    font: 550 0.8125rem/1.6 var(--font-mono);
+    color: var(--text-muted);
+  }
+
+  .wr-header__promise strong {
+    color: var(--fb-mint);
+    font-weight: 750;
+  }
+}
+
+@container (58rem <= width < 63rem) {
+  .wr-header__promise { font-size: var(--fs-micro); padding-inline-start: var(--space-3); margin-inline-start: 0; }
+  .wr-header__account .wr-account__login { max-width: 9ch; }
 }
 
 .wr-skip {
@@ -75,6 +97,7 @@
 
 .wr-header__bar {
   position: relative;
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -166,66 +189,6 @@
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-}
-
-/* ───────── Community activity ───────── */
-.wr-activity {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding-block: var(--space-3);
-}
-
-.wr-activity__badge {
-  --activity-accent: var(--text-accent);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: var(--surface-raised);
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.wr-activity__badge--compare {
-  --activity-accent: var(--text-accent);
-}
-
-.wr-activity__badge--repo {
-  --activity-accent: var(--text-accent);
-}
-
-.wr-activity__badge--shared {
-  --activity-accent: var(--text-accent);
-}
-
-.wr-activity__icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 0;
-  background: var(--accent-soft);
-  color: var(--activity-accent);
-}
-
-.wr-activity__number {
-  color: var(--activity-accent);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 720px) {
-  .wr-activity {
-    justify-content: flex-start;
   }
 }
 

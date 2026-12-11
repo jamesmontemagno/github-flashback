@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { showChapter } from "./qa-mock.mjs";
+import { mockActivityCounts, showChapter } from "./qa-mock.mjs";
 
 // Smoke tests for CI. Network is mocked: no request ever leaves the machine.
 const user = {
@@ -16,6 +16,7 @@ const user = {
 };
 
 test.beforeEach(async ({ page }) => {
+  await mockActivityCounts(page);
   await page.route("https://avatars.githubusercontent.com/**", (r) =>
     r.fulfill({
       status: 200,
@@ -76,6 +77,10 @@ test("header and footer say this is an unofficial project made by James Montemag
   await expect(footer).toContainText("© 2026 Refractored LLC");
   await expect(footer).toContainText("Built with GitHub Copilot");
   await expect(footer).toContainText(/not affiliated with, endorsed by, or sponsored by GitHub/i);
+  const promise = page.getByRole("banner").getByText("No Ads. No Tracking. Just Stats", { exact: true });
+  await expect(promise).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(promise).toBeHidden();
 });
 
 test("the landing preload serves Geist and the primary action uses the site type", async ({ page }) => {
