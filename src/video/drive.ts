@@ -200,13 +200,21 @@ export function band(b: Rect, top: number, height: number): Rect {
   return { ...b, y: b.y + b.h * top, h: b.h * height }
 }
 
-export function line({ env }: DriveFrame, text: string, rect: Rect, size: number, color: string = ink.cream, weight = 620) {
+export function line(
+  { env }: DriveFrame,
+  text: string,
+  rect: Rect,
+  size: number,
+  color: string = ink.cream,
+  weight = 620,
+  align: 'left' | 'center' = 'left',
+) {
   drawText(
     env,
     text,
-    rect.x,
+    rect.x + (align === 'center' ? rect.w / 2 : 0),
     rect.y + rect.h * 0.5,
-    { size: Math.min(size, rect.h), color, weight, baseline: 'middle' },
+    { size: Math.min(size, rect.h), color, weight, baseline: 'middle', align },
     { maxWidth: rect.w, minSize: 19 },
   )
 }

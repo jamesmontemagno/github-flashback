@@ -18,6 +18,7 @@ export type RepoVideoScene = VideoScene & SceneData
 
 export const creditColumns = (aspect: VideoAspectId): number => aspect === 'landscape' ? 3 : aspect === 'square' ? 2 : 1
 const PAGE_SIZE: Record<VideoAspectId, number> = { vertical: 8, square: 8, landscape: 12 }
+export const FINALE_CHORD_AT = 1.4
 
 export interface RepoVideoMetric {
   label: string
@@ -120,11 +121,12 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
     const pagePeople = people.slice(page * slots, Math.min(named, (page + 1) * slots))
     add({ kind: 'credits', people: pagePeople, page, pages, slots }, `Contributors by commits · ${page + 1} of ${pages}`, 4 + 2 * pagePeople.length / size)
   }
-  const rest = people.slice(named)
+  // Only the photo download budget is split. Everyone gets a spot in the finale, with initials as a fallback.
+  const portraits = collectPortraits(people.slice(0, named), people.slice(named))
   const total = contributorTotal(stats, people.length)
   // Leave one video frame for the final AAC packet so even the muxed file stays within the cut's ceiling.
-  add({ kind: 'outro', people: rest, total }, 'Thank you to all contributors', rest.length ? 5 - 1 / VIDEO_FPS : 3.5)
-  return { scenes, duration: frame / VIDEO_FPS }
+  add({ kind: 'outro', people, total }, 'Thank you to all contributors', people.length > named ? 5 - 1 / VIDEO_FPS : 3.5)
+  return { scenes, duration: frame / VIDEO_FPS, portraits }
 }
 
 export function repoVideoCues(scenes: RepoVideoScene[]): AudioCue[] {
@@ -144,7 +146,7 @@ export function repoVideoCues(scenes: RepoVideoScene[]): AudioCue[] {
     } else {
       cues.push({ t: scene.start + 0.7, kind: 'chime', intensity: 0.65 })
     }
-    if (scene.kind === 'outro') cues.push({ t: scene.start + 1.4, kind: 'finale', intensity: 0.9 })
+    if (scene.kind === 'outro') cues.push({ t: scene.start + FINALE_CHORD_AT, kind: 'finale', intensity: 0.9 })
   }
   return cues.sort((a, b) => a.t - b.t)
 }

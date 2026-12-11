@@ -1,6 +1,7 @@
 import { beforeAll, expect, it, vi } from 'vitest'
 import { drive, flashback } from '../../brand/colors.ts'
 import { parseColor } from '../../render/color.ts'
+import { makeLayout } from '../../render/layout.ts'
 import { recordingCtx } from '../../render/recordingCtx.ts'
 import { demoRepoStats } from '../../repo/demo.ts'
 import { buildRepoVideoProject } from '../../repo/video.ts'
@@ -49,6 +50,34 @@ it.each(['vertical', 'square', 'landscape'] as const)(
     expect(frameAt(profile, 2.2).texts.map((t) => t.text)).toContain(`@${stats.username}`)
   },
 )
+
+it.each(['vertical', 'square', 'landscape'] as const)('keeps the complete animated crew visible on the final slide and last frame (%s)', (aspect) => {
+  for (const count of [1, 6, 25, 100, 490]) {
+    const stats = demoRepoStats(2024)
+    stats.people.contributors.value = Array.from({ length: count }, (_, i) => ({
+      login: `q-${i}`, avatarUrl: null, url: '', commits: i + 1, firstTime: false,
+    }))
+    const project = buildRepoVideoProject(stats, { aspect, kind: 'thanks' })
+    const end = project.scenes.at(-1)!
+    const { safe } = makeLayout(project.size)
+    // Fallback initials are painted at each portrait's center, with font size equal to its radius.
+    const portraits = (t: number) => frameAt(project, t).texts.filter(({ text }) => text === 'Q')
+    const stillTime = end.start + (end.end - end.start) * 0.8
+    const still = portraits(stillTime)
+    const last = portraits(project.duration)
+    expect(still).toHaveLength(count)
+    expect(last).toHaveLength(count)
+    expect(last).not.toEqual(still)
+    expect(portraits(stillTime)).toEqual(still)
+    if (count > 1) expect(new Set(still.map((p) => Math.round(p.size))).size).toBeGreaterThan(1)
+    for (const faces of [still, last]) {
+      expect(faces.every(({ x, y, size: r }) =>
+        r > 0 && x - r >= safe.x && x + r <= safe.x + safe.w && y - r >= safe.y && y + r <= safe.y + safe.h,
+      )).toBe(true)
+      expect(faces.every((a, i) => faces.slice(i + 1).every((b) => Math.hypot(a.x - b.x, a.y - b.y) >= a.size + b.size))).toBe(true)
+    }
+  }
+})
 
 it('keeps estimates and unavailable metrics distinct at the still slide position', () => {
   const stats = sampleStats('heavy')

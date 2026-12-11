@@ -1,10 +1,13 @@
 import { formatInt, plural } from '../app/fmt.ts'
 import { drive, flashback as ink, sunsetInks } from '../brand/colors.ts'
 import {
+  drawConfetti,
   drawText,
   drawTextBlock,
+  easeOutBack,
   easeOutCubic,
   fillRoundRect,
+  insetRect,
   loadAvatar,
   loadFonts,
   loadLogo,
@@ -12,6 +15,7 @@ import {
   splitRect,
   videoSizes,
   withAlpha,
+  withState,
   type ImageSource,
   type Rect,
   type VideoAspectId,
@@ -24,7 +28,7 @@ import { VIDEO_FPS, type VideoProject } from '../video/types.ts'
 import { statText } from './copy.ts'
 import { drawFeatureArt, portrait } from './posters.ts'
 import {
-  collectPortraits,
+  FINALE_CHORD_AT,
   creditColumns,
   creditName,
   creditNote,
@@ -37,33 +41,44 @@ import {
 } from './videoPlan.ts'
 import type { RepoStats } from './types.ts'
 
-/** Fill two staggered banks without putting a face behind the headline. Each bank is centered independently. */
-function bubblePositions(n: number, area: Rect, seed: number) {
-  const bankH = area.h * 0.22
+/** Small crews share one big row. Larger ones frame the title, with evenly filled, staggered rows. */
+function crowdLayout(count: number, area: Rect, seed: number) {
+  const oneRow = count <= 6
+  const banks = oneRow ? [band(area, 0, 0.39)] : [band(area, 0, 0.23), band(area, 0.77, 0.23)]
+  const title = !count ? band(area, 0.08, 0.82) : oneRow ? band(area, 0.42, 0.57) : band(area, 0.25, 0.5)
+  const rows = oneRow ? 1 : Math.max(1, Math.round(Math.sqrt((count * banks[0].h) / (banks.length * area.w))))
+  const lanes = rows * banks.length
   const rng = mulberry32(seed)
-  return Array.from({ length: n }, (_, i) => {
-    const bottom = i % 2,
-      count = bottom ? Math.floor(n / 2) : Math.ceil(n / 2)
-    const cols = Math.min(count, Math.max(1, Math.round(Math.sqrt((count * area.w) / bankH))))
-    const rows = Math.ceil(count / cols),
-      j = Math.floor(i / 2),
-      row = Math.floor(j / cols)
-    const pitch = Math.min(area.w / (cols + 0.5), bankH / rows, area.h * 0.18)
-    const rowCount = Math.min(cols, count - row * cols)
+  const spots = Array.from({ length: count }, (_, i) => {
+    const lane = i % lanes
+    const bank = banks[lane % banks.length]
+    const row = Math.floor(lane / banks.length)
+    const col = Math.floor(i / lanes)
+    const cols = Math.ceil((count - lane) / lanes)
+    const shift = rows === 1 ? 0 : row % 2 ? 0.2 : -0.2
+    const h = bank.h / rows
+    const w = Math.min(bank.w / (cols + 2 * Math.abs(shift)), h * 1.45)
+    const u = (col + 0.5) / cols
+    const scale = count === 1 ? 0.43 : 0.3 + 0.06 * ((col + lane + 1) % 3) + rng() * 0.01
     return {
-      x: area.x + area.w / 2 + ((j % cols) - (rowCount - 1) / 2 + (row % 2 ? 0.2 : -0.2) + (rng() - 0.5) * 0.1) * pitch,
-      y: area.y + (bottom ? area.h - bankH / 2 : bankH / 2) + (row - (rows - 1) / 2 + (rng() - 0.5) * 0.12) * pitch,
-      r: pitch * (0.37 + 0.09 * rng()),
-      delay: rng() * 1.65,
+      x: bank.x + bank.w / 2 + (col - (cols - 1) / 2 + shift) * w,
+      y: bank.y + (row + 0.5) * h,
+      w,
+      h,
+      radius: Math.min(w, h) * scale,
+      color: sunsetInks[(col + lane * 3) % sunsetInks.length],
+      delay: Math.abs(u - 0.5) * 1.5 + rng() * 0.16,
+      phase: (lane % 2 ? -1 : 1) * u * Math.PI * 2 + row * 1.3 + rng() * 0.5,
     }
   })
+  return { banks, title, spots }
 }
 
 export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspect: VideoAspectId; kind: RepoVideoKind }): VideoProject {
   const { width, height } = videoSizes[aspect],
     size = { width, height }
   const seed = hashSeed(`repo:${stats.repo.fullName}:${stats.year}:${kind}`)
-  const { scenes, duration } = planRepoVideo(stats, kind, aspect)
+  const { scenes, duration, portraits } = planRepoVideo(stats, kind, aspect)
   const metrics = repoVideoMetrics(stats),
     hero = metrics.find((m) => m.stat.value > 0) ?? metrics[0]
   const copilot = repoCopilotMetrics(stats)
@@ -71,12 +86,9 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   const note = creditNote(stats)
   const label = `${stats.demo ? 'SAMPLE  /  ' : ''}${period}  /  ${stats.repo.fullName}`
   const render = createDrive({ size, seed, scenes, year: stats.year, label, cassette: stats.repo.fullName, urban: true })
-  const named = scenes.flatMap((scene) => (scene.kind === 'credits' ? scene.people : []))
-  const last = scenes.at(-1),
-    rest = last?.kind === 'outro' ? last.people : []
   let owner: ImageSource | null = null
   const avatars = new Map<string, ImageSource | null>()
-  let spots: ReturnType<typeof bubblePositions> | undefined
+  let crowd: ReturnType<typeof crowdLayout> | undefined
   let loaded: Promise<void> | undefined
 
   function preload() {
@@ -86,7 +98,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
       loadAvatar(stats.repo.avatarUrl, { size: 384 }).then((v) => {
         owner = v
       }),
-      ...collectPortraits(named, rest).map((p) =>
+      ...portraits.map((p) =>
         loadAvatar(p.avatarUrl, { size: 160 }).then((img) => {
           avatars.set(p.login, img)
         }),
@@ -139,29 +151,47 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   }
 
   function finale(frame: DriveFrame, scene: Extract<RepoVideoScene, { kind: 'outro' }>) {
-    const { env, body: b } = frame
-    const crowd = band(b, 0, 0.9)
-    const positions = (spots ??= bubblePositions(rest.length, crowd, seed))
-    rest.forEach((person, i) => {
-      const { x, y, r, delay } = positions[i]
-      const p = easeOutCubic(progress(frame.lt, delay, delay + 0.43))
-      if (p > 0.01)
-        portrait(env, person, avatars.get(person.login) ?? null, x, y + (1 - p) * r * 0.38, r * (p + 0.1 * Math.sin(Math.PI * p)))
+    const { env, body: b, lt } = frame
+    const { banks, title, spots } = (crowd ??= crowdLayout(scene.people.length, band(b, 0, 0.9), seed))
+    const { ctx } = env
+    const cheer = Math.max(0, lt - FINALE_CHORD_AT)
+    withState(ctx, () => {
+      if (!spots.length) return
+      banks.forEach((bank, i) => {
+        drawConfetti(env, lt, seed + i, {
+          kind: 'twinkle', area: insetRect(bank, 16), colors: sunsetInks, shapes: ['spark'], count: 16, size: [9, 22], duration: 1.9,
+        })
+      })
+      scene.people.forEach((person, i) => {
+        const spot = spots[i]
+        const pop = easeOutBack(progress(lt, spot.delay, spot.delay + 0.6), 2)
+        const wave = Math.cos(cheer * 3.6 - spot.phase)
+        const r = spot.radius * (0.24 + 0.76 * pop) * (0.96 + 0.08 * wave)
+        // Let each portrait dance only in its own spare space, even at the peak of the bounce.
+        const x = spot.x + Math.min(spot.w / 2 - r, spot.w * 0.08) * Math.sin(cheer * 2.3 + spot.phase)
+        const y = spot.y - Math.min(spot.h / 2 - r, spot.h * 0.24) * wave
+        const rim = r * 0.09
+        ctx.beginPath()
+        ctx.arc(x, y, r - rim / 2, 0, Math.PI * 2)
+        ctx.fillStyle = drive.shadow
+        ctx.fill()
+        ctx.strokeStyle = spot.color
+        ctx.lineWidth = rim
+        ctx.stroke()
+        portrait(env, person, avatars.get(person.login) ?? null, x, y, r * 0.85)
+      })
     })
-    const title = rest.length ? band(crowd, 0.23, 0.54) : band(crowd, 0.08, 0.82)
-    speedType(env, 'THANK YOU', band(title, 0, 0.31), Math.min(156, title.h * 0.34))
-    line(frame, 'to all contributors', band(title, 0.33, 0.19), 70, ink.paper, 770)
-    enter(frame, 0.53, () => line(frame, scene.total ?? 'Built together.', band(title, 0.55, 0.16), 46, ink.pink))
-    enter(frame, 0.91, () =>
-      drawTextBlock(
-        env,
-        stats.repo.fullName,
-        band(title, 0.72, 0.28),
-        { size: 48, weight: 690, color: ink.cyan },
-        { minSize: 16, maxLines: 4, lineHeight: 1.03, valign: 'middle' },
-      ),
+    speedType(env, 'THANK YOU', band(title, 0, 0.31), Math.min(156, title.h * 0.34), ink.gold, true)
+    line(frame, 'to all contributors', band(title, 0.33, 0.19), 70, ink.paper, 770, 'center')
+    enter(frame, 0.53, () => line(frame, scene.total ?? 'Built together.', band(title, 0.55, 0.16), 46, ink.pink, 620, 'center'))
+    drawTextBlock(
+      env,
+      stats.repo.fullName,
+      band(title, 0.72, 0.28),
+      { size: Math.min(48, title.h * 0.2), weight: 690, color: ink.cyan, align: 'center', alpha: easeOutCubic(progress(lt, 0.91, FINALE_CHORD_AT)) },
+      { minSize: 16, maxLines: 4, lineHeight: 1.03, valign: 'middle' },
     )
-    line(frame, note, band(b, 0.92, 0.08), 27, drive.haze, 530)
+    line(frame, note, band(b, 0.92, 0.08), 27, drive.haze, 530, 'center')
   }
 
   function paint(frame: DriveFrame) {
