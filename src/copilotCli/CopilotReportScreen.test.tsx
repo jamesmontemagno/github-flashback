@@ -58,6 +58,21 @@ it('opens a loaded export as a chaptered report after the ready screen', () => {
   expect(host.querySelector('#ai-more-title')?.textContent).toBe('Flash back on more')
 })
 
+it('hides the empty Teamwork breakdown when the export has no initiators', () => {
+  const example = buildExampleExport(2025)
+  const zero = { user: 0, agent: 0, subAgent: 0, other: 0 }
+  const strip = (body: Record<string, unknown>) => ('initiators' in body ? { ...body, initiators: zero } : body)
+  const exported = JSON.parse(JSON.stringify(example), (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? strip(value) : value,
+  )
+  loadCopilotCliText(JSON.stringify(exported))
+  act(() => root.render(<CopilotReportScreen year={2025} navigate={vi.fn()} />))
+  click('Show Teamwork chapter')
+  const section = host.querySelector('#section-ai-teamwork')
+  expect(section?.textContent).not.toContain('No breakdown')
+  expect(section?.querySelector('.wr-cli-duo')).toBeNull()
+})
+
 it('offers the import again when nothing is loaded in this tab', () => {
   act(() => root.render(<CopilotReportScreen year={2025} navigate={vi.fn()} />))
   expect(host.querySelector('h1')?.textContent).toBe('Add your AI usage to see this report')
