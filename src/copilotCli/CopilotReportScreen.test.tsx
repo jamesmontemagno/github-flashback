@@ -21,6 +21,7 @@ beforeEach(() => {
     removeEventListener() {},
   }))
   vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal('scrollBy', vi.fn())
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -53,9 +54,27 @@ it('opens a loaded export as a chaptered report after the ready screen', () => {
   expect(host.querySelector('h1')?.textContent).toBe('Your Copilot usage, 2025 Flashback')
   expect(chapters()).toEqual(['Overview', 'Rhythm', 'Models', 'Teamwork', 'Persona'])
   expect(host.querySelector('#section-ai-numbers [aria-label="Copilot statistics"]')).not.toBeNull()
+  expect(host.querySelector('#section-ai-teamwork')?.textContent).toContain('Teamwork')
   click('Show Teamwork chapter')
+  expect(document.activeElement?.id).toBe('ai-chapters-3')
+  expect(host.querySelector('#section-ai-numbers')).not.toBeNull()
   expect(host.querySelector('#section-ai-teamwork')?.textContent).toContain('Teamwork')
   expect(host.querySelector('#ai-more-title')?.textContent).toBe('Flash back on more')
+})
+
+it('hides the empty Teamwork breakdown when the export has no initiators', () => {
+  const example = buildExampleExport(2025)
+  const zero = { user: 0, agent: 0, subAgent: 0, other: 0 }
+  const strip = (body: Record<string, unknown>) => ('initiators' in body ? { ...body, initiators: zero } : body)
+  const exported = JSON.parse(JSON.stringify(example), (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value) ? strip(value) : value,
+  )
+  loadCopilotCliText(JSON.stringify(exported))
+  act(() => root.render(<CopilotReportScreen year={2025} navigate={vi.fn()} />))
+  click('Show Teamwork chapter')
+  const section = host.querySelector('#section-ai-teamwork')
+  expect(section?.textContent).not.toContain('No breakdown')
+  expect(section?.querySelector('.wr-cli-duo')).toBeNull()
 })
 
 it('offers the import again when nothing is loaded in this tab', () => {

@@ -338,7 +338,8 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
           <FaqTrack id="about-accessibility" title="Made for everyone to enjoy" lead="We aim for WCAG 2.2 AA.">
             <div className="wr-legal">
               <p>
-                Use the arrow keys to choose a report, explore monthly totals, or move between chapters. Videos play only when you ask. With
+                Scroll to read the whole report. The sticky chapter bar follows along and lets you jump to any section.
+                Use the arrow keys to choose a report, explore monthly totals, or move between chapter buttons. Videos play only when you ask. With
                 reduced motion on, the tape stays still, counts appear immediately, and the video preview opens as still slides. Charts
                 include text descriptions, and shareable images come with alt text you can copy.
               </p>
