@@ -16,11 +16,14 @@
 - [ ] Settings → Pages → Source: GitHub Actions. Custom domain: use `VITE_BASE=/`, add the domain and enforce HTTPS.
 - [ ] CSP is a `<meta>` tag only. GitHub Pages cannot send HTTP headers, so `frame-ancestors`, HSTS and `X-Content-Type-Options` are not enforced. Put a CDN/proxy in front if these are required.
 - [ ] Social preview: `og-image.png` is one generic image (static site, no per-user previews).
-- [ ] Auth broker: `azd provision` + `azd deploy` from `auth-broker/`, then point the `VITE_AUTH_BROKER_URL` repo variable at the Front Door `AUTH_BROKER_URL` output and redeploy Pages (the function rejects direct traffic).
+- [ ] Auth broker: register the `Microsoft.App` resource provider once (`az provider register -n Microsoft.App --subscription <subscription-id>`), then run `azd provision` from `auth-broker/`. Provisioning keeps Key Vault private with a private endpoint and DNS. Set `VNET_ADDRESS_PREFIX`, `FUNCTION_INTEGRATION_SUBNET_ADDRESS_PREFIX` and `KEY_VAULT_PRIVATE_ENDPOINT_SUBNET_ADDRESS_PREFIX` first if the defaults overlap a connected network.
+- [ ] In the default mode (`USE_KEY_VAULT_SECRET=false`), `azd provision` leaves `GITHUB_CLIENT_SECRET` in the Function App's Azure Portal app settings untouched and does not attach the app to the VNet. Set the secret there for a new app and rotate it there, never in the frontend or in source control. Run `azd deploy`, then point the `VITE_AUTH_BROKER_URL` repo variable at the Front Door `AUTH_BROKER_URL` output and redeploy Pages (the function rejects direct traffic).
 - [ ] Leave `PUBLIC_SHARE_LINKS_ENABLED` (Function App) and `VITE_PUBLIC_SHARE_LINKS_ENABLED` (Pages build) unset or `false` unless published snapshots are intended. With both off, an old `#/share/` URL should show links are disabled, snapshot requests should return 404, and `/api/stats` should still return the totals.
 - [ ] Request a Flex Consumption regional core quota increase if traffic may need more than ~250 × 2 GB instances (default quota 250 cores, 1 core per 2 GB instance).
 - [ ] Alerts: `azd env set ALERT_EMAIL <address>` (optionally `MONTHLY_BUDGET` and a fixed `BUDGET_START_DATE`, `yyyy-MM-01`), then `azd provision`.
 - [ ] Production origins: `ALLOWED_ORIGINS` / `ALLOWED_REDIRECT_URIS` list only the live site, and the GitHub App's callback URLs drop `http://localhost:5173/wrapped/`.
+
+**Returning to Key Vault:** Set `USE_KEY_VAULT_SECRET=true` only after validating the integrated broker in staging, including OAuth and `/api/stats` through Front Door. This mode attaches the app to the VNet and replaces the direct setting with a vault reference. Make sure `github-client-secret` is current; read or update it from a machine or runner with private network access to the vault. To roll back, restore the direct `GITHUB_CLIENT_SECRET` app setting in the portal, remove the Function App's VNet integration and reset `USE_KEY_VAULT_SECRET=false` before the next provision. A previous VNet attachment on the existing production app returned `503 not_configured` even though Azure marked the reference resolved; removing the attachment restored the broker.
 
 ## Dependencies and limits
 

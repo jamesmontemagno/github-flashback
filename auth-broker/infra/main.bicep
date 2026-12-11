@@ -41,6 +41,9 @@ param location string
 @description('Client ID of the GitHub App that Wrapped signs in with. Public value, not a secret.')
 param githubClientId string
 
+@description('Use a Key Vault reference and attach the broker to its VNet. Otherwise preserve the existing Function App secret setting.')
+param useKeyVaultSecret bool = false
+
 @description('Comma-separated browser origins allowed to call the broker, e.g. https://jamesmontemagno.github.io,http://localhost:5173')
 param allowedOrigins string
 
@@ -64,6 +67,15 @@ param maximumInstanceCount int = 500
 
 @description('Warm HTTP instances kept running so sign-in never waits on a cold start.')
 param alwaysReadyHttpInstances int = 1
+
+@description('Address range for the private network. Override if it overlaps a connected network.')
+param virtualNetworkAddressPrefix string = '10.20.0.0/16'
+
+@description('Address range for the Flex Consumption integration subnet.')
+param functionIntegrationSubnetAddressPrefix string = '10.20.0.0/26'
+
+@description('Address range for the Key Vault private endpoint subnet.')
+param keyVaultPrivateEndpointSubnetAddressPrefix string = '10.20.1.0/27'
 
 @description('Daily Log Analytics ingestion cap in GB, so a traffic spike cannot run up an unbounded telemetry bill. -1 = no cap.')
 param logAnalyticsDailyQuotaGb int = 5
@@ -149,6 +161,23 @@ module vault 'app/keyvault.bicep' = {
   }
 }
 
+module privateNetworking 'app/network.bicep' = {
+  name: 'private-networking'
+  scope: rg
+  params: {
+    name: '${abbrs.networkVirtualNetworks}${resourceToken}'
+    privateEndpointName: '${abbrs.networkPrivateEndpoints}${resourceToken}'
+    integrationSubnetName: '${abbrs.networkVirtualNetworksSubnets}integration'
+    privateEndpointSubnetName: '${abbrs.networkVirtualNetworksSubnets}private-endpoints'
+    location: location
+    tags: tags
+    virtualNetworkAddressPrefix: virtualNetworkAddressPrefix
+    functionIntegrationSubnetAddressPrefix: functionIntegrationSubnetAddressPrefix
+    keyVaultPrivateEndpointSubnetAddressPrefix: keyVaultPrivateEndpointSubnetAddressPrefix
+    vaultResourceId: vault.outputs.resourceId
+  }
+}
+
 module api './app/api.bicep' = {
   name: 'api'
   scope: rg
@@ -162,20 +191,21 @@ module api './app/api.bicep' = {
     runtimeVersion: '22'
     storageAccountName: storage.outputs.name
     deploymentStorageContainerName: deploymentStorageContainerName
+    virtualNetworkSubnetId: useKeyVaultSecret ? privateNetworking.outputs.integrationSubnetId : null
     identityId: apiUserAssignedIdentity.outputs.resourceId
     identityClientId: apiUserAssignedIdentity.outputs.clientId
     allowedOrigins: map(split(allowedOrigins, ','), o => trim(o))
     maximumInstanceCount: maximumInstanceCount
     alwaysReadyHttpInstances: alwaysReadyHttpInstances
     frontDoorId: enableFrontDoor ? frontDoorProfile!.outputs.frontDoorId : ''
-    appSettings: {
+    appSettings: union({
       GITHUB_CLIENT_ID: githubClientId
-      // Key Vault reference: the secret itself is written once with `az keyvault secret set` and never passes through azd.
-      GITHUB_CLIENT_SECRET: '@Microsoft.KeyVault(SecretUri=${vault.outputs.uri}secrets/${secretName})'
       ALLOWED_ORIGINS: allowedOrigins
       ALLOWED_REDIRECT_URIS: allowedRedirectUris
       PUBLIC_SHARE_LINKS_ENABLED: publicShareLinksEnabled
-    }
+    }, useKeyVaultSecret ? {
+      GITHUB_CLIENT_SECRET: '@Microsoft.KeyVault(SecretUri=${vault.outputs.uri}secrets/${secretName})'
+    } : {})
   }
 }
 

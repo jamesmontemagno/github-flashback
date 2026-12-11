@@ -22,7 +22,8 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     enableRbacAuthorization: true
     enableSoftDelete: true
     softDeleteRetentionInDays: 7
-    publicNetworkAccess: 'Enabled'
+    enablePurgeProtection: true
+    publicNetworkAccess: 'Disabled'
   }
 }
 
@@ -47,3 +48,4 @@ resource writerRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!
 
 output name string = vault.name
 output uri string = vault.properties.vaultUri
+output resourceId string = vault.id
