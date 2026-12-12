@@ -1,4 +1,5 @@
 /** Number/date formatting helpers. Dates are `YYYY-MM-DD` strings and are formatted in UTC so they never shift a day. */
+import type { CommitSearchProgress } from '../data/types.ts'
 
 const intFmt = new Intl.NumberFormat('en-US')
 const compactFmt = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
@@ -101,6 +102,15 @@ export function formatHours(hours: number): string {
 
 export function plural(n: number, one: string, many: string = `${one}s`): string {
   return n === 1 ? one : many
+}
+
+export function formatCommitSearch({ checked, totalMatches, distinct, state }: CommitSearchProgress): string {
+  const commits = `${formatInt(distinct)} distinct ${plural(distinct, 'commit')}`
+  if (state === 'unavailable') return 'Commit count unavailable'
+  if (state === 'partial') return `Commit search incomplete · at least ${commits} found`
+  if (state === 'complete') return `Found ${commits}`
+  const of = totalMatches === null ? '' : ` of ${formatInt(totalMatches)}`
+  return `Checked ${formatInt(checked)}${of} ${plural(totalMatches ?? checked, 'match', 'matches')} · ${commits} found so far`
 }
 
 export function clamp(n: number, min: number, max: number): number {

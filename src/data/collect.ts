@@ -143,7 +143,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       })
 
     // Search work goes first and in priority order: it is serial and throttled, everything else runs beside it.
-    const commitsWork = tracked('commits', collectCommits(ctx))
+    const commitsWork = tracked('commits', collectCommits(ctx, 'commits', (search) => progress.updateCommitSearch(search)))
     const prsWork = tracked('prs', collectPullRequests(ctx))
     const issuesWork = tracked('issues', collectIssues(ctx))
     const reviewsWork = tracked('reviews', collectReviews(ctx))

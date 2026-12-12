@@ -293,6 +293,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.wr-progress__commits {
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+
 .wr-wait {
   display: grid;
   gap: var(--space-1);

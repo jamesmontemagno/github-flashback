@@ -1,5 +1,5 @@
 import type { WaitNotice } from './client.ts'
-import type { CollectProgress } from './types.ts'
+import type { CollectProgress, CommitSearchProgress } from './types.ts'
 
 interface StepDef {
   id: string
@@ -45,6 +45,7 @@ export class ProgressTracker {
   private readonly finished = new Set<string>()
   private readonly report: ((progress: CollectProgress) => void) | undefined
   private readonly steps: readonly StepDef[]
+  private commitSearch?: CommitSearchProgress
 
   /**
    * `boost` adds the token-only steps (exact numbers and yearly history) to the narration. Without it they do not exist.
@@ -76,6 +77,11 @@ export class ProgressTracker {
     this.emit(waitMessage(notice), notice.step)
   }
 
+  updateCommitSearch(search: CommitSearchProgress): void {
+    this.commitSearch = search
+    this.emit(undefined)
+  }
+
   private emit(message: string | undefined, preferredStep?: string): void {
     if (!this.report) return
     const steps = this.steps
@@ -84,6 +90,7 @@ export class ProgressTracker {
     const done = steps.filter((candidate) => this.finished.has(candidate.id)).length
     const progress: CollectProgress = { step: step.id, label: step.label, done, total: steps.length }
     if (message) progress.message = message
+    if (this.commitSearch) progress.commitSearch = this.commitSearch
     try {
       this.report(progress)
     } catch {

@@ -1,6 +1,6 @@
 import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
-import { formatClock, formatCountdown, formatInt } from '../app/fmt.ts'
+import { formatClock, formatCommitSearch, formatCountdown, formatInt } from '../app/fmt.ts'
 import { useCountdown } from '../app/hooks.ts'
 import { progressFraction } from '../app/wrappedState.ts'
 import { isSignInEnabled } from '../auth/config.ts'
@@ -110,6 +110,9 @@ function SideRow({ side, login, state, canRetry, onRetry, onEdit }: SideRowProps
               {state.status === 'ready' && <Icon name="check" size={14} />}
               {statusLine(state)}
             </p>
+            {state.status === 'loading' && state.progress?.commitSearch && (
+              <p className="wr-cmp-load__status">{formatCommitSearch(state.progress.commitSearch)}</p>
+            )}
           </>
         )}
       </div>

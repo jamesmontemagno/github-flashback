@@ -10,10 +10,10 @@
  * issues. Commits use `author-date:`, the date the author wrote the commit (not when it was pushed).
  */
 import { daysBetween, rangeQuery, splitSpan, type DateSpan } from '../dates.ts'
-import type { Counted, RawCommit, RawIssue, RawPr, RawThread } from '../types.ts'
+import type { CommitSearchProgress, Counted, RawCommit, RawIssue, RawPr, RawThread } from '../types.ts'
 import { attempt, failedCount, settleAll, type CollectContext } from './context.ts'
 import type { ReposResult } from './repos.ts'
-import { parseCommit, parseIssue, parsePr, parseThread, searchCount, searchPage, sumPages } from './search.ts'
+import { parseCommit, parseIssue, parsePr, parseThread, searchCount, searchPage, sumPages, type SearchPage } from './search.ts'
 
 const COMMIT_SAMPLE = 300
 const PR_SAMPLE = 300
@@ -37,10 +37,23 @@ export interface CommitsResult {
 const MAX_SEARCH_PAGES = 10 // GitHub returns at most 1,000 matches per query.
 
 /** Count a SHA once, even when unrelated repos contain copies of the same Git history. */
-export async function collectCommits(ctx: CollectContext, step: 'commits' | 'copilot' = 'commits'): Promise<CommitsResult> {
+export async function collectCommits(
+  ctx: CollectContext,
+  step: 'commits' | 'copilot' = 'commits',
+  onProgress?: (progress: CommitSearchProgress) => void,
+): Promise<CommitsResult> {
   const trailer = step === 'copilot'
   const what = trailer ? 'your Copilot co-authored commits' : 'your commits'
   const chunks = trailer ? [ctx.span] : chunksFor(ctx.span, 4)
+  const unique = new Map<string, RawCommit>()
+  let checked = 0
+  let reportedMatches = 0
+  let rangesRead = 0
+  let reliableTotal = true
+  const report = (state: CommitSearchProgress['state']) => onProgress?.({
+    checked, distinct: unique.size, state,
+    totalMatches: rangesRead === chunks.length && reliableTotal ? reportedMatches : null,
+  })
   // Bound anonymous paging to one extra search window across all date ranges.
   let extraPages = (MAX_SEARCH_PAGES - 1) * (ctx.client.authenticated ? chunks.length : 1)
   const jobs = chunks.map(async (chunk) => {
@@ -49,28 +62,40 @@ export async function collectCommits(ctx: CollectContext, step: 'commits' | 'cop
     const read = (page: number) =>
       searchPage(ctx, { kind: 'commits', terms, perPage: MAX_PAGE_SIZE, page, sort: 'author-date', step }, parseCommit)
     const first = await read(1)
-    const items = first.items
-    let incomplete = first.incomplete
+    rangesRead++
+    reportedMatches += first.total
+    let received = 0
+    let incomplete = false
+    const matches = new Set<string>()
+    const record = (result: SearchPage<RawCommit>) => {
+      received += result.items.length
+      checked += result.items.length
+      if (result.incomplete || result.total !== first.total || received > first.total) {
+        incomplete = true
+        reliableTotal = false
+      }
+      for (const item of result.items) {
+        matches.add(`${item.repo.toLowerCase()}@${item.sha}`)
+        if (!unique.has(item.sha)) unique.set(item.sha, item)
+      }
+      report('counting')
+    }
+    record(first)
     const pages = Math.min(MAX_SEARCH_PAGES, Math.ceil(first.total / MAX_PAGE_SIZE))
     for (let page = 2; page <= pages && extraPages > 0; page++) {
-      if (items.length < (page - 1) * MAX_PAGE_SIZE) break
+      if (received < (page - 1) * MAX_PAGE_SIZE) break
       extraPages--
       const next = await attempt(ctx, what, () => read(page))
       if (!next) break
-      incomplete ||= next.incomplete || next.total !== first.total
-      items.push(...next.items)
+      record(next)
     }
     // A repeated result within one repo can mean an index change shifted the page boundary.
-    const matches = new Set(items.map((item) => `${item.repo.toLowerCase()}@${item.sha}`))
-    return { items, incomplete: incomplete || matches.size !== first.total }
+    return incomplete || matches.size !== first.total
   })
-  const { values, failed } = await settleAll(ctx, what, jobs)
-  const unique = new Map<string, RawCommit>()
-  for (const { items } of values) {
-    for (const item of items) if (!unique.has(item.sha)) unique.set(item.sha, item)
-  }
-  const incomplete = failed > 0 || values.some((range) => range.incomplete)
+  const { values: partialRanges, failed } = await settleAll(ctx, what, jobs)
+  const incomplete = failed > 0 || partialRanges.includes(true)
   const counted = incomplete && !unique.size ? failedCount() : { total: unique.size, ok: true, incomplete }
+  report(!counted.ok ? 'unavailable' : incomplete ? 'partial' : 'complete')
   const ordered = [...unique.values()].sort((a, b) => Date.parse(b.authoredAt) - Date.parse(a.authoredAt))
   // Spread the retained details across the year without limiting the headline or the fallback calendar.
   const sample = ordered.length <= COMMIT_SAMPLE

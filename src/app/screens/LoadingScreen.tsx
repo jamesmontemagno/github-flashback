@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
 import type { CollectProgress } from '../../data/types.ts'
-import { formatCountdown } from '../fmt.ts'
+import { formatCommitSearch, formatCountdown } from '../fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../hooks.ts'
 import { progressFraction, parseWaitSeconds } from '../wrappedState.ts'
 import { Icon } from '../components/icons.tsx'
@@ -121,7 +121,7 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
   )
 
   return (
-    <section className="wr-loading wr-container" aria-labelledby="loading-title" aria-busy="true">
+    <section className="wr-loading wr-container" aria-labelledby="loading-title">
       <span className="wr-loading__who">
         {avatarOk && (
           <img
@@ -164,6 +164,9 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
         <div className="wr-progress__meta">
           <span>{progress ? `Step ${Math.min(progress.done + 1, progress.total)} of ${progress.total}` : 'Getting started'}</span>
           <span>{elapsed}s</span>
+        </div>
+        <div role="status" className="wr-progress__commits">
+          {progress?.commitSearch && formatCommitSearch(progress.commitSearch)}
         </div>
       </div>
 
