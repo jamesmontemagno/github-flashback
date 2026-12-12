@@ -4,7 +4,7 @@ import { getBoostToken, subscribeBoostToken, useHasBoostToken, useIncludePrivate
 import { runPipeline } from './pipeline.ts'
 import { profileRefreshKey, takeRefresh } from './refreshIntent.ts'
 import { recordActivity } from '../stats/activityApi.ts'
-import { useFastPref } from './speedPref.ts'
+import { getFastPref } from './speedPref.ts'
 import { createResultCache, createWrappedStore } from './wrappedStore.ts'
 import type { WrappedStore } from './wrappedStore.ts'
 import { initialWrappedState, wrappedKey, wrappedReducer } from './wrappedState.ts'
@@ -51,7 +51,12 @@ export function useWrapped(username: string | null, year: number): UseWrapped {
   const owner = useTokenLogin()
   // Private contributions are only ever requested for the token's own account.
   const privateForUser = privateAllowed && (owner === null || owner.toLowerCase() === (username ?? '').toLowerCase())
-  const fast = useFastPref()
+  // Read when a lookup starts or is retried. The form on an error screen can then change it without restarting
+  // that lookup, which would throw away what the visitor was typing.
+  const lookup = `${username ?? ''}:${year}:${attempt}`
+  const [speed, setSpeed] = useState(() => ({ lookup, fast: getFastPref() }))
+  if (speed.lookup !== lookup) setSpeed({ lookup, fast: getFastPref() })
+  const fast = speed.fast
   const options = useMemo(() => ({ includePrivate: boost && privateForUser, fast }), [boost, privateForUser, fast])
 
   useEffect(() => {

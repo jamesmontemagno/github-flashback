@@ -45,7 +45,7 @@ function levelFor(index: number): 1 | 2 | 3 | 4 {
   return h < 2 ? 1 : h < 5 ? 2 : h < 8 ? 3 : 4
 }
 
-/** The exact count is offered to skip only when it still has this long to run. */
+/** Skipping the exact count is offered only when it would save this long. */
 const SKIP_PROMPT_SECONDS = 30
 
 /** Routine search pacing shorter than this stays silent; only real limits or long pauses are worth a banner. */
@@ -117,7 +117,9 @@ export function LoadingScreen({ username, year, progress, onCancel, onSkip }: Lo
   const skipped = skippedLookup === lookup
   const search = progress?.commitSearch
   const timeLeft = formatTimeLeft(search?.etaSeconds)
-  const offerSkip = !!onSkip && !!search && search.state === 'counting' && (search.pagesLeft ?? 0) > 0 && (search.etaSeconds ?? 0) > SKIP_PROMPT_SECONDS
+  // What skipping saves is the commit pages still unread, for the profile or for Copilot. The other searches run either way.
+  const countLeft = formatTimeLeft(search?.skipSeconds)
+  const offerSkip = !!onSkip && !!search && (search.pagesLeft ?? 0) > 0 && (search.skipSeconds ?? 0) > SKIP_PROMPT_SECONDS
 
   useEffect(() => {
     const id = window.setInterval(() => setCaptionIndex((i) => (i + 1) % captions.length), 3600)
@@ -220,16 +222,19 @@ export function LoadingScreen({ username, year, progress, onCancel, onSkip }: Lo
         <div className="wr-count-offer">
           <strong>This profile has a lot of commits</strong>
           <span>
-            {skipped
-              ? 'Wrapping up with an estimate…'
-              : `${timeLeft ? `${timeLeft.charAt(0).toUpperCase()}${timeLeft.slice(1)} to count each one exactly.` : 'Counting each one exactly takes a while.'} Skip to see an estimate now${search?.estimate ? ` (about ${formatInt(search.estimate)} commits)` : ''}.`}
+            {!skipped &&
+              `${countLeft ? `${countLeft.charAt(0).toUpperCase()}${countLeft.slice(1)} to count each one exactly.` : 'Counting each one exactly takes a while.'} Skip to see an estimate now${search?.estimate ? ` (about ${formatInt(search.estimate)} commits)` : ''}.`}
+            {/* Present before it has anything to say, so the confirmation is announced. */}
+            <span role="status">{skipped ? 'Wrapping up with an estimate…' : ''}</span>
           </span>
+          {/* Stays focusable once used, so keyboard focus is not dropped. */}
           <Button
             variant="secondary"
             size="small"
-            disabled={skipped}
+            aria-disabled={skipped || undefined}
             leadingVisual={<Icon name="bolt" size={14} />}
             onClick={() => {
+              if (skipped) return
               setSkippedLookup(lookup)
               onSkip?.()
             }}

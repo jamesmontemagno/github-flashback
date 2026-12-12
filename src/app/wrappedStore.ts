@@ -34,6 +34,8 @@ export interface RunParams {
   refresh?: boolean
   /** Called after a successful live collection, never for a saved or stale-fallback result. */
   onFresh?: () => void
+  /** Called when a Fast or skipped count could only report the pages it read. The result is shown, but not remembered. */
+  onCutShort?: () => void
 }
 
 export type Runner = (params: RunParams) => Promise<WrappedStats>
@@ -193,12 +195,16 @@ export function createWrappedStore(
     }
     void (async () => {
       try {
+        let reusable = true
         const stats = await run({
           username,
           year,
           signal: job.controller.signal,
           settle: job.settle.signal,
           onProgress,
+          onCutShort: () => {
+            reusable = false
+          },
           ...(boost ? { boost } : {}),
           ...(options.fast ? { fast: true } : {}),
           ...(boost && options.includePrivate ? { includePrivate: true } : {}),
@@ -212,7 +218,7 @@ export function createWrappedStore(
             : {}),
         })
         if (job.controller.signal.aborted) throw new AbortedError()
-        if (!boost || epoch === boostEpoch) cache.set(key, stats)
+        if (reusable && (!boost || epoch === boostEpoch)) cache.set(key, stats)
         finish()
         emit(job, { type: 'success', key, stats })
       } catch (error) {

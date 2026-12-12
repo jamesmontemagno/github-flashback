@@ -35,6 +35,14 @@ describe('SearchLedger and secondsLeft', () => {
     expect(ledger.pagesLeft()).toBe(4)
   })
 
+  it('counts requested pages as unread, apart from the ones still to request', () => {
+    const ledger = new SearchLedger()
+    ledger.set('commits', 6, 2)
+    ledger.set('copilot', 3, 1)
+    expect(ledger.pagesLeft()).toBe(12)
+    expect(ledger.unrequested()).toBe(9)
+  })
+
   it('counts queued and planned searches at the smoothed pace, rounding up', () => {
     expect(secondsLeft({ pending: 3, cycleMs: 8100 }, 10)).toBe(106)
     expect(secondsLeft({ pending: 0, cycleMs: 4100 }, 0)).toBe(0)

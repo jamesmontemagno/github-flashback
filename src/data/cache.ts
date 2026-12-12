@@ -23,8 +23,11 @@ const RESULT_STORE = 'results'
 const REPO_STORE = 'repos'
 export const CACHE_STORES = [HTTP_STORE, RESULT_STORE, REPO_STORE] as const
 const MAX_ENTRIES: Record<StoreName, number> = { http: 150, results: 24, repos: 12 }
-/** Version 5 refreshes reports saved before complete signed-in activity collection. */
-const CACHE_VERSION = 5
+/**
+ * Version 6 keeps code from before estimates from reading a projected commit count as a `+` lower bound.
+ * Version 5 refreshed reports saved before complete signed-in activity collection.
+ */
+const CACHE_VERSION = 6
 
 type StoreName = (typeof CACHE_STORES)[number]
 

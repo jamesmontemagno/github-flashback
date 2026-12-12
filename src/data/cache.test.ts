@@ -151,7 +151,7 @@ describe('quick results', () => {
 
   it('never return an entry whose quick stamp does not match its key', async () => {
     const idb = createFakeIndexedDB({
-      existing: { version: 2, stores: { http: {}, repos: {}, results: { 'monalisa:2025:quick': { v: 4, data, storedAt: 1 }, 'monalisa:2025': { v: 4, data, storedAt: 1, quick: true } } } },
+      existing: { version: 2, stores: { http: {}, repos: {}, results: { 'monalisa:2025:quick': { v: 6, data, storedAt: 1 }, 'monalisa:2025': { v: 6, data, storedAt: 1, quick: true } } } },
     })
     const { results } = createWrappedCache({ indexedDB: idb.factory })
     expect(await results.get('monalisa', 2025, { mode: 'public', quick: true })).toBeUndefined()
@@ -181,7 +181,7 @@ describe('Boost results', () => {
 
   it('never return an entry whose stamp does not match its key', async () => {
     const idb = createFakeIndexedDB({
-      existing: { version: 2, stores: { http: {}, repos: {}, results: { 'monalisa:2025:boost:octocat': { v: 5, data, storedAt: 1, mode: 'boost', viewer: 'mona' } } } },
+      existing: { version: 2, stores: { http: {}, repos: {}, results: { 'monalisa:2025:boost:octocat': { v: 6, data, storedAt: 1, mode: 'boost', viewer: 'mona' } } } },
     })
     const { results } = createWrappedCache({ indexedDB: idb.factory })
     expect(await results.get('monalisa', 2025, { mode: 'boost', viewer: 'octocat' })).toBeUndefined()
@@ -191,7 +191,7 @@ describe('Boost results', () => {
     const idb = createFakeIndexedDB()
     const { results } = createWrappedCache({ indexedDB: idb.factory })
     await results.set(data, 42, { mode: 'boost', viewer: 'MonaLisa' })
-    expect(idb.records()).toEqual([{ v: 5, data, storedAt: 42, mode: 'boost', viewer: 'monalisa' }])
+    expect(idb.records()).toEqual([{ v: 6, data, storedAt: 42, mode: 'boost', viewer: 'monalisa' }])
   })
 })
 
@@ -215,8 +215,8 @@ describe('repository reports', () => {
 describe('IndexedDB', () => {
   const data = { username: 'MonaLisa', year: 2025 } as CollectedData
 
-  it('ignores previously sampled results without changing the IndexedDB schema', async () => {
-    const old = { v: 4, data, storedAt: Date.now() }
+  it('ignores results saved before commit estimates without changing the IndexedDB schema', async () => {
+    const old = { v: 5, data, storedAt: Date.now() }
     const idb = createFakeIndexedDB({ existing: { version: 2, stores: { http: {}, repos: {}, results: { 'monalisa:2025': old } } } })
     const cache = createWrappedCache({ indexedDB: idb.factory })
     expect(await cache.results.get('monalisa', 2025)).toBeUndefined()
@@ -224,7 +224,7 @@ describe('IndexedDB', () => {
   })
 
   it('upgrades a version 1 database without losing current-format results', async () => {
-    const saved = { v: 5, data, storedAt: 5 }
+    const saved = { v: 6, data, storedAt: 5 }
     const idb = createFakeIndexedDB({ existing: { version: 1, stores: { http: {}, results: { 'monalisa:2025': saved } } } })
     const cache = createWrappedCache({ indexedDB: idb.factory })
     expect(await cache.results.get('monalisa', 2025)).toEqual({ data, storedAt: 5 })

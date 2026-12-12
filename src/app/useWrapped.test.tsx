@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import type { RunParams } from './wrappedStore.ts'
 import { hasRefresh, profileRefreshKey, requestRefresh } from './refreshIntent.ts'
+import { setFastPref } from './speedPref.ts'
 
 const runs: RunParams[] = []
 vi.mock('./pipeline.ts', () => ({
@@ -34,4 +35,21 @@ it('skips saved copies when the landing pop-up asked for a refresh, only for tha
   ])
   expect(hasRefresh(profileRefreshKey('mona', 2025))).toBe(false)
   act(() => root.unmount())
+})
+
+it('reads the commit-count speed when a lookup starts, so changing it mid-lookup does not start another', () => {
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  const before = runs.length
+  act(() => root.render(<Probe username="nobody-here" />))
+  // The not-found screen offers the same Exact or Fast choice next to the username being corrected.
+  act(() => setFastPref(true))
+  expect(runs.slice(before).map((run) => [run.username, run.fast === true])).toEqual([['nobody-here', false]])
+  act(() => root.render(<Probe username="somebody" />))
+  expect(runs.slice(before).map((run) => [run.username, run.fast === true])).toEqual([
+    ['nobody-here', false],
+    ['somebody', true],
+  ])
+  act(() => root.unmount())
+  setFastPref(false)
 })

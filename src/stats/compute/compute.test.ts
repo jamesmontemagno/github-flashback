@@ -396,6 +396,17 @@ describe('computeStats: estimated and skipped counts', () => {
     expect(stats.notes.join('\n')).not.toMatch(/the \+ means/)
   })
 
+  it('flags a search-fallback calendar built from only part of the dated activity', () => {
+    const data = makeCollectedData({ calendar: { source: 'search-fallback' } })
+    const allRead = { ...data, counts: { ...data.counts, issuesOpened: { total: data.samples.issues.length, ok: true, incomplete: false } } }
+    expect(compute(allRead).calendar.partial).toBeUndefined()
+    // The fixture opened 14 issues and holds two of them.
+    expect(compute(data).calendar.partial).toBe(true)
+    const estimated = { ...allRead, counts: { ...allRead.counts, commits: projected(3100) } }
+    expect(compute(estimated).calendar.partial).toBe(true)
+    expect(compute({ ...estimated, calendar: { ...estimated.calendar, source: 'profile' } }).calendar.partial).toBeUndefined()
+  })
+
   it('keeps a larger GitHub contribution count as a lower bound over the estimate', () => {
     const base = { includesPrivate: true, privateContributions: 0 }
     const smaller = compute(makeCollectedData({ counts: { commits: projected(3100) }, boost: { ...base, exactCounts: { commits: 2000 } } }))

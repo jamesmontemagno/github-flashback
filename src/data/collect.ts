@@ -37,7 +37,7 @@ import { hasFastEstimate } from './commitEstimate.ts'
 import { assessFreshness, isRetained } from './freshness.ts'
 import { AbortedError, RateLimitError, UserNotFoundError } from './errors.ts'
 import { ProgressTracker } from './progress.ts'
-import type { CollectedData, CollectOptions, RawBoost } from './types.ts'
+import type { CollectedData, CollectOptions, Counted, RawBoost } from './types.ts'
 
 /** Test seams. None of these are needed in the browser. */
 export interface CollectDeps {
@@ -142,7 +142,14 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     const ledger = new SearchLedger()
     progress.setOutlook(() => {
       const pagesLeft = ledger.pagesLeft()
-      return pagesLeft === null ? null : { pagesLeft, etaSeconds: secondsLeft(client.searchOutlook(), pagesLeft) }
+      if (pagesLeft === null) return null
+      const outlook = client.searchOutlook()
+      return {
+        pagesLeft,
+        // Pages already requested are among the lane's pending searches, so only the rest are added to them.
+        etaSeconds: secondsLeft(outlook, ledger.unrequested()),
+        skipSeconds: secondsLeft({ ...outlook, pending: 0 }, pagesLeft),
+      }
     })
     const ctx = makeContext(client, profile.login, year, span, {
       warn: (message) => {
@@ -245,6 +252,8 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       ctx.warn(`You have more than ${MAX_LISTED_REPOS} public repositories; repository stats use the ${MAX_LISTED_REPOS} most recently pushed.`)
     }
 
+    const retained = (count: Counted, read: number) => count.ok && !count.incomplete && count.total === read
+    const authoredRetained = retained(prs.opened, prs.sample.length) && retained(issues.opened, issues.sample.length)
     const exact = reconcileBoost(boost)
     const signedIn = exact.calendar ?? years?.calendar
     const previousYearTotal = signedIn?.previousYearTotal ?? boost?.previousYearTotal ?? history?.find((entry) => entry.year === year - 1)?.total ?? null
@@ -286,11 +295,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       },
       collaboratorStars: repoBundle.collaboratorStars,
       starsGiven,
-      activityComplete: [
-        { count: commits.counted, read: commits.sample.length },
-        { count: prs.opened, read: prs.sample.length },
-        { count: issues.opened, read: issues.sample.length },
-      ].every(({ count, read }) => count.ok && !count.incomplete && count.total === read),
+      activityComplete: retained(commits.counted, commits.sample.length) && authoredRetained,
       samples: {
         pullRequests: prs.sample,
         issues: issues.sample,
@@ -314,7 +319,11 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       !quick &&
       (fast || options.settle?.aborted === true) &&
       [data.counts.commits, data.copilot.coAuthoredCommits].some((count) => count.ok && count.incomplete && !count.estimate)
-    if (results && !rateLimited && degradedStats(data) === 0 && !cutShort && (!authenticated || data.activityComplete)) {
+    if (cutShort) options.onCutShort?.()
+    // A signed-in report is saved only with every authored detail. A quick comparison, and a commit count the visitor
+    // chose to estimate, leave some out on purpose.
+    const detailed = !authenticated || quick || data.activityComplete || (commits.counted.estimate !== undefined && authoredRetained)
+    if (results && !rateLimited && degradedStats(data) === 0 && !cutShort && detailed) {
       await results.set(data, now.getTime(), writeScope).catch(() => undefined)
     }
     options.onFresh?.()

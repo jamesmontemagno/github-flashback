@@ -38,4 +38,18 @@ describe('speedPref', () => {
     expect(() => setFastPref(true)).not.toThrow()
     expect(getFastPref()).toBe(true)
   })
+
+  it('keeps the choice when storage can be read but not written, until a write works again', () => {
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    setFastPref(true)
+    expect(window.localStorage.getItem(SPEED_STORAGE_KEY)).toBeNull()
+    expect(getFastPref()).toBe(true)
+    write.mockRestore()
+    setFastPref(true)
+    expect(window.localStorage.getItem(SPEED_STORAGE_KEY)).toBe('fast')
+    setFastPref(false)
+    expect(getFastPref()).toBe(false)
+  })
 })

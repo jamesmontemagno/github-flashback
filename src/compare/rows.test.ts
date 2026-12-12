@@ -169,6 +169,30 @@ describe('buildRows', () => {
     expect(days.edge).toBe('b')
   })
 
+  it('shows calendar rows rebuilt from a partial read as lower bounds, and scores none of them', () => {
+    const partial = person({ calendarSource: 'search-fallback', activeDays: 90, streak: 4, busiestDay: 12 })
+    partial.calendar.partial = true
+    const rows = buildRows(partial, person({ activeDays: 60, streak: 3, busiestDay: 9 }))
+    expect(row(rows, 'active-days')).toMatchObject({ edge: 'none', a: { display: '90+', atLeast: true }, b: { display: '60' } })
+    expect(row(rows, 'streak')).toMatchObject({ edge: 'none', a: { display: '4+ days' } })
+    expect(row(rows, 'busiest-day')).toMatchObject({ edge: 'none', a: { display: '12+' } })
+    expect(row(rows, 'active-days').footnote).toMatch(/not scored\. .*some days are missing/)
+    expect(tally(rows).total).toBe(tally(buildRows(person(), person())).total - 3)
+  })
+
+  it('judges both sides on the Copilot signals a quick collection reads, whichever copy of a profile was saved', () => {
+    // Co-authored commits are this person's only Copilot signal, and a quick collection never reads them.
+    const full = person({ copilot: { detected: true, codingAgentPrs: stat(0), reviewedByCopilot: stat(0), coAuthoredCommits: stat(14, 'detected') } })
+    const quick = { ...person({ copilot: { codingAgentPrs: stat(0), reviewedByCopilot: stat(0), coAuthoredCommits: stat(0, 'unavailable') } }), quick: true as const }
+    const other = { ...person({ copilot: { detected: true, codingAgentPrs: stat(5), reviewedByCopilot: stat(2) } }), quick: true as const }
+    for (const mona of [full, quick]) {
+      const agent = row(buildRows(mona, other), 'copilot-agent-prs')
+      expect(agent).toMatchObject({ edge: 'none', a: { display: 'n/a', sub: 'None detected' }, b: { display: '5' } })
+    }
+    // Two full profiles show the co-authored row, so it still counts as a signal there.
+    expect(row(buildRows(full, { ...other, quick: undefined }), 'copilot-agent-prs')).toMatchObject({ edge: 'b', a: { display: '0' } })
+  })
+
   it('compares top language as text: same language is a tie, different languages have no edge', () => {
     const same = row(buildRows(person({ topLanguage: 'Rust' }), person({ topLanguage: 'Rust' })), 'top-language')
     expect(same.kind).toBe('text')

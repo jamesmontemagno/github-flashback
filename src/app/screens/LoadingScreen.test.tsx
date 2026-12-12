@@ -56,18 +56,18 @@ it('updates commit counts alongside a wait without moving the report-wide progre
 })
 
 describe('a long exact commit count', () => {
-  const counting: CommitSearchProgress = { checked: 200, totalMatches: 6604, distinct: 90, state: 'counting', estimate: 3100, pagesLeft: 30, etaSeconds: 200 }
+  const counting: CommitSearchProgress = { checked: 200, totalMatches: 6604, distinct: 90, state: 'counting', estimate: 3100, pagesLeft: 30, etaSeconds: 200, skipSeconds: 120 }
   const mount = (commitSearch: CommitSearchProgress | undefined, onSkip?: () => void) => {
     const progress: CollectProgress = { step: 'commits', label: 'Counting your commits...', done: 3, total: 11, commitSearch }
     act(() => root.render(<LoadingScreen username="octocat" year={2026} progress={progress} onCancel={vi.fn()} onSkip={onSkip} />))
   }
   const prompt = () => host.querySelector('.wr-count-offer')
 
-  it('shows the time left, and offers to skip when it is long', () => {
+  it('shows the time left overall, and offers to skip with the time the exact count alone still needs', () => {
     mount(counting, vi.fn())
     expect(host.querySelector('.wr-progress__meta')?.textContent).toMatch(/about 3 minutes left$/)
     expect(prompt()?.textContent).toContain('This profile has a lot of commits')
-    expect(prompt()?.textContent).toContain('About 3 minutes left to count each one exactly. Skip to see an estimate now (about 3,100 commits).')
+    expect(prompt()?.textContent).toContain('About 2 minutes left to count each one exactly. Skip to see an estimate now (about 3,100 commits).')
     expect(host.querySelector('.wr-progress__commits')?.textContent).toBe('Checked 200 of 6,604 matches · 90 distinct commits found so far')
   })
 
@@ -76,20 +76,32 @@ describe('a long exact commit count', () => {
     mount(counting, onSkip)
     const button = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Skip the exact count'))
     expect(button).toBeDefined()
+    const status = prompt()?.querySelector('[role="status"]')
+    expect(status?.textContent).toBe('')
+    button?.focus()
+    act(() => button?.click())
     act(() => button?.click())
     expect(onSkip).toHaveBeenCalledOnce()
-    expect(prompt()?.textContent).toContain('Wrapping up with an estimate')
-    expect(prompt()?.querySelector('button')?.disabled).toBe(true)
+    // The confirmation lands in the live region that was already there, and the button keeps keyboard focus.
+    expect(prompt()?.querySelector('[role="status"]')).toBe(status)
+    expect(status?.textContent).toBe('Wrapping up with an estimate…')
+    expect(button?.disabled).toBe(false)
+    expect(button?.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(button)
   })
 
   it.each([
-    ['the wait is short', { ...counting, etaSeconds: 30 }],
-    ['the time left is still unknown', { ...counting, etaSeconds: null }],
-    ['no extra pages are planned', { ...counting, pagesLeft: 0 }],
-    ['the count is already an estimate', { ...counting, state: 'estimated' as const }],
+    ['skipping would save little, however long the other searches take', { ...counting, skipSeconds: 30 }],
+    ['the paging plan is still unknown', { ...counting, etaSeconds: null, skipSeconds: undefined }],
+    ['no commit pages are left to read', { ...counting, pagesLeft: 0, skipSeconds: 0 }],
   ])('does not offer to skip when %s', (_, search) => {
     mount(search, vi.fn())
     expect(prompt()).toBeNull()
+  })
+
+  it('still offers to skip after the profile count is done, while Copilot commit pages remain', () => {
+    mount({ ...counting, state: 'complete', estimate: undefined, pagesLeft: 9, etaSeconds: 70, skipSeconds: 70 }, vi.fn())
+    expect(prompt()?.textContent).toContain('About a minute left to count each one exactly. Skip to see an estimate now.')
   })
 
   it('does not offer to skip without a handler, and hides the time left when short', () => {

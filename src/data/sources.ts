@@ -64,7 +64,7 @@ export const dataSources: DataSourceNote[] = [
     source: 'GitHub commit search, by author and date written. Flashback counts each commit ID (SHA) once across all repositories, even when projects share history.',
     query: 'GET /search/commits?q=author:{user} author-date:{range}',
     caveat:
-      'GitHub searches default branches only and returns up to 1,000 matches per query. Signed-in reports split busy date ranges and read every available page. ' +
+      'GitHub searches default branches only and returns up to 1,000 matches per query. Signed-in reports split busy date ranges and read every available page, unless you chose Fast or skipped the exact count. ' +
       'Signed-out reports keep bounded paging and retain up to 300 distinct commits. A + means more may exist. ' +
       `${PRIVATE_NOTE} ${LARGER_NOTE}`,
   },

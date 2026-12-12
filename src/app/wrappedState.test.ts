@@ -393,6 +393,31 @@ describe('Fast runs and skipping', () => {
     expect(seen.actions.map((action) => action.type)).toEqual(['start', 'success'])
   })
 
+  it('shows a count that was cut short without remembering it, so the next visit counts again', async () => {
+    let cutShort = true
+    let runs = 0
+    const store = createWrappedStore(async ({ onCutShort }) => {
+      runs++
+      if (cutShort) onCutShort?.()
+      return sampleStats('light')
+    }, createResultCache(null))
+    const first = collect()
+    store.subscribe('a:1', 'a', 1, first.listener)
+    await flush()
+    expect(first.actions.at(-1)).toMatchObject({ type: 'success' })
+
+    cutShort = false
+    const second = collect()
+    store.subscribe('a:1', 'a', 1, second.listener)
+    await flush()
+    expect(runs).toBe(2)
+    expect(second.actions.at(-1)).not.toHaveProperty('fromCache')
+    const later = collect()
+    store.subscribe('a:1', 'a', 1, later.listener)
+    expect(later.actions).toEqual([expect.objectContaining({ type: 'success', fromCache: true })])
+    expect(runs).toBe(2)
+  })
+
   it('ignores a skip when nothing is loading', () => {
     const store = createWrappedStore(async () => sampleStats('light'), createResultCache(null))
     expect(() => store.skip('a:1')).not.toThrow()

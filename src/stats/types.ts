@@ -66,6 +66,11 @@ export interface CalendarStats {
   /** One entry per day from Jan 1 through `through` (inclusive). */
   days: DayCount[]
   source: 'search-fallback' | 'graphql' | 'profile'
+  /**
+   * `search-fallback` only: some of the year's dated commits, pull requests, or issues were not read, so the active days,
+   * streaks, and busiest day are lower bounds.
+   */
+  partial?: true
   total: number
   activeDays: number
   busiestDay: { date: IsoDate; count: number } | null

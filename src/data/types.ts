@@ -15,10 +15,12 @@ export interface CommitSearchProgress {
   state: 'counting' | 'complete' | 'partial' | 'unavailable' | 'estimated'
   /** What the count would be if paging stopped now; null until every date range has reported a total. */
   estimate?: number | null
-  /** Extra commit search pages still planned. Skipping the exact count saves these. */
+  /** Commit search pages not read yet, across the profile and Copilot counts. Skipping the exact count saves these. */
   pagesLeft?: number
   /** Seconds until the run's searches finish at the current pace; null until the paging plan is known. */
   etaSeconds?: number | null
+  /** Seconds that skipping the exact count would save: `pagesLeft` at the current pace, without the other searches. */
+  skipSeconds?: number
 }
 
 export interface CollectProgress {
@@ -70,6 +72,8 @@ export interface CollectOptions {
   onProgress?: (p: CollectProgress) => void
   /** Called after a successful live collection, never for a saved or stale-fallback result. */
   onFresh?: () => void
+  /** Called when a Fast or skipped count could only report the pages it read, so the result must not be reused. */
+  onCutShort?: () => void
   /** Injectable clock for tests. */
   now?: Date
 }

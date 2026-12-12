@@ -183,6 +183,8 @@ test.describe('brand accessibility', () => {
 
     await prompt.getByRole('button', { name: 'Skip the exact count' }).click()
     await expect(prompt.getByRole('button')).toBeDisabled()
+    await expect(prompt.getByRole('button')).toBeFocused()
+    await expect(prompt.getByRole('status')).toHaveText('Wrapping up with an estimate…')
     await waitForMockedReport(page)
     await expect(page.locator('#section-numbers')).toContainText('≈')
   })

@@ -49,22 +49,26 @@ export function projectDistinct(ranges: readonly RangeReading[]): number {
 export type LedgerKey = 'commits' | 'copilot'
 
 /**
- * Remembers how many commit search pages each search still plans to request. Pages already queued are counted by
- * the lane itself, so this holds only the ones not requested yet.
+ * Remembers the commit search pages each search has not read yet: the ones it still plans to request, and the ones
+ * it has requested but not heard back from. The visitor can skip both kinds.
  */
 export class SearchLedger {
-  private readonly planned = new Map<LedgerKey, number>()
+  private readonly pages = new Map<LedgerKey, { planned: number; requested: number }>()
 
-  set(key: LedgerKey, pagesLeft: number): void {
-    this.planned.set(key, Math.max(0, pagesLeft))
+  /** `planned` pages are not requested yet; `requested` ones are queued or on their way. */
+  set(key: LedgerKey, planned: number, requested = 0): void {
+    this.pages.set(key, { planned: Math.max(0, planned), requested: Math.max(0, requested) })
   }
 
-  /** Planned pages across both searches, or null until the profile's own commit search has a plan. */
+  /** Unread pages across both searches, or null until the profile's own commit search has a plan. */
   pagesLeft(): number | null {
-    if (!this.planned.has('commits')) return null
-    let sum = 0
-    for (const pages of this.planned.values()) sum += pages
-    return sum
+    if (!this.pages.has('commits')) return null
+    return this.unrequested() + [...this.pages.values()].reduce((sum, { requested }) => sum + requested, 0)
+  }
+
+  /** Unread pages not requested yet. The requested ones already count as pending on the Search lane. */
+  unrequested(): number {
+    return [...this.pages.values()].reduce((sum, { planned }) => sum + planned, 0)
   }
 }
 

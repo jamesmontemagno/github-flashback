@@ -46,7 +46,7 @@ export class ProgressTracker {
   private readonly report: ((progress: CollectProgress) => void) | undefined
   private readonly steps: readonly StepDef[]
   private commitSearch?: CommitSearchProgress
-  private outlook: (() => Pick<CommitSearchProgress, 'pagesLeft' | 'etaSeconds'> | null) | null = null
+  private outlook: (() => Pick<CommitSearchProgress, 'pagesLeft' | 'etaSeconds' | 'skipSeconds'> | null) | null = null
 
   /**
    * `boost` adds the token-only steps (exact numbers and yearly history) to the narration. Without it they do not exist.
@@ -84,7 +84,7 @@ export class ProgressTracker {
   }
 
   /** Where the time left comes from. Read fresh on every emission, so it follows the queue as it drains. */
-  setOutlook(outlook: () => Pick<CommitSearchProgress, 'pagesLeft' | 'etaSeconds'> | null): void {
+  setOutlook(outlook: () => Pick<CommitSearchProgress, 'pagesLeft' | 'etaSeconds' | 'skipSeconds'> | null): void {
     this.outlook = outlook
   }
 
