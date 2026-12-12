@@ -493,7 +493,7 @@ function Unlock({ mode, navigate }: { mode: 'live' | 'demo'; navigate: Navigate 
         <Heading as="h3" size="6" className="wr-h3">See the numbers public data cannot</Heading>
         <p>
           {login
-            ? 'Signed-in visitors get an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage, for their own account only.'
+            ? 'Signing in unlocks contribution calendars for any profile. Lines changed, PR and review details, discussions, reactions, and eligible Copilot usage are available for your own account only.'
             : 'Sign in with GitHub to unlock an exact contribution calendar, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. Read-only access that stays in this tab.'}
         </p>
         <ul className="wr-ghost" aria-label="What Boost adds">

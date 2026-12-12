@@ -2,8 +2,8 @@
  * `collectAll`: gathers everything the Flashback stats need from public GitHub data, entirely in the browser.
  *
  * Flow: validate -> (usable saved result and no refresh? done) -> profile (fails fast, saves search budget) -> fan out the
- * repos/orgs, stars, and the Search plan concurrently -> assemble `CollectedData`. Public reports prefer the profile
- * graph; private reports prefer the signed-in GraphQL calendar. Dated search results are the last resort.
+ * repos/orgs, stars, and the Search plan concurrently -> assemble `CollectedData`. Prefer a complete signed-in
+ * GraphQL calendar, then the public profile graph. Dated search results are the last resort.
  * Every request goes to api.github.com, except the credential-free profile graph read from github.com.
  *
  * Failure policy: only an unknown user, an unsupported account, a bad token, cancellation, or a rate limit that
@@ -29,7 +29,7 @@ import { fetchYearHistory } from './collectors/history.ts'
 import { collectRepoLanguages } from './collectors/languages.ts'
 import { fetchOrgs, fetchProfile } from './collectors/profile.ts'
 import { fetchProfileGraph, graphCanCover, type ProfileGraph } from './collectors/profileGraph.ts'
-import { fetchRepos } from './collectors/repos.ts'
+import { fetchCollaboratorStars, fetchRepos } from './collectors/repos.ts'
 import { fetchStarsGiven } from './collectors/starred.ts'
 import { throughFor, yearStart } from './dates.ts'
 import { assessFreshness, isRetained } from './freshness.ts'
@@ -54,6 +54,7 @@ const MAX_LISTED_REPOS = 200
 function degradedStats(data: CollectedData): number {
   const entries: { ok: boolean }[] = [
     ...Object.values(data.counts),
+    data.collaboratorStars,
     data.starsGiven,
     data.copilot.codingAgentPrs,
     data.copilot.codingAgentPrsMerged,
@@ -85,14 +86,15 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
   if (signal?.aborted) throw new AbortedError()
 
   const authenticated = Boolean(options.token?.trim())
-  // A token run only sees private repositories when the visitor explicitly allowed it.
-  const includePrivate = authenticated && options.includePrivate === true
+  // A published copy can use the signed-in request budget, but never the viewer's calendar or history.
+  const signedInStats = authenticated && !options.forPublicShare
+  const includePrivate = signedInStats && options.includePrivate === true
   const viewer = authenticated ? options.viewer?.trim() || null : null
   const shared = deps.cache === undefined ? getSharedCache() : deps.cache
   // Token results are saved apart from public ones, per mode and per token owner; with no known owner, not at all.
   const scope: ResultScope = authenticated ? { mode: includePrivate ? 'boost-private' : 'boost', viewer } : { mode: 'public' }
-  const results = authenticated && !viewer ? null : (shared?.results ?? null)
-  const progress = new ProgressTracker(options.onProgress, { boost: authenticated })
+  const results = options.forPublicShare || (authenticated && !viewer) ? null : (shared?.results ?? null)
+  const progress = new ProgressTracker(options.onProgress, { boost: signedInStats })
   progress.start()
 
   const saved = await results?.get(login, year, scope).catch(() => undefined)
@@ -149,22 +151,23 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     const communityWork = tracked('community', collectCommunity(ctx))
 
     // Per-year totals need GraphQL, so only a token run can chart "Your years on GitHub".
-    const historyWork: Promise<CollectedData['history']> = authenticated
+    const historyWork = signedInStats
       ? tracked(
           'history',
           attempt(ctx, 'your contribution history', () => fetchYearHistory(ctx, profile.createdAt)),
         )
       : Promise.resolve(null)
-    const boostWork: Promise<RawBoost | null> = authenticated
+    const boostWork: Promise<RawBoost | null> = signedInStats
       ? tracked('boost', attempt(ctx, 'your exact numbers', () => collectBoost(ctx)))
       : Promise.resolve(null)
     const reposListWork = attempt(ctx, 'your repositories', () => (bundle ? bundle.repos() : fetchRepos(client, profile.login)))
     const orgsWork = attempt(ctx, 'your organizations', () => fetchOrgs(client, profile.login))
     const reposWork = tracked(
       'repos',
-      Promise.all([reposListWork, orgsWork]).then(async ([listed, orgs]) => ({
+      Promise.all([reposListWork, orgsWork, fetchCollaboratorStars(ctx)]).then(async ([listed, orgs, collaboratorStars]) => ({
         listed,
         orgs,
+        collaboratorStars,
         newRepos: await countNewRepos(ctx, listed),
       })),
     )
@@ -203,29 +206,33 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     ])
     const readProfileGraph = async (): Promise<ProfileGraph | null> => {
       if (!graphCanCover(span, now.toISOString().slice(0, 10))) return null
-      // Private reports only need the public fallback if the signed-in calendar failed.
-      if (includePrivate && (await boostWork)?.calendarDays) return null
+      if (signedInStats) {
+        const [boost, years] = await Promise.all([boostWork, historyWork])
+        if (boost?.calendarDays || years?.calendar) return null
+      }
       return attempt(ctx, 'the public contribution graph', () =>
         fetchProfileGraph(deps.fetch ?? fetch, profile.login, span, signal, apiWork),
       )
     }
     const [apiResults, graph] = await Promise.all([apiWork, readProfileGraph()])
-    const [commits, prs, issues, reviews, copilot, community, history, boost, repoBundle, starsGiven, repoLanguages] = apiResults
+    const [commits, prs, issues, reviews, copilot, community, years, boost, repoBundle, starsGiven, repoLanguages] = apiResults
+    const history = years?.history ?? null
 
     if (repoBundle.listed && !repoBundle.listed.complete) {
       ctx.warn(`You have more than ${MAX_LISTED_REPOS} public repositories; repository stats use the ${MAX_LISTED_REPOS} most recently pushed.`)
     }
 
     const exact = reconcileBoost(boost)
+    const signedIn = exact.calendar ?? years?.calendar
+    const previousYearTotal = signedIn?.previousYearTotal ?? boost?.previousYearTotal ?? history?.find((entry) => entry.year === year - 1)?.total ?? null
     let calendar: CollectedData['calendar']
-    if (graph) {
-      const previousYearTotal = exact.calendar?.previousYearTotal ?? history?.find((entry) => entry.year === year - 1)?.total ?? null
+    if (signedIn) {
+      calendar = { ...signedIn, previousYearTotal }
+    } else if (graph) {
       calendar = { days: graph.days, source: 'profile', previousYearTotal }
-    } else if (exact.calendar) {
-      calendar = exact.calendar
     } else {
       const observed = [
-        ...commits.sample.map((commit) => commit.authoredAt),
+        ...commits.dates,
         ...prs.sample.map((pr) => pr.createdAt),
         ...issues.sample.map((issue) => issue.createdAt),
       ]
@@ -253,6 +260,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
         ossPullRequests: community.oss,
         newRepos: repoBundle.newRepos,
       },
+      collaboratorStars: repoBundle.collaboratorStars,
       starsGiven,
       samples: {
         pullRequests: prs.sample,

@@ -7,8 +7,8 @@
  *  - Co-authored commits: a plain-text search for the `Co-authored-by: Copilot` trailer, so it is "detected",
  *    not exact.
  */
-import { rangeQuery } from '../dates.ts'
 import type { RawCopilot } from '../types.ts'
+import { collectCommits } from './activity.ts'
 import { attempt, failedCount, type CollectContext } from './context.ts'
 import { parsePr, searchCount, searchPage } from './search.ts'
 
@@ -37,13 +37,7 @@ export async function collectCopilot(ctx: CollectContext): Promise<RawCopilot> {
       step: 'copilot',
     }),
   )
-  const trailerJob = attempt(ctx, 'your Copilot co-authored commits', () =>
-    searchCount(ctx, {
-      kind: 'commits',
-      terms: ['"Co-authored-by: Copilot"', `author:${ctx.login}`, `author-date:${rangeQuery(ctx.span)}`],
-      step: 'copilot',
-    }),
-  )
+  const trailerJob = collectCommits(ctx, 'copilot')
 
   const [agent, merged, reviewed, trailer] = await Promise.all([agentJob, mergedJob, reviewedJob, trailerJob])
   return {
@@ -51,6 +45,6 @@ export async function collectCopilot(ctx: CollectContext): Promise<RawCopilot> {
     codingAgentPrsMerged: merged ?? failedCount(),
     codingAgentSample: agent?.items ?? [],
     reviewedByCopilot: reviewed ?? failedCount(),
-    coAuthoredCommits: trailer ?? failedCount(),
+    coAuthoredCommits: trailer.counted,
   }
 }

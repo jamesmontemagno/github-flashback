@@ -66,6 +66,12 @@ describe('runPipeline', () => {
     expect(collectAll.mock.calls[1]?.[0]).toMatchObject({ includePrivate: true })
   })
 
+  it('requests a public calendar when preparing a shareable copy', async () => {
+    setBoostToken(TOKEN)
+    await runPipeline({ ...base(), boost: true, forPublicShare: true })
+    expect(collectAll.mock.calls[0]?.[0]).toMatchObject({ forPublicShare: true, includePrivate: false })
+  })
+
   it('stops quietly when the token was forgotten before a Boost run began', async () => {
     await expect(runPipeline({ ...base(), boost: true })).rejects.toBeInstanceOf(AbortedError)
     expect(collectAll).not.toHaveBeenCalled()

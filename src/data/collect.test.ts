@@ -15,6 +15,7 @@ import {
   createFakeClock,
   createMockGitHub,
   jsonResponse,
+  searchBody,
   USERNAME,
   type MockGitHub,
   type MockOptions,
@@ -93,7 +94,7 @@ describe('collectAll: happy path', () => {
     expect(data.repos.find((repo) => repo.fullName === 'MonaLisa/forked-thing')?.fork).toBe(true)
 
     expect(data.counts).toEqual({
-      commits: { total: 40, ok: true, incomplete: false },
+      commits: { total: 2, ok: true, incomplete: false },
       pullRequests: { total: 28, ok: true, incomplete: false },
       pullRequestsMerged: { total: 4, ok: true, incomplete: false },
       issuesOpened: { total: 6, ok: true, incomplete: false },
@@ -103,12 +104,13 @@ describe('collectAll: happy path', () => {
       ossPullRequests: { total: 5, ok: true, incomplete: false },
       newRepos: { total: 1, ok: true, incomplete: false },
     })
+    expect(data.collaboratorStars).toEqual({ total: 123, ok: true, incomplete: false })
     expect(data.starsGiven).toEqual({ total: 3, ok: true, incomplete: false })
     expect(data.copilot).toMatchObject({
       codingAgentPrs: { total: 4, ok: true },
       codingAgentPrsMerged: { total: 3, ok: true },
       reviewedByCopilot: { total: 2, ok: true },
-      coAuthoredCommits: { total: 5, ok: true },
+      coAuthoredCommits: { total: 1, ok: true },
     })
     expect(data.copilot.codingAgentSample).toHaveLength(1)
 
@@ -124,13 +126,13 @@ describe('collectAll: happy path', () => {
     expect(data.samples.reviewedThreads.map((thread) => thread.kind)).toEqual(['issue', 'pr'])
     expect(data.samples.commentedThreads[0]).toMatchObject({ author: 'hubot', comments: 87, repo: 'octo-org/platform' })
 
-    // 19 Search calls, 4 base core calls, and at most 8 language breakdowns.
+    // 19 Search calls, 5 base core calls, and at most 8 language breakdowns.
     expect(github.searches()).toHaveLength(19)
     const languageCalls = github.calls.filter((call) => call.url.pathname.endsWith('/languages'))
     expect(languageCalls.length).toBeLessThanOrEqual(8)
     expect(Object.keys(data.repoLanguages ?? {})).toHaveLength(languageCalls.length)
-    expect(github.apiCalls()).toHaveLength(23 + languageCalls.length)
-    expect(data.rateLimit.requestsMade).toBe(23 + languageCalls.length)
+    expect(github.apiCalls()).toHaveLength(24 + languageCalls.length)
+    expect(data.rateLimit.requestsMade).toBe(24 + languageCalls.length)
     expect(data.rateLimit.search).toBeDefined()
     expect(data.rateLimit.limit).toBe(60)
   })
@@ -174,6 +176,48 @@ describe('collectAll: happy path', () => {
   it('treats an @-prefixed username as the username', async () => {
     const { collect } = setup()
     await expect(collect({ username: ' @MonaLisa ' })).resolves.toMatchObject({ username: 'MonaLisa' })
+  })
+})
+
+describe('collectAll: distinct commits', () => {
+  const hit = (index: number, repo = 'demo') => ({
+    sha: index.toString(16).padStart(40, '0'),
+    repository: { full_name: `octo-org/${repo}` },
+    commit: { author: { date: '2025-01-07T12:00:00Z' }, message: 'Add widget' },
+  })
+
+  it('counts a SHA only once across repositories and pages, including the calendar and Copilot sample', async () => {
+    const hits = Array.from({ length: 904 }, (_, i) => hit(i % 261, `copy-${Math.floor(i / 261)}`))
+    const { collect, github } = setup({ mock: { respond: (call) => {
+      if (call.url.pathname !== '/search/commits') return undefined
+      if (query(call).includes('Co-authored-by')) return jsonResponse(searchBody(2, [hit(1), hit(1, 'mirror')]))
+      if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
+      const page = Number(call.url.searchParams.get('page'))
+      return jsonResponse(searchBody(hits.length, hits.slice((page - 1) * 100, page * 100)))
+    } } })
+    const data = await collect()
+    expect(commitSearches(github)).toHaveLength(13)
+    expect(data.counts.commits).toEqual({ total: 261, ok: true, incomplete: false })
+    expect(data.samples.commits).toHaveLength(261)
+    expect(data.calendar.days[6].count).toBe(261)
+    expect(data.copilot.coAuthoredCommits).toEqual({ total: 1, ok: true, incomplete: false })
+  })
+
+  it.each(['cap', 'failed page', 'incomplete', 'overlap'])('keeps only observed SHAs on a %s', async (problem) => {
+    const { collect, github } = setup({ mock: { respond: (call) => {
+      if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
+      if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
+      const page = Number(call.url.searchParams.get('page'))
+      if (problem === 'failed page' && page === 2) return unprocessable()
+      const first = problem === 'overlap' ? 0 : (page - 1) * 100
+      return jsonResponse(searchBody(problem === 'cap' ? 2000 : 200, Array.from({ length: 100 }, (_, i) => hit(first + i)), problem === 'incomplete'))
+    } } })
+    const data = await collect()
+    const total = problem === 'cap' ? 1000 : problem === 'incomplete' ? 200 : 100
+    expect(data.counts.commits).toEqual({ total, ok: true, incomplete: true })
+    expect(data.samples.commits).toHaveLength(Math.min(300, total))
+    expect(data.calendar.days[6].count).toBe(total)
+    expect(commitSearches(github).every((call) => Number(call.url.searchParams.get('page')) <= 10)).toBe(true)
   })
 })
 
@@ -237,10 +281,14 @@ describe('collectAll: calendar', () => {
     expect(calendar.days.filter((day) => day.count === 0).every((day) => day.level === 0)).toBe(true)
   })
 
-  it('uses the graph on the GitHub profile for the current year, read from github.com without the token', async () => {
+  it('falls back to the public graph without a token if the signed-in calendar is incomplete', async () => {
     const profileGraph = profileGraphBody('2026-03-12', { '2025-12-30': 500, '2026-01-05': 40, '2026-03-12': 2 })
-    // Someone else's token: Boost is ignored for this profile, so only the public graph can make the calendar exact.
-    const { collect, github } = setupBoost({ viewer: 'other-person' }, { options: { year: 2026 }, mock: { graphql: true, profileGraph } })
+    const { collect, github } = setupBoost({
+      viewer: 'other-person',
+      respond: ({ document }) => document === 'calendar'
+        ? jsonResponse({ data: { user: { y2026: { contributionCalendar: { totalContributions: 0, weeks: [] } } } } })
+        : undefined,
+    }, { options: { year: 2026 }, mock: { graphql: true, profileGraph } })
     const { calendar } = await collect({ token: 'ghp_profile_secret', viewer: 'other-person' })
 
     expect(calendar.source).toBe('profile')
@@ -252,15 +300,56 @@ describe('collectAll: calendar', () => {
     expect(graphCalls[0].headers.has('authorization')).toBe(false)
   })
 
-  it('uses the same public calendar signed out and signed in as the owner, retaining the previous year', async () => {
+  it.each([USERNAME, 'other-person'])('prefers the signed-in calendar for %s without enabling private details', async (viewer) => {
     const profileGraph = profileGraphBody('2026-03-12', { '2025-12-31': 500, '2026-03-12': 42 })
     const run = { options: { year: 2026 }, mock: { graphql: true, profileGraph } }
     const anonymous = await setup(run).collect()
-    const owner = await setupBoost({ viewer: USERNAME, previousYearTotal: 100 }, run).collect({ token: 'test', viewer: USERNAME })
+    const { collect, github, fake } = setupBoost({ viewer, previousYearTotal: 100, yearTotals: { 2025: 100 }, dayCount: () => 1 }, run)
+    const signed = await collect({ token: 'test', viewer })
 
     expect(anonymous.calendar.source).toBe('profile')
-    expect(owner.calendar).toEqual({ ...anonymous.calendar, previousYearTotal: 100 })
-    expect(owner.boost?.includesPrivate).toBe(false)
+    expect(anonymous.calendar.days.at(-1)?.count).toBe(42)
+    expect(signed.calendar).toMatchObject({ source: 'graphql', previousYearTotal: 100 })
+    expect(signed.calendar.days).toHaveLength(71)
+    expect(signed.calendar.days.at(-1)).toEqual({ date: '2026-03-12', count: 1, level: 1 })
+    expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(false)
+    expect(fake.ofDocument('private')).toHaveLength(0)
+    if (viewer === USERNAME) {
+      expect(signed.boost?.includesPrivate).toBe(false)
+    } else {
+      expect(signed.boost).toBeNull()
+      expect(fake.ofDocument('calendar')).toHaveLength(1)
+      expect(fake.requests.every((r) => r.document === 'calendar' || r.document === 'history')).toBe(true)
+    }
+  })
+
+  it('retains the selected calendar and previous year if a long account history times out', async () => {
+    const { collect } = setupBoost({
+      viewer: 'other-person',
+      yearTotals: { 2025: 1500 },
+      respond: ({ document }) => document === 'history' ? jsonResponse({}, { status: 502 }) : undefined,
+    })
+    const data = await collect({ year: 2026, token: 'test', viewer: 'other-person' })
+    expect(data.calendar).toMatchObject({ source: 'graphql', previousYearTotal: 1500 })
+    expect(data.history).toBeNull()
+    expect(data.warnings.join(' ')).toContain('earlier contribution history')
+  })
+
+  it('never publishes the viewer calendar or reuses its cache for a public snapshot', async () => {
+    const cache = createWrappedCache({ indexedDB: null })
+    const profileGraph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
+    const run = { options: { year: 2026, token: 'test', viewer: USERNAME }, mock: { graphql: true, profileGraph }, deps: { cache } }
+    const signedIn = await setupBoost({}, run).collect()
+    expect(signedIn.calendar.source).toBe('graphql')
+    const { collect, fake, github } = setupBoost({}, run)
+    const snapshot = await collect({ forPublicShare: true, includePrivate: true })
+    expect(snapshot.calendar.source).toBe('profile')
+    expect(snapshot.calendar.days.at(-1)?.count).toBe(42)
+    expect(snapshot.history).toBeNull()
+    expect(snapshot.boost).toBeNull()
+    expect(fake.requests).toEqual([])
+    expect(github.searches().every((call) => query(call).includes('is:public'))).toBe(true)
+    expect((await collect()).calendar).toEqual(signedIn.calendar)
   })
 
   it('starts the graph in parallel and accepts a late result up to ten seconds after the other requests finish', async () => {
@@ -299,10 +388,13 @@ describe('collectAll: calendar', () => {
     expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(false)
   })
 
-  it('falls back to the signed-in calendar when the public graph is incomplete', async () => {
-    const { collect } = setupBoost({ viewer: USERNAME }, { mock: { profileGraph: profileGraphBody('2026-03-11') } })
+  it('uses the search estimate when neither the signed-in nor public calendar is complete', async () => {
+    const { collect } = setupBoost({
+      viewer: USERNAME,
+      respond: ({ document }) => document === 'summary' ? unprocessable() : undefined,
+    }, { mock: { profileGraph: profileGraphBody('2026-03-11') } })
     const data = await collect({ year: 2026, token: 'test', viewer: USERNAME })
-    expect(data.calendar.source).toBe('graphql')
+    expect(data.calendar.source).toBe('search-fallback')
     expect(data.calendar.days.at(-1)?.date).toBe('2026-03-12')
   })
 
@@ -404,7 +496,7 @@ describe('collectAll: graceful degradation', () => {
       },
     })
     const data = await collect()
-    expect(data.counts.commits).toEqual({ total: 30, ok: true, incomplete: true })
+    expect(data.counts.commits).toEqual({ total: 2, ok: true, incomplete: true })
     expect(data.warnings.some((warning) => warning.startsWith('Only part of your commits'))).toBe(true)
   })
 
@@ -419,6 +511,37 @@ describe('collectAll: graceful degradation', () => {
     })
     const data = await collect()
     expect(data.counts.commentedThreads).toEqual({ total: 1500, ok: true, incomplete: true })
+  })
+
+  it('counts only public member repos once across pages and never adds them to the owned list', async () => {
+    const first = Array.from({ length: 100 }, (_, i) => ({ full_name: `org/repo-${i}`, private: false, stargazers_count: 1 }))
+    const second = [
+      { full_name: 'ORG/Repo-99', private: false, stargazers_count: 1 },
+      { full_name: 'other/project', private: false, stargazers_count: 7 },
+      { full_name: 'monalisa/own', private: false, stargazers_count: 999 },
+      { full_name: 'org/secret', private: true, stargazers_count: 999 },
+    ]
+    const { collect } = setup({ mock: { respond: ({ url }) => url.searchParams.get('type') === 'member'
+      ? jsonResponse(url.searchParams.get('page') === '1' ? first : second) : undefined } })
+    const data = await collect()
+    expect(data.collaboratorStars).toEqual({ total: 107, ok: true, incomplete: false })
+    expect(data.repos).toHaveLength(3)
+    expect(data.counts.newRepos.total).toBe(1)
+    expect(JSON.stringify(data)).not.toContain('org/secret')
+  })
+
+  it.each([1, 2])('distinguishes missing and partial collaborator stars if page %i fails', async (failedPage) => {
+    const page = Array.from({ length: 100 }, (_, i) => ({ full_name: `org/repo-${i}`, private: false, stargazers_count: 2 }))
+    const { collect } = setup({ mock: { respond: ({ url }) => {
+      if (url.searchParams.get('type') !== 'member') return undefined
+      return Number(url.searchParams.get('page')) === failedPage ? unprocessable() : jsonResponse(page)
+    } } })
+    const data = await collect()
+    expect(data.collaboratorStars).toEqual(failedPage === 1
+      ? { total: 0, ok: false, incomplete: false }
+      : { total: 200, ok: true, incomplete: true })
+    expect(data.warnings.join(' ')).toContain('repositories you collaborate on')
+    expect(data.repos).toHaveLength(3)
   })
 
   it('degrades starsGiven when the starred list cannot be read', async () => {
@@ -527,7 +650,7 @@ describe('collectAll: Boost', () => {
     expect(afterStats).toEqual(beforeStats)
     expect(unknown.fake.ofDocument('summary')).toHaveLength(1)
     expect(known.fake.ofDocument('summary')).toHaveLength(0)
-    expect(known.fake.requests.map((request) => request.document)).toEqual(['history'])
+    expect(known.fake.requests.every((request) => ['calendar', 'history'].includes(request.document))).toBe(true)
     expect(known.github.searches()).toHaveLength(5)
   })
 
@@ -606,11 +729,11 @@ describe('collectAll: Boost', () => {
 
   it('reads "Your years on GitHub" through the token, one aliased year per GraphQL field', async () => {
     const { collect, fake, github } = setupBoost({ viewer: USERNAME, yearTotals: { 2012: 0, 2013: 40, 2024: 321, 2025: 900 } })
-    const data = await collect({ token: TOKEN })
+    const data = await collect({ token: TOKEN, viewer: USERNAME })
 
-    const [request] = fake.ofDocument('history')
-    expect(fake.ofDocument('history')).toHaveLength(1)
-    expect(request.headers.get('authorization')).toBe(`Bearer ${TOKEN}`)
+    const requests = fake.ofDocument('history')
+    expect(requests.length).toBeGreaterThan(1)
+    expect(requests.every((request) => request.headers.get('authorization') === `Bearer ${TOKEN}`)).toBe(true)
     expect(data.history?.[0]).toEqual({ year: 2013, total: 40 })
     expect(data.history?.at(-1)).toEqual({ year: 2025, total: 900 })
     expect(data.history).toHaveLength(13)
@@ -663,7 +786,8 @@ describe('collectAll: GraphQL fast paths on token runs', () => {
     expect(stable(viaGraphql)).toEqual(stable(viaRest))
     expect(rest.github.searches().length).toBeGreaterThan(15)
     expect(fast.github.searches().map((call) => call.url.pathname)).toEqual(Array(5).fill('/search/commits'))
-    const restPaths = fast.github.apiCalls().map((call) => call.url.pathname.toLowerCase())
+    expect(viaGraphql.collaboratorStars).toEqual(viaRest.collaboratorStars)
+    const restPaths = fast.github.apiCalls().filter((call) => call.url.searchParams.get('type') !== 'member').map((call) => call.url.pathname.toLowerCase())
     expect(restPaths).toContain(`/users/${USERNAME}/orgs`)
     expect(restPaths.filter((path) => path === `/users/${USERNAME}` || /\/(repos|starred|languages)$/.test(path))).toEqual([])
     const graphql = fast.github.calls.filter((call) => call.url.pathname === '/graphql')

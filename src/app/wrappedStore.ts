@@ -24,6 +24,8 @@ export interface RunParams {
   boost?: boolean
   /** Token runs only. Absent or false means strictly public numbers. */
   includePrivate?: boolean
+  /** Collect a public copy without the signed-in calendar or history. */
+  forPublicShare?: boolean
   /** Skip saved results and fetch again (the visitor pressed Refresh). */
   refresh?: boolean
   /** Called after a successful live collection, never for a saved or stale-fallback result. */

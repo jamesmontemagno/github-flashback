@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { commentedThreadsLabel, formatStatNumber } from '../../stats/copy.ts'
-import { formatCompact, formatInt, formatPercent, formatSignedPercent, plural } from '../fmt.ts'
+import { formatInt, formatPercent, formatSignedPercent, plural } from '../fmt.ts'
 import { CountUp } from '../components/CountUp.tsx'
 import { isEstimatedCalendar } from './calendarSource.ts'
 import { ProvChip, Section } from './common.tsx'
@@ -23,12 +23,19 @@ function Tile({ label, stat, sub }: { label: string; stat: Stat<number>; sub?: R
   )
 }
 
-function commitsSub(stats: WrappedStats): string | undefined {
+function contributionsSub(stats: WrappedStats): ReactNode {
   const { activeDays, longestStreak } = stats.calendar
-  if (activeDays <= 0) return undefined
+  const { yearOverYear } = stats
   const approx = isEstimatedCalendar(stats) ? '≈' : ''
-  const days = `${approx}${formatInt(activeDays)} active ${plural(activeDays, 'day')}`
-  return longestStreak.days > 1 ? `${days} · ${formatInt(longestStreak.days)}-day streak` : days
+  return (
+    <>
+      {activeDays > 0 && `${approx}${formatInt(activeDays)} active ${plural(activeDays, 'day')}`}
+      {longestStreak.days > 1 && ` · ${approx}${formatInt(longestStreak.days)}-day streak`}
+      {yearOverYear && yearOverYear.deltaPct !== null && (
+        <span>{formatSignedPercent(yearOverYear.deltaPct)} vs {yearOverYear.previousYear}</span>
+      )}
+    </>
+  )
 }
 
 function pullRequestsSub({ pullRequestsMerged, mergeRate }: WrappedStats['totals']): string | undefined {
@@ -62,30 +69,27 @@ function hiddenPrivateNote(stats: WrappedStats): string | null {
 }
 
 export function Summary({ stats }: { stats: WrappedStats }) {
-  const { totals, yearOverYear } = stats
-  const yoy = yearOverYear?.deltaPct ?? null
+  const { totals } = stats
+  const { starsOnCollaborations, starsOnForks, starsAcrossRepos, starsGiven } = totals
   const hidden = hiddenPrivateNote(stats)
   return (
     <Section id="numbers" title="Here’s what you shipped" className="wr-summary">
       <ul className="wr-tiles wr-tiles--summary" aria-label="Summary statistics">
+        <Tile label="Contributions" stat={totals.contributions} sub={contributionsSub(stats)} />
         <Tile
-          label="Contributions"
-          stat={totals.contributions}
-          sub={
-            yoy !== null && yearOverYear
-              ? `${formatSignedPercent(yoy)} vs ${yearOverYear.previousYear}`
-              : undefined
-          }
+          label="Commits"
+          stat={totals.commits}
+          sub={stats.boost?.includesPrivate ? 'Includes accessible private work' : 'Unique commits on default branches'}
         />
-        <Tile label="Commits" stat={totals.commits} sub={commitsSub(stats)} />
         <Tile label="Pull requests" stat={totals.pullRequests} sub={pullRequestsSub(totals)} />
         <Tile
-          label="Stars earned"
+          label="Stars on own repos"
           stat={totals.starsEarned}
           sub={
-            totals.starsGiven.provenance !== 'unavailable'
-              ? `Gave ${formatCompact(totals.starsGiven.value)}`
-              : undefined
+            <>
+              All time, excluding forks
+              {starsGiven.provenance !== 'unavailable' && <span>Gave {formatStatNumber(starsGiven)} in {stats.year}</span>}
+            </>
           }
         />
       </ul>
@@ -97,6 +101,18 @@ export function Summary({ stats }: { stats: WrappedStats }) {
         />
         <MoreStat label="Reviews" stat={totals.reviews} />
         <MoreStat label={commentedThreadsLabel()} stat={totals.commentedThreads} />
+        {starsAcrossRepos && starsOnCollaborations && starsOnForks && (
+          <MoreStat
+            label="All-time public repo stars"
+            stat={starsAcrossRepos}
+            detail={
+              <>
+                <span>{formatStatNumber(starsOnCollaborations)} on collaborations</span>
+                <span>{formatStatNumber(starsOnForks)} on own forks</span>
+              </>
+            }
+          />
+        )}
       </dl>
       {hidden && <p className="wr-summary__hidden">{hidden}</p>}
     </Section>

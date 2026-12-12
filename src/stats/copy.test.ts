@@ -68,6 +68,12 @@ describe('buildShareText', () => {
     )
   })
 
+  it('preserves lower bounds and skips a misleading commit cadence', () => {
+    const partial = withTotals(stats, { commits: { value: 1000, provenance: 'sampled', atLeast: true } })
+    expect(buildShareText(partial, URL)).toContain('1,000+ commits')
+    expect(funFacts(partial).join(' ')).not.toContain('a commit every')
+  })
+
   it('singularises counts', () => {
     const one = withTotals(stats, { commits: exact(1), pullRequests: exact(1) })
     expect(buildShareText(one, URL)).toBe(`My #GitHubFlashback 2025: 1 commit, 1 PR, and my busiest day on March 14. Get yours: ${URL}`)

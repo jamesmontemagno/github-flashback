@@ -14,7 +14,7 @@ function scrub(error: unknown, token: string): void {
   if (error.stack?.includes(token)) error.stack = error.stack.split(token).join('[token]')
 }
 
-export const runPipeline: Runner = async ({ username, year, signal, onProgress, onFresh, boost, includePrivate, refresh }) => {
+export const runPipeline: Runner = async ({ username, year, signal, onProgress, onFresh, boost, includePrivate, forPublicShare, refresh }) => {
   // Read the token only here, just in time; a public run never sees it.
   const token = boost ? getBoostToken() : null
   // The visitor forgot the token between subscribing and starting: nothing to run, and nothing to show.
@@ -33,6 +33,7 @@ export const runPipeline: Runner = async ({ username, year, signal, onProgress, 
       signal,
       onProgress,
       ...(refresh ? { refresh: true } : {}),
+      ...(forPublicShare ? { forPublicShare: true } : {}),
       onFresh: () => {
         fresh = true
       },

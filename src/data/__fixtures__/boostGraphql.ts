@@ -14,6 +14,7 @@ export type BoostDocument =
   | 'discussionsStarted'
   | 'discussionsAnswered'
   | 'history'
+  | 'calendar'
   | 'billing'
   | 'credits'
 
@@ -118,7 +119,7 @@ const ANSWERED = [
 ]
 
 function documentOf(query: string): BoostDocument | null {
-  if (/\by\d{4}: contributionsCollection/.test(query)) return 'history'
+  if (/\by\d{4}: contributionsCollection/.test(query)) return query.includes('contributionDays') ? 'calendar' : 'history'
   if (query.includes('viewer{')) return 'summary'
   if (query.includes('restrictedContributionsCount')) return 'private'
   if (query.includes('pullRequestContributions(first')) return 'pullRequests'
@@ -157,24 +158,30 @@ export function createBoostFake(options: BoostFakeOptions = {}) {
       contributions: { totalCount: share.count },
     }))
 
+  const calendar = (from: string, to: string) => {
+    const days = eachDay({ from, to }).map((date, index) => {
+      const count = (options.dayCount ?? defaultDayCount)(date, index)
+      return { date, contributionCount: count, contributionLevel: LEVELS[Math.min(count, 4)] }
+    })
+    const weeks: unknown[] = []
+    for (let i = 0; i < days.length; i += 7) weeks.push({ contributionDays: days.slice(i, i + 7) })
+    return { weeks, totalContributions: days.reduce((sum, day) => sum + day.contributionCount, 0) }
+  }
+
   const collection = (document: BoostDocument, query: string, variables: Record<string, unknown>): unknown => {
     switch (document) {
+      case 'calendar':
       case 'history': {
         const user: Record<string, unknown> = {}
-        for (const [, year] of query.matchAll(/\by(\d{4}): contributionsCollection/g)) {
-          user[`y${year}`] = { contributionCalendar: { totalContributions: options.yearTotals?.[Number(year)] ?? 0 } }
+        for (const [, year, to, fields] of query.matchAll(/\by(\d{4}): contributionsCollection\(.*?to:"([\d-]+)T.*?contributionCalendar\{ ([^}]*)/g)) {
+          const contributionCalendar = fields.includes('weeks')
+            ? calendar(`${year}-01-01`, to)
+            : { totalContributions: options.yearTotals?.[Number(year)] ?? 0 }
+          user[`y${year}`] = { contributionCalendar }
         }
         return { user }
       }
       case 'summary': {
-        const from = dateOf(variables.from)
-        const to = dateOf(variables.to)
-        const days = eachDay({ from, to }).map((date, index) => {
-          const count = (options.dayCount ?? defaultDayCount)(date, index)
-          return { date, contributionCount: count, contributionLevel: LEVELS[Math.min(count, 4)] }
-        })
-        const weeks: unknown[] = []
-        for (let i = 0; i < days.length; i += 7) weeks.push({ contributionDays: days.slice(i, i + 7) })
         return {
           viewer: { login: viewer },
           user: {
@@ -183,7 +190,7 @@ export function createBoostFake(options: BoostFakeOptions = {}) {
               totalIssueContributions: totals.issues,
               totalPullRequestContributions: totals.pullRequests,
               totalPullRequestReviewContributions: totals.reviews,
-              contributionCalendar: { weeks },
+              contributionCalendar: calendar(dateOf(variables.from), dateOf(variables.to)),
             },
             previous: { contributionCalendar: { totalContributions: options.previousYearTotal ?? 1234 } },
           },

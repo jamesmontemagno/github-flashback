@@ -59,6 +59,14 @@ describe('buildRows', () => {
     expect(commits.a.display).toBe('600')
   })
 
+  it('shows a lower bound without scoring incomplete commits against an exact count', () => {
+    const rows = buildRows(person({ commits: { ...stat(1000, 'sampled'), atLeast: true } }), person({ commits: stat(1200) }))
+    const commits = row(rows, 'commits')
+    expect(commits.a.display).toBe('1,000+')
+    expect(commits.footnote).toContain('at least')
+    expect(commits.edge).toBe('none')
+  })
+
   it('marks sampled values with ≈ and explains it in a footnote', () => {
     const rows = buildRows(person({ stars: stat(640, 'sampled') }), person({ stars: stat(300) }))
     const stars = row(rows, 'stars-given')
