@@ -20,6 +20,8 @@ interface UsernameFormProps {
   /** The signed-in account. Private contributions and personal extras only appear for this profile. */
   privateFor?: string | null
   ownProfileExtras?: ReactNode
+  /** Shown beside the submit button, e.g. the folder that reopens a saved data file. */
+  actionExtras?: ReactNode
   onYearChange?: (year: number) => void
   onSubmit: (username: string, year: number) => void
 }
@@ -31,6 +33,7 @@ export function UsernameForm({
   suggestedYear,
   privateFor = null,
   ownProfileExtras,
+  actionExtras,
   onYearChange,
   onSubmit,
 }: UsernameFormProps) {
@@ -133,6 +136,7 @@ export function UsernameForm({
         <Button type="submit" variant="primary" size="medium" block={selectedYear !== undefined} trailingVisual={<Icon name="play" size={16} fill="currentColor" />}>
           Start my flashback
         </Button>
+        {actionExtras}
       </div>
     </form>
   )

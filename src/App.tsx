@@ -9,6 +9,7 @@ import { EasterEggs } from './easter/EasterEggs.tsx'
 import { isSignInEnabled } from './auth/config.ts'
 import { SignInGate } from './auth/SignIn.tsx'
 import { useHasBoostToken } from './boost/tokenStore.ts'
+import { getOpenedProfile } from './profileFile/openedStore.ts'
 
 const CompareScreen = lazy(() => import('./compare/CompareScreen.tsx'))
 const CopilotReportScreen = lazy(() => import('./copilotCli/CopilotReportScreen.tsx'))
@@ -90,7 +91,7 @@ function App() {
             )}
             {route.name === 'shared' && <PublicShareScreen username={route.username} year={route.year} />}
             {route.name === 'results' &&
-              (needsSignIn ? (
+              (needsSignIn && !getOpenedProfile(route.username, route.year) ? (
                 <SignInGate title={`Sign in to flash back on @${route.username}`} onDemo={() => navigate({ name: 'demo', variant: 'heavy' })} />
               ) : (
                 <ResultsScreen key={key} username={route.username} year={route.year} navigate={openReport}

@@ -32,9 +32,11 @@ interface DashboardProps {
   variant?: SampleVariant
   /** Explicitly chosen from the ready screen; bypasses the legacy automatic-theater preference. */
   openVideo?: boolean
+  /** ISO timestamp when the report came from a downloaded data file instead of GitHub. */
+  openedFrom?: string
 }
 
-export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo }: DashboardProps) {
+export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo, openedFrom }: DashboardProps) {
   const { stats, allowLocalUsage } = useBlendedStats(baseStats, mode)
   const showYears = hasYearsSection(stats)
   const [theater, setTheater] = useState(() => openVideo ?? (mode !== 'demo' && shouldOpenTheater()))
@@ -78,7 +80,8 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo
           </Suspense>
         </ErrorBoundary>
       )}
-      <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant} />
+      <DashboardHeader stats={stats} mode={mode} navigate={navigate} variant={variant}
+        download={baseStats} {...(openedFrom ? { openedFrom } : {})} />
       <ReportChapters key={`${stats.username}:${stats.year}:${mode}`}
         chapters={progressChapters.map((chapter, index) => ({ ...chapter, content: chapters[index] }))} />
     </div>
