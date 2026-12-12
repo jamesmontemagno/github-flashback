@@ -127,7 +127,19 @@ test("desktop lookup fields line up with the year above a full-width action", as
     }
     const action = (await form.locator('button[type="submit"]').boundingBox())!;
     expect(action.y).toBeGreaterThan(selector.y + selector.height);
-    expect(action.width).toBeCloseTo((await form.boundingBox())!.width, 0);
+    const formBox = (await form.boundingBox())!;
+    const folder = form.getByRole("button", { name: "Open a saved Flashback data file" });
+    if (name === "Developer profile") {
+      // The data-file folder shares the action row, so together they span the form.
+      const extra = (await folder.boundingBox())!;
+      expect(action.x).toBeCloseTo(formBox.x, 0);
+      expect(extra.x + extra.width).toBeCloseTo(formBox.x + formBox.width, 0);
+      expect(extra.x).toBeGreaterThan(action.x + action.width);
+      expect(extra.y + extra.height / 2).toBeCloseTo(action.y + action.height / 2, 0);
+    } else {
+      await expect(folder).toHaveCount(0);
+      expect(action.width).toBeCloseTo(formBox.width, 0);
+    }
   }
 });
 
@@ -654,4 +666,32 @@ test("a 200 profile with a failing search degrades to an error screen, not a bla
   );
   await page.goto("./#/u/monalisa?year=2025");
   await expect(page.locator("main")).not.toBeEmpty({ timeout: 40_000 });
+});
+
+test("a downloaded data file reopens the profile without asking GitHub", async ({ page }) => {
+  const githubCalls: string[] = [];
+  await page.route("https://api.github.com/**", (r) => {
+    githubCalls.push(r.request().url());
+    return r.abort("failed");
+  });
+  await page.goto("./#/demo?variant=heavy&year=2025");
+  const download = page.getByRole("button", { name: /Download 2025 Flashback data/ });
+  const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
+  expect(file.suggestedFilename()).toBe("github-flashback-2025-octocat-data.json");
+  const saved = await file.path();
+
+  await page.goto("./");
+  await page.getByTestId("profile-file-input").setInputFiles({
+    name: "broken.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}"),
+  });
+  await expect(page.getByRole("alert")).toContainText("not a GitHub Flashback data file");
+
+  await page.getByTestId("profile-file-input").setInputFiles(saved);
+  await expect(page).toHaveURL(/#\/u\/octocat\?year=2025$/);
+  await page.getByRole("button", { name: "View stats instead" }).click();
+  await expect(page.locator("#dash-title")).toContainText("2025 Flashback");
+  await expect(page.getByText(/From your file, saved/)).toBeVisible();
+  expect(githubCalls).toEqual([]);
 });

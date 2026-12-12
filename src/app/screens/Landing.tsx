@@ -34,6 +34,8 @@ import {
 import { getPublicBrokerUrl, isSignInEnabled } from "../../auth/config.ts";
 import { SignInPanel } from "../../auth/SignIn.tsx";
 import { LandingImport } from "../../copilotCli/LandingImport.tsx";
+import { OpenProfileFile } from "../../profileFile/OpenProfileFile.tsx";
+import { clearOpenedProfile } from "../../profileFile/openedStore.ts";
 import { getCopilotCliState } from "../../copilotCli/store.ts";
 import { currentYear, yearOptions } from "../years.ts";
 import { CompareForm } from "../../compare/CompareForm.tsx";
@@ -98,6 +100,8 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   const lookup = useRef(0);
   const unwrap = async (username: string, selected: number) => {
     const seq = ++lookup.current;
+    // A typed lookup always asks GitHub, even for the profile a data file opened.
+    clearOpenedProfile();
     const ownAccount = isOwnProfile(username, getTokenLogin());
     const cli = ownAccount && !phone ? getCopilotCliState() : null;
     const importedYear = cli?.source === "file" || cli?.source === "saved" ? cli.usage?.year ?? null : null;
@@ -218,6 +222,11 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
                       selectedYear={selectedYear}
                       suggestedYear={suggestedYear}
                       onYearChange={setSelectedYear}
+                      actionExtras={
+                        <OpenProfileFile
+                          onOpen={({ stats }) => navigate({ name: "results", username: stats.username, year: stats.year })}
+                        />
+                      }
                       onSubmit={(username, selected) => void unwrap(username, selected)}
                     />
                   ) : kind === "compare" ? (

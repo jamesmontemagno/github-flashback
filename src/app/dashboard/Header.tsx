@@ -10,12 +10,19 @@ import { isEstimatedCalendar } from './calendarSource.ts'
 import { MonthlyMix } from './MonthlyMix.tsx'
 import { ReportSun } from '../components/ReportSun.tsx'
 import { progressChapters } from './chapters.ts'
+import { Icon } from '../components/icons.tsx'
+import { formatTimestamp } from '../fmt.ts'
+import { DownloadProfileButton } from '../../profileFile/DownloadProfileButton.tsx'
 
 interface HeaderProps {
   stats: WrappedStats
   mode: 'live' | 'demo'
   navigate: Navigate
   variant?: SampleVariant
+  /** The stats a downloaded data file would hold (without the visitor's own AI usage import). */
+  download?: WrappedStats
+  /** ISO timestamp when this report was opened from a data file. */
+  openedFrom?: string
 }
 
 const variantLabels: Record<SampleVariant, string> = {
@@ -25,7 +32,7 @@ const variantLabels: Record<SampleVariant, string> = {
   boost: 'With Boost',
 }
 
-export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps) {
+export function DashboardHeader({ stats, mode, navigate, variant, download, openedFrom }: HeaderProps) {
   const { profile } = stats
   const display = profile.name?.trim() || profile.login
 
@@ -40,6 +47,12 @@ export function DashboardHeader({ stats, mode, navigate, variant }: HeaderProps)
           <Text size="200" variant="muted">
             <ExternalLink href={profile.htmlUrl}>@{profile.login}</ExternalLink>
           </Text>
+          {download && <DownloadProfileButton stats={download} />}
+          {openedFrom && (
+            <span className="pf-from">
+              <Icon name="folder" size={14} /> From your file, saved {formatTimestamp(Date.parse(openedFrom))}
+            </span>
+          )}
         </div>
         {mode === 'demo' && (
           <div className="wr-dash-variants" role="group" aria-label="Demo data variant">

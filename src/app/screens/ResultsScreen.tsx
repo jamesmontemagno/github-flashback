@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { useDocumentTitle } from '../hooks.ts'
 import { ReportArrival } from '../components/ReportArrival.tsx'
 import type { Navigate } from '../router.ts'
 import { useWrapped } from '../useWrapped.ts'
+import { getOpenedProfile } from '../../profileFile/openedStore.ts'
 import { Dashboard } from './Dashboard.tsx'
 import { ErrorScreen } from './ErrorScreens.tsx'
 import { LoadingScreen } from './LoadingScreen.tsx'
@@ -15,20 +17,25 @@ interface ResultsScreenProps {
 }
 
 export default function ResultsScreen({ username, year, navigate, reveal = false, onArrive }: ResultsScreenProps) {
-  const { state, retry, skip } = useWrapped(username, year)
+  // A data file the visitor opened stands in for GitHub; the route key remounts this screen for every profile and year.
+  const [opened] = useState(() => getOpenedProfile(username, year))
+  const { state, retry, skip } = useWrapped(opened ? null : username, year)
+  const stats = opened?.stats ?? (state.status === 'ready' ? state.stats : null)
 
-  const title =
-    state.status === 'ready'
-      ? `${state.stats.profile.name?.trim() || state.stats.username}'s ${year} Flashback · GitHub Flashback`
-      : state.status === 'error'
-        ? null
-        : `Rewinding @${username}… · GitHub Flashback`
+  const title = stats
+    ? `${stats.profile.name?.trim() || stats.username}'s ${year} Flashback · GitHub Flashback`
+    : state.status === 'error'
+      ? null
+      : `Rewinding @${username}… · GitHub Flashback`
   useDocumentTitle(title)
 
-  if (state.status === 'ready') {
+  if (stats) {
     return (
-      <ReportArrival kind="profile" subject={`@${state.stats.username}`} year={year} reveal={reveal} onArrive={onArrive}>
-        {(openVideo) => <Dashboard stats={state.stats} mode="live" navigate={navigate} openVideo={openVideo} />}
+      <ReportArrival kind="profile" subject={`@${stats.username}`} year={year} reveal={reveal} onArrive={onArrive}>
+        {(openVideo) => (
+          <Dashboard stats={stats} mode="live" navigate={navigate} openVideo={openVideo}
+            {...(opened ? { openedFrom: opened.savedAt } : {})} />
+        )}
       </ReportArrival>
     )
   }

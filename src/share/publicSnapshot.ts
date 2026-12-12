@@ -47,7 +47,11 @@ const AVATAR = /^https:\/\/(avatars\.githubusercontent\.com|github\.com)\//
 const SAFE_URL = /^https:\/\/(github\.com|avatars\.githubusercontent\.com)\//
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Walks the stats tree: bounded depth and strings, and every `*url` field points at GitHub. */
+/** Bounded depth and strings, finite numbers, and every `*url` field points at GitHub. */
+export function isSafeStatsTree(value: unknown): boolean {
+  return safeTree(value, 'stats', 0)
+}
+
 function safeTree(value: unknown, key: string, depth: number): boolean {
   if (depth > 10) return false
   if (typeof value === 'string') {

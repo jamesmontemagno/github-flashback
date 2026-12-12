@@ -152,6 +152,11 @@ const privacy: { icon: IconName; title: string; text: string }[] = [
     text: 'AI usage files are read in this tab and never uploaded. Choose AI usage to explore one without signing in. Adding it to a developer profile requires a matching GitHub sign-in.',
   },
   {
+    icon: 'download',
+    title: 'Keep a data file',
+    text: 'The download icon on a profile report saves its stats as a .json file on your device. Open it later with the folder beside Start my flashback to see the report again without asking GitHub. An opened file is held only in this tab’s memory, so a reload lets go of it. It never includes your AI usage import, but it can include private numbers if you turned them on, so share it with care.',
+  },
+  {
     icon: 'share',
     title: 'Sharing is your call',
     text: 'Videos, images, and the profile badge are generated locally in your browser. Sharing a regular results link does not upload a snapshot.',
