@@ -118,8 +118,12 @@ export interface Totals {
    */
   commentedThreads: Stat<number>
   newRepos: Stat<number>
-  /** Stars earned across own public repos (all-time). */
+  /** Current stars on public repos the user owns, excluding forks. */
   starsEarned: Stat<number>
+  /** Older saved reports have no breakdown beyond owned originals. */
+  starsOnForks?: Stat<number>
+  starsOnCollaborations?: Stat<number>
+  starsAcrossRepos?: Stat<number>
   /** Stars the user gave during the year. */
   starsGiven: Stat<number>
 }

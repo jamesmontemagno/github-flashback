@@ -188,7 +188,7 @@ export function scoreArchetypes(input: ArchetypeInput): ArchetypeScore[] {
       f.commentedThreads / Math.max(f.commits, 1),
       r.conversationalist.bar,
       r.conversationalist.ceiling,
-      f.commentedThreads >= r.conversationalist.minThreads,
+      !input.totals.commits.atLeast && input.totals.commits.provenance !== 'unavailable' && f.commentedThreads >= r.conversationalist.minThreads,
     ),
     'daily-driver': streak,
     polyglot: bandScore(f.strongLanguages.length, r.polyglot.bar, r.polyglot.ceiling, true),

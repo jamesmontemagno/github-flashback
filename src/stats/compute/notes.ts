@@ -25,7 +25,10 @@ const TOTAL_LABELS: Record<keyof Totals, string> = {
   reviews: 'reviews',
   commentedThreads: 'conversations joined',
   newRepos: 'new repos',
-  starsEarned: 'stars earned',
+  starsEarned: 'stars on owned repositories',
+  starsOnForks: 'stars on forks',
+  starsOnCollaborations: 'stars on collaborations',
+  starsAcrossRepos: 'total repository stars',
   starsGiven: 'stars given',
 }
 
@@ -57,8 +60,10 @@ export function computeNotes(input: NotesInput): string[] {
   const unavailable: string[] = []
   const sampled: string[] = []
   for (const key of Object.keys(TOTAL_LABELS) as (keyof Totals)[]) {
-    const { provenance, note } = totals[key]
-    if (provenance === 'sampled') sampled.push(TOTAL_LABELS[key])
+    const stat = totals[key]
+    if (!stat) continue
+    const { provenance, note } = stat
+    if (provenance === 'sampled' && !stat.atLeast) sampled.push(TOTAL_LABELS[key])
     if (provenance !== 'unavailable') continue
     if (note && note !== UNAVAILABLE_NOTE) notes.push(note)
     else unavailable.push(TOTAL_LABELS[key])
@@ -68,21 +73,27 @@ export function computeNotes(input: NotesInput): string[] {
   }
 
   if (sampled.length > 0) {
-    notes.push(`GitHub search returns at most 1,000 results, so ${formatList(sampled)} may be higher than shown.`)
+    notes.push(`GitHub returned partial results, so ${formatList(sampled)} may be higher than shown.`)
+  }
+  if (totals.starsEarned.atLeast || totals.starsOnCollaborations?.atLeast) {
+    notes.push('Some public repositories were out of reach. A + marks star counts that may be higher.')
   }
 
   const commits = totals.commits
   if (commitSampleSize > 0 && commits.provenance !== 'unavailable' && commitSampleSize < commits.value) {
     notes.push(
-      `Time-of-day and commit-message stats come from a sample of ${formatNumber(commitSampleSize)} of your ${formatNumber(commits.value)} commits.`,
+      `Time-of-day and commit-message stats come from a sample of ${formatNumber(commitSampleSize)} of your ${formatNumber(commits.value)}${commits.atLeast ? '+' : ''} commits.`,
     )
   }
 
   if (data.boost?.exactCounts?.commits === undefined) {
-    notes.push("Commit counts come from GitHub search, which only sees commits on a repository's default branch.")
+    notes.push("GitHub search only sees commits on a repository's default branch. Flashback counts each commit SHA once, even if multiple repositories share its history.")
+    if (commits.atLeast) notes.push('Not all search results were available, so the + means the number of distinct commits may be higher than shown.')
   }
 
-  const lowerBounds = (['commits', 'issuesOpened', 'reviews'] as const).filter((key) => totals[key].atLeast)
+  const lowerBounds = (['commits', 'issuesOpened', 'reviews'] as const).filter((key) =>
+    totals[key].atLeast && (key !== 'commits' || data.boost?.exactCounts?.commits !== undefined),
+  )
   if (lowerBounds.length > 0) {
     notes.push(
       `${capitalise(formatList(lowerBounds.map((key) => TOTAL_LABELS[key])))} show the larger of GitHub's contribution count and its search results, because each misses some activity, so the real numbers may be higher.`,

@@ -1,7 +1,6 @@
 /** The Copilot chapter: signals, premium usage, and the Copilot archetype. */
 import type { CollectedData } from '../../data/types.ts'
 import type { CopilotArchetypeId, CopilotStats, Totals } from '../types.ts'
-import type { CleanSamples } from './shared.ts'
 import { detectedStat, statFromCounted, uniquePrs, unavailableStat } from './shared.ts'
 
 /** Thresholds, exported so docs/tests/UI copy can quote them. */
@@ -27,8 +26,8 @@ export interface CopilotSignals {
   userPrs: number | null
   reviewedByCopilot: number
   coAuthoredCommits: number
-  /** the user's commit count (denominator for the co-author share) */
-  totalCommits: number
+  /** Null when incomplete commit coverage would inflate the co-author share. */
+  totalCommits: number | null
 }
 
 export type CopilotArchetype = CopilotStats['archetype']
@@ -93,7 +92,7 @@ export function classifyCopilot(signals: CopilotSignals): CopilotArchetype {
   if (reviewedByCopilot >= t.reviewerMinPrs && meetsShare(reviewedByCopilot, t.reviewerShare)) {
     return copilotArchetypeFor('reviewer-in-chief')
   }
-  const coAuthorShare = coAuthoredCommits / Math.max(totalCommits, 1)
+  const coAuthorShare = totalCommits !== null && totalCommits > 0 ? coAuthoredCommits / totalCommits : 0
   if (
     coAuthoredCommits >= t.pairMinCommits ||
     (coAuthoredCommits >= t.pairShareMinCommits && coAuthorShare >= t.pairShare)
@@ -133,7 +132,7 @@ function topAgentRepos(data: CollectedData): CopilotStats['topAgentRepos'] {
     .slice(0, 5)
 }
 
-export function computeCopilot(data: CollectedData, totals: Totals, samples: CleanSamples): CopilotStats {
+export function computeCopilot(data: CollectedData, totals: Totals): CopilotStats {
   const raw = data.copilot
   const codingAgentPrs = statFromCounted(raw.codingAgentPrs, 'Pull requests from the Copilot coding agent that involve you')
   const codingAgentPrsMerged = statFromCounted(raw.codingAgentPrsMerged)
@@ -144,6 +143,7 @@ export function computeCopilot(data: CollectedData, totals: Totals, samples: Cle
         'Detected from "Co-authored-by: Copilot" commit trailers; may miss commits Search cannot see',
       )
     : unavailableStat(0)
+  if (raw.coAuthoredCommits.ok && raw.coAuthoredCommits.incomplete) coAuthoredCommits.atLeast = true
 
   const premium = premiumStats(data)
   const credits = creditStats(data)
@@ -160,7 +160,7 @@ export function computeCopilot(data: CollectedData, totals: Totals, samples: Cle
     userPrs: totals.pullRequests.provenance === 'unavailable' ? null : totals.pullRequests.value,
     reviewedByCopilot: reviewedByCopilot.value,
     coAuthoredCommits: coAuthoredCommits.value,
-    totalCommits: totals.commits.value > 0 ? totals.commits.value : samples.commits.length,
+    totalCommits: totals.commits.atLeast || totals.commits.provenance === 'unavailable' ? null : totals.commits.value,
   })
 
   return {

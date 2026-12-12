@@ -111,7 +111,7 @@ export function chronotypeLine(stats: WrappedStats): string {
 function hoursBetweenCommits(stats: WrappedStats): number | null {
   const commits = stats.totals.commits
   const elapsedDays = stats.calendar.days.length
-  if (!known(commits) || commits.value <= 0 || elapsedDays <= 0) return null
+  if (!known(commits) || commits.atLeast || commits.value <= 0 || elapsedDays <= 0) return null
   return (elapsedDays * 24) / commits.value
 }
 
@@ -249,7 +249,7 @@ export function copilotDetails(stats: WrappedStats): string[] {
     )
   }
   if (known(coAuthoredCommits) && coAuthoredCommits.value > 0) {
-    lines.push(`${formatNumber(coAuthoredCommits.value)} ${plural(coAuthoredCommits.value, 'commit')} carry a Copilot co-author trailer`)
+    lines.push(`${formatStatNumber(coAuthoredCommits)} ${plural(coAuthoredCommits.value, 'commit')} carry a Copilot co-author trailer`)
   }
   if (premium && premium.totalRequests > 0) {
     const favourite = premium.favoriteModel ? `, mostly with ${premium.favoriteModel}` : ''
@@ -278,7 +278,7 @@ export function buildShareText(stats: WrappedStats, url: string): string {
   // Ordered from least to most important so the cheapest parts are dropped first when the text is too long.
   const optional: { key: 'day' | 'prs' | 'commits'; text: string }[] = []
   if (known(commits) && commits.value > 0) {
-    optional.push({ key: 'commits', text: `${formatNumber(commits.value)} ${plural(commits.value, 'commit')}` })
+    optional.push({ key: 'commits', text: `${formatStatNumber(commits)} ${plural(commits.value, 'commit')}` })
   }
   if (known(prs) && prs.value > 0) {
     optional.push({ key: 'prs', text: `${formatNumber(prs.value)} ${plural(prs.value, 'PR')}` })

@@ -152,7 +152,7 @@ describe('public share API', () => {
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }))
     await expect(publishPublicShare({ ...sampleStats('heavy'), mode: 'boost' })).resolves.toContain('#/share/octocat')
-    expect(runPipeline).toHaveBeenCalledWith(expect.objectContaining({ boost: true, includePrivate: false }))
+    expect(runPipeline).toHaveBeenCalledWith(expect.objectContaining({ boost: true, includePrivate: false, forPublicShare: true }))
     const payload = JSON.parse(String((fetcher.mock.calls[1] as [string, RequestInit])[1].body)) as { stats: WrappedStats }
     expect(payload.stats.mode).toBe('public')
   })

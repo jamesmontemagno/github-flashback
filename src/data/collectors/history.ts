@@ -1,21 +1,28 @@
 /**
  * Lifetime contribution totals per year ("Your years on GitHub").
  *
- * Only a Boost token can read these: GraphQL's `contributionsCollection` gives one year's calendar total, so a single
- * query asks for every year since the account was created, one alias per year. It must stay optional and never fail
- * a run: `null` means "not available".
+ * Signed-in runs use GraphQL's `contributionsCollection`, one alias per year. Keep the selected calendar and
+ * its year-over-year comparison separate from older history: long histories can time out on busy accounts.
  */
 import { dig, isRecord } from '../json.ts'
 import type { YearHistoryEntry } from '../../stats/types.ts'
-import type { CollectContext } from './context.ts'
+import type { CollectedData } from '../types.ts'
+import { CALENDAR_FIELDS, parseGraphqlCalendar } from './calendar.ts'
+import { attempt, type CollectContext } from './context.ts'
 
 /** GitHub accounts exist from 2007; anything earlier is noise. */
 const EARLIEST_YEAR = 2007
+const YEARS_PER_QUERY = 5
 
 /** One aliased `contributionsCollection` per year, oldest first. */
-export function historyQuery(years: readonly number[]): string {
+export function historyQuery(years: readonly number[], calendarThrough?: string): string {
   const fields = years
-    .map((year) => `y${year}: contributionsCollection(from:"${year}-01-01T00:00:00Z",to:"${year}-12-31T23:59:59Z"){ contributionCalendar{ totalContributions } }`)
+    .map((year) => {
+      const daily = calendarThrough && year === years.at(-1)
+      const end = daily ? calendarThrough : `${year}-12-31`
+      const calendar = daily ? CALENDAR_FIELDS : 'totalContributions'
+      return `y${year}: contributionsCollection(from:"${year}-01-01T00:00:00Z",to:"${end}T23:59:59Z"){ contributionCalendar{ ${calendar} } }`
+    })
     .join('\n    ')
   return `query($login:String!){\n  user(login:$login){\n    ${fields}\n  }\n}`
 }
@@ -48,12 +55,48 @@ export function toYearHistory(totals: ReadonlyMap<number, number>, nowYear: numb
   return firstActive === -1 ? null : entries.slice(firstActive)
 }
 
-/** Token runs only. Every year from the one the account was created through `ctx.year`. */
-export async function fetchYearHistory(ctx: CollectContext, createdAt: string): Promise<YearHistoryEntry[] | null> {
+interface HistoryResult {
+  history: YearHistoryEntry[] | null
+  calendar: CollectedData['calendar'] | null
+}
+
+/** For other profiles, get the daily calendar here instead of requesting any owner-only Boost fields. */
+export async function fetchYearHistory(ctx: CollectContext, createdAt: string): Promise<HistoryResult | null> {
   const joined = new Date(createdAt).getUTCFullYear()
   const first = Number.isFinite(joined) ? Math.max(EARLIEST_YEAR, joined) : ctx.year
   const years = Array.from({ length: Math.max(0, ctx.year - first + 1) }, (_, index) => first + index)
   if (years.length === 0) return null
-  const result = await ctx.client.graphql(historyQuery(years), { login: ctx.login }, parseYearTotals, { step: 'history' })
-  return toYearHistory(result.data, ctx.year)
+  const needDays = ctx.viewer?.toLowerCase() !== ctx.login.toLowerCase()
+  const earlier = needDays ? years.slice(0, -2) : years
+  const loadTotals = async () => {
+    const totals = new Map<number, number>()
+    for (let start = 0; start < earlier.length; start += YEARS_PER_QUERY) {
+      const query = historyQuery(earlier.slice(start, start + YEARS_PER_QUERY))
+      const { data } = await ctx.client.graphql(query, { login: ctx.login }, parseYearTotals, { step: 'history' })
+      for (const [year, count] of data) totals.set(year, count)
+    }
+    if (totals.size !== earlier.length) throw new TypeError('Incomplete contribution history')
+    return totals
+  }
+  if (!needDays) return { history: toYearHistory(await loadTotals(), ctx.year), calendar: null }
+
+  const query = historyQuery(years.slice(-2), ctx.span.to)
+  const [recent, older] = await Promise.all([
+    attempt(ctx, 'the signed-in calendar', () =>
+      ctx.client.graphql(query, { login: ctx.login }, (data) => ({
+        totals: parseYearTotals(data),
+        days: parseGraphqlCalendar(dig(data, 'user', `y${ctx.year}`, 'contributionCalendar'), ctx.span),
+      }), { step: 'history' }),
+    ),
+    earlier.length ? attempt(ctx, 'earlier contribution history', loadTotals) : null,
+  ])
+  if (recent && !recent.data.days) ctx.warn('GitHub returned an incomplete signed-in calendar.')
+  const totals = new Map(older)
+  for (const [year, count] of recent?.data.totals ?? []) totals.set(year, count)
+  const days = recent?.data.days
+  return {
+    // Do not turn partial history into a lifetime total or a streak of consecutive years.
+    history: totals.size === years.length ? toYearHistory(totals, ctx.year) : null,
+    calendar: days ? { days, source: 'graphql', previousYearTotal: totals.get(ctx.year - 1) ?? null } : null,
+  }
 }

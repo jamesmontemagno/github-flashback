@@ -171,9 +171,9 @@ function isPublicWrappedSnapshotV1(value: unknown): value is PublicWrappedSnapsh
   )
 }
 
-/** True when these results include private contributions, so they must never be uploaded as they are. */
+/** Signed-in calendars can reflect the viewer's access even with private repository searches disabled. */
 export function isPrivateInclusive(stats: WrappedStats): boolean {
-  return stats.boost?.includesPrivate === true || (stats.mode === 'boost' && stats.boost?.includesPrivate !== false)
+  return stats.calendar.source === 'graphql' || stats.boost?.includesPrivate === true || (stats.mode === 'boost' && stats.boost?.includesPrivate !== false)
 }
 
 /**
@@ -185,7 +185,7 @@ export function publicStatsFor(stats: WrappedStats): WrappedStats {
   const { localCopilot: _local, fetchedAt: _fetched, ...rest } = stats
   const { credits: _credits, ...copilot } = stats.copilot
   return JSON.parse(
-    JSON.stringify({ ...rest, mode: 'public', boost: null, notes: [], copilot: { ...copilot, premium: null } }),
+    JSON.stringify({ ...rest, mode: 'public', boost: null, yearHistory: null, yearOverYear: null, notes: [], copilot: { ...copilot, premium: null } }),
   ) as WrappedStats
 }
 

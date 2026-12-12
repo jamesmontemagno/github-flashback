@@ -39,6 +39,21 @@ test.describe('brand accessibility', () => {
     })
   }
 
+  test('profile stars show originals and collaborations at desktop and phone widths', async ({ page }) => {
+    await mockNetwork(page)
+    await page.goto('./#/demo?variant=heavy&year=2026')
+    const summary = page.locator('#section-numbers')
+    await expect(summary).toContainText('Stars on own repos')
+    await expect(summary).toContainText('12,490 on collaborations')
+    for (const width of [1280, 768, 320]) {
+      await page.setViewportSize({ width, height: 850 })
+      await summary.scrollIntoViewIfNeeded()
+      expect(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      const { violations } = await new AxeBuilder({ page }).include('#section-numbers').withTags(tags).analyze()
+      expect(violations.map((v) => v.id)).toEqual([])
+    }
+  })
+
   test('Flashback Stats shows accessible totals without motion on a public broker build', async ({ page }) => {
     test.skip(!process.env.VITE_AUTH_BROKER_URL, 'Requires a build with VITE_AUTH_BROKER_URL')
     await mockNetwork(page)

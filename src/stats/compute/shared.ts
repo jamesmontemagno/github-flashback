@@ -79,8 +79,7 @@ function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] {
   return out
 }
 
-export const uniqueCommits = (items: readonly RawCommit[]): RawCommit[] =>
-  uniqueBy(items, (c) => `${c.repo.toLowerCase()}@${c.sha}`)
+export const uniqueCommits = (items: readonly RawCommit[]): RawCommit[] => uniqueBy(items, (c) => c.sha.toLowerCase())
 
 export const uniquePrs = (items: readonly RawPr[]): RawPr[] => uniqueBy(items, (p) => `${p.repo.toLowerCase()}#${p.number}`)
 

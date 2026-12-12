@@ -57,12 +57,21 @@ describe('computeStats: provenance mapping', () => {
         starsGiven: { total: 0, ok: false, incomplete: false },
       }),
     )
-    expect(stats.totals.commits).toMatchObject({ value: 1000, provenance: 'sampled' })
+    expect(stats.totals.commits).toMatchObject({ value: 1000, provenance: 'sampled', atLeast: true })
     expect(stats.totals.reviews).toMatchObject({ value: 0, provenance: 'unavailable' })
     expect(stats.totals.starsGiven).toMatchObject({ value: 0, provenance: 'unavailable' })
     expect(stats.totals.pullRequests).toMatchObject({ value: 20, provenance: 'exact' })
     expect(stats.totals.commentedThreads.provenance).toBe('exact')
     expect(stats.totals.commits.note).toMatch(/default-branch/)
+  })
+
+  it('does not infer ratios from a lower bound on total commits', () => {
+    const stats = compute(makeZeroActivityData({
+      counts: { commits: counted(10, { incomplete: true }), commentedThreads: counted(100) },
+      copilot: { coAuthoredCommits: counted(3) },
+    }))
+    expect(stats.archetype.id).not.toBe('conversationalist')
+    expect(stats.copilot.archetype.id).toBe('copilot-curious')
   })
 
   it('takes contributions from the calendar: exact for graphql, estimated for the search fallback', () => {
@@ -83,10 +92,10 @@ describe('computeStats: provenance mapping', () => {
     expect(profile.notes.join(' ')).toMatch(/match the graph on the GitHub profile/)
   })
 
-  it('uses the selected profile calendar for the headline, history, and year-over-year change even with Boost', () => {
+  it.each(['profile', 'graphql'] as const)('aligns history and year-over-year with the selected %s calendar', (source) => {
     const data = makeCollectedData({
-      calendar: { source: 'profile', days: [{ date: '2025-01-01', count: 42, level: 4 }], previousYearTotal: 100 },
-      boost: { includesPrivate: false, exactCounts: { contributions: 35 } },
+      calendar: { source, days: [{ date: '2025-01-01', count: 42, level: 4 }], previousYearTotal: 100 },
+      boost: { includesPrivate: false, exactCounts: { contributions: source === 'profile' ? 35 : 42 } },
       history: [{ year: 2024, total: 100 }, { year: 2025, total: 35 }],
     })
     const stats = compute(data)
@@ -114,11 +123,30 @@ describe('computeStats: provenance mapping', () => {
     expect(stats.notes.join(' ')).toMatch(/detected from commit message text/i)
   })
 
-  it('sums stars across own, non-fork repos', () => {
-    const stats = compute()
-    expect(stats.totals.starsEarned).toMatchObject({ value: 128 + 64 + 22 + 9 + 5, provenance: 'exact' })
-    const partial = compute(makeCollectedData({ profile: { publicRepos: 40 } }))
-    expect(partial.totals.starsEarned.provenance).toBe('sampled')
+  it('separates original repos, forks, and collaborations without including stars given', () => {
+    const data = makeCollectedData()
+    const original = { ...data.repos[0], stars: 100 }
+    const fork = { ...data.repos[1], stars: 150, fork: true }
+    const { totals } = compute(makeCollectedData({
+      profile: { publicRepos: 2 },
+      repos: [original, fork, { ...original, fullName: original.fullName.toUpperCase() }],
+      collaboratorStars: counted(8137),
+    }))
+    expect(totals.starsEarned).toMatchObject({ value: 100, provenance: 'exact' })
+    expect(totals.starsOnForks?.value).toBe(150)
+    expect(totals.starsOnCollaborations?.value).toBe(8137)
+    expect(totals.starsAcrossRepos).toMatchObject({ value: 8387, provenance: 'exact' })
+  })
+
+  it('does not present a partial or missing star category as a complete total', () => {
+    const partial = compute(makeCollectedData({ profile: { publicRepos: 40 } })).totals
+    expect(partial.starsEarned).toMatchObject({ value: 228, provenance: 'sampled', atLeast: true })
+    expect(partial.starsAcrossRepos).toMatchObject({ value: 740, atLeast: true })
+    const missing = compute(makeCollectedData({ collaboratorStars: counted(0, { ok: false }) })).totals
+    expect(missing.starsEarned.value).toBe(228)
+    expect(missing.starsOnCollaborations?.provenance).toBe('unavailable')
+    expect(missing.starsAcrossRepos?.provenance).toBe('unavailable')
+    expect(compute(makeZeroActivityData()).totals.starsAcrossRepos).toMatchObject({ value: 0, provenance: 'exact' })
   })
 })
 
@@ -364,7 +392,8 @@ describe('computeStats: notes', () => {
     const joined = stats.notes.join('\n')
     expect(joined).toMatch(/Couldn't load reviews/)
     expect(joined).toMatch(/commits may be higher than shown/)
-    expect(joined).toMatch(/sample of 120 of your 1,000 commits/)
+    expect(joined).toContain('sample of 120 of your 1,000+ commits')
+    expect(joined).not.toContain('show the larger')
     expect(stats.notes.filter((n) => /rate limited for reviews/i.test(n))).toHaveLength(1)
     expect(new Set(stats.notes).size).toBe(stats.notes.length)
   })

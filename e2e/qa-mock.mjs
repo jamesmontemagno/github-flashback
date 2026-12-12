@@ -14,7 +14,10 @@ const first = (q) => /(?:created|author-date):\d{4}-01-01\.\./.test(q)
 function search(kind, q, zero) {
   if (zero) return body(0)
   if (kind === 'repositories') return body(4)
-  if (kind === 'commits') return q.includes('Co-authored-by: Copilot') ? body(5) : body(10, first(q) ? F.commits.items : [])
+  if (kind === 'commits') {
+    const items = q.includes('Co-authored-by: Copilot') ? F.commits.items.slice(0, 1) : first(q) ? F.commits.items : []
+    return body(items.length, items)
+  }
   if (q.includes('app/copilot-swe-agent')) return q.includes('is:merged') ? body(3) : body(4, F.prs.items.slice(0, 1))
   if (q.includes('reviewed-by:app/copilot-pull-request-reviewer')) return body(2)
   if (q.includes('reviewed-by:') || q.includes('commenter:')) return body(12, F.threads.items)
@@ -61,7 +64,10 @@ export async function mockNetwork(page, mode = 'ok', opts = {}) {
     if (mode === 'notfound' || !p.includes(USER)) return json(route, { message: 'Not Found' }, 404)
     if (p === `/users/${USER}`) return json(route, F.user)
     if (p === `/users/${USER}/orgs`) return json(route, F.orgs)
-    if (p === `/users/${USER}/repos`) return json(route, mode === 'zero' ? [] : F.repos)
+    if (p === `/users/${USER}/repos`) {
+      const member = [{ full_name: 'octo-org/platform', private: false, stargazers_count: 123 }]
+      return json(route, mode === 'zero' ? [] : url.searchParams.get('type') === 'member' ? member : F.repos)
+    }
     if (p === `/users/${USER}/starred`) return json(route, mode === 'zero' ? [] : F.starred)
     return json(route, { message: 'Not Found' }, 404)
   })

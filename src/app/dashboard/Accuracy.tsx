@@ -21,7 +21,7 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
         >
           <div className="wr-accuracy__body">
             <p>
-              {stats.mode === 'boost' ? (
+              {stats.mode === 'boost' || stats.calendar.source === 'graphql' ? (
                 <>
                   Flashback reads <strong>public</strong> GitHub data, plus the extra numbers{' '}
                   your GitHub sign-in can access.
@@ -36,8 +36,8 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
                   Your daily calendar is built from public search results, so it is an <strong>estimate</strong> and a lower
                   bound: quiet days can look quieter than they were.{' '}
                   {signIn
-                    ? 'Signed in with GitHub, your own Flashback gets the exact calendar and yearly totals.'
-                    : 'Signing in to your own Flashback would give the exact calendar and yearly totals.'}{' '}
+                    ? 'When available, Flashback uses GitHub’s signed-in calendar and yearly totals.'
+                    : 'Signing in would let Flashback request the calendar and yearly totals from GitHub.'}{' '}
                 </>
               ) : (
                 <>
@@ -47,7 +47,8 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
                     : 'GitHub’s signed-in calendar, which can differ from the public profile graph.'}{' '}
                 </>
               )}
-              Anything marked <em>≈ estimated</em> is extrapolated from a sample, and <em>detected</em> means we spotted a
+              Contributions include commits, pull requests, reviews, and other activity. A <strong>+</strong> means at least that many.
+              Anything marked <em>≈ estimated</em> is based on a sample, and <em>detected</em> means we spotted a
               signal (like a Copilot trailer) that GitHub does not count for us.
             </p>
             {stats.notes.length > 0 ? (

@@ -29,9 +29,28 @@ describe('calendar estimate', () => {
       host.innerHTML = renderToStaticMarkup(<Summary stats={stats} />)
       expect(host.querySelectorAll('.wr-tiles--summary .wr-tile')).toHaveLength(4)
       expect(host.querySelector('details, summary')).toBeNull()
-      expect(host.querySelectorAll('.wr-summary-more__grid > div')).toHaveLength(3)
+      expect(host.querySelectorAll('.wr-summary-more__grid > div')).toHaveLength(4)
       expect(host.querySelector('.wr-highlights')).toBeNull()
       expect(host.querySelector('.wr-mini')).toBeNull()
+    })
+
+    it('separates owned stars from the all-time total and identifies forks and collaborations', () => {
+      const stats = sampleStats('heavy', 2026)
+      const host = document.createElement('div')
+      host.innerHTML = renderToStaticMarkup(<Summary stats={stats} />)
+      const owned = host.querySelector('.wr-tiles--summary .wr-tile:last-child')
+      const combined = host.querySelector('.wr-summary-more__grid > div:last-child')
+      expect(owned?.querySelector('.wr-tile__label')?.textContent).toBe('Stars on own repos')
+      expect(owned?.querySelector('.wr-tile__value')?.textContent).toBe('18,260')
+      expect(owned?.querySelector('.wr-tile__sub')?.textContent).toContain('Gave ≈420 in 2026')
+      expect(combined?.querySelector('.wr-count')?.textContent).toBe('30,900')
+      expect(combined?.querySelector('.wr-summary-more__detail')?.textContent).toContain('12,490 on collaborations')
+      expect(combined?.querySelector('.wr-summary-more__detail')?.textContent).toContain('150 on own forks')
+
+      delete stats.totals.starsAcrossRepos
+      host.innerHTML = renderToStaticMarkup(<Summary stats={stats} />)
+      expect(host.textContent).not.toContain('on collaborations')
+      expect(host.textContent).toContain('18,260')
     })
 
     it('keeps unavailable values distinct from estimated counts', () => {
@@ -68,7 +87,9 @@ describe('calendar estimate', () => {
         return host.querySelector('.wr-summary__hidden')?.textContent ?? null
       }
       expect(render(stats)).toBeNull()
-      expect(render({ ...stats, boost: { restrictedContributions: 8312 }, calendar: { ...stats.calendar, source: 'graphql' } })).toBe(
+      expect(render({ ...stats, boost: { includesPrivate: false } })).toBeNull()
+      expect(render({ ...stats, boost: { includesPrivate: true, restrictedContributions: 0 } })).toMatch(/organization policies.*GitHub Enterprise/i)
+      expect(render({ ...stats, boost: { includesPrivate: true, restrictedContributions: 8312 }, calendar: { ...stats.calendar, source: 'graphql' } })).toBe(
         'Commits, pull requests, issues, and reviews leave out 8,312 private contributions in repositories Flashback can’t access. They still count toward Contributions.',
       )
       expect(render({ ...stats, boost: { restrictedContributions: 1 }, calendar: { ...stats.calendar, source: 'search-fallback' } })).toBe(

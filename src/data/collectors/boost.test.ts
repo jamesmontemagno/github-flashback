@@ -62,7 +62,7 @@ describe('collectBoost: happy path', () => {
     ctx.viewer = 'someone-else'
     expect(await collectBoost(ctx)).toEqual({})
     expect(fake.requests).toEqual([])
-    expect(warnings).toEqual(['Boost only works for your own account, and this token belongs to a different one, so it was ignored.'])
+    expect(warnings).toEqual(['Boost details are only available for your own account. Other profiles can still use the signed-in calendar.'])
   })
 
   it('resolves unknown ownership with only the summary before discarding a non-owner', async () => {
@@ -527,7 +527,7 @@ describe('collectBoost: a token for someone else', () => {
     const boost = await collectBoost(ctx)
     expect(boost).toEqual({})
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toMatch(/different one/)
+    expect(warnings[0]).toContain('only available for your own account')
   })
 
   it('compares logins without regard to case', async () => {

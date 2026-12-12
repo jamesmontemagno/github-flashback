@@ -14,6 +14,8 @@ describe('public Flashback snapshots', () => {
     expect(snapshot.stats.calendar.days.length).toBe(stats.calendar.days.length)
     expect(snapshot.stats).not.toHaveProperty('localCopilot')
     expect(snapshot.stats.boost).toBeNull()
+    expect(snapshot.stats.yearHistory).toBeNull()
+    expect(snapshot.stats.yearOverYear).toBeNull()
     expect(snapshot.stats.copilot.premium).toBeNull()
     expect(snapshot.stats.copilot).not.toHaveProperty('credits')
     expect(isPublicWrappedSnapshot(snapshot)).toBe(true)
@@ -23,6 +25,11 @@ describe('public Flashback snapshots', () => {
     const stats = sampleStats('heavy')
     expect(() => publicSnapshotFor({ ...stats, mode: 'boost', boost: { includesPrivate: true } })).toThrow(/Private-inclusive/)
     expect(publicSnapshotFor({ ...stats, mode: 'boost', boost: { includesPrivate: false } }).stats.mode).toBe('public')
+  })
+
+  it('does not publish a viewer-specific calendar even when searches were public', () => {
+    const stats = sampleStats('heavy')
+    expect(() => publicSnapshotFor({ ...stats, calendar: { ...stats.calendar, source: 'graphql' } })).toThrow(/Private-inclusive/)
   })
 
   it('rejects unknown fields, foreign URLs, mismatched owners, and private data', () => {

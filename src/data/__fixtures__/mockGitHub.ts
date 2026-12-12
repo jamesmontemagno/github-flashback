@@ -85,8 +85,8 @@ const firstChunk = (q: string) => /(?:created|author-date):\d{4}-01-01\.\./.test
 function searchRoute(kind: string, q: string): unknown {
   if (kind === 'repositories') return searchBody(4)
   if (kind === 'commits') {
-    if (q.includes('Co-authored-by: Copilot')) return searchBody(5)
-    return searchBody(10, firstChunk(q) ? searchCommits.items : [])
+    const items = q.includes('Co-authored-by: Copilot') ? searchCommits.items.slice(0, 1) : firstChunk(q) ? searchCommits.items : []
+    return searchBody(items.length, items)
   }
   if (q.includes('app/copilot-swe-agent')) {
     if (q.includes('is:merged')) return searchBody(3)
@@ -259,7 +259,10 @@ export function createMockGitHub(options: MockOptions = {}): MockGitHub {
     if (path === `/users/${USERNAME}`) return jsonResponse(user, { headers: core })
     if (path === '/users/github') return jsonResponse(organization, { headers: core })
     if (path === `/users/${USERNAME}/orgs`) return jsonResponse(orgs, { headers: core })
-    if (path === `/users/${USERNAME}/repos`) return jsonResponse(repos, { headers: core })
+    if (path === `/users/${USERNAME}/repos`) {
+      const member = [{ full_name: 'octo-org/platform', private: false, stargazers_count: 123 }]
+      return jsonResponse(url.searchParams.get('type') === 'member' ? member : repos, { headers: core })
+    }
     if (path === `/users/${USERNAME}/starred`) return jsonResponse(starred, { headers: core })
     if (/^\/repos\/[^/]+\/[^/]+\/languages$/.test(path)) {
       return jsonResponse({ TypeScript: 9000, JavaScript: 1000 }, { headers: core })

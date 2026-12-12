@@ -4,6 +4,7 @@ import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { isOwnProfile, parseUsernameInput } from '../username.ts'
 import { Icon } from './icons.tsx'
 import { setIncludePrivate, useIncludePrivate } from '../../boost/tokenStore.ts'
+import { brandConfig } from '../../brand/brand.config.ts'
 import { currentYear, yearOptions } from '../years.ts'
 import '../styles/landing.css'
 
@@ -115,10 +116,16 @@ export function UsernameForm({
       </div>
       {ownAccount && (
         <label className="wr-form__private">
-          <input type="checkbox" checked={includePrivate} onChange={(e) => setIncludePrivate(e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={includePrivate}
+            onChange={(e) => setIncludePrivate(e.target.checked)}
+            aria-labelledby={`${uid}-private`}
+            aria-describedby={`${uid}-private-hint`}
+          />
           <span>
-            Include private contributions
-            <span className="wr-form__private-hint">Counts private work GitHub shares with your sign-in. Off unless you turn it on.</span>
+            <span id={`${uid}-private`}>Include private contributions</span>
+            <span className="wr-form__private-hint" id={`${uid}-private-hint`}>Off by default. {brandConfig.privateActivityNotice}</span>
           </span>
         </label>
       )}
