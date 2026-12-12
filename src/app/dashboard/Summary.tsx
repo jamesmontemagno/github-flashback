@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { brandConfig } from '../../brand/brand.config.ts'
 import type { Stat, WrappedStats } from '../../stats/types.ts'
 import { commentedThreadsLabel, formatStatNumber } from '../../stats/copy.ts'
 import { formatInt, formatPercent, formatSignedPercent, plural } from '../fmt.ts'
@@ -62,7 +63,7 @@ function MoreStat({ label, stat, detail }: { label: string; stat: Stat<number>; 
 /** Private work GitHub only reports as one total, so it is in Contributions but in no per-type count. */
 function hiddenPrivateNote(stats: WrappedStats): string | null {
   const hidden = stats.boost?.restrictedContributions ?? 0
-  if (hidden <= 0) return null
+  if (hidden <= 0) return stats.boost?.includesPrivate ? brandConfig.privateActivityNotice : null
   const one = hidden === 1
   const counted = stats.calendar.source !== 'search-fallback' ? ` ${one ? 'It still counts' : 'They still count'} toward Contributions.` : ''
   return `Commits, pull requests, issues, and reviews leave out ${formatInt(hidden)} private ${plural(hidden, 'contribution')} in ${one ? 'a repository' : 'repositories'} Flashback can’t access.${counted}`

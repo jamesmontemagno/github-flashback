@@ -17,6 +17,23 @@ async function fillForm(page: Page, year = '2024') {
   await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption(year)
 }
 
+test('explains organization access limits at both private activity choices on desktop and mobile', async ({ page }) => {
+  await mockNetwork(page)
+  const limits = /organization policies.*GitHub Enterprise/i
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('./harness/signed-in.html')
+    const checkbox = page.getByRole('checkbox', { name: 'Include private contributions', exact: true })
+    await expect(checkbox).toHaveAccessibleDescription(limits)
+    await checkbox.uncheck()
+    await submit(page)
+    const toggle = dialog(page).getByRole('button', { name: 'Include private activity' })
+    await expect(toggle).toHaveAccessibleDescription(limits)
+    await toggle.click()
+    await expect(dialog(page).getByRole('button', { name: 'Continue', exact: true })).toBeVisible()
+  }
+})
+
 test('validates before offering local AI usage and waits to look up until continuing', async ({ page }) => {
   const calls: string[] = []
   await mockNetwork(page, 'ratelimit', { log: calls })

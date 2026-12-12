@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Button, Heading, Text } from '@primer/react-brand/esm'
+import { brandConfig } from '../../brand/brand.config.ts'
 import { trapDialogTabKeyDown } from '../dialogKeys.ts'
 import { formatAge, formatTimestamp } from '../fmt.ts'
 import { onRadioGroupKeyDown, radioTabIndex } from '../radioGroup.ts'
@@ -76,11 +77,11 @@ export function MoreStatsDialog({
     : copilotOption
       ? 'Your export is read in your browser and never uploaded.'
       : offerPrivate
-        ? 'Private contributions are off by default and only affect your account.'
+        ? `Off by default and only for your account. ${brandConfig.privateActivityNotice}`
         : savedText
   const continueLabel = copilotOption && !offerPrivate
     ? 'Continue without AI usage'
-    : offerPrivate && !copilotOption
+    : offerPrivate && !copilotOption && !includePrivate
       ? 'Continue without private contributions'
       : 'Continue'
   useEffect(() => {
@@ -137,7 +138,9 @@ export function MoreStatsDialog({
               {both && (
                 <div className="wr-extras__text">
                   <Heading as="h3" size="6" id={`${id}-private`}>Private contributions</Heading>
-                  <Text as="p" size="100" variant="muted">Off by default. Repository names and PR titles stay hidden.</Text>
+                  <Text as="p" size="100" variant="muted" id={`${id}-private-hint`}>
+                    Off by default. Repository names and PR titles stay hidden. {brandConfig.privateActivityNotice}
+                  </Text>
                 </div>
               )}
               <Button
@@ -146,6 +149,7 @@ export function MoreStatsDialog({
                 size="small"
                 leadingVisual={includePrivate ? <Icon name="check" size={14} /> : undefined}
                 aria-pressed={includePrivate}
+                aria-describedby={both ? `${id}-private-hint` : `${id}-intro`}
                 onClick={() => onIncludePrivate?.(!includePrivate)}
               >
                 {includePrivate ? 'Private activity included' : 'Include private activity'}

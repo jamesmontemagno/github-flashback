@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+import { brandConfig } from '../brand/brand.config.ts'
 import { Button, Heading } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
 import type { IconName } from '../app/components/icons.tsx'
@@ -370,6 +371,7 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
   const live = mode === 'live'
   const strict = isStrict(boost)
   const privateOn = useIncludePrivate()
+  const privateHint = useId()
   const own = useOwnAction(navigate)
 
   return (
@@ -386,7 +388,7 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
                 : 'Counted with your GitHub sign-in. Read-only access that stays in this tab.'}
             </p>
             <label className="wr-boost__private">
-              <input type="checkbox" checked={privateOn} onChange={(e) => setIncludePrivate(e.target.checked)} />
+              <input type="checkbox" checked={privateOn} aria-describedby={privateHint} onChange={(e) => setIncludePrivate(e.target.checked)} />
               Include private contributions
             </label>
           </>
@@ -461,10 +463,9 @@ function Numbers({ stats, mode, navigate }: BoostSectionProps) {
         </>
       )}
 
-      <p className="wr-boost__foot">
-        {strict
-          ? 'Boost only counts public activity right now. Turn on “Include private contributions” to add the rest. Anything GitHub holds back shows as n/a instead of a guess.'
-          : 'Boost only reads what your GitHub sign-in can see, so these numbers describe the signed-in account. Anything GitHub holds back shows as n/a instead of a guess.'}
+      <p className="wr-boost__foot" id={privateHint}>
+        {strict ? 'Boost only counts public activity right now.' : 'Boost only counts what your GitHub sign-in can access.'}{' '}
+        {brandConfig.privateActivityNotice}
       </p>
     </div>
   )
