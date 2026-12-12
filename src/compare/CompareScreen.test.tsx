@@ -367,6 +367,19 @@ describe('CompareProgress token help', () => {
 
   afterEach(() => clearBoostToken())
 
+  it('shows both public avatars while checking and falls back when an image fails', async () => {
+    const queued: SideState = { status: 'queued', progress: null, stats: null, error: null }
+    const data = { ...fakeData({ kind: 'network', message: 'x' }), phase: 'checking' as const, sides: { a: queued, b: queued } }
+    await render(<CompareProgress data={data} logins={{ a: 'mona', b: 'hubot' }} onEdit={vi.fn()} />)
+    const images = host.querySelectorAll<HTMLImageElement>('.wr-cmp-load__avatar img')
+    expect([...images].map((image) => image.getAttribute('src'))).toEqual([
+      'https://github.com/mona.png?size=96',
+      'https://github.com/hubot.png?size=96',
+    ])
+    act(() => images[0].dispatchEvent(new Event('error')))
+    expect(host.querySelector('[data-side="a"] .wr-face--fallback')?.textContent).toBe('M')
+  })
+
   it('never offers token entry to a rate-limited visitor', async () => {
     const data = fakeData({ kind: 'rate-limit', message: 'x', authenticated: false })
     await render(<CompareProgress data={data} logins={{ a: 'mona', b: 'hubot' }} onEdit={vi.fn()} />)
