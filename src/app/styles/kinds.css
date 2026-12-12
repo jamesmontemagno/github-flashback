@@ -51,6 +51,10 @@
   width: 100%;
 }
 
+.fb-kind-picker__toggle {
+  margin-block-start: var(--space-2);
+}
+
 .fb-kind {
   appearance: none;
   position: relative;
@@ -153,9 +157,51 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  @keyframes fb-kind-meter {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(0.65); }
+  }
+
+  @keyframes fb-kind-line {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+  }
+
+  @keyframes fb-kind-node {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+
   .fb-kind {
     transition: border-color var(--dur), background-color var(--dur);
   }
 
   .fb-kind:active { background-color: var(--surface-page); }
+
+  .fb-kind:is(:hover, :focus-visible, [aria-checked="true"])[data-kind="profile"] .fb-kind__art g > path,
+  .fb-kind:is(:hover, :focus-visible, [aria-checked="true"])[data-kind="ai"] .fb-kind__art > rect {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    animation: fb-kind-meter 2.4s ease-in-out var(--kind-delay, 0s) infinite;
+  }
+
+  .fb-kind:is(:hover, :focus-visible, [aria-checked="true"])[data-kind="ai"] .fb-kind__art > rect {
+    transform-origin: center;
+  }
+
+  .fb-kind:is(:hover, :focus-visible, [aria-checked="true"])[data-kind="compare"] .fb-kind__art path,
+  .fb-kind:is(:hover, :focus-visible, [aria-checked="true"])[data-kind="repo"] .fb-kind__art path {
+    animation: fb-kind-line 3s ease-in-out var(--kind-delay, 0s) infinite;
+  }
+
+  .fb-kind:is(:hover, :focus-visible, [aria-checked="true"]) .fb-kind__art circle {
+    animation: fb-kind-node 3s ease-in-out var(--kind-delay, 0s) infinite;
+  }
+
+  .fb-kind__art :is(path, rect, circle):nth-child(3n) { --kind-delay: -0.8s; }
+  .fb-kind__art :is(path, rect, circle):nth-child(3n + 1) { --kind-delay: -1.6s; }
+
+  .fb-kind-picker[data-motion-paused="true"] .fb-kind:is(:hover, :focus-visible, [aria-checked="true"]) .fb-kind__art :is(path, rect, circle) {
+    animation-play-state: paused;
+  }
 }
