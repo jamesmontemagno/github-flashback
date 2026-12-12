@@ -19,6 +19,8 @@ export interface SearchRequest {
   after?: string
   sort?: string
   step: string
+  /** Drops the request, as a `SkippedError`, once the visitor skips the rest of a count. */
+  cancel?: AbortSignal
 }
 
 export interface SearchPage<T> {
@@ -81,7 +83,7 @@ function restSearchPage<T>(
         items: expectArray(root.items, 'search items').flatMap((item) => parseItem(item) ?? []),
       }
     },
-    { resource: 'search', step: request.step },
+    { resource: 'search', step: request.step, cancel: request.cancel },
   )
 }
 

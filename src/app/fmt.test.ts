@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, formatAge, formatCountdown, formatDate, formatHours, formatInt, hourLabel, plural, weekdayOf } from './fmt.ts'
+import {
+  clamp,
+  formatAge,
+  formatCommitSearch,
+  formatCountdown,
+  formatDate,
+  formatHours,
+  formatInt,
+  formatTimeLeft,
+  hourLabel,
+  plural,
+  weekdayOf,
+} from './fmt.ts'
 import { statBadge } from './provenance.ts'
 
 describe('fmt', () => {
@@ -44,6 +56,27 @@ describe('formatAge', () => {
     expect(formatAge(3 * 3_600_000)).toBe('3 hours ago')
     expect(formatAge(26 * 3_600_000)).toBe('yesterday')
     expect(formatAge(40 * 86_400_000)).toBe('40 days ago')
+  })
+})
+
+describe('formatTimeLeft', () => {
+  it('stays quiet while the wait is short or unknown, then rounds coarsely', () => {
+    for (const seconds of [null, undefined, Number.NaN, 0, 19]) expect(formatTimeLeft(seconds)).toBeNull()
+    expect(formatTimeLeft(20)).toBe('under a minute left')
+    expect(formatTimeLeft(49)).toBe('under a minute left')
+    expect(formatTimeLeft(50)).toBe('about a minute left')
+    expect(formatTimeLeft(89)).toBe('about a minute left')
+    expect(formatTimeLeft(150)).toBe('about 3 minutes left')
+    expect(formatTimeLeft(300)).toBe('about 5 minutes left')
+  })
+})
+
+describe('formatCommitSearch estimates', () => {
+  it('reads as a projection, with the number of matches checked', () => {
+    expect(formatCommitSearch({ checked: 400, totalMatches: 6604, distinct: 190, state: 'estimated', estimate: 3100 }))
+      .toBe('Estimated about 3,100 commits · 400 matches checked')
+    expect(formatCommitSearch({ checked: 1, totalMatches: null, distinct: 1, state: 'estimated' }))
+      .toBe('Estimated about 1 commit · 1 match checked')
   })
 })
 

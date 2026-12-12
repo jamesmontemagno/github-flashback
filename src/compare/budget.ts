@@ -8,8 +8,14 @@ const RATE_LIMIT_URL = 'https://api.github.com/rate_limit'
 /** Conservative core-request cost of loading one uncached profile without a token. */
 export const CORE_COST_PER_USER = 10
 
-/** Search is capped at 10 a minute, so a fresh profile takes roughly this long without a token. */
-export const SECONDS_PER_UNCACHED_USER = 75
+/** Searches one profile makes in a quick comparison, however busy it is (see `quick` in `data/collect.ts`). */
+export const QUICK_SEARCHES_PER_USER = 11
+
+/** Anonymous Search is capped at 10 a minute, so each search takes about this long including the response. */
+export const ANONYMOUS_SEARCH_SECONDS = 8
+
+/** A fresh profile takes roughly this long without a token. */
+export const SECONDS_PER_UNCACHED_USER = QUICK_SEARCHES_PER_USER * ANONYMOUS_SEARCH_SECONDS
 
 export interface RateLimitSnapshot {
   remaining: number
@@ -77,7 +83,7 @@ export function assessBudget({ snapshot, uncached, authenticated }: AssessInput)
   return { ...base, ok: snapshot.remaining >= needed }
 }
 
-/** Rough wait for fresh profiles, used for the "about a minute each" note. */
+/** Rough wait for profiles still to load, shown as the time left. Zero with a token, which overlaps both sides. */
 export function estimateSeconds(uncached: number, authenticated: boolean): number {
   return authenticated ? 0 : uncached * SECONDS_PER_UNCACHED_USER
 }

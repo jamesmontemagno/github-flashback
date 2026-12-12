@@ -58,6 +58,14 @@ describe('runPipeline', () => {
     expect(collectAll.mock.calls[1]?.[0]).not.toHaveProperty('refresh')
   })
 
+  it('hands the collector the hook for a count that was cut short, so the run is not remembered', async () => {
+    const onCutShort = vi.fn()
+    await runPipeline({ ...base(), onCutShort })
+    const options = collectAll.mock.calls[0]?.[0] as { onCutShort?: () => void } | undefined
+    options?.onCutShort?.()
+    expect(onCutShort).toHaveBeenCalledOnce()
+  })
+
   it('keeps a Boost run strictly public unless private contributions were allowed', async () => {
     setBoostToken(TOKEN)
     await runPipeline({ ...base(), boost: true })

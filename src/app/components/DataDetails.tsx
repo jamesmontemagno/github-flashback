@@ -295,7 +295,8 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
                     Sampled and estimated
                   </Heading>
                   <p className="wr-muted">
-                    Anything computed from up to 300 sampled items is marked ≈. Inline suggestions, chat, and Copilot in your editor are not
+                    Anything computed from up to 300 sampled items is marked ≈. So is a commit count you skipped or chose Fast for, which
+                    is projected from the first pages of results instead of counting every commit. Inline suggestions, chat, and Copilot in your editor are not
                     visible from public data at all, so they are never counted. Your Copilot personality is a playful label based on the
                     signals above, not a measure of skill.
                   </p>

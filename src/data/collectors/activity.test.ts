@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { GitHubClient } from '../client.ts'
+import { SearchLedger } from '../commitEstimate.ts'
 import { InvalidTokenError } from '../errors.ts'
 import { createFakeClock, jsonResponse } from '../__fixtures__/mockGitHub.ts'
 import type { CommitSearchProgress } from '../types.ts'
 import { computeStats } from '../../stats/compute/index.ts'
 import { makeCollectedData } from '../../stats/compute/fixtures.ts'
 import { collectCommits, collectIssues, collectPullRequests } from './activity.ts'
-import { makeContext } from './context.ts'
+import { makeContext, type CollectContext } from './context.ts'
 
 interface Activity {
   id: number
@@ -30,7 +31,12 @@ const rows = (kind: Activity['kind'], count: number): Activity[] => Array.from({
 
 function setup(
   activity: Activity[],
-  options: { authenticated?: boolean; graphql?: boolean; fail?: (request: Request) => Response | undefined } = {},
+  options: {
+    authenticated?: boolean
+    graphql?: boolean
+    fail?: (request: Request) => Response | undefined
+    context?: Partial<Pick<CollectContext, 'quick' | 'fastCommits' | 'settle' | 'ledger'>>
+  } = {},
 ) {
   const requests: Request[] = []
   const warnings: string[] = []
@@ -91,6 +97,7 @@ function setup(
   })
   const ctx = makeContext(client, 'octocat', 2025, span, {
     publicOnly: true, graphqlSearch: options.graphql, warn: (warning) => warnings.push(warning), noteRateLimited: () => {},
+    ...options.context,
   })
   return { ctx, requests, warnings }
 }
@@ -175,5 +182,83 @@ describe('complete signed-in activity', () => {
     expect(commits.sample).toHaveLength(300)
     expect(prs.sample).toHaveLength(75)
     expect(issues.sample).toHaveLength(100)
+  })
+})
+
+describe('signed-in Fast, quick, and skipped counts', () => {
+  const busy = [...rows('commit', 2505), ...rows('pr', 500), ...rows('issue', 300)]
+
+  it('reads one page per search for a quick comparison instead of every commit, pull request, and issue', async () => {
+    const { ctx, requests, warnings } = setup(busy, { graphql: true, context: { quick: true } })
+    const [commits, prs, issues] = await Promise.all([collectCommits(ctx), collectPullRequests(ctx), collectIssues(ctx)])
+    // Four commit ranges, pull requests opened and merged, and issues opened.
+    expect(requests).toHaveLength(7)
+    expect(requests.every((request) => request.page === 1)).toBe(true)
+    expect(commits.counted).toMatchObject({ total: 2505, incomplete: true, estimate: { matches: 2505, checked: 100, by: 'fast' } })
+    expect(prs.opened.total).toBe(500)
+    expect(prs.sample).toHaveLength(100)
+    expect(issues.opened.total).toBe(300)
+    expect(warnings).toEqual([])
+  })
+
+  it('projects a Fast count from the first page of each range, keeping every commit it read', async () => {
+    const { ctx, requests } = setup(rows('commit', 350), { context: { fastCommits: true } })
+    const result = await collectCommits(ctx)
+    expect(requests).toHaveLength(4)
+    expect(result.counted).toMatchObject({ total: 350, estimate: { by: 'fast' } })
+    expect(result.sample).toHaveLength(100)
+    const small = setup(rows('commit', 80), { context: { fastCommits: true } })
+    expect((await collectCommits(small.ctx)).counted).toEqual({ total: 80, ok: true, incomplete: false })
+  })
+
+  it('stops an exact count when the visitor skips, drops the queued pages, and projects the rest', async () => {
+    const settle = new AbortController()
+    const ledger = new SearchLedger()
+    const activity = rows('commit', 2505)
+    const { ctx, requests, warnings } = setup(activity, {
+      context: { settle: settle.signal, ledger },
+      fail: () => {
+        if (requests.length === 12) settle.abort()
+        return undefined
+      },
+    })
+    const progress: CommitSearchProgress[] = []
+    const planned: (number | null)[] = []
+    const result = await collectCommits(ctx, 'commits', (value) => {
+      progress.push(value)
+      planned.push(ledger.pagesLeft())
+    })
+
+    // An exact count of the same profile takes 56 requests.
+    expect(requests.length).toBeLessThan(20)
+    expect(result.counted).toMatchObject({ total: 2505, ok: true, incomplete: true, estimate: { matches: 2505, by: 'skip' } })
+    expect(result.counted.estimate?.checked).toBe(result.sample.length)
+    expect(result.sample.length).toBeLessThan(2505)
+    expect(progress.at(-1)).toMatchObject({ state: 'estimated', estimate: 2505 })
+    expect(Math.max(...planned.map((pages) => pages ?? 0))).toBeGreaterThan(10)
+    expect(ledger.pagesLeft()).toBe(0)
+    expect(warnings).toEqual([])
+  })
+
+  it.each([
+    ['short', 50, 1],
+    ['repeated', 100, 2],
+  ])('keeps a lower bound when a skipped count had read a %s page', async (_, size, pages) => {
+    const settle = new AbortController()
+    const page = () => jsonResponse({
+      total_count: 600,
+      incomplete_results: false,
+      items: Array.from({ length: size }, (_, id) => ({ sha: `sha-${id}`, commit: { author: { date: '2025-02-02T00:00:00Z' }, message: '' }, repository: { full_name: REPO } })),
+    })
+    const { ctx, warnings } = setup([], {
+      context: { settle: settle.signal },
+      fail: (request) => {
+        if (request.page === pages) settle.abort()
+        return request.page <= pages ? page() : undefined
+      },
+    })
+    const result = await collectCommits(ctx)
+    expect(result.counted).toEqual({ total: size, ok: true, incomplete: true })
+    expect(warnings.join(' ')).toContain('incomplete')
   })
 })

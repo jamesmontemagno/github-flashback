@@ -39,13 +39,16 @@ const defaultModules = async (): Promise<LoaderModules> => {
   return { collectAll: (options) => collectAll(options), computeStats: (data) => computeStats(data) }
 }
 
+/** A saved full profile is preferred, since it holds more than a quick collection, but either one answers a comparison. */
 const defaultReadCached = async (login: string, year: number, scope: ResultScope): Promise<CollectedData | undefined> => {
   try {
     const [{ getSharedCache }, { assessFreshness }] = await Promise.all([import('../data/cache.ts'), import('../data/freshness.ts')])
-    const stored = await getSharedCache().results.get(login, year, scope)
-    return stored && assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, new Date()).usable
-      ? stored.data
-      : undefined
+    const now = new Date()
+    for (const from of [scope, { ...scope, quick: true }]) {
+      const stored = await getSharedCache().results.get(login, year, from)
+      if (stored && assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable) return stored.data
+    }
+    return undefined
   } catch {
     return undefined
   }
@@ -186,6 +189,8 @@ async function loadSide(
       username: login,
       year: opts.year,
       signal,
+      // Compare shows a handful of headline figures, so it skips the slow, exact parts of a full profile.
+      quick: true,
       onProgress: (progress) => {
         if (!signal.aborted && (opts.deps?.getToken ?? getBoostToken)() === token) onEvent({ type: 'progress', side, progress })
       },

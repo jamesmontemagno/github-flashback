@@ -22,7 +22,7 @@ import {
   collectReviews,
   countNewRepos,
 } from './collectors/activity.ts'
-import { attempt, isFatal, makeContext } from './collectors/context.ts'
+import { attempt, isFatal, makeContext, skippedCount } from './collectors/context.ts'
 import { fetchAccountBundle } from './collectors/account.ts'
 import { collectCopilot } from './collectors/copilot.ts'
 import { fetchYearHistory } from './collectors/history.ts'
@@ -31,11 +31,13 @@ import { fetchOrgs, fetchProfile } from './collectors/profile.ts'
 import { fetchProfileGraph, graphCanCover, type ProfileGraph } from './collectors/profileGraph.ts'
 import { fetchCollaboratorStars, fetchRepos } from './collectors/repos.ts'
 import { fetchStarsGiven } from './collectors/starred.ts'
+import { SearchLedger, secondsLeft } from './commitEstimate.ts'
 import { throughFor, yearStart } from './dates.ts'
+import { hasFastEstimate } from './commitEstimate.ts'
 import { assessFreshness, isRetained } from './freshness.ts'
 import { AbortedError, RateLimitError, UserNotFoundError } from './errors.ts'
 import { ProgressTracker } from './progress.ts'
-import type { CollectedData, CollectOptions, RawBoost } from './types.ts'
+import type { CollectedData, CollectOptions, Counted, RawBoost } from './types.ts'
 
 /** Test seams. None of these are needed in the browser. */
 export interface CollectDeps {
@@ -50,9 +52,12 @@ export interface CollectDeps {
 const USERNAME_PATTERN = /^[A-Za-z0-9-]{1,39}$/
 const MAX_LISTED_REPOS = 200
 
-/** Number of stats that are missing or degraded; used to decide whether a stale cached result is the better answer. */
+/**
+ * Number of stats that are missing or degraded; used to decide whether a stale cached result is the better answer.
+ * Figures a quick comparison left out on purpose are not degraded.
+ */
 function degradedStats(data: CollectedData): number {
-  const entries: { ok: boolean }[] = [
+  const entries: { ok: boolean; skipped?: boolean }[] = [
     ...Object.values(data.counts),
     data.collaboratorStars,
     data.starsGiven,
@@ -61,7 +66,7 @@ function degradedStats(data: CollectedData): number {
     data.copilot.reviewedByCopilot,
     data.copilot.coAuthoredCommits,
   ]
-  return entries.filter((entry) => !entry.ok).length
+  return entries.filter((entry) => !entry.ok && !entry.skipped).length
 }
 
 function staleResult(stored: StoredResult): CollectedData {
@@ -94,14 +99,23 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
   // Token results are saved apart from public ones, per mode and per token owner; with no known owner, not at all.
   const scope: ResultScope = authenticated ? { mode: includePrivate ? 'boost-private' : 'boost', viewer } : { mode: 'public' }
   const results = options.forPublicShare || (authenticated && !viewer) ? null : (shared?.results ?? null)
+  const quick = options.quick === true
+  const fast = options.fast === true || quick
+  // A quick comparison saves apart from full profiles, but any full result is also good enough for it.
+  const quickScope: ResultScope = { ...scope, quick: true }
+  const writeScope = quick ? quickScope : scope
   const progress = new ProgressTracker(options.onProgress, { boost: signedInStats })
   progress.start()
 
-  const saved = await results?.get(login, year, scope).catch(() => undefined)
-  const stored = saved && isRetained(saved.storedAt, now) ? saved : undefined
-  if (stored && !options.refresh && assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable) {
+  const saved = await Promise.all((quick ? [scope, quickScope] : [scope]).map((from) => results?.get(login, year, from).catch(() => undefined)))
+  const candidates = saved.filter(
+    (entry): entry is StoredResult => !!entry && isRetained(entry.storedAt, now) && (fast || !hasFastEstimate(entry.data)),
+  )
+  const fresh = candidates.find((entry) => assessFreshness({ year, through: entry.data.through, storedAt: entry.storedAt }, now).usable)
+  const stored = fresh ?? candidates[0]
+  if (fresh && !options.refresh) {
     progress.complete()
-    return stored.data
+    return fresh.data
   }
 
   const client = new GitHubClient({
@@ -125,6 +139,18 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     const profile = bundle?.profile ?? (await fetchProfile(client, login))
     progress.finish('profile')
 
+    const ledger = new SearchLedger()
+    progress.setOutlook(() => {
+      const pagesLeft = ledger.pagesLeft()
+      if (pagesLeft === null) return null
+      const outlook = client.searchOutlook()
+      return {
+        pagesLeft,
+        // Pages already requested are among the lane's pending searches, so only the rest are added to them.
+        etaSeconds: secondsLeft(outlook, ledger.unrequested()),
+        skipSeconds: secondsLeft({ ...outlook, pending: 0 }, pagesLeft),
+      }
+    })
     const ctx = makeContext(client, profile.login, year, span, {
       warn: (message) => {
         if (!warnings.includes(message)) warnings.push(message)
@@ -135,6 +161,10 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       publicOnly: authenticated && !includePrivate,
       graphqlSearch: authenticated,
       viewer,
+      settle: options.settle ?? null,
+      fastCommits: fast,
+      quick,
+      ledger,
     })
     const tracked = <T>(step: string, work: Promise<T>): Promise<T> =>
       work.then((value) => {
@@ -147,7 +177,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     const prsWork = tracked('prs', collectPullRequests(ctx))
     const issuesWork = tracked('issues', collectIssues(ctx))
     const reviewsWork = tracked('reviews', collectReviews(ctx))
-    const copilotWork = tracked('copilot', collectCopilot(ctx))
+    const copilotWork = tracked('copilot', collectCopilot(ctx, () => progress.refresh()))
     const communityWork = tracked('community', collectCommunity(ctx))
 
     // Per-year totals need GraphQL, so only a token run can chart "Your years on GitHub".
@@ -164,7 +194,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     const orgsWork = attempt(ctx, 'your organizations', () => fetchOrgs(client, profile.login))
     const reposWork = tracked(
       'repos',
-      Promise.all([reposListWork, orgsWork, fetchCollaboratorStars(ctx)]).then(async ([listed, orgs, collaboratorStars]) => ({
+      Promise.all([reposListWork, orgsWork, quick ? skippedCount() : fetchCollaboratorStars(ctx)]).then(async ([listed, orgs, collaboratorStars]) => ({
         listed,
         orgs,
         collaboratorStars,
@@ -222,6 +252,8 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       ctx.warn(`You have more than ${MAX_LISTED_REPOS} public repositories; repository stats use the ${MAX_LISTED_REPOS} most recently pushed.`)
     }
 
+    const retained = (count: Counted, read: number) => count.ok && !count.incomplete && count.total === read
+    const authoredRetained = retained(prs.opened, prs.sample.length) && retained(issues.opened, issues.sample.length)
     const exact = reconcileBoost(boost)
     const signedIn = exact.calendar ?? years?.calendar
     const previousYearTotal = signedIn?.previousYearTotal ?? boost?.previousYearTotal ?? history?.find((entry) => entry.year === year - 1)?.total ?? null
@@ -248,6 +280,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       orgs: repoBundle.orgs ?? [],
       repos: repoBundle.listed?.repos ?? [],
       repoLanguages,
+      ...(quick ? { quick: true as const } : {}),
       calendar,
       counts: {
         commits: commits.counted,
@@ -262,11 +295,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       },
       collaboratorStars: repoBundle.collaboratorStars,
       starsGiven,
-      activityComplete: [
-        { count: commits.counted, read: commits.sample.length },
-        { count: prs.opened, read: prs.sample.length },
-        { count: issues.opened, read: issues.sample.length },
-      ].every(({ count, read }) => count.ok && !count.incomplete && count.total === read),
+      activityComplete: retained(commits.counted, commits.sample.length) && authoredRetained,
       samples: {
         pullRequests: prs.sample,
         issues: issues.sample,
@@ -285,8 +314,17 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       progress.complete()
       return staleResult(stored)
     }
-    if (results && !rateLimited && degradedStats(data) === 0 && (!authenticated || data.activityComplete)) {
-      await results.set(data, now.getTime(), scope).catch(() => undefined)
+    // A Fast or skipped count that could not be projected is only the first pages of results, so an Exact run must not reuse it.
+    const cutShort =
+      !quick &&
+      (fast || options.settle?.aborted === true) &&
+      [data.counts.commits, data.copilot.coAuthoredCommits].some((count) => count.ok && count.incomplete && !count.estimate)
+    if (cutShort) options.onCutShort?.()
+    // A signed-in report is saved only with every authored detail. A quick comparison, and a commit count the visitor
+    // chose to estimate, leave some out on purpose.
+    const detailed = !authenticated || quick || data.activityComplete || (commits.counted.estimate !== undefined && authoredRetained)
+    if (results && !rateLimited && degradedStats(data) === 0 && !cutShort && detailed) {
+      await results.set(data, now.getTime(), writeScope).catch(() => undefined)
     }
     options.onFresh?.()
     progress.complete()

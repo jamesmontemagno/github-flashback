@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { assessBudget, CORE_COST_PER_USER, estimateSeconds, fetchRateLimit, parseRateLimit, SECONDS_PER_UNCACHED_USER } from './budget.ts'
+import {
+  ANONYMOUS_SEARCH_SECONDS,
+  assessBudget,
+  CORE_COST_PER_USER,
+  estimateSeconds,
+  fetchRateLimit,
+  parseRateLimit,
+  QUICK_SEARCHES_PER_USER,
+  SECONDS_PER_UNCACHED_USER,
+} from './budget.ts'
 
 const body = (remaining: number, reset = 1_800_000_000) => ({ resources: { core: { limit: 60, remaining, reset, used: 60 - remaining } } })
 
@@ -73,6 +82,7 @@ describe('estimateSeconds', () => {
   it('scales with uncached profiles and is zero with a token', () => {
     expect(estimateSeconds(0, false)).toBe(0)
     expect(estimateSeconds(2, false)).toBe(2 * SECONDS_PER_UNCACHED_USER)
+    expect(SECONDS_PER_UNCACHED_USER).toBe(QUICK_SEARCHES_PER_USER * ANONYMOUS_SEARCH_SECONDS)
     expect(estimateSeconds(2, true)).toBe(0)
   })
 })

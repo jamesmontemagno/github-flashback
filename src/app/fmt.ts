@@ -104,13 +104,28 @@ export function plural(n: number, one: string, many: string = `${one}s`): string
   return n === 1 ? one : many
 }
 
-export function formatCommitSearch({ checked, totalMatches, distinct, state }: CommitSearchProgress): string {
+export function formatCommitSearch({ checked, totalMatches, distinct, state, estimate }: CommitSearchProgress): string {
   const commits = `${formatInt(distinct)} distinct ${plural(distinct, 'commit')}`
   if (state === 'unavailable') return 'Commit count unavailable'
   if (state === 'partial') return `Commit search incomplete · at least ${commits} found`
   if (state === 'complete') return `Found ${commits}`
+  if (state === 'estimated') {
+    const projected = estimate ?? distinct
+    return `Estimated about ${formatInt(projected)} ${plural(projected, 'commit')} · ${formatInt(checked)} ${plural(checked, 'match', 'matches')} checked`
+  }
   const of = totalMatches === null ? '' : ` of ${formatInt(totalMatches)}`
   return `Checked ${formatInt(checked)}${of} ${plural(totalMatches ?? checked, 'match', 'matches')} · ${commits} found so far`
+}
+
+/** Estimates under this are not worth announcing. */
+const MIN_TIME_LEFT_SECONDS = 20
+
+/** A coarse "about 3 minutes left", or null when the wait is short or still unknown. Coarse so it does not flicker. */
+export function formatTimeLeft(seconds: number | null | undefined): string | null {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < MIN_TIME_LEFT_SECONDS) return null
+  if (seconds < 50) return 'under a minute left'
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  return minutes === 1 ? 'about a minute left' : `about ${minutes} minutes left`
 }
 
 export function clamp(n: number, min: number, max: number): number {

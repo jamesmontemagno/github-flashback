@@ -19,7 +19,7 @@ interface ResultsScreenProps {
 export default function ResultsScreen({ username, year, navigate, reveal = false, onArrive }: ResultsScreenProps) {
   // A data file the visitor opened stands in for GitHub; the route key remounts this screen for every profile and year.
   const [opened] = useState(() => getOpenedProfile(username, year))
-  const { state, retry } = useWrapped(opened ? null : username, year)
+  const { state, retry, skip } = useWrapped(opened ? null : username, year)
   const stats = opened?.stats ?? (state.status === 'ready' ? state.stats : null)
 
   const title = stats
@@ -48,6 +48,7 @@ export default function ResultsScreen({ username, year, navigate, reveal = false
       year={year}
       progress={state.status === 'loading' ? state.progress : null}
       onCancel={() => navigate({ name: 'landing' })}
+      onSkip={skip}
     />
   )
 }

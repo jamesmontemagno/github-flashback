@@ -41,21 +41,25 @@ export const initialWrappedState: WrappedState = { status: 'idle' }
 
 const BOOST_SUFFIX = ':boost'
 const PRIVATE_SUFFIX = ':private'
+const FAST_SUFFIX = ':fast'
 
 /** Per-run choices that change what a lookup fetches, so each combination is its own result. */
 export interface RunOptions {
   /** Token runs only: also count private repositories. Off means strictly public numbers. */
   includePrivate?: boolean
+  /** Project the commit count from the first pages of results instead of counting every page. */
+  fast?: boolean
 }
 
 /**
  * `boost` marks a token-authenticated run so a public result is never reused for it (and vice versa).
  * `includePrivate` (token runs only) adds its own marker, so a strictly public run and a private-inclusive one
- * never share a result or an in-flight job.
+ * never share a result or an in-flight job. `fast` does the same for projected commit counts.
  */
 export function wrappedKey(username: string, year: number, boost = false, options: RunOptions = {}): string {
   const privateMarker = boost && options.includePrivate === true ? PRIVATE_SUFFIX : ''
-  return `${username.toLowerCase()}:${year}${boost ? BOOST_SUFFIX : ''}${privateMarker}`
+  const fastMarker = options.fast === true ? FAST_SUFFIX : ''
+  return `${username.toLowerCase()}:${year}${boost ? BOOST_SUFFIX : ''}${privateMarker}${fastMarker}`
 }
 
 export function isBoostKey(key: string): boolean {

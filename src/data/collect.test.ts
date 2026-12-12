@@ -198,14 +198,122 @@ describe('collectAll: distinct commits', () => {
     const data = await collect()
     expect(commitSearches(github)).toHaveLength(13)
     const live = progress.map((entry) => entry.commitSearch)
-    expect(live).toContainEqual({ checked: 100, totalMatches: null, distinct: 100, state: 'counting' })
-    expect(live).toContainEqual({ checked: 300, totalMatches: 904, distinct: 261, state: 'counting' })
-    expect(live).toContainEqual({ checked: 400, totalMatches: 904, distinct: 261, state: 'counting' })
-    expect(live.at(-1)).toEqual({ checked: 904, totalMatches: 904, distinct: 261, state: 'complete' })
+    expect(live).toContainEqual(expect.objectContaining({ checked: 100, totalMatches: null, distinct: 100, state: 'counting' }))
+    expect(live).toContainEqual(expect.objectContaining({ checked: 300, totalMatches: 904, distinct: 261, state: 'counting' }))
+    expect(live).toContainEqual(expect.objectContaining({ checked: 400, totalMatches: 904, distinct: 261, state: 'counting' }))
+    expect(live.at(-1)).toEqual(expect.objectContaining({ checked: 904, totalMatches: 904, distinct: 261, state: 'complete' }))
     expect(data.counts.commits).toEqual({ total: 261, ok: true, incomplete: false })
     expect(data.samples.commits).toHaveLength(261)
     expect(data.calendar.days[6].count).toBe(261)
     expect(data.copilot.coAuthoredCommits).toEqual({ total: 1, ok: true, incomplete: false })
+  })
+
+  /** 600 matches where every SHA shows up twice in a row, so about half of what is read is distinct. */
+  const twice = (page: number) =>
+    Array.from({ length: 100 }, (_, i) => {
+      const index = (page - 1) * 100 + i
+      return hit(Math.floor(index / 2), `copy-${index % 2}`)
+    })
+  const pagedRespond = (onPage?: (page: number) => void): MockOptions['respond'] => (call) => {
+    if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
+    if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
+    const page = Number(call.url.searchParams.get('page'))
+    onPage?.(page)
+    return jsonResponse(searchBody(600, twice(page)))
+  }
+
+  it('projects the count from the first pages when Fast, and saves no exact page requests', async () => {
+    const { collect, github, progress } = setup({ mock: { respond: pagedRespond() } })
+    const data = await collect({ fast: true })
+    expect(commitSearches(github)).toHaveLength(4)
+    expect(data.counts.commits).toEqual({
+      total: 300,
+      ok: true,
+      incomplete: true,
+      estimate: { matches: 600, checked: 100, distinct: 50, by: 'fast' },
+    })
+    expect(progress.at(-1)?.commitSearch).toMatchObject({ state: 'estimated', estimate: 300, pagesLeft: 0 })
+  })
+
+  it('stops paging when the visitor skips, and projects what is left', async () => {
+    const settle = new AbortController()
+    const { collect, github, progress } = setup({ mock: { respond: pagedRespond((page) => { if (page === 3) settle.abort() }) } })
+    const data = await collect({ settle: settle.signal })
+    expect(commitSearches(github).length).toBeLessThan(10)
+    expect(data.counts.commits).toMatchObject({ ok: true, incomplete: true, estimate: { matches: 600, by: 'skip' } })
+    expect(data.counts.commits.total).toBe(300)
+    expect(progress.at(-1)?.commitSearch).toMatchObject({ state: 'estimated', estimate: 300 })
+  })
+
+  it('reports a time left once every date range has a total, and none before', async () => {
+    const { collect, progress } = setup({ mock: { respond: pagedRespond() } })
+    await collect()
+    const early = progress.find((entry) => entry.commitSearch && entry.commitSearch.totalMatches === null)
+    expect(early?.commitSearch?.etaSeconds ?? null).toBeNull()
+    const counting = progress.map((entry) => entry.commitSearch).filter((search) => search?.state === 'counting' && search.totalMatches === 600)
+    expect(counting.length).toBeGreaterThan(0)
+    expect(counting[0]?.pagesLeft).toBeGreaterThan(0)
+    expect(counting[0]?.etaSeconds).toBeGreaterThan(0)
+  })
+
+  it('counts a requested page as still skippable, and reports what skipping saves apart from the time left', async () => {
+    const { collect, progress } = setup({ mock: { respond: pagedRespond() } })
+    await collect()
+    const counting = progress.map((entry) => entry.commitSearch).filter((search) => search?.state === 'counting' && search.totalMatches === 600)
+    // All five unread pages of the six-page range, including the one already queued behind the other searches.
+    expect(counting[0]?.pagesLeft).toBe(5)
+    expect(counting[0]?.skipSeconds).toBeGreaterThan(0)
+    // The time left also waits on searches that skipping does not cancel.
+    expect(counting[0]?.etaSeconds).toBeGreaterThan(counting[0]?.skipSeconds ?? Infinity)
+    expect(progress.at(-1)?.commitSearch).toMatchObject({ pagesLeft: 0, skipSeconds: 0 })
+  })
+
+  it('keeps a short first page as a lower bound when Fast, instead of projecting from it', async () => {
+    const { collect } = setup({ mock: { respond: (call) => {
+      if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
+      if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
+      return jsonResponse(searchBody(600, Array.from({ length: 50 }, (_, i) => hit(i))))
+    } } })
+    expect((await collect({ fast: true })).counts.commits).toEqual({ total: 50, ok: true, incomplete: true })
+  })
+
+  it('does not project a skipped count from pages that repeat each other', async () => {
+    const settle = new AbortController()
+    const { collect } = setup({ mock: { respond: (call) => {
+      if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
+      if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
+      if (call.url.searchParams.get('page') === '2') settle.abort()
+      return jsonResponse(searchBody(600, Array.from({ length: 100 }, (_, i) => hit(i))))
+    } } })
+    expect((await collect({ settle: settle.signal })).counts.commits).toEqual({ total: 100, ok: true, incomplete: true })
+  })
+
+  it('does not take pages off the time left for date ranges with no commits', async () => {
+    const { collect, progress } = setup({ mock: { respond: pagedRespond() } })
+    await collect()
+    const counting = progress.map((entry) => entry.commitSearch).filter((search) => search?.state === 'counting' && search.totalMatches === 600)
+    // Five more pages are planned for the one busy range, whatever the three empty ones add up to.
+    expect(counting[0]?.pagesLeft).toBeGreaterThanOrEqual(4)
+  })
+
+  it('keeps exact counts exact when nothing was skipped', async () => {
+    const { collect } = setup({ mock: { respond: pagedRespond() } })
+    const data = await collect()
+    expect(data.counts.commits).toEqual({ total: 300, ok: true, incomplete: false })
+  })
+
+  it('collects a quick comparison with a fixed, small number of searches', async () => {
+    const { collect, github } = setup({ mock: { respond: pagedRespond() } })
+    const data = await collect({ quick: true })
+    const searches = github.calls.filter((call) => call.url.pathname.startsWith('/search/'))
+    expect(searches).toHaveLength(11)
+    expect(searches.some((call) => query(call).includes('Co-authored-by'))).toBe(false)
+    expect(data.quick).toBe(true)
+    expect(data.counts.commits).toMatchObject({ ok: true, estimate: { by: 'fast' } })
+    for (const skipped of [data.counts.issuesClosed, data.counts.ossPullRequests, data.collaboratorStars, data.copilot.coAuthoredCommits]) {
+      expect(skipped).toEqual({ total: 0, ok: false, incomplete: false, skipped: true })
+    }
+    expect(data.warnings).toEqual([])
   })
 
   it.each(['cap', 'failed page', 'incomplete', 'overlap'])('keeps only observed SHAs on a %s', async (problem) => {
@@ -925,6 +1033,113 @@ describe('collectAll: result cache', () => {
 
     await setup({ deps: { cache }, mock: { coreLimit: 0 }, start: '2026-04-15T12:00:00Z' }).collect({ onFresh })
     expect(onFresh).toHaveBeenCalledTimes(1)
+  })
+
+  describe('Fast and quick results', () => {
+    const respond = (): MockOptions['respond'] => (call) => {
+      if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
+      if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
+      const page = Number(call.url.searchParams.get('page'))
+      return jsonResponse(searchBody(600, Array.from({ length: 100 }, (_, i) => {
+        const index = (page - 1) * 100 + i
+        return { sha: Math.floor(index / 2).toString(16).padStart(40, '0'), repository: { full_name: `octo-org/copy-${index % 2}` }, commit: { author: { date: '2025-01-07T12:00:00Z' }, message: 'Add widget' } }
+      })))
+    }
+
+    it('serves a saved Fast result to a Fast run but runs an Exact one again', async () => {
+      const cache = freshCache()
+      await setup({ deps: { cache }, mock: { respond: respond() } }).collect({ fast: true })
+
+      const fast = setup({ deps: { cache }, mock: { respond: respond() } })
+      expect((await fast.collect({ fast: true })).counts.commits.estimate?.by).toBe('fast')
+      expect(fast.github.calls).toHaveLength(0)
+
+      const exact = setup({ deps: { cache }, mock: { respond: respond() } })
+      const data = await exact.collect()
+      expect(exact.github.calls.length).toBeGreaterThan(0)
+      expect(data.counts.commits).toEqual({ total: 300, ok: true, incomplete: false })
+    })
+
+    it('keeps a result the visitor skipped for later Exact runs', async () => {
+      const cache = freshCache()
+      const settle = new AbortController()
+      const onCutShort = vi.fn()
+      await setup({
+        deps: { cache },
+        mock: { respond: (call) => {
+          if (call.url.searchParams.get('page') === '3') settle.abort()
+          return respond()?.(call)
+        } },
+      }).collect({ settle: settle.signal, onCutShort })
+      expect(onCutShort).not.toHaveBeenCalled()
+
+      const again = setup({ deps: { cache } })
+      expect((await again.collect()).counts.commits.estimate?.by).toBe('skip')
+      expect(again.github.calls).toHaveLength(0)
+    })
+
+    it('does not keep a Fast count that could only report the first pages, so an Exact run reads it again', async () => {
+      const cache = freshCache()
+      const unreliable: MockOptions['respond'] = (call) => {
+        if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
+        if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
+        const items = Array.from({ length: 100 }, (_, index) => ({
+          sha: index.toString(16).padStart(40, '0'),
+          repository: { full_name: 'octo-org/widgets' },
+          commit: { author: { date: '2025-01-07T12:00:00Z' }, message: 'Add widget' },
+        }))
+        return jsonResponse(searchBody(600, items, true))
+      }
+      const onCutShort = vi.fn()
+      const fast = await setup({ deps: { cache }, mock: { respond: unreliable } }).collect({ fast: true, onCutShort })
+      expect(fast.counts.commits).toEqual({ total: 100, ok: true, incomplete: true })
+      expect(await cache.results.get(USERNAME, 2025)).toBeUndefined()
+      // Whatever remembers results for this tab is told not to keep it either.
+      expect(onCutShort).toHaveBeenCalledOnce()
+    })
+
+    it('saves a signed-in report whose commits were estimated on purpose, and a quick comparison apart from it', async () => {
+      const cache = freshCache()
+      const scope = { mode: 'boost' as const, viewer: USERNAME }
+      const busy: MockOptions['respond'] = (call) =>
+        /type:(?:pr|issue) author:MonaLisa created:/.test(query(call)) ? jsonResponse(searchBody(0)) : respond()?.(call)
+      const run = () => setupBoost({}, { deps: { cache }, mock: { respond: busy } })
+
+      const fast = await run().collect({ token: 'test', viewer: USERNAME, fast: true })
+      expect(fast.counts.commits).toMatchObject({ total: 300, estimate: { by: 'fast' } })
+      expect(fast.activityComplete).toBe(false)
+      expect((await cache.results.get(USERNAME, 2025, scope))?.data).toEqual(fast)
+
+      // An Exact run does not accept the Fast copy. It reads every page, and replaces it.
+      const exact = run()
+      const counted = await exact.collect({ token: 'test', viewer: USERNAME })
+      expect(counted.counts.commits).toEqual({ total: 300, ok: true, incomplete: false })
+      expect(commitSearches(exact.github)).toHaveLength(9)
+      expect((await cache.results.get(USERNAME, 2025, scope))?.data).toEqual(counted)
+
+      const quickCache = freshCache()
+      const quick = setupBoost({}, { deps: { cache: quickCache }, mock: { respond: busy } })
+      const compared = await quick.collect({ token: 'test', viewer: USERNAME, quick: true })
+      expect(commitSearches(quick.github)).toHaveLength(4)
+      expect(compared.counts.commits.estimate?.by).toBe('fast')
+      expect(await quickCache.results.get(USERNAME, 2025, scope)).toBeUndefined()
+      expect((await quickCache.results.get(USERNAME, 2025, { ...scope, quick: true }))?.data).toEqual(compared)
+    })
+
+    it('saves a quick comparison apart from the profile and reuses a full profile for it', async () => {
+      const cache = freshCache()
+      await setup({ deps: { cache } }).collect({ quick: true })
+      expect(await cache.results.get(USERNAME, 2025)).toBeUndefined()
+      expect((await cache.results.get(USERNAME, 2025, { mode: 'public', quick: true }))?.data.quick).toBe(true)
+
+      const profile = setup({ deps: { cache } })
+      expect((await profile.collect()).quick).toBeUndefined()
+      expect(profile.github.calls.length).toBeGreaterThan(0)
+
+      const quick = setup({ deps: { cache } })
+      expect((await quick.collect({ quick: true })).quick).toBeUndefined()
+      expect(quick.github.calls).toHaveLength(0)
+    })
   })
 
   it('keeps a finished past year for 30 days', async () => {

@@ -23,8 +23,11 @@ const RESULT_STORE = 'results'
 const REPO_STORE = 'repos'
 export const CACHE_STORES = [HTTP_STORE, RESULT_STORE, REPO_STORE] as const
 const MAX_ENTRIES: Record<StoreName, number> = { http: 150, results: 24, repos: 12 }
-/** Version 5 refreshes reports saved before complete signed-in activity collection. */
-const CACHE_VERSION = 5
+/**
+ * Version 6 keeps code from before estimates from reading a projected commit count as a `+` lower bound.
+ * Version 5 refreshed reports saved before complete signed-in activity collection.
+ */
+const CACHE_VERSION = 6
 
 type StoreName = (typeof CACHE_STORES)[number]
 
@@ -65,6 +68,8 @@ export interface ResultScope {
   mode: ResultMode
   /** The token owner's login. Required for Boost modes; without it nothing is read or written. */
   viewer?: string | null
+  /** A quick comparison collection, kept apart from full profiles so it never stands in for one. */
+  quick?: boolean
 }
 
 const PUBLIC_SCOPE: ResultScope = { mode: 'public' }
@@ -97,9 +102,10 @@ const normalizedViewer = (scope: ResultScope): string | null => scope.viewer?.tr
 /** `null` when the scope cannot be cached (a Boost mode without a known token owner). */
 export function resultKey(username: string, year: number, scope: ResultScope = PUBLIC_SCOPE): string | null {
   const base = `${username.toLowerCase()}:${year}`
-  if (scope.mode === 'public') return base
+  const suffix = scope.quick ? ':quick' : ''
+  if (scope.mode === 'public') return `${base}${suffix}`
   const viewer = normalizedViewer(scope)
-  return viewer ? `${base}:${scope.mode}:${viewer}` : null
+  return viewer ? `${base}:${scope.mode}:${viewer}${suffix}` : null
 }
 
 export function repoReportKey(owner: string, repo: string, year: number): string {
@@ -278,6 +284,8 @@ interface VersionedResult extends StoredResult {
   /** Absent on entries saved before Boost results were kept: those are public. */
   mode?: ResultMode
   viewer?: string
+  /** Absent on full profiles. */
+  quick?: boolean
 }
 
 interface VersionedRepoReport extends StoredRepoReport {
@@ -294,6 +302,7 @@ function isResult(value: unknown, scope: ResultScope): value is VersionedResult 
   if (!entry || entry.v !== CACHE_VERSION || typeof entry.storedAt !== 'number' || !entry.data) return false
   // Defence in depth on top of the key: a Boost entry is only ever handed back to the account that saved it.
   if ((entry.mode ?? 'public') !== scope.mode) return false
+  if ((entry.quick === true) !== (scope.quick === true)) return false
   return scope.mode === 'public' || (!!entry.viewer && entry.viewer === normalizedViewer(scope))
 }
 
@@ -343,6 +352,7 @@ export function createWrappedCache(options: CreateCacheOptions = {}): WrappedCac
         const viewer = normalizedViewer(scope)
         const record: StoredRecord = { v: CACHE_VERSION, data, storedAt, mode: scope.mode }
         if (scope.mode !== 'public' && viewer) record.viewer = viewer
+        if (scope.quick) record.quick = true
         await store.set(RESULT_STORE, key, record)
       },
     },
