@@ -30,6 +30,7 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] Set the production GitHub App homepage and callback to `https://githubflashback.com/`. In the active `azd` environment, remove stale overrides or set `ALLOWED_ORIGINS=https://githubflashback.com` and `ALLOWED_REDIRECT_URIS=https://githubflashback.com/` before provisioning and deploying the broker. Only the callback ends in `/`. Reserve `http://localhost:5173` and `http://localhost:5173/` for local development.
 - [ ] Deploy Pages with `VITE_GITHUB_APP_CLIENT_ID` and `VITE_AUTH_BROKER_URL` configured for sign-in. The defaults are `VITE_BASE=/` and `VITE_SITE_URL=https://githubflashback.com/`. Clear conflicting repository variables. Forks default to their project Pages address; to host elsewhere, set both variables together (e.g. `/demo/` and `https://example.org/demo/`) and align the callback and broker allow-lists.
 - [ ] Check the live site's sign-in round trip, asset paths, canonical URL, and social image (`https://githubflashback.com/og-image.png`). Open copied profile, comparison, repository, and enabled snapshot links in a fresh browser and confirm the report and year survive.
+- [ ] Check that `/robots.txt` advertises `/sitemap.xml` and that the sitemap lists only the canonical homepage. Reports and demos are hash routes, not separate indexable pages. Submit the sitemap in Search Console after deployment. For subpath hosts that cannot control the domain-root `/robots.txt`, submit the subpath sitemap directly.
 
 ## Hosting
 

@@ -2,13 +2,13 @@
  * Swappable brand configuration. GitHub Flashback is an independent, unofficial project: everything that names the
  * product, its author, or its legal copy lives here so it can be changed in one place.
  */
-import { publicSite } from './site.ts'
+import { publicSite, siteName } from './site.ts'
 
 const BASE = import.meta.env.BASE_URL
 const REPOSITORY = 'jamesmontemagno/github-flashback'
 
 export const brandConfig = {
-  productName: 'GitHub Flashback',
+  productName: siteName,
   /** The name without the "GitHub" prefix, for tight spaces (card wordmark, nav). */
   shortName: 'Flashback',
   hashtag: '#GitHubFlashback',

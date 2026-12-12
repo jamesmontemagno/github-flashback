@@ -1,5 +1,10 @@
-/** Shared by Vite's social metadata and the browser's share links and artwork. */
+/** Shared by Vite's metadata and the browser's titles, share links, and artwork. */
 const domain = 'GitHubFlashback.com'
+
+export const siteName = 'GitHub Flashback'
+export const homeTitle = `${siteName} | Your GitHub Year in Review`
+export const homeDescription =
+  'Revisit your GitHub year in review. Explore developer, repository, comparison, and AI coding stats with shareable cards and highlight videos. An unofficial project.'
 
 export function publicSite(override?: string) {
   const value = override?.trim() || `https://${domain}/`
