@@ -33,7 +33,7 @@ function circle(env: DrawEnv, x: number, y: number, r: number, fill: string): vo
 export function portrait(env: DrawEnv, person: Contributor, image: ImageSource | null, x: number, y: number, r: number): void {
   if (r <= 0) return
   if (person.kind === 'copilot') {
-    drawMascot(env, 'pearl', x, y, 2 * r, { glow: 0 })
+    drawMascot(env, 'pearl', x, y, 2 * r, { image, glow: 0 })
   } else if (image) {
     drawAvatar(env, image, x, y, r, { ring: false })
   } else {

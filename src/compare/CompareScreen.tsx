@@ -89,12 +89,12 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
 
   if (stage === 'loading' && target) {
     return (
-      <section className="wr-cmp-hero wr-cmp-hero--load" aria-labelledby="wr-cmp-title" aria-busy={data.phase === 'loading' || data.phase === 'checking'}>
+      <section className="wr-cmp-hero wr-cmp-hero--load fb-kind-scope--compare" aria-labelledby="wr-cmp-title" aria-busy={data.phase === 'loading' || data.phase === 'checking'}>
         <div className="wr-cmp-hero__bg" aria-hidden="true" />
         <div className="wr-container wr-cmp-hero__inner">
           <ComparePublicNotice />
           <Heading as="h1" size="2" id="wr-cmp-title" ref={headingRef} tabIndex={-1} className="wr-cmp-hero__title">
-            {needsHand ? 'One profile needs a hand' : `Warming up @${target.a} and @${target.b}`}
+            {needsHand ? 'One profile needs a hand' : 'Getting your comparison ready'}
           </Heading>
           <CompareProgress data={data} logins={target} onEdit={() => setEditingKey(routeKey)} />
         </div>

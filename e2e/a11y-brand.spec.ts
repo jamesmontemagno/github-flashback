@@ -54,6 +54,38 @@ test.describe('brand accessibility', () => {
     }
   })
 
+  test('comparison loading fits and remains accessible with long usernames', async ({ page }) => {
+    await mockNetwork(page)
+    await page.route('https://api.github.com/rate_limit', () => {})
+    await page.route('https://github.com/*.png*', (route) => route.abort())
+    await page.goto('./#/compare/abcdefghijklmnopqrstuvwxyabcdefghijklmn/hubot?year=2024')
+    const loading = page.locator('.wr-cmp-hero--load')
+    await expect(loading.getByRole('list', { name: 'Loading progress' })).toBeVisible()
+    await expect(loading.locator('.wr-cmp-load__avatar').first()).toHaveCSS('animation-name', 'none')
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    }
+  })
+
+  test('repository activity explains lower bounds at desktop and phone widths', async ({ page }) => {
+    await mockNetwork(page)
+    await page.goto('./#/demo?variant=heavy&year=2026')
+    await showChapter(page, 'Work')
+    const work = page.locator('#section-work')
+    await expect(work).toContainText('Observed activity only')
+    await expect(work.locator('.wr-repo__act').first()).toContainText('+')
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 })
+      await work.scrollIntoViewIfNeeded()
+      expect(await work.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      const { violations } = await new AxeBuilder({ page }).include('#section-work').withTags(tags).analyze()
+      expect(violations.map((violation) => violation.id)).toEqual([])
+    }
+  })
+
   test('Flashback Stats shows accessible totals without motion on a public broker build', async ({ page }) => {
     test.skip(!process.env.VITE_AUTH_BROKER_URL, 'Requires a build with VITE_AUTH_BROKER_URL')
     await mockNetwork(page)

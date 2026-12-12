@@ -16,7 +16,7 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] The site, README, About, and footer say the project is independent and unofficial (`unofficialNotice` in `src/brand/brand.config.ts`), with the GitHub trademark line (`trademarkNotice`) and "Made by James Montemagno · © 2026 Refractored LLC · Built with GitHub Copilot".
 - [ ] The GitHub App is renamed "GitHub Flashback (unofficial)" and its description says it is an independent project not affiliated with GitHub, Inc.; the sign-in consent text matches.
 - [ ] The GitHub App uses the Flashback rewind mark (`public/brand/github-app-logo.png`), never a GitHub logo. The unmodified Invertocat is used only on "Sign in with GitHub" / "View on GitHub" controls.
-- [ ] Copilot imagery is the Copilot octicon (`src/brand/copilotMark.ts`), used only to refer to Copilot. The Mona art slot (`monaDefault`) stays `null`.
+- [ ] Copilot imagery is the 3D Copilot head (`public/brand/copilot-head.png`, from DanWahlin/agent-buddy; GitHub's character artwork), used only to refer to Copilot, with the Copilot octicon (`src/brand/copilotMark.ts`) as the fallback. The Mona art slot (`monaDefault`) stays `null`.
 - [ ] Fonts are Geist and Geist Mono (`public/fonts/`, license in `GEIST-LICENSE.txt`); no Mona Sans files remain.
 - [ ] Trademark search done for "GitHub Flashback" before promoting the name. Plan B if it is challenged: **Flashback for GitHub** (change `productName`, `shortName`, `hashtag`, and `fileSlug` in `brand.config.ts`; preserve storage keys, schema IDs, and hash routes).
 - [ ] Review the trademark and UDRP risk of using GitHub's mark in `githubflashback.com`. Domain registration does not imply GitHub endorsement.
@@ -48,7 +48,8 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] No ads, tracking pixels, or analytics scripts. Report data comes from GitHub. The configured broker handles anonymous totals, sign-in, and optional snapshots.
 - [ ] Signed-in profiles and Compare prefer GitHub’s GraphQL contribution calendar, including for another developer without owner-only Boost details. Check that missing dates, duplicate dates, or a mismatched total trigger the public fallback. Older history timing out must not lose the selected calendar. The selected year, heatmap, and headline should agree.
 - [ ] Signed-out reports, public snapshots, and the signed-in fallback use `https://github.com/<login>.contribs` without credentials or a referrer. This undocumented graph spans about 53 weeks and gets up to 10 extra seconds after other requests finish. Without a complete graph, use a labelled search estimate. Never upload signed-in calendars.
-- [ ] Profile commit searches count each SHA once across repositories and pages. A range can return 1,000 matches; anonymous paging is limited to nine additional requests across the ranges. Check that gaps and limits produce a `+` lower bound, not a raw hit count, and that Compare does not award a point for an incomplete count. A busy profile can take minutes, so the loading screen shows the time left once every range has reported a total, and offers **Skip the exact count** when more than about 30 seconds remain. Skipping, or choosing **Fast** on the home form (remembered in `localStorage` as `wrapped:speed`), stops paging and projects the unread matches from the distinct share already seen. Check that the result is a `≈` estimate with a note (never a `+` or a zero), that Exact runs do not reuse a Fast copy, and that the skip prompt passes axe.
+- [ ] Signed-in profile reports retain every available commit, authored PR, and authored issue for the selected year. Search ranges over 1,000 matches subdivide into smaller date/time ranges, and issue/PR pages use batched GraphQL cursors with REST fallback. Profile commit searches count each SHA once across repositories and pages. Anonymous paging remains limited to nine additional commit requests and capped detail samples. Check that gaps and limits produce a `+` lower bound, not a complete-looking repository total, and that Compare does not award a point for an incomplete count. Unreadable private repositories and commits outside GitHub's searchable branches remain out of reach.
+- [ ] A busy profile can take minutes, so the loading screen shows the time left once every range has reported a total, and offers **Skip the exact count** when more than about 30 seconds remain. Skipping, or choosing **Fast** on the home form (remembered in `localStorage` as `wrapped:speed`), stops paging and projects the unread matches from the distinct share already seen. Check that the result is a `≈` estimate with a note (never a `+` or a zero), that Exact runs do not reuse a Fast copy, and that the skip prompt passes axe.
 - [ ] During a profile or comparison load, each commit page updates the matches checked and distinct commits found, even when a page contains only duplicates. Show “of N matches” only after every date range reports a consistent total. Keep the report-wide progress bar based on completed steps; a partial search ends with “at least” or an unavailable count.
 - [ ] Check all-time public stars: owned non-forks, owned forks, and other public `type=member` repositories. The combined count excludes stars given. Check the `+` marker for a capped list and `n/a` for a missing list.
 - [ ] Copilot usage: `GET /users/{u}/settings/billing/ai_credit/usage` is documented but empty for enterprise-managed seats; the non-empty response shape is unverified. The *Copilot Requests* PAT permission adds no stats and is deliberately never requested; the one Copilot-related permission to suggest is **Plan: read**.
@@ -57,6 +58,37 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] `GET /repos/{owner}/{repo}/stargazers/history` (Repo Flashback "stars gained") is undocumented; it is verified only with a token and the page degrades with a warning when it is unavailable.
 - [ ] Boost: the non-empty Copilot premium-billing response shape is unverified (the test account has none); SAML-hidden activity is detected heuristically. Verified with a real token only for the author's own account.
 - [ ] Copilot export (app, CLI, and VS Code): the commands in `docs/copilot-export.md` and the app should download the same `scripts/export-copilot-usage.mjs` from `main`. On desktop, check that only your signed-in profile offers the import and uses your local totals. Standalone AI usage should work without signing in.
+
+## Testing complete-year collection locally
+
+Use Node 24, then run these commands from the repository root:
+
+```powershell
+npm ci
+npm run dev -- --port 5173 --strictPort
+```
+
+Open `http://localhost:5173/#/u/rajbos?year=2026`. Sign in with GitHub and refresh the report. Sign-in requires `VITE_GITHUB_APP_CLIENT_ID` and `VITE_AUTH_BROKER_URL`, plus a broker configured to allow the localhost origin and callback listed above.
+
+For a developer-only test without setting up the broker, open DevTools on **your local Vite server**, run this snippet, and paste your own GitHub token into the prompt, not into the console command or this repository. Use a token that can read the public data; private access is not needed for this test.
+
+```javascript
+const { setBoostToken } = await import('/src/boost/tokenStore.ts')
+setBoostToken(prompt('GitHub token for this local tab only'), { login: 'rajbos', source: 'github' })
+location.hash = '#/u/rajbos?year=2026'
+```
+
+The login must be the token owner's actual login. The token stays in the tab's memory; reloading clears it. Never put it in a `VITE_*` environment variable, URL, source file, or saved browser storage. Private contributions stay off by default.
+
+In **What you built, and where**, the repository ranking should say **All available results for the selected year** and count all collected commits, authored PRs, and authored issues. If a number has a `+`, check the report's accuracy notes for missing pages or rate limits. Repository Flashback includes other authors, so its counts will still differ. The lifetime chart continues to use yearly contribution totals.
+
+Large years can take longer because full collection fetches more pages; rate-limit waits are shown during loading. Completed signed-in reports are cached separately for the token owner. Old sampled caches are invalidated automatically; use **Refresh** to request current data. Review/comment highlights, language-byte lookups, and owner-only Boost details retain their existing limits.
+
+Run the focused regression checks with:
+
+```powershell
+npx vitest run src/data/collectors/activity.test.ts src/data/collect.test.ts src/data/cache.test.ts src/app/dashboard/Work.test.tsx
+```
 
 ## Measured performance (production preview, headless Chromium, local)
 

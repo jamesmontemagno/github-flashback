@@ -286,6 +286,11 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       },
       collaboratorStars: repoBundle.collaboratorStars,
       starsGiven,
+      activityComplete: [
+        { count: commits.counted, read: commits.sample.length },
+        { count: prs.opened, read: prs.sample.length },
+        { count: issues.opened, read: issues.sample.length },
+      ].every(({ count, read }) => count.ok && !count.incomplete && count.total === read),
       samples: {
         pullRequests: prs.sample,
         issues: issues.sample,
@@ -309,7 +314,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       !quick &&
       (fast || options.settle?.aborted === true) &&
       [data.counts.commits, data.copilot.coAuthoredCommits].some((count) => count.ok && count.incomplete && !count.estimate)
-    if (results && !rateLimited && degradedStats(data) === 0 && !cutShort) {
+    if (results && !rateLimited && degradedStats(data) === 0 && !cutShort && (!authenticated || data.activityComplete)) {
       await results.set(data, now.getTime(), writeScope).catch(() => undefined)
     }
     options.onFresh?.()

@@ -368,12 +368,10 @@
   width: 64px;
   height: 64px;
   margin-bottom: var(--space-2);
-  border: 2px solid var(--fb-lilac);
-  border-radius: 50%;
-  background: var(--fb-midnight);
   color: var(--fb-lilac);
 }
 
+.rp-wall__copilot .wr-copilot-head,
 .rp-wall__copilot .wr-copilot-icon,
 .rp-copilot__head .wr-copilot-icon {
   display: block;
@@ -446,11 +444,10 @@
   place-items: center;
   width: 22px;
   height: 22px;
-  border-radius: 50%;
-  background: var(--surface-overlay);
   color: var(--text-strong);
 }
 
+.rp-welcome__copilot .wr-copilot-head,
 .rp-welcome__copilot .wr-copilot-icon {
   display: block;
 }

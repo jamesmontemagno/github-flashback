@@ -1,4 +1,5 @@
 import { type ImageSource, loadAvatar } from '../render/index.ts'
+import { loadCopilotHead } from '../render/mascot.ts'
 import type { WrappedStats } from '../stats/types.ts'
 
 /** Sync cache for images the draw functions need. Populated by `prepareCardAssets` before any drawing. */
@@ -8,10 +9,10 @@ export function cachedAvatar(url: string): ImageSource | null {
   return avatars.get(url) ?? null
 }
 
-/** Loads the avatar (CORS-clean, null on failure) once. Never throws. */
+/** Loads the avatar (CORS-clean, null on failure) and the Copilot head once. Never throws. */
 export async function prepareCardAssets(stats: WrappedStats): Promise<void> {
   const url = stats.profile.avatarUrl
-  const jobs: Promise<void>[] = []
+  const jobs: Promise<unknown>[] = [loadCopilotHead()]
   if (url && !avatars.has(url)) {
     jobs.push(
       loadAvatar(url, { size: 512 }).then(

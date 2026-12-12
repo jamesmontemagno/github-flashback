@@ -1,11 +1,13 @@
 /**
- * Mascot slots. The 'pearl' slot is GitHub Copilot, drawn as the official Copilot octicon, and is reserved for the
- * Copilot / AI chapter. `monaDefault` is still null, so the 'default' slot draws the Flashback mark in a soft glow.
+ * Mascot slots. The 'pearl' slot is GitHub Copilot and is reserved for the Copilot / AI chapter: the 3D Copilot head
+ * with blinking eyes (render/copilotHead.ts) once `loadCopilotHead` has resolved, else the Copilot octicon. `monaDefault`
+ * is still null, so the 'default' slot draws the Flashback mark in a soft glow.
  */
 import { brandConfig } from '../brand/brand.config.ts'
 import { green, pearl } from '../brand/colors.ts'
 import { COPILOT_MARK_PATHS, COPILOT_MARK_SIZE } from '../brand/copilotMark.ts'
 import { withAlpha } from './color.ts'
+import { drawCopilotHead } from './copilotHead.ts'
 import { type DrawEnv, withState } from './env.ts'
 import { drawImageContain, loadImage, type ImageSource } from './images.ts'
 import { drawLogo } from './logo.ts'
@@ -15,6 +17,31 @@ export type MascotSlot = 'pearl' | 'default'
 
 /** Share of the mascot box the Copilot mark spans. */
 const MARK_SHARE = 0.8
+
+let copilotHead: ImageSource | null = null
+let copilotHeadJob: Promise<ImageSource | null> | undefined
+
+/**
+ * Loads the Copilot 3D head once and keeps it for every later 'pearl' draw. Resolves null (and lets a later call retry)
+ * when the slot is empty or the load fails, so callers can always await it before the first frame.
+ */
+export function loadCopilotHead(): Promise<ImageSource | null> {
+  const url = brandConfig.assets.copilotHead
+  if (!url) return Promise.resolve(null)
+  copilotHeadJob ??= loadImage(url).then(
+    (image) => (copilotHead = image),
+    () => {
+      copilotHeadJob = undefined
+      return null
+    },
+  )
+  return copilotHeadJob
+}
+
+/** The loaded Copilot head, or null until `loadCopilotHead` resolves. */
+export function cachedCopilotHead(): ImageSource | null {
+  return copilotHead
+}
 
 /** Loads the 'default' slot's art, or resolves null when the slot is empty or the load fails. */
 export async function loadMascot(): Promise<ImageSource | null> {
@@ -63,18 +90,21 @@ export function drawCopilotMark(env: DrawEnv, cx: number, cy: number, size: numb
 }
 
 export interface MascotOptions extends CopilotMarkOptions {
-  /** Loaded art for the slot (from `loadMascot`). Null/undefined draws the fallback graphic. */
+  /** Loaded art for the slot (`loadMascot` for 'default'; 'pearl' uses the cached Copilot head when this is null). */
   image?: ImageSource | null
 }
 
 /**
- * Draws a mascot centred at `(cx, cy)` fitting a `size x size` box. 'pearl' is always the Copilot octicon. 'default'
- * draws approved art undistorted, or the Flashback mark on a soft emerald glow disc when there is none.
+ * Draws a mascot centred at `(cx, cy)` fitting a `size x size` box. 'pearl' is the Copilot 3D head (`size` wide) when
+ * it has loaded, else the Copilot octicon. 'default' draws approved art undistorted, or the Flashback mark on a soft
+ * emerald glow disc when there is none.
  */
 export function drawMascot(env: DrawEnv, slot: MascotSlot, cx: number, cy: number, size: number, opts: MascotOptions = {}): void {
   const { ctx, theme } = env
   if (slot === 'pearl') {
-    drawCopilotMark(env, cx, cy, size, opts)
+    const head = opts.image ?? copilotHead
+    if (head) drawCopilotHead(env, cx, cy, size, { image: head, t: opts.t, glow: opts.glow, alpha: opts.alpha })
+    else drawCopilotMark(env, cx, cy, size, opts)
     return
   }
   if (opts.image) {

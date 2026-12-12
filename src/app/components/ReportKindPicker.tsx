@@ -1,5 +1,7 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Button } from '@primer/react-brand/esm'
 import { Icon } from './icons.tsx'
+import { useReducedMotion } from '../hooks.ts'
 import { onRadioGroupKeyDown, radioTabIndex } from '../radioGroup.ts'
 import { reportIds, reportKinds, type ReportKind } from '../reportKinds.ts'
 import { formatList } from '../../stats/format.ts'
@@ -63,35 +65,63 @@ function CoverArt({ kind }: { kind: ReportKind }) {
  */
 export function ReportKindPicker({ value, onChange, labelledBy }: { value: ReportKind; onChange: (kind: ReportKind) => void; labelledBy: string }) {
   const uid = useId()
+  const ref = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotion()
+  const [paused, setPaused] = useState(false)
+  const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined')
+  const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden')
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState !== 'hidden')
+    document.addEventListener('visibilitychange', update)
+    return () => document.removeEventListener('visibilitychange', update)
+  }, [])
+
   return (
-    <div className="fb-kinds" role="radiogroup" aria-labelledby={labelledBy} onKeyDown={onRadioGroupKeyDown}>
-      {reportIds.map((id) => {
-        const kind = reportKinds[id]
-        const checked = id === value
-        const titleId = `${uid}-${id}-title`
-        const statsId = `${uid}-${id}-stats`
-        return (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            aria-labelledby={titleId}
-            aria-describedby={statsId}
-            tabIndex={radioTabIndex(checked)}
-            className={`fb-kind fb-kind-scope--${id}`}
-            data-kind={id}
-            onClick={() => onChange(id)}
-          >
-            <span className="fb-kind__head">
-              <span id={titleId} className="fb-kind__title">{kind.label}</span>
-              <span className="fb-kind__check" aria-hidden="true"><Icon name="check" size={14} /></span>
-            </span>
-            <CoverArt kind={id} />
-            <span id={statsId} className="fb-kind__stats">{formatList(kind.stats)}</span>
-          </button>
-        )
-      })}
+    <div ref={ref} className="fb-kind-picker" data-motion-paused={paused || !inView || !visible}>
+      <div className="fb-kinds" role="radiogroup" aria-labelledby={labelledBy} onKeyDown={onRadioGroupKeyDown}>
+        {reportIds.map((id) => {
+          const kind = reportKinds[id]
+          const checked = id === value
+          const titleId = `${uid}-${id}-title`
+          const statsId = `${uid}-${id}-stats`
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              aria-labelledby={titleId}
+              aria-describedby={statsId}
+              tabIndex={radioTabIndex(checked)}
+              className={`fb-kind fb-kind-scope--${id}`}
+              data-kind={id}
+              onClick={() => onChange(id)}
+            >
+              <span className="fb-kind__head">
+                <span id={titleId} className="fb-kind__title">{kind.label}</span>
+                <span className="fb-kind__check" aria-hidden="true"><Icon name="check" size={14} /></span>
+              </span>
+              <CoverArt kind={id} />
+              <span id={statsId} className="fb-kind__stats">{formatList(kind.stats)}</span>
+            </button>
+          )
+        })}
+      </div>
+      {!reduced && (
+        <Button type="button" variant="secondary" size="small" className="fb-kind-picker__toggle"
+          leadingVisual={<Icon name={paused ? 'play' : 'pause'} size={14} />} onClick={() => setPaused((current) => !current)}>
+          {paused ? 'Play' : 'Pause'} animations
+        </Button>
+      )}
     </div>
   )
 }

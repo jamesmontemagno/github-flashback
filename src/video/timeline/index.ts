@@ -1,5 +1,6 @@
 /** Preview, still slides, and export all seek through the same drive. */
 import { loadAvatar, loadFonts, loadLogo, videoSizes, weeklyContributions, type Theme, type VideoAspectId } from '../../render/index.ts'
+import { loadCopilotHead } from '../../render/mascot.ts'
 import { hashSeed } from '../../util/rng.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { createDrive } from '../drive.ts'
@@ -36,7 +37,12 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
   const weekly = weeklyContributions(stats.calendar.days)
   let avatar: Awaited<ReturnType<typeof loadAvatar>> = null
   async function preload(): Promise<void> {
-    const [image] = await Promise.all([loadAvatar(stats.profile.avatarUrl, { size: 320 }), loadFonts(), loadLogo()])
+    const [image] = await Promise.all([
+      loadAvatar(stats.profile.avatarUrl, { size: 320 }),
+      loadFonts(),
+      loadLogo(),
+      ids.includes('copilot') ? loadCopilotHead() : null,
+    ])
     avatar = image
   }
   return {

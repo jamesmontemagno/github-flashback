@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { WrappedStats } from '../../stats/types.ts'
 import { accents } from '../../brand/colors.ts'
-import { drawMascot } from '../../render/mascot.ts'
+import { drawMascot, cachedCopilotHead, loadCopilotHead } from '../../render/mascot.ts'
 import { themes } from '../../render/themes.ts'
 import { copilotLine, formatStatNumber } from '../../stats/copy.ts'
 import { formatCompact, formatInt, formatPercent, plural } from '../fmt.ts'
@@ -19,10 +19,12 @@ import { STATIC_ORB_TIME, clampDpr, orbFrame, orbGeometry } from './copilotOrb.t
 import '../styles/copilot.css'
 
 const FRAME_MS = 1000 / 30
+/** Head width as a multiple of the orb radius; the wide head reads a touch larger than the square octicon. */
+const HEAD_SCALE = 2.2
 
 /**
- * The Copilot mark (the official Copilot octicon) is reserved for this chapter. It paints on a small canvas, only animates while on screen, and holds a single still frame under
- * reduced motion.
+ * The Copilot 3D head (the Copilot octicon until it loads) is reserved for this chapter. It paints on a small canvas,
+ * only animates (floats and blinks) while on screen, and holds a single still frame under reduced motion.
  */
 export function PearlOrb({ calm }: { calm: boolean }) {
   const [wrapRef, seen] = useInView<HTMLDivElement>({ threshold: 0.1 })
@@ -30,6 +32,17 @@ export function PearlOrb({ calm }: { calm: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const clock = useRef(STATIC_ORB_TIME)
   const [onScreen, setOnScreen] = useState(false)
+  const [head, setHead] = useState(cachedCopilotHead)
+
+  useEffect(() => {
+    let live = true
+    void loadCopilotHead().then((image) => {
+      if (live) setHead(image)
+    })
+    return () => {
+      live = false
+    }
+  }, [])
 
   useEffect(() => {
     const wrap = wrapRef.current
@@ -63,7 +76,8 @@ export function PearlOrb({ calm }: { calm: boolean }) {
       }
       ctx.clearRect(0, 0, g.pixels, g.pixels)
       const frame = orbFrame(clock.current, calm)
-      drawMascot(env, 'pearl', g.center, g.center, g.radius * 2 * frame.breath, { t: frame.t, glow: frame.glow })
+      const size = g.radius * (head ? HEAD_SCALE : 2) * frame.breath
+      drawMascot(env, 'pearl', g.center, g.center, size, { image: head, t: frame.t, glow: frame.glow })
     }
 
     const tick = (now: number) => {
@@ -82,7 +96,7 @@ export function PearlOrb({ calm }: { calm: boolean }) {
       cancelAnimationFrame(raf)
       resize?.disconnect()
     }
-  }, [wrapRef, animate, calm])
+  }, [wrapRef, animate, calm, head])
 
   return (
     <div ref={wrapRef} className={`wr-cop__orb ${calm ? 'wr-cop__orb--calm' : ''} ${seen ? 'is-seen' : ''}`} aria-hidden="true">
