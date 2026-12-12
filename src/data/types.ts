@@ -11,7 +11,16 @@ export interface CommitSearchProgress {
   /** Raw search matches, known only once every date range has reported a consistent total. */
   totalMatches: number | null
   distinct: number
-  state: 'counting' | 'complete' | 'partial' | 'unavailable'
+  /** `estimated`: paging stopped early (skipped or Fast), so the count is a projection. */
+  state: 'counting' | 'complete' | 'partial' | 'unavailable' | 'estimated'
+  /** What the count would be if paging stopped now; null until every date range has reported a total. */
+  estimate?: number | null
+  /** Commit search pages not read yet, across the profile and Copilot counts. Skipping the exact count saves these. */
+  pagesLeft?: number
+  /** Seconds until the run's searches finish at the current pace; null until the paging plan is known. */
+  etaSeconds?: number | null
+  /** Seconds that skipping the exact count would save: `pagesLeft` at the current pace, without the other searches. */
+  skipSeconds?: number
 }
 
 export interface CollectProgress {
@@ -50,10 +59,21 @@ export interface CollectOptions {
   coordinator?: GitHubRequestCoordinator
   /** Skip a saved result and fetch again. A saved one is still the fallback if GitHub's rate limit gets in the way. */
   refresh?: boolean
+  /** Read only the first page of commit results and estimate the rest, instead of paging for an exact count. */
+  fast?: boolean
+  /**
+   * Collect only what a comparison shows (implies `fast`): fewer searches, no Copilot trailer count, and results saved
+   * apart from full profiles.
+   */
+  quick?: boolean
+  /** Aborting this stops commit paging and keeps what was counted as an estimate. The run itself carries on. */
+  settle?: AbortSignal
   signal?: AbortSignal
   onProgress?: (p: CollectProgress) => void
   /** Called after a successful live collection, never for a saved or stale-fallback result. */
   onFresh?: () => void
+  /** Called when a Fast or skipped count could only report the pages it read, so the result must not be reused. */
+  onCutShort?: () => void
   /** Injectable clock for tests. */
   now?: Date
 }
@@ -65,6 +85,21 @@ export interface Counted {
   ok: boolean
   /** True for a partial response, including timeouts, failed pages, and paging caps. */
   incomplete: boolean
+  /** True when the count was left out on purpose (a quick comparison), not lost to an error. */
+  skipped?: boolean
+  /** Present when `total` is a projection from the pages that were read, not a count. */
+  estimate?: CountEstimate
+}
+
+/** What a projected count rests on. `by` records why paging stopped, since a skipped count is kept but a Fast one is not. */
+export interface CountEstimate {
+  /** Raw search matches across every date range. */
+  matches: number
+  /** Matches actually read. */
+  checked: number
+  /** Distinct commits among those read. */
+  distinct: number
+  by: 'fast' | 'skip'
 }
 
 export interface RawProfile {
@@ -240,6 +275,8 @@ export interface CollectedData {
   repos: RawRepo[]
   /** GitHub byte-level language breakdowns for up to 8 most-active repositories, keyed by lower-cased owner/name. */
   repoLanguages?: Record<string, Record<string, number>>
+  /** Set on a quick comparison collection, which leaves out figures a full profile needs. Never satisfies a profile view. */
+  quick?: true
   calendar: {
     /** every day Jan 1..through */
     days: DayCount[]

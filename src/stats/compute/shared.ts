@@ -1,9 +1,12 @@
 /** Small helpers shared by the compute modules: provenance mapping, de-duplication, repo-name utils. */
-import type { CollectedData, Counted, RawCommit, RawIssue, RawPr, RawThread } from '../../data/types.ts'
+import type { CollectedData, Counted, CountEstimate, RawCommit, RawIssue, RawPr, RawThread } from '../../data/types.ts'
+import { formatNumber } from '../format.ts'
 import type { Provenance, Stat } from '../types.ts'
 
 export const UNAVAILABLE_NOTE = "Couldn't be loaded (GitHub's rate limit or restricted data)"
 export const INCOMPLETE_NOTE = 'GitHub search returned incomplete results, so the true total may be higher'
+/** A figure a quick comparison does not collect. Unlike `UNAVAILABLE_NOTE`, nothing went wrong. */
+export const SKIPPED_NOTE = 'Not collected for a quick comparison'
 
 export const exactStat = <T>(value: T, note?: string): Stat<T> => withNote({ value, provenance: 'exact' }, note)
 export const sampledStat = <T>(value: T, note?: string): Stat<T> => withNote({ value, provenance: 'sampled' }, note)
@@ -16,12 +19,20 @@ function withNote<T>(stat: Stat<T>, note: string | undefined): Stat<T> {
   return note ? { ...stat, note } : stat
 }
 
+/** How a projected commit count was reached, so the reader can judge how far to trust it. */
+export function estimateNote({ matches, checked, distinct }: CountEstimate): string {
+  const share = checked > 0 ? `${Math.round((distinct / checked) * 100)}% of the ${formatNumber(checked)} checked were distinct commits` : 'none were checked'
+  return `Estimated from ${formatNumber(matches)} search matches: ${share}, so the real count could be higher or lower`
+}
+
 /**
- * `ok=false` -> unavailable (value 0), `incomplete` -> sampled, otherwise exact.
+ * `ok=false` -> unavailable (value 0), a projection -> estimated, `incomplete` -> sampled, otherwise exact.
  * `note` is attached to exact results; sampled/unavailable results get an explanatory note of their own.
  */
 export function statFromCounted(counted: Counted, note?: string): Stat<number> {
+  if (counted.skipped) return unavailableStat(0, SKIPPED_NOTE)
   if (!counted.ok) return unavailableStat(0)
+  if (counted.estimate) return estimatedStat(counted.total, note ? `${note}; ${estimateNote(counted.estimate)}` : estimateNote(counted.estimate))
   if (counted.incomplete) return sampledStat(counted.total, note ? `${note}; ${INCOMPLETE_NOTE}` : INCOMPLETE_NOTE)
   return exactStat(counted.total, note)
 }

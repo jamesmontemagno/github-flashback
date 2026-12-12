@@ -2,7 +2,7 @@
  * Stats engine entry point: `CollectedData` in, `WrappedStats` out. Pure and synchronous; the only clock
  * access is `opts.now` (defaults to `new Date()`), which decides `generatedAt` and `isPartialYear`.
  */
-import type { CollectedData } from '../../data/types.ts'
+import type { CollectedData, Counted } from '../../data/types.ts'
 import type { WrappedStats } from '../types.ts'
 import { computeArchetype } from './archetypes.ts'
 import { computeBoost, computeBoostNotes, hasBoostData } from './boost.ts'
@@ -34,11 +34,18 @@ export function computeStats(raw: CollectedData, opts: ComputeOptions = {}): Wra
   const isPartialYear = data.year === now.getUTCFullYear()
   const samples = cleanSamples(data)
 
+  // The search fallback only knows the days of the commits, pull requests, and issues that were read.
+  const unread = (count: Counted, read: number) => !count.ok || count.incomplete || count.total > read
   const calendar = computeCalendar({
     year: data.year,
     through: data.through,
     days: data.calendar.days,
     source: data.calendar.source,
+    partial:
+      !data.counts.commits.ok ||
+      data.counts.commits.incomplete ||
+      unread(data.counts.pullRequests, samples.pullRequests.length) ||
+      unread(data.counts.issuesOpened, samples.issues.length),
     isPartialYear,
   })
   const totals = computeTotals(data, calendar)
@@ -75,6 +82,7 @@ export function computeStats(raw: CollectedData, opts: ComputeOptions = {}): Wra
     isPartialYear,
     through: data.through,
     mode: boostData ? 'boost' : 'public',
+    ...(data.quick ? { quick: true as const } : {}),
     profile,
     totals,
     calendar,

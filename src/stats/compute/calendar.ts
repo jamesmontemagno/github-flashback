@@ -11,6 +11,8 @@ export interface CalendarInput {
   through: IsoDate
   days: readonly DayCount[]
   source: CalendarStats['source']
+  /** The search fallback was built from only part of the year's dated activity. */
+  partial?: boolean
   /** When true, a zero-contribution final day ("today") does not break the current streak. */
   isPartialYear: boolean
 }
@@ -147,6 +149,7 @@ export function computeCalendar(input: CalendarInput): CalendarStats {
   return {
     days,
     source: input.source,
+    ...(input.partial && input.source === 'search-fallback' ? { partial: true as const } : {}),
     total,
     activeDays,
     busiestDay,

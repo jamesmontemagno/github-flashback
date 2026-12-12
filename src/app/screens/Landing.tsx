@@ -10,6 +10,7 @@ import { UsernameForm } from "../components/UsernameForm.tsx";
 import { isOwnProfile } from "../username.ts";
 import { MoreStatsDialog, type SavedChoice } from "../components/MoreStatsDialog.tsx";
 import { findSavedComparison, findSavedProfile, findSavedRepo, type SavedCopy } from "../savedCopy.ts";
+import { getFastPref } from "../speedPref.ts";
 import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh } from "../refreshIntent.ts";
 import { FeaturedWraps } from "../components/FeaturedWraps.tsx";
 import { FlashbackStats } from "../components/FlashbackStats.tsx";
@@ -103,7 +104,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
     const missingCopilot = cli !== null && importedYear !== selected;
     // Signed in and wrapping their own account without private data: ask once in the power-ups.
     const offerPrivate = ownAccount && !getIncludePrivate();
-    const saved = await findSavedProfile(username, selected, ownAccount && getIncludePrivate());
+    const saved = await findSavedProfile(username, selected, ownAccount && getIncludePrivate(), getFastPref());
     if (seq !== lookup.current) return;
     const route = { name: "results", username, year: selected } as const;
     if (offerPrivate || missingCopilot || saved) {
@@ -140,7 +141,7 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
   useEffect(() => {
     if (privateUser === null || privateYear === null) return;
     let live = true;
-    void findSavedProfile(privateUser, privateYear, includePrivate).then((saved) => {
+    void findSavedProfile(privateUser, privateYear, includePrivate, getFastPref()).then((saved) => {
       if (!live) return;
       setPending((current) =>
         current && current.route.name === "results" && current.route.username === privateUser && current.route.year === privateYear

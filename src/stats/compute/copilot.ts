@@ -1,7 +1,7 @@
 /** The Copilot chapter: signals, premium usage, and the Copilot archetype. */
 import type { CollectedData } from '../../data/types.ts'
 import type { CopilotArchetypeId, CopilotStats, Totals } from '../types.ts'
-import { detectedStat, statFromCounted, uniquePrs, unavailableStat } from './shared.ts'
+import { detectedStat, estimateNote, estimatedStat, SKIPPED_NOTE, statFromCounted, uniquePrs, unavailableStat } from './shared.ts'
 
 /** Thresholds, exported so docs/tests/UI copy can quote them. */
 export const COPILOT_THRESHOLDS = {
@@ -137,13 +137,14 @@ export function computeCopilot(data: CollectedData, totals: Totals): CopilotStat
   const codingAgentPrs = statFromCounted(raw.codingAgentPrs, 'Pull requests from the Copilot coding agent that involve you')
   const codingAgentPrsMerged = statFromCounted(raw.codingAgentPrsMerged)
   const reviewedByCopilot = statFromCounted(raw.reviewedByCopilot, 'Your pull requests that Copilot code review looked at')
+  const trailerNote = 'Detected from "Co-authored-by: Copilot" commit trailers; may miss commits Search cannot see'
+  const { estimate: trailerEstimate } = raw.coAuthoredCommits
   const coAuthoredCommits = raw.coAuthoredCommits.ok
-    ? detectedStat(
-        raw.coAuthoredCommits.total,
-        'Detected from "Co-authored-by: Copilot" commit trailers; may miss commits Search cannot see',
-      )
-    : unavailableStat(0)
-  if (raw.coAuthoredCommits.ok && raw.coAuthoredCommits.incomplete) coAuthoredCommits.atLeast = true
+    ? trailerEstimate
+      ? estimatedStat(raw.coAuthoredCommits.total, `${trailerNote}; ${estimateNote(trailerEstimate)}`)
+      : detectedStat(raw.coAuthoredCommits.total, trailerNote)
+    : unavailableStat(0, raw.coAuthoredCommits.skipped ? SKIPPED_NOTE : undefined)
+  if (raw.coAuthoredCommits.ok && raw.coAuthoredCommits.incomplete && !trailerEstimate) coAuthoredCommits.atLeast = true
 
   const premium = premiumStats(data)
   const credits = creditStats(data)

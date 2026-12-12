@@ -46,6 +46,7 @@ export class ProgressTracker {
   private readonly report: ((progress: CollectProgress) => void) | undefined
   private readonly steps: readonly StepDef[]
   private commitSearch?: CommitSearchProgress
+  private outlook: (() => Pick<CommitSearchProgress, 'pagesLeft' | 'etaSeconds' | 'skipSeconds'> | null) | null = null
 
   /**
    * `boost` adds the token-only steps (exact numbers and yearly history) to the narration. Without it they do not exist.
@@ -82,6 +83,16 @@ export class ProgressTracker {
     this.emit(undefined)
   }
 
+  /** Where the time left comes from. Read fresh on every emission, so it follows the queue as it drains. */
+  setOutlook(outlook: () => Pick<CommitSearchProgress, 'pagesLeft' | 'etaSeconds' | 'skipSeconds'> | null): void {
+    this.outlook = outlook
+  }
+
+  /** Re-emits the latest progress, for when only the time left has changed. */
+  refresh(): void {
+    this.emit(undefined)
+  }
+
   private emit(message: string | undefined, preferredStep?: string): void {
     if (!this.report) return
     const steps = this.steps
@@ -90,7 +101,10 @@ export class ProgressTracker {
     const done = steps.filter((candidate) => this.finished.has(candidate.id)).length
     const progress: CollectProgress = { step: step.id, label: step.label, done, total: steps.length }
     if (message) progress.message = message
-    if (this.commitSearch) progress.commitSearch = this.commitSearch
+    if (this.commitSearch) {
+      const outlook = this.outlook?.()
+      progress.commitSearch = outlook ? { ...this.commitSearch, ...outlook } : this.commitSearch
+    }
     try {
       this.report(progress)
     } catch {

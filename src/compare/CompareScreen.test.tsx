@@ -349,6 +349,45 @@ describe('CompareScreen form', () => {
   })
 })
 
+describe('CompareProgress time left', () => {
+  const loading = (overrides: Partial<CompareData>): CompareData => ({
+    ...initialCompareState,
+    phase: 'loading',
+    uncached: 2,
+    sides: { a: { status: 'loading', progress: null, stats: null, error: null }, b: { status: 'queued', progress: null, stats: null, error: null } },
+    pair: null,
+    retrySide: vi.fn(),
+    retryFailed: vi.fn(),
+    recheck: vi.fn(),
+    refresh: vi.fn(),
+    proceedAnyway: vi.fn(),
+    ...overrides,
+  })
+  const note = () => host.querySelector('.wr-cmp-load__note')?.textContent ?? ''
+
+  it('tells an anonymous visitor how long new profiles take, and says what a quick comparison reads', async () => {
+    await render(<CompareProgress data={loading({})} logins={{ a: 'mona', b: 'hubot' }} onEdit={vi.fn()} />)
+    expect(note()).toContain('A quick comparison reads only what it shows')
+    expect(note()).toContain('about 3 minutes left')
+  })
+
+  it('counts only the profiles still to load', async () => {
+    const data = loading({
+      uncached: 1,
+      sides: { a: { status: 'ready', progress: null, stats: null, error: null }, b: { status: 'loading', progress: null, stats: null, error: null } },
+    })
+    await render(<CompareProgress data={data} logins={{ a: 'mona', b: 'hubot' }} onEdit={vi.fn()} />)
+    expect(note()).toContain('about a minute left')
+  })
+
+  it('stays quiet when everything is saved or the visitor is signed in', async () => {
+    await render(<CompareProgress data={loading({ uncached: 0 })} logins={{ a: 'mona', b: 'hubot' }} onEdit={vi.fn()} />)
+    expect(note()).toBe('')
+    await render(<CompareProgress data={loading({ authenticated: true })} logins={{ a: 'mona', b: 'hubot' }} onEdit={vi.fn()} />)
+    expect(note()).toBe('')
+  })
+})
+
 describe('CompareProgress token help', () => {
   const TOKEN = `ghp_${'a'.repeat(36)}`
   const failed = (error: ErrorInfo): SideState => ({ status: 'error', progress: null, stats: null, error })

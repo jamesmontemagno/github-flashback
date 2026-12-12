@@ -347,6 +347,34 @@ describe('refresh', () => {
   })
 })
 
+describe('quick collection', () => {
+  it('asks the collector for the quick trim on every side, signed in or not', async () => {
+    const anonymous = harness()
+    await run(anonymous)
+    expect(anonymous.calls.map((call) => call.quick)).toEqual([true, true])
+
+    clearCompareMemory()
+    const signedIn = harness()
+    await run(signedIn, { token: 'ghp_secret', viewer: 'monalisa' })
+    expect(signedIn.calls.map((call) => call.quick)).toEqual([true, true])
+  })
+
+  it('reads a saved quick copy when there is no saved full profile', async () => {
+    const { getSharedCache } = await import('../data/cache.ts')
+    const results = getSharedCache().results
+    const saved = { username: 'quickmona', year: 2025, through: '2025-12-31', quick: true } as unknown as CollectedData
+    await results.set(saved, Date.now(), { mode: 'public', quick: true })
+    try {
+      const h = harness()
+      const events = await run(h, { a: 'quickmona' })
+      expect(events.filter((event) => event.type === 'ready').map((event) => event.side)).toContain('a')
+      expect(h.calls.map((call) => call.username)).toEqual(['hubot'])
+    } finally {
+      await getSharedCache().clear()
+    }
+  })
+})
+
 describe('token handling', () => {
   it('clears authenticated memory when the signed-in session changes', async () => {
     setBoostToken('first', { login: 'mona' })

@@ -15,7 +15,7 @@ interface ResultsScreenProps {
 }
 
 export default function ResultsScreen({ username, year, navigate, reveal = false, onArrive }: ResultsScreenProps) {
-  const { state, retry } = useWrapped(username, year)
+  const { state, retry, skip } = useWrapped(username, year)
 
   const title =
     state.status === 'ready'
@@ -41,6 +41,7 @@ export default function ResultsScreen({ username, year, navigate, reveal = false
       year={year}
       progress={state.status === 'loading' ? state.progress : null}
       onCancel={() => navigate({ name: 'landing' })}
+      onSkip={skip}
     />
   )
 }

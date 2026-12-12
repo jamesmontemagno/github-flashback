@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { Counted } from '../../data/types.ts'
 import { sampleStats } from '../sample.ts'
 import { computeStats } from './index.ts'
 import { computeCollaborators } from './collaborators.ts'
@@ -378,6 +379,68 @@ describe('computeStats: Boost', () => {
     const notes = stats.notes.join('\n')
     expect(notes).toMatch(/Boost read 300 of 480 pull requests/)
     expect(notes).toMatch(/private contributions may be incomplete/)
+  })
+})
+
+describe('computeStats: estimated and skipped counts', () => {
+  const estimate = { matches: 6604, checked: 300, distinct: 140, by: 'skip' as const }
+  const projected = (total: number): Counted => ({ total, ok: true, incomplete: true, estimate })
+
+  it('shows a projected commit count as an estimate, not a "+" lower bound', () => {
+    const stats = compute(makeCollectedData({ counts: { commits: projected(3100) } }))
+    expect(stats.totals.commits).toMatchObject({ value: 3100, provenance: 'estimated' })
+    expect(stats.totals.commits.atLeast).toBeUndefined()
+    expect(stats.totals.commits.note).toContain('Estimated from 6,604 search matches')
+    expect(stats.totals.commits.note).toContain('47% of the 300 checked')
+    expect(stats.notes.join('\n')).toMatch(/estimated from the first pages/)
+    expect(stats.notes.join('\n')).not.toMatch(/the \+ means/)
+  })
+
+  it('flags a search-fallback calendar built from only part of the dated activity', () => {
+    const data = makeCollectedData({ calendar: { source: 'search-fallback' } })
+    const allRead = { ...data, counts: { ...data.counts, issuesOpened: { total: data.samples.issues.length, ok: true, incomplete: false } } }
+    expect(compute(allRead).calendar.partial).toBeUndefined()
+    // The fixture opened 14 issues and holds two of them.
+    expect(compute(data).calendar.partial).toBe(true)
+    const estimated = { ...allRead, counts: { ...allRead.counts, commits: projected(3100) } }
+    expect(compute(estimated).calendar.partial).toBe(true)
+    expect(compute({ ...estimated, calendar: { ...estimated.calendar, source: 'profile' } }).calendar.partial).toBeUndefined()
+  })
+
+  it('keeps a larger GitHub contribution count as a lower bound over the estimate', () => {
+    const base = { includesPrivate: true, privateContributions: 0 }
+    const smaller = compute(makeCollectedData({ counts: { commits: projected(3100) }, boost: { ...base, exactCounts: { commits: 2000 } } }))
+    expect(smaller.totals.commits).toMatchObject({ value: 3100, provenance: 'estimated' })
+    expect(smaller.totals.commits.atLeast).toBeUndefined()
+    const larger = compute(makeCollectedData({ counts: { commits: projected(3100) }, boost: { ...base, exactCounts: { commits: 4800 } } }))
+    expect(larger.totals.commits).toMatchObject({ value: 4800, provenance: 'exact', atLeast: true })
+  })
+
+  it('estimates Copilot co-authored commits without a "+", and says so', () => {
+    const stats = compute(makeCollectedData({ copilot: { coAuthoredCommits: projected(1200) } }))
+    expect(stats.copilot.coAuthoredCommits).toMatchObject({ value: 1200, provenance: 'estimated' })
+    expect(stats.copilot.coAuthoredCommits.atLeast).toBeUndefined()
+    expect(stats.notes.join('\n')).toMatch(/Copilot co-authored commits are detected .* estimated/)
+  })
+
+  it('marks a quick comparison and leaves skipped figures out without calling them failures', () => {
+    const skipped = { total: 0, ok: false, incomplete: false, skipped: true as const }
+    const stats = compute(makeCollectedData({
+      quick: true,
+      counts: { commits: projected(3100), issuesClosed: skipped, ossPullRequests: skipped },
+      collaboratorStars: skipped,
+      copilot: { coAuthoredCommits: skipped },
+    }))
+    expect(stats.quick).toBe(true)
+    expect(stats.totals.starsOnCollaborations).toMatchObject({ provenance: 'unavailable', note: 'Not collected for a quick comparison' })
+    expect(stats.totals.issuesClosed).toMatchObject({ provenance: 'unavailable', note: 'Not collected for a quick comparison' })
+    expect(stats.copilot.coAuthoredCommits).toMatchObject({ provenance: 'unavailable', note: 'Not collected for a quick comparison' })
+    const joined = stats.notes.join('\n')
+    expect(joined).toMatch(/quick collection that reads only what it shows, so closed issues, open-source pull requests, stars on collaborations, and Copilot co-authored commits are left out/)
+    expect(joined).not.toMatch(/Couldn't load/)
+    expect(joined).not.toMatch(/Not collected for a quick comparison/)
+    expect(joined).not.toMatch(/estimated from the first pages of GitHub search results instead/)
+    expect(compute().quick).toBeUndefined()
   })
 })
 

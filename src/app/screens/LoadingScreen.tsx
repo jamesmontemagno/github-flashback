@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
 import type { CollectProgress } from '../../data/types.ts'
-import { formatCommitSearch, formatCountdown } from '../fmt.ts'
+import { formatCommitSearch, formatCountdown, formatInt, formatTimeLeft } from '../fmt.ts'
 import { useDocumentTitle, useElapsed, useMatchMedia } from '../hooks.ts'
 import { progressFraction, parseWaitSeconds } from '../wrappedState.ts'
 import { Icon } from '../components/icons.tsx'
@@ -44,6 +44,9 @@ function levelFor(index: number): 1 | 2 | 3 | 4 {
   const h = ((index * 2654435761) >>> 0) % 10
   return h < 2 ? 1 : h < 5 ? 2 : h < 8 ? 3 : 4
 }
+
+/** Skipping the exact count is offered only when it would save this long. */
+const SKIP_PROMPT_SECONDS = 30
 
 /** Routine search pacing shorter than this stays silent; only real limits or long pauses are worth a banner. */
 const NOTABLE_PACING_SECONDS = 10
@@ -88,9 +91,11 @@ interface LoadingScreenProps {
   year: number
   progress: CollectProgress | null
   onCancel: () => void
+  /** Stops the page-by-page commit count and finishes with an estimate. The prompt only appears when it is offered. */
+  onSkip?: () => void
 }
 
-export function LoadingScreen({ username, year, progress, onCancel }: LoadingScreenProps) {
+export function LoadingScreen({ username, year, progress, onCancel, onSkip }: LoadingScreenProps) {
   useDocumentTitle(`Rewinding @${username}… · GitHub Flashback`)
   const compact = useMatchMedia('(max-width: 640px)')
   const cols = compact ? COLS_NARROW : COLS_WIDE
@@ -106,6 +111,15 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
   const hasToken = useHasBoostToken()
   const tokenSource = useTokenSource()
   const includePrivate = useIncludePrivate()
+  // Remembered per lookup so a new username or year starts with the prompt available again.
+  const lookup = `${username.toLowerCase()}:${year}`
+  const [skippedLookup, setSkippedLookup] = useState<string | null>(null)
+  const skipped = skippedLookup === lookup
+  const search = progress?.commitSearch
+  const timeLeft = formatTimeLeft(search?.etaSeconds)
+  // What skipping saves is the commit pages still unread, for the profile or for Copilot. The other searches run either way.
+  const countLeft = formatTimeLeft(search?.skipSeconds)
+  const offerSkip = !!onSkip && !!search && (search.pagesLeft ?? 0) > 0 && (search.skipSeconds ?? 0) > SKIP_PROMPT_SECONDS
 
   useEffect(() => {
     const id = window.setInterval(() => setCaptionIndex((i) => (i + 1) % captions.length), 3600)
@@ -163,7 +177,9 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
         </div>
         <div className="wr-progress__meta">
           <span>{progress ? `Step ${Math.min(progress.done + 1, progress.total)} of ${progress.total}` : 'Getting started'}</span>
-          <span>{elapsed}s</span>
+          <span>
+            {elapsed}s{timeLeft && ` · ${timeLeft}`}
+          </span>
         </div>
         <div role="status" className="wr-progress__commits">
           {progress?.commitSearch && formatCommitSearch(progress.commitSearch)}
@@ -202,7 +218,33 @@ export function LoadingScreen({ username, year, progress, onCancel }: LoadingScr
         </div>
       )}
 
-      {elapsed >= 15 && !wait.text && (
+      {(offerSkip || skipped) && (
+        <div className="wr-count-offer">
+          <strong>This profile has a lot of commits</strong>
+          <span>
+            {!skipped &&
+              `${countLeft ? `${countLeft.charAt(0).toUpperCase()}${countLeft.slice(1)} to count each one exactly.` : 'Counting each one exactly takes a while.'} Skip to see an estimate now${search?.estimate ? ` (about ${formatInt(search.estimate)} commits)` : ''}.`}
+            {/* Present before it has anything to say, so the confirmation is announced. */}
+            <span role="status">{skipped ? 'Wrapping up with an estimate…' : ''}</span>
+          </span>
+          {/* Stays focusable once used, so keyboard focus is not dropped. */}
+          <Button
+            variant="secondary"
+            size="small"
+            aria-disabled={skipped || undefined}
+            leadingVisual={<Icon name="bolt" size={14} />}
+            onClick={() => {
+              if (skipped) return
+              setSkippedLookup(lookup)
+              onSkip?.()
+            }}
+          >
+            Skip the exact count
+          </Button>
+        </div>
+      )}
+
+      {elapsed >= 15 && !wait.text && !offerSkip && !skipped && (
         <p className="wr-muted">Busy profiles take a little longer.</p>
       )}
 

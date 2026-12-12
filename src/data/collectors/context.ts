@@ -1,6 +1,7 @@
 import type { GitHubClient } from '../client.ts'
 import { rangeQuery, type DateSpan } from '../dates.ts'
 import { AbortedError, HttpError, InvalidTokenError, NetworkError, RateLimitError } from '../errors.ts'
+import type { SearchLedger } from '../commitEstimate.ts'
 import type { Counted } from '../types.ts'
 import { SearchBatcher } from './graphqlSearch.ts'
 
@@ -26,6 +27,14 @@ export interface CollectContext {
   viewer: string | null
   /** Token runs: batches issue/repository searches through GraphQL (REST Search is the fallback). */
   searchBatch: SearchBatcher | null
+  /** Aborting this makes commit searches stop paging and settle for an estimate. Nothing else is cancelled. */
+  settle: AbortSignal | null
+  /** Commit searches read only their first page and estimate the rest. */
+  fastCommits: boolean
+  /** A comparison collection: only what Compare shows is fetched, and the rest is marked skipped. */
+  quick: boolean
+  /** Tracks the commit pages still planned, for the time-left estimate. */
+  ledger: SearchLedger | null
 }
 
 export function makeContext(
@@ -33,14 +42,31 @@ export function makeContext(
   login: string,
   year: number,
   span: DateSpan,
-  hooks: Pick<CollectContext, 'warn' | 'noteRateLimited'> & { publicOnly?: boolean; graphqlSearch?: boolean; viewer?: string | null },
+  hooks: Pick<CollectContext, 'warn' | 'noteRateLimited'> & {
+    publicOnly?: boolean
+    graphqlSearch?: boolean
+    viewer?: string | null
+    settle?: AbortSignal | null
+    fastCommits?: boolean
+    quick?: boolean
+    ledger?: SearchLedger | null
+  },
 ): CollectContext {
-  const { publicOnly = false, graphqlSearch = false, viewer = null, ...rest } = hooks
+  const {
+    publicOnly = false, graphqlSearch = false, viewer = null, settle = null, fastCommits = false, quick = false,
+    ledger = null, ...rest
+  } = hooks
   const searchBatch = graphqlSearch && client.authenticated ? new SearchBatcher(client) : null
-  return { client, login, year, span, range: rangeQuery(span), publicOnly, viewer, searchBatch, ...rest }
+  return {
+    client, login, year, span, range: rangeQuery(span), publicOnly, viewer, searchBatch, settle,
+    fastCommits: fastCommits || quick, quick, ledger, ...rest,
+  }
 }
 
 export const failedCount = (): Counted => ({ total: 0, ok: false, incomplete: false })
+
+/** A figure a quick comparison leaves out on purpose. It reads as unavailable everywhere, but is not a failure. */
+export const skippedCount = (): Counted => ({ total: 0, ok: false, incomplete: false, skipped: true })
 
 function describeFailure(error: unknown): string {
   if (error instanceof RateLimitError) return "GitHub's rate limit was reached"

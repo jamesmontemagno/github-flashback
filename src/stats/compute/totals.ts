@@ -10,6 +10,7 @@ import {
   exactStat,
   isOwnRepo,
   sampledStat,
+  SKIPPED_NOTE,
   statFromCounted,
   sum,
   unavailableStat,
@@ -65,6 +66,8 @@ function largerOf(search: Stat<number>, contributions: number | undefined): Stat
   if (search.provenance === 'unavailable' || contributions >= search.value) {
     return { value: contributions, provenance: 'exact', atLeast: true, note: LOWER_BOUND_NOTE }
   }
+  // A projection is not a floor, so the larger figure is simply the better estimate.
+  if (search.provenance === 'estimated') return search
   return { value: search.value, provenance: search.provenance, atLeast: true, note: LOWER_BOUND_NOTE }
 }
 
@@ -84,10 +87,10 @@ function repositoryStars(data: CollectedData) {
   const member = data.collaboratorStars
   const starsOnCollaborations = member.ok
     ? countedStars(member.total, member.incomplete, 'All-time stars on other public repositories where GitHub lists this account as a collaborator')
-    : unavailableStat(0)
+    : unavailableStat(0, member.skipped ? SKIPPED_NOTE : undefined)
   const parts = [starsEarned, starsOnForks, starsOnCollaborations]
   const starsAcrossRepos = parts.some((part) => part.provenance === 'unavailable')
-    ? unavailableStat(0)
+    ? unavailableStat(0, member.skipped ? SKIPPED_NOTE : undefined)
     : countedStars(sum(parts.map((part) => part.value)), parts.some((part) => part.atLeast), 'All-time stars on owned repos, forks, and collaborations')
   return { starsEarned, starsOnForks, starsOnCollaborations, starsAcrossRepos }
 }

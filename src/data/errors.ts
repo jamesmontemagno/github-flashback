@@ -52,6 +52,13 @@ export class AbortedError extends WrappedError {
   }
 }
 
+/** A queued request was dropped because the visitor chose to skip the rest of a count. Never shown as an error. */
+export class SkippedError extends WrappedError {
+  constructor() {
+    super('The request was skipped.')
+  }
+}
+
 /** A GitHub response we do not map to a more specific error (invalid search query, 5xx, unexpected body...). */
 export class HttpError extends WrappedError {
   readonly status: number

@@ -35,6 +35,11 @@ export class Lane {
     this.concurrency = concurrency
   }
 
+  /** Tasks running or queued. */
+  get pending(): number {
+    return this.active + this.waiting.length
+  }
+
   run<T>(task: () => Promise<T>, signal?: AbortSignal, owner?: object): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       if (signal?.aborted) {

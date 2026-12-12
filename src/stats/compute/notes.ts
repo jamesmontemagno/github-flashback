@@ -2,7 +2,7 @@
 import type { CollectedData } from '../../data/types.ts'
 import type { CalendarStats, CopilotStats, Totals, WrappedStats } from '../types.ts'
 import { formatList, formatLongDate, formatNumber } from '../format.ts'
-import { UNAVAILABLE_NOTE } from './shared.ts'
+import { SKIPPED_NOTE, UNAVAILABLE_NOTE } from './shared.ts'
 
 export interface NotesInput {
   data: CollectedData
@@ -64,7 +64,7 @@ export function computeNotes(input: NotesInput): string[] {
     if (!stat) continue
     const { provenance, note } = stat
     if (provenance === 'sampled' && !stat.atLeast) sampled.push(TOTAL_LABELS[key])
-    if (provenance !== 'unavailable') continue
+    if (provenance !== 'unavailable' || note === SKIPPED_NOTE) continue
     if (note && note !== UNAVAILABLE_NOTE) notes.push(note)
     else unavailable.push(TOTAL_LABELS[key])
   }
@@ -79,6 +79,11 @@ export function computeNotes(input: NotesInput): string[] {
     notes.push('Some public repositories were out of reach. A + marks star counts that may be higher.')
   }
 
+  if (data.quick) {
+    const left = formatList(['closed issues', 'open-source pull requests', 'stars on collaborations', 'Copilot co-authored commits'])
+    notes.push(`This comparison used a quick collection that reads only what it shows, so ${left} are left out and commits are estimated.`)
+  }
+
   const commits = totals.commits
   if (commitSampleSize > 0 && commits.provenance !== 'unavailable' && commitSampleSize < commits.value) {
     notes.push(
@@ -89,6 +94,9 @@ export function computeNotes(input: NotesInput): string[] {
   if (data.boost?.exactCounts?.commits === undefined) {
     notes.push("GitHub search only sees commits on a repository's default branch. Flashback counts each commit SHA once, even if multiple repositories share its history.")
     if (commits.atLeast) notes.push('Not all search results were available, so the + means the number of distinct commits may be higher than shown.')
+    if (commits.provenance === 'estimated' && !data.quick) {
+      notes.push('Commits are estimated from the first pages of GitHub search results instead of being counted one by one, so the real number could be higher or lower.')
+    }
   }
 
   const lowerBounds = (['commits', 'issuesOpened', 'reviews'] as const).filter((key) =>
@@ -101,7 +109,11 @@ export function computeNotes(input: NotesInput): string[] {
   }
 
   if (copilot.coAuthoredCommits.value > 0) {
-    notes.push('Copilot co-authored commits are detected from commit message text, so they may under- or over-count.')
+    notes.push(
+      copilot.coAuthoredCommits.provenance === 'estimated'
+        ? 'Copilot co-authored commits are detected from commit message text and estimated from the first pages of results, so they may under- or over-count.'
+        : 'Copilot co-authored commits are detected from commit message text, so they may under- or over-count.',
+    )
   }
 
   if (data.boost) {

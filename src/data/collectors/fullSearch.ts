@@ -1,4 +1,5 @@
 import { daysBetween, rangeQuery, splitSpan, type DateSpan } from '../dates.ts'
+import { SkippedError } from '../errors.ts'
 import { attempt, type CollectContext } from './context.ts'
 import { searchPage, type SearchPage, type SearchRequest } from './search.ts'
 
@@ -26,67 +27,121 @@ interface FullSearch<T> {
   parse: (item: unknown) => T | null
   key: (item: T) => string
   onPage?: (page: SearchPage<T>) => void
+  /** Aborting this stops paging and subdividing, and keeps what was read (see `CollectContext.settle`). */
+  settle?: AbortSignal | null
+  /** Called with 1 as a page the visitor could skip is requested, and with -1 once it is answered or dropped. */
+  onRequest?: (change: 1 | -1) => void
 }
 
 export interface FullSearchResult<T> extends SearchPage<T> {
   complete: boolean
+  /** `settle` stopped the search early and every page read was full and consistent, so the rest can be projected. */
+  settled?: boolean
 }
 
-/** Read every accessible result, subdividing the query instead of stopping at GitHub's 1,000-result cap. */
-export async function fullSearch<T>(ctx: CollectContext, span: DateSpan, options: FullSearch<T>): Promise<FullSearchResult<T>> {
-  const request: SearchRequest = {
+function requestFor<T>(span: DateSpan, options: FullSearch<T>): SearchRequest {
+  return {
     kind: options.kind,
     terms: [...options.terms, `${options.date}:${rangeQuery(span)}`],
     sort: options.sort,
     step: options.step,
     perPage: PAGE_SIZE,
   }
-  const first = await searchPage(ctx, request, options.parse)
+}
+
+/** A page beyond a range's first one. It is dropped, unsent, once the visitor skips the rest. */
+async function skippablePage<T>(ctx: CollectContext, request: SearchRequest, options: FullSearch<T>): Promise<SearchPage<T> | 'skipped'> {
+  options.onRequest?.(1)
+  try {
+    return await searchPage(ctx, { ...request, cancel: options.settle ?? undefined }, options.parse)
+  } catch (error) {
+    if (error instanceof SkippedError) return 'skipped'
+    throw error
+  } finally {
+    options.onRequest?.(-1)
+  }
+}
+
+/** Read every accessible result, subdividing the query instead of stopping at GitHub's 1,000-result cap. */
+export async function fullSearch<T>(ctx: CollectContext, span: DateSpan, options: FullSearch<T>): Promise<FullSearchResult<T>> {
+  const request = requestFor(span, options)
+  return readRange(ctx, span, options, request, await searchPage(ctx, request, options.parse))
+}
+
+async function readRange<T>(
+  ctx: CollectContext,
+  span: DateSpan,
+  options: FullSearch<T>,
+  request: SearchRequest,
+  first: SearchPage<T>,
+): Promise<FullSearchResult<T>> {
+  const { settle } = options
   options.onPage?.(first)
-  if (first.total > SEARCH_LIMIT) {
+  if (first.total > SEARCH_LIMIT && !settle?.aborted) {
     const ranges = splitRange(span)
     if (ranges.length) {
       // Keep the parent response as a lower-bound fallback if a child query fails.
       const children = await Promise.all(ranges.map((range) =>
-        attempt(ctx, options.what, () => fullSearch(ctx, range, options)),
+        attempt(ctx, options.what, async () => {
+          const childRequest = requestFor(range, options)
+          const page = await skippablePage(ctx, childRequest, options)
+          return page === 'skipped' ? page : readRange(ctx, range, options, childRequest, page)
+        }),
       ))
+      const read = children.filter((child): child is FullSearchResult<T> => child !== null && child !== 'skipped')
+      const allRead = read.length === children.length
       const items = new Map<string, T>()
-      for (const item of [...first.items, ...children.flatMap((child) => child?.items ?? [])]) items.set(options.key(item), item)
-      const total = children.every((child) => child !== null)
-        ? children.reduce((sum, child) => sum + (child?.total ?? 0), 0)
-        : first.total
-      const incomplete = first.incomplete || total !== first.total || children.some((child) => !child || child.incomplete)
+      for (const item of [...first.items, ...read.flatMap((child) => child.items)]) items.set(options.key(item), item)
+      const total = allRead ? read.reduce((sum, child) => sum + child.total, 0) : first.total
+      const incomplete = first.incomplete || total !== first.total || children.some((child) => !child) || read.some((child) => child.incomplete)
+      const cutShort = children.includes('skipped') || read.some((child) => child.settled)
       return {
         total,
         items: [...items.values()],
         incomplete,
-        complete: children.every((child) => child?.complete === true) && items.size === total && !incomplete,
+        complete: allRead && read.every((child) => child.complete) && items.size === total && !incomplete,
+        ...(cutShort && !incomplete && read.every((child) => child.complete || child.settled) ? { settled: true } : {}),
       }
     }
   }
 
   const items = new Map<string, T>()
   let incomplete = first.incomplete
+  let received = 0
+  let pagesRead = 0
   const record = (page: SearchPage<T>) => {
     incomplete ||= page.incomplete || page.total !== first.total
+    received += page.items.length
+    pagesRead++
     for (const item of page.items) items.set(options.key(item), item)
   }
   record(first)
   const cursors = new Set<string>()
   let previous = first
+  let cutShort = false
   const pages = Math.ceil(Math.min(first.total, SEARCH_LIMIT) / PAGE_SIZE)
   for (let page = 2; page <= pages; page++) {
     if (previous.items.length === 0 || previous.nextCursor === null) break
     const after = previous.nextCursor
     if (after && cursors.has(after)) break
     if (after) cursors.add(after)
-    const next = await attempt(ctx, options.what, () => searchPage(ctx, { ...request, page, after }, options.parse))
+    if (settle?.aborted) {
+      cutShort = true
+      break
+    }
+    const next = await attempt(ctx, options.what, () => skippablePage(ctx, { ...request, page, after }, options))
+    if (next === 'skipped') {
+      cutShort = true
+      break
+    }
     if (!next) break
     record(next)
     options.onPage?.(next)
     previous = next
   }
   const complete = !incomplete && items.size === first.total
-  if (!complete) ctx.warn(`Not all of ${options.what} could be loaded; counts and repository activity may be incomplete.`)
-  return { total: first.total, incomplete, items: [...items.values()], complete }
+  // A short or repeated page means GitHub held results back or they shifted, so the unread part cannot be projected.
+  const settled = cutShort && !incomplete && items.size === received && received === pagesRead * PAGE_SIZE
+  if (!complete && !settled) ctx.warn(`Not all of ${options.what} could be loaded; counts and repository activity may be incomplete.`)
+  return { total: first.total, incomplete, items: [...items.values()], complete, ...(settled ? { settled } : {}) }
 }

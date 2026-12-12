@@ -457,7 +457,7 @@ it('still asks about a saved copy for someone else without offering personal ext
   act(() => root.render(<Landing navigate={navigate} />))
   typeInto(host.querySelector<HTMLInputElement>('.wr-form input[name="username"]')!, 'octocat')
   await submitForm()
-  expect(findSavedProfile).toHaveBeenCalledWith('octocat', currentYear(), false)
+  expect(findSavedProfile).toHaveBeenCalledWith('octocat', currentYear(), false, false)
   expect(host.querySelector('[role="dialog"]')?.textContent).not.toContain('Add Copilot JSON')
   expect(host.querySelector('[data-testid="include-private"]')).toBeNull()
   expect(navigate).not.toHaveBeenCalled()
@@ -477,7 +477,7 @@ it('looks up the saved copy for the mode the private toggle selects', async () =
   await submitForm()
   expect(host.querySelector('[data-testid="saved-refresh"]')).not.toBeNull()
   await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="include-private"]')!.click())
-  expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), true)
+  expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), true, false)
   expect(host.querySelector('[data-testid="saved-refresh"]')).toBeNull()
 })
 

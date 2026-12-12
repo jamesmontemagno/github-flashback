@@ -49,6 +49,8 @@ export interface RowSide {
   value: number | null
   /** Estimated or sampled: shown with "≈" and compared with a small tolerance. */
   approx: boolean
+  /** Projected from the first pages of search results: a leader is only named when the gap is clear. */
+  projected?: boolean
   /** Lower bounds do not earn points. */
   atLeast?: boolean
   /** Found by pattern search; may miss a few. */
@@ -83,11 +85,17 @@ export interface Tally {
 
 /** Two values this close are a dead heat when either one is an estimate. */
 export const APPROX_TIE_TOLERANCE = 0.02
+/** A projected commit count can be off by more than a sampled one, so only a clear gap names a leader. */
+export const PROJECTED_TIE_TOLERANCE = 0.3
 
 interface Raw extends Stat<number | null> {
   /** Extra availability gate (e.g. a Copilot block with nothing detected). */
   available?: boolean
+  /** The number is a projection from a partial read, not a sample of everything. */
+  projected?: boolean
   display?: (n: number) => string
+  /** Follows the number and its `+` or `≈` mark: " days". */
+  unit?: (n: number) => string
   sub?: string
 }
 
@@ -101,9 +109,11 @@ function makeSide(raw: Raw): RowSide {
   const value = raw.value as number
   const approx = !raw.atLeast && isApprox(raw.provenance)
   const text = (raw.display ?? formatNumber)(value)
+  const unit = raw.unit?.(value) ?? ''
   return {
-    display: raw.atLeast ? `${text}+` : approx ? `≈${text}` : text,
+    display: `${raw.atLeast ? `${text}+` : approx ? `≈${text}` : text}${unit}`,
     atLeast: raw.atLeast,
+    ...(approx && raw.projected ? { projected: true } : {}),
     sub: raw.sub,
     value,
     approx,
@@ -117,7 +127,8 @@ export function decideEdge(a: RowSide, b: RowSide): Edge {
   if (!a.available || !b.available || a.atLeast || b.atLeast || a.value === null || b.value === null) return 'none'
   if (a.value === b.value) return 'tie'
   const max = Math.max(Math.abs(a.value), Math.abs(b.value))
-  if ((a.approx || b.approx) && Math.abs(a.value - b.value) <= max * APPROX_TIE_TOLERANCE) return 'tie'
+  const tolerance = a.projected || b.projected ? PROJECTED_TIE_TOLERANCE : APPROX_TIE_TOLERANCE
+  if ((a.approx || b.approx) && Math.abs(a.value - b.value) <= max * tolerance) return 'tie'
   return a.value > b.value ? 'a' : 'b'
 }
 
@@ -129,12 +140,15 @@ function withShares(a: RowSide, b: RowSide): void {
 }
 
 const FOOTNOTE_APPROX = '≈ is an estimate built from a capped sample of GitHub results.'
+const FOOTNOTE_PROJECTED = '≈ is a quick estimate from the first pages of GitHub results, so a leader is only named when the gap is clear.'
 const FOOTNOTE_DETECTED = 'Detected by text pattern, so it can miss a few.'
+const FOOTNOTE_PARTIAL_CALENDAR = 'Daily activity was rebuilt from the search results that were read, so some days are missing.'
 
 function footnoteFor(a: RowSide, b: RowSide, extra?: string): string | undefined {
   const parts: string[] = []
   if (a.atLeast || b.atLeast) parts.push('A + means at least this many. This row is not scored.')
-  if (a.approx || b.approx) parts.push(FOOTNOTE_APPROX)
+  if (a.projected || b.projected) parts.push(FOOTNOTE_PROJECTED)
+  else if (a.approx || b.approx) parts.push(FOOTNOTE_APPROX)
   if (a.detected || b.detected) parts.push(FOOTNOTE_DETECTED)
   if (extra) parts.push(extra)
   return parts.length ? parts.join(' ') : undefined
@@ -171,6 +185,18 @@ function numberRow(spec: NumberSpec): CompareRow {
 const calendarProvenance = (s: WrappedStats): Provenance => (s.calendar.source === 'search-fallback' ? 'estimated' : 'exact')
 
 const daysCovered = (s: WrappedStats): number => s.calendar.days.length
+
+/** A figure read off the calendar. One rebuilt from a partial read can only undercount, so it is a lower bound. */
+const calendarRaw = (s: WrappedStats, value: number): Raw => ({
+  value,
+  provenance: calendarProvenance(s),
+  ...(s.calendar.partial ? { atLeast: true } : {}),
+})
+
+const partialCalendarNote = (a: WrappedStats, b: WrappedStats): string | undefined =>
+  a.calendar.partial || b.calendar.partial ? FOOTNOTE_PARTIAL_CALENDAR : undefined
+
+const dayUnit = (n: number): string => (n === 1 ? ' day' : ' days')
 
 function topLanguage(stats: WrappedStats): { name: string; share: number; color: string } | null {
   const lang = stats.languages.find((l) => l.name !== 'Other')
@@ -211,12 +237,16 @@ function growthRaw(stats: WrappedStats): Raw {
   }
 }
 
-function copilotAvailable(c: CopilotStats): boolean {
-  return c.detected
+/**
+ * A quick collection skips commit trailers, so when either side is one, both are judged on the signals it does read.
+ * Otherwise the same person could be "None detected" or a scored zero depending on which copy was saved.
+ */
+function copilotAvailable(c: CopilotStats, quick: boolean): boolean {
+  return quick ? c.codingAgentPrs.value > 0 || c.reviewedByCopilot.value > 0 : c.detected
 }
 
-function copilotRaw(c: CopilotStats, stat: Stat<number>, sub?: string): Raw {
-  if (!copilotAvailable(c)) return { value: null, provenance: 'unavailable', sub: 'None detected' }
+function copilotRaw(c: CopilotStats, quick: boolean, stat: Stat<number>, sub?: string): Raw {
+  if (!copilotAvailable(c, quick)) return { value: null, provenance: 'unavailable', sub: 'None detected' }
   if (stat.provenance === 'unavailable') return { value: null, provenance: 'unavailable', sub: 'Could not be checked' }
   return { ...stat, sub }
 }
@@ -227,6 +257,8 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
   const tb = b.totals
   const ca = a.calendar
   const cb = b.calendar
+  const quick = a.quick === true || b.quick === true
+  const calendarNote = partialCalendarNote(a, b)
 
   const rows: CompareRow[] = [
     numberRow({
@@ -242,8 +274,8 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
       group: 'output',
       label: 'Commits',
       scored: true,
-      a: ta.commits,
-      b: tb.commits,
+      a: { ...ta.commits, projected: ta.commits.provenance === 'estimated' },
+      b: { ...tb.commits, projected: tb.commits.provenance === 'estimated' },
     }),
     numberRow({
       id: 'prs-merged',
@@ -307,16 +339,18 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
       group: 'rhythm',
       label: 'Active days',
       scored: true,
-      a: { value: ca.activeDays, provenance: calendarProvenance(a), sub: `of ${formatNumber(daysCovered(a))} days` },
-      b: { value: cb.activeDays, provenance: calendarProvenance(b), sub: `of ${formatNumber(daysCovered(b))} days` },
+      a: { ...calendarRaw(a, ca.activeDays), sub: `of ${formatNumber(daysCovered(a))} days` },
+      b: { ...calendarRaw(b, cb.activeDays), sub: `of ${formatNumber(daysCovered(b))} days` },
+      note: calendarNote,
     }),
     numberRow({
       id: 'streak',
       group: 'rhythm',
       label: 'Longest streak',
       scored: true,
-      a: { value: ca.longestStreak.days, provenance: calendarProvenance(a), display: (n) => `${formatNumber(n)} ${n === 1 ? 'day' : 'days'}`, sub: streakRange(a) },
-      b: { value: cb.longestStreak.days, provenance: calendarProvenance(b), display: (n) => `${formatNumber(n)} ${n === 1 ? 'day' : 'days'}`, sub: streakRange(b) },
+      a: { ...calendarRaw(a, ca.longestStreak.days), unit: dayUnit, sub: streakRange(a) },
+      b: { ...calendarRaw(b, cb.longestStreak.days), unit: dayUnit, sub: streakRange(b) },
+      note: calendarNote,
     }),
     numberRow({
       id: 'busiest-day',
@@ -325,6 +359,7 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
       scored: true,
       a: dayRaw(a),
       b: dayRaw(b),
+      note: calendarNote,
     }),
     numberRow({
       id: 'busiest-month',
@@ -348,28 +383,29 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
       group: 'copilot',
       label: 'Copilot coding agent PRs',
       scored: true,
-      a: copilotRaw(a.copilot, a.copilot.codingAgentPrs, mergedSub(a.copilot)),
-      b: copilotRaw(b.copilot, b.copilot.codingAgentPrs, mergedSub(b.copilot)),
+      a: copilotRaw(a.copilot, quick, a.copilot.codingAgentPrs, mergedSub(a.copilot)),
+      b: copilotRaw(b.copilot, quick, b.copilot.codingAgentPrs, mergedSub(b.copilot)),
     }),
     numberRow({
       id: 'copilot-reviewed',
       group: 'copilot',
       label: 'PRs reviewed by Copilot',
       scored: false,
-      a: copilotRaw(a.copilot, a.copilot.reviewedByCopilot),
-      b: copilotRaw(b.copilot, b.copilot.reviewedByCopilot),
+      a: copilotRaw(a.copilot, quick, a.copilot.reviewedByCopilot),
+      b: copilotRaw(b.copilot, quick, b.copilot.reviewedByCopilot),
     }),
     numberRow({
       id: 'copilot-coauthored',
       group: 'copilot',
       label: 'Copilot co-authored commits',
       scored: false,
-      a: copilotRaw(a.copilot, a.copilot.coAuthoredCommits),
-      b: copilotRaw(b.copilot, b.copilot.coAuthoredCommits),
+      a: copilotRaw(a.copilot, quick, a.copilot.coAuthoredCommits),
+      b: copilotRaw(b.copilot, quick, b.copilot.coAuthoredCommits),
     }),
   ]
 
-  return alignGrowthBars(rows)
+  // A quick collection never reads commit trailers, so this row would compare a number with "n/a".
+  return alignGrowthBars(quick ? rows.filter((row) => row.id !== 'copilot-coauthored') : rows)
 }
 
 function mergedSub(c: CopilotStats): string | undefined {
@@ -384,11 +420,7 @@ function streakRange(s: WrappedStats): string | undefined {
 function dayRaw(s: WrappedStats): Raw {
   const day = s.calendar.busiestDay
   if (!day) return { value: null, provenance: 'unavailable', sub: 'No contributions yet' }
-  return {
-    value: day.count,
-    provenance: calendarProvenance(s),
-    sub: formatShortDate(day.date),
-  }
+  return { ...calendarRaw(s, day.count), sub: formatShortDate(day.date) }
 }
 
 function monthRaw(s: WrappedStats): Raw {

@@ -78,6 +78,32 @@ export async function mockNetwork(page, mode = 'ok', opts = {}) {
   await page.route('https://github.com/*.contribs', (route) => route.fulfill({ status: 404, headers: cors, body: '' }))
 }
 
+/**
+ * A busy profile: every commit date range reports `total` matches and fills each page with distinct commits.
+ * With `holdAfterFirstPage` the later pages never answer, so the exact count stays in progress until the visitor skips it.
+ * Call after `mockNetwork`, so this route is checked first.
+ */
+export async function mockBusyCommits(page, { total = 800, holdAfterFirstPage = true } = {}) {
+  await page.route('https://api.github.com/search/commits**', (route) => {
+    const url = new URL(route.request().url())
+    const q = url.searchParams.get('q') ?? ''
+    if (q.includes('Co-authored-by')) return route.fallback()
+    const pageNumber = Number(url.searchParams.get('page') ?? '1')
+    if (holdAfterFirstPage && pageNumber > 1) return undefined
+    const range = /author-date:(\S+)/.exec(q)?.[1] ?? 'all'
+    const items = Array.from({ length: 100 }, (_, index) => {
+      const sha = [...`${range}:${pageNumber}:${index}`].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7).toString(16).padStart(8, '0').repeat(5)
+      return {
+        sha,
+        html_url: `https://github.com/MonaLisa/busy-${index % 7}/commit/${sha}`,
+        repository: { full_name: `MonaLisa/busy-${index % 7}` },
+        commit: { message: 'Keep shipping', author: { name: 'Mona Lisa', date: '2025-03-11T10:00:00.000Z' } },
+      }
+    })
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: rl('search'), body: JSON.stringify(body(total, items)) })
+  })
+}
+
 /** Advance the browser clock through the real search pacing while network responses remain mocked. */
 export async function waitForMockedReport(page, selector = '#section-numbers') {
   await expect.poll(async () => {

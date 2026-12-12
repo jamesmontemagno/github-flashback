@@ -1,6 +1,6 @@
 import { Button } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
-import { formatClock, formatCommitSearch, formatCountdown, formatInt } from '../app/fmt.ts'
+import { formatClock, formatCommitSearch, formatCountdown, formatInt, formatTimeLeft } from '../app/fmt.ts'
 import { useCountdown } from '../app/hooks.ts'
 import { progressFraction } from '../app/wrappedState.ts'
 import { Face } from '../app/dashboard/common.tsx'
@@ -180,7 +180,9 @@ function progressAnnouncement(data: CompareData, logins: { a: string; b: string 
 
 export function CompareProgress({ data, logins, onEdit }: CompareProgressProps) {
   const idle = data.phase === 'loading' || data.phase === 'done'
-  const waitSeconds = estimateSeconds(data.uncached, data.authenticated)
+  // Profiles still to read, never more than were uncached when the budget was checked.
+  const remaining = Math.min(data.uncached, SIDES.filter((side) => ['idle', 'queued', 'loading'].includes(data.sides[side].status)).length)
+  const timeLeft = formatTimeLeft(estimateSeconds(remaining, data.authenticated))
   return (
     <div className="wr-cmp-load">
       <p className="wr-sr-only" role="status" aria-live="polite">
@@ -208,9 +210,10 @@ export function CompareProgress({ data, logins, onEdit }: CompareProgressProps) 
           ))}
         </ul>
       )}
-      {data.phase === 'loading' && waitSeconds > 0 && (
+      {data.phase === 'loading' && timeLeft && (
         <p className="wr-cmp-load__note wr-muted">
-          GitHub limits how fast we can read new profiles. Fresh saved profiles appear right away; older ones need another look.
+          A quick comparison reads only what it shows, and GitHub limits how fast we can read new profiles: {timeLeft}. Fresh saved
+          profiles appear right away; older ones need another look.
         </p>
       )}
     </div>
