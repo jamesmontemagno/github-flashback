@@ -77,3 +77,31 @@ describe('soundtrack startup', () => {
     expect(context.close).toHaveBeenCalledOnce()
   })
 })
+
+describe('iOS silent switch', () => {
+  it('declares a playback audio session before opening the audio device', async () => {
+    audioDevice()
+    const session = { type: 'auto' }
+    let typeAtContext: string | undefined
+    vi.stubGlobal('navigator', { audioSession: session })
+    const Context = vi.mocked(AudioContext)
+    const create = Context.getMockImplementation()!
+    Context.mockImplementation(function (this: unknown, ...args: unknown[]) {
+      typeAtContext = session.type
+      return (create as (...a: unknown[]) => AudioContext).apply(this, args)
+    } as never)
+    const playback = playSoundtrack(buffer)
+    await playback.ready
+    expect(typeAtContext).toBe('playback')
+    playback.stop()
+  })
+
+  it('still plays where the audio session API is missing', async () => {
+    const { source } = audioDevice()
+    vi.stubGlobal('navigator', {})
+    const playback = playSoundtrack(buffer)
+    await playback.ready
+    expect(source.start).toHaveBeenCalledOnce()
+    playback.stop()
+  })
+})
