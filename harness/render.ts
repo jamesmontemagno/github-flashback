@@ -53,6 +53,7 @@ import {
   formatCompact,
   imageSizes,
   loadFonts,
+  loadCopilotHead,
   loadLogo,
   makeLayout,
   particlesAt,
@@ -472,6 +473,7 @@ async function viewText(): Promise<void> {
 async function main(): Promise<void> {
   await loadFonts()
   await loadLogo()
+  await loadCopilotHead()
   const sans = document.fonts.check('600 20px "Geist"')
   const mono = document.fonts.check('600 20px "Geist Mono"')
   window.__renderInfo = { sans, mono, view }

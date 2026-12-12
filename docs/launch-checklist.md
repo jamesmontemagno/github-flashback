@@ -16,7 +16,7 @@ GitHub Flashback is an independent, unofficial project by James Montemagno / Ref
 - [ ] The site, README, About, and footer say the project is independent and unofficial (`unofficialNotice` in `src/brand/brand.config.ts`), with the GitHub trademark line (`trademarkNotice`) and "Made by James Montemagno · © 2026 Refractored LLC · Built with GitHub Copilot".
 - [ ] The GitHub App is renamed "GitHub Flashback (unofficial)" and its description says it is an independent project not affiliated with GitHub, Inc.; the sign-in consent text matches.
 - [ ] The GitHub App uses the Flashback rewind mark (`public/brand/github-app-logo.png`), never a GitHub logo. The unmodified Invertocat is used only on "Sign in with GitHub" / "View on GitHub" controls.
-- [ ] Copilot imagery is the Copilot octicon (`src/brand/copilotMark.ts`), used only to refer to Copilot. The Mona art slot (`monaDefault`) stays `null`.
+- [ ] Copilot imagery is the 3D Copilot head (`public/brand/copilot-head.png`, from DanWahlin/agent-buddy; GitHub's character artwork), used only to refer to Copilot, with the Copilot octicon (`src/brand/copilotMark.ts`) as the fallback. The Mona art slot (`monaDefault`) stays `null`.
 - [ ] Fonts are Geist and Geist Mono (`public/fonts/`, license in `GEIST-LICENSE.txt`); no Mona Sans files remain.
 - [ ] Trademark search done for "GitHub Flashback" before promoting the name. Plan B if it is challenged: **Flashback for GitHub** (change `productName`, `shortName`, `hashtag`, and `fileSlug` in `brand.config.ts`; preserve storage keys, schema IDs, and hash routes).
 - [ ] Review the trademark and UDRP risk of using GitHub's mark in `githubflashback.com`. Domain registration does not imply GitHub endorsement.

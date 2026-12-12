@@ -8,7 +8,7 @@ import { useCountUp, useInView } from '../app/hooks.ts'
 import { formatList } from '../stats/format.ts'
 import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
-import { CopilotIcon } from '../app/components/CopilotIcon.tsx'
+import { CopilotHeadIcon } from '../app/components/CopilotHeadIcon.tsx'
 import type { IconName } from '../app/components/icons.tsx'
 import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
@@ -399,7 +399,7 @@ function WallItem({ person }: { person: Contributor }) {
       >
         {copilot ? (
           <span className="rp-wall__copilot">
-            <CopilotIcon size={34} />
+            <CopilotHeadIcon size={64} />
           </span>
         ) : (
           <Face src={person.avatarUrl ?? ''} label={person.login} size={64} />
@@ -469,7 +469,7 @@ function People({ stats }: { stats: RepoStats }) {
                       <a className="wr-chip rp-welcome__chip" href={p.url} target="_blank" rel="noopener noreferrer">
                         {copilot ? (
                           <span className="rp-welcome__copilot">
-                            <CopilotIcon size={14} />
+                            <CopilotHeadIcon size={22} />
                           </span>
                         ) : (
                           <Face src={p.avatarUrl ?? ''} label={p.login} size={22} />

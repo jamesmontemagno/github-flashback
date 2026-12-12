@@ -40,9 +40,12 @@ export const brandConfig = {
     invertocatWhite: `${BASE}brand/GitHub_Invertocat_White.svg`,
     invertocatBlack: `${BASE}brand/GitHub_Invertocat_Black.svg`,
     /**
-     * Mona mascot art slot. Renderers MUST handle null by drawing a graphic fallback. Copilot is always drawn as the
-     * Copilot octicon (`brand/copilotMark.ts`), so it has no art slot.
+     * The GitHub Copilot 3D head (character artwork from DanWahlin/agent-buddy `characters/copilot`). The sprite is
+     * blank-faced; render/copilotHead.ts draws the blinking eyes. Renderers fall back to the Copilot octicon
+     * (`brand/copilotMark.ts`) when it is null or fails to load.
      */
+    copilotHead: `${BASE}brand/copilot-head.png` as string | null,
+    /** Mona mascot art slot. Renderers MUST handle null by drawing a graphic fallback. */
     monaDefault: null as string | null,
   },
   fonts: {

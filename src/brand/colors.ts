@@ -142,3 +142,11 @@ export const pearl = {
   glowC: '#8DD6FF',
   glowD: '#FFE2F3',
 } as const
+
+/** The lit eyes drawn on the Copilot 3D head (render/copilotHead.ts): a top-to-bottom gradient with dark scan lines. */
+export const copilotEyes = {
+  top: '#B4F0FF',
+  bottom: '#6FC4FF',
+  glow: '#6FC8FF',
+  scan: '#081E78',
+} as const
