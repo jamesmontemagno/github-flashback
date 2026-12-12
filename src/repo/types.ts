@@ -48,7 +48,7 @@ export interface Contributor {
   commits: number
   /** Their first-ever commit to the repository landed this year. */
   firstTime: boolean
-  /** `copilot`: GitHub Copilot's combined entry (coding agent and co-authored commits), drawn with the Copilot mark. */
+  /** `copilot`: GitHub Copilot's combined entry (coding agent and co-authored commits), drawn with the Copilot 3D head. */
   kind?: 'copilot'
 }
 

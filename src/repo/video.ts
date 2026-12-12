@@ -22,7 +22,7 @@ import {
   type Rect,
   type VideoAspectId,
 } from '../render/index.ts'
-import { drawMascot } from '../render/mascot.ts'
+import { drawMascot, loadCopilotHead } from '../render/mascot.ts'
 import { hashSeed, mulberry32 } from '../util/rng.ts'
 import { forest, signPrint } from '../render/instant.ts'
 import { VIDEO_FPS, type VideoProject } from '../video/types.ts'
@@ -100,6 +100,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
     loaded ??= Promise.all([
       loadFonts(),
       loadLogo(),
+      loadCopilotHead(),
       loadAvatar(stats.repo.avatarUrl, { size: 384 }).then((v) => {
         owner = v
       }),
