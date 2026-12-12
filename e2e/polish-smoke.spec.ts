@@ -127,7 +127,19 @@ test("desktop lookup fields line up with the year above a full-width action", as
     }
     const action = (await form.locator('button[type="submit"]').boundingBox())!;
     expect(action.y).toBeGreaterThan(selector.y + selector.height);
-    expect(action.width).toBeCloseTo((await form.boundingBox())!.width, 0);
+    const formBox = (await form.boundingBox())!;
+    const folder = form.getByRole("button", { name: "Open a saved Flashback data file" });
+    if (name === "Developer profile") {
+      // The data-file folder shares the action row, so together they span the form.
+      const extra = (await folder.boundingBox())!;
+      expect(action.x).toBeCloseTo(formBox.x, 0);
+      expect(extra.x + extra.width).toBeCloseTo(formBox.x + formBox.width, 0);
+      expect(extra.x).toBeGreaterThan(action.x + action.width);
+      expect(extra.y + extra.height / 2).toBeCloseTo(action.y + action.height / 2, 0);
+    } else {
+      await expect(folder).toHaveCount(0);
+      expect(action.width).toBeCloseTo(formBox.width, 0);
+    }
   }
 });
 
