@@ -3,6 +3,8 @@ import type { FormEvent, ReactNode } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { isOwnProfile, parseUsernameInput } from '../username.ts'
 import { Icon } from './icons.tsx'
+import { onRadioGroupKeyDown, radioTabIndex } from '../radioGroup.ts'
+import { setFastPref, useFastPref } from '../speedPref.ts'
 import { setIncludePrivate, useIncludePrivate } from '../../boost/tokenStore.ts'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { currentYear, yearOptions } from '../years.ts'
@@ -49,6 +51,7 @@ export function UsernameForm({
   // Keep an explicit out-of-range year selectable (e.g. arriving from a deep link).
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]
   const includePrivate = useIncludePrivate()
+  const fast = useFastPref()
   const typed = parseUsernameInput(value)
   const ownAccount = typed.ok && isOwnProfile(typed.username, privateFor)
 
@@ -129,6 +132,36 @@ export function UsernameForm({
           </span>
         </label>
       )}
+      <div className="wr-form__speed">
+        <span id={`${uid}-speed`} className="wr-form__speed-label">Commit count</span>
+        <div
+          className="wr-form__speed-seg"
+          role="radiogroup"
+          aria-labelledby={`${uid}-speed`}
+          aria-describedby={`${uid}-speed-hint`}
+          onKeyDown={onRadioGroupKeyDown}
+        >
+          {([[false, 'Exact'], [true, 'Fast']] as const).map(([value, label]) => (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={fast === value}
+              tabIndex={radioTabIndex(fast === value)}
+              className="wr-form__speed-chip"
+              onClick={() => setFastPref(value)}
+            >
+              {value && <Icon name="bolt" size={14} />}
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="wr-form__speed-hint" id={`${uid}-speed-hint`}>
+          {fast
+            ? 'Estimates your commits from the first pages of results, so busy profiles finish in about a minute.'
+            : 'Counts every commit once. Busy profiles can take a few minutes, and you can skip ahead.'}
+        </span>
+      </div>
       <div className="wr-form__actions">
         <Button type="submit" variant="primary" size="medium" block={selectedYear !== undefined} trailingVisual={<Icon name="play" size={16} fill="currentColor" />}>
           Start my flashback

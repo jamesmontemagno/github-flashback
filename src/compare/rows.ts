@@ -49,6 +49,8 @@ export interface RowSide {
   value: number | null
   /** Estimated or sampled: shown with "≈" and compared with a small tolerance. */
   approx: boolean
+  /** Projected from the first pages of search results: a leader is only named when the gap is clear. */
+  projected?: boolean
   /** Lower bounds do not earn points. */
   atLeast?: boolean
   /** Found by pattern search; may miss a few. */
@@ -83,10 +85,14 @@ export interface Tally {
 
 /** Two values this close are a dead heat when either one is an estimate. */
 export const APPROX_TIE_TOLERANCE = 0.02
+/** A projected commit count can be off by more than a sampled one, so only a clear gap names a leader. */
+export const PROJECTED_TIE_TOLERANCE = 0.3
 
 interface Raw extends Stat<number | null> {
   /** Extra availability gate (e.g. a Copilot block with nothing detected). */
   available?: boolean
+  /** The number is a projection from a partial read, not a sample of everything. */
+  projected?: boolean
   display?: (n: number) => string
   sub?: string
 }
@@ -104,6 +110,7 @@ function makeSide(raw: Raw): RowSide {
   return {
     display: raw.atLeast ? `${text}+` : approx ? `≈${text}` : text,
     atLeast: raw.atLeast,
+    ...(approx && raw.projected ? { projected: true } : {}),
     sub: raw.sub,
     value,
     approx,
@@ -117,7 +124,8 @@ export function decideEdge(a: RowSide, b: RowSide): Edge {
   if (!a.available || !b.available || a.atLeast || b.atLeast || a.value === null || b.value === null) return 'none'
   if (a.value === b.value) return 'tie'
   const max = Math.max(Math.abs(a.value), Math.abs(b.value))
-  if ((a.approx || b.approx) && Math.abs(a.value - b.value) <= max * APPROX_TIE_TOLERANCE) return 'tie'
+  const tolerance = a.projected || b.projected ? PROJECTED_TIE_TOLERANCE : APPROX_TIE_TOLERANCE
+  if ((a.approx || b.approx) && Math.abs(a.value - b.value) <= max * tolerance) return 'tie'
   return a.value > b.value ? 'a' : 'b'
 }
 
@@ -129,12 +137,14 @@ function withShares(a: RowSide, b: RowSide): void {
 }
 
 const FOOTNOTE_APPROX = '≈ is an estimate built from a capped sample of GitHub results.'
+const FOOTNOTE_PROJECTED = '≈ is a quick estimate from the first pages of GitHub results, so a leader is only named when the gap is clear.'
 const FOOTNOTE_DETECTED = 'Detected by text pattern, so it can miss a few.'
 
 function footnoteFor(a: RowSide, b: RowSide, extra?: string): string | undefined {
   const parts: string[] = []
   if (a.atLeast || b.atLeast) parts.push('A + means at least this many. This row is not scored.')
-  if (a.approx || b.approx) parts.push(FOOTNOTE_APPROX)
+  if (a.projected || b.projected) parts.push(FOOTNOTE_PROJECTED)
+  else if (a.approx || b.approx) parts.push(FOOTNOTE_APPROX)
   if (a.detected || b.detected) parts.push(FOOTNOTE_DETECTED)
   if (extra) parts.push(extra)
   return parts.length ? parts.join(' ') : undefined
@@ -242,8 +252,8 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
       group: 'output',
       label: 'Commits',
       scored: true,
-      a: ta.commits,
-      b: tb.commits,
+      a: { ...ta.commits, projected: ta.commits.provenance === 'estimated' },
+      b: { ...tb.commits, projected: tb.commits.provenance === 'estimated' },
     }),
     numberRow({
       id: 'prs-merged',
@@ -369,7 +379,8 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
     }),
   ]
 
-  return alignGrowthBars(rows)
+  // A quick collection never reads commit trailers, so this row would compare a number with "n/a".
+  return alignGrowthBars(a.quick || b.quick ? rows.filter((row) => row.id !== 'copilot-coauthored') : rows)
 }
 
 function mergedSub(c: CopilotStats): string | undefined {

@@ -75,6 +75,7 @@ export function computeStats(raw: CollectedData, opts: ComputeOptions = {}): Wra
     isPartialYear,
     through: data.through,
     mode: boostData ? 'boost' : 'public',
+    ...(data.quick ? { quick: true as const } : {}),
     profile,
     totals,
     calendar,

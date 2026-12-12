@@ -13,7 +13,7 @@
  */
 import { Lane, sleep as defaultSleep } from './async.ts'
 import type { HttpCache } from './cache.ts'
-import { AbortedError, HttpError, InvalidTokenError, NetworkError, RateLimitError, SamlBlockedError } from './errors.ts'
+import { AbortedError, HttpError, InvalidTokenError, NetworkError, RateLimitError, SamlBlockedError, SkippedError } from './errors.ts'
 import { dig, isRecord, str } from './json.ts'
 import type { CollectedData } from './types.ts'
 
@@ -70,6 +70,11 @@ export interface RequestOptions {
   cache?: boolean
   /** Overrides `X-GitHub-Api-Version` for endpoints that only exist in a newer API version. */
   apiVersion?: string
+  /**
+   * Once this signal fires the request is dropped with `SkippedError` instead of being sent, whether it is still queued
+   * or waiting out pacing. A request already on the wire finishes normally.
+   */
+  cancel?: AbortSignal
 }
 
 /** One entry of a GraphQL `errors` array (type and message only; GitHub never echoes credentials). */
@@ -100,6 +105,10 @@ const DEFAULT_MAX_WAIT_MS = 90_000
 const AUTH_SEARCH_GAP_MS = 2_100
 const PUBLIC_SEARCH_GAP_MS = 6_100
 const MAX_SEARCH_GAP_MS = 8_000
+/** Typical round trip for a Search request, used for the first time estimate before any response has arrived. */
+const ASSUMED_SEARCH_LATENCY_MS = 2_000
+/** How much a new Search response moves the smoothed time per request. */
+const SEARCH_CYCLE_WEIGHT = 0.4
 const SECONDARY_BACKOFF_SECONDS = [60, 120, 240]
 /** Used for `RateLimitError.resetAt` when GitHub gives no `retry-after`. */
 const DEFAULT_SECONDARY_RESET_SECONDS = 60
@@ -134,6 +143,8 @@ export class GitHubRequestCoordinator {
   invalidToken: InvalidTokenError | null = null
   nextSearchAt = 0
   searchGapMs: number
+  /** Smoothed time one Search request takes from start to the next one being allowed; null until a response arrives. */
+  searchCycleMs: number | null = null
 
   constructor(options: { authenticated?: boolean; coreConcurrency?: number } = {}) {
     this.coreLane = new Lane(options.coreConcurrency ?? DEFAULT_CORE_CONCURRENCY)
@@ -187,6 +198,12 @@ export class GitHubClient {
     return this.requests + (this.anonymous?.requestsMade ?? 0)
   }
 
+  /** Searches running or queued on the shared lane, and the smoothed time each one takes including pacing. */
+  searchOutlook(): { pending: number; cycleMs: number } {
+    const { searchLane, searchCycleMs, searchGapMs } = this.coordinator
+    return { pending: searchLane.pending, cycleMs: searchCycleMs ?? searchGapMs + ASSUMED_SEARCH_LATENCY_MS }
+  }
+
   /** Budget snapshot for `CollectedData.rateLimit`. */
   rateLimit(): CollectedData['rateLimit'] {
     if (this.anonymous) return { ...this.anonymous.rateLimit(), requestsMade: this.requestsMade }
@@ -206,7 +223,10 @@ export class GitHubClient {
     if (this.anonymous) return this.anonymous.get(path, parse, options)
     const resource = options.resource ?? 'core'
     const lane = resource === 'search' ? this.coordinator.searchLane : this.coordinator.coreLane
-    const work = lane.run(() => this.execute(path, parse, resource, options), this.signal, this)
+    const work = lane.run(() => {
+      if (options.cancel?.aborted) throw new SkippedError()
+      return this.execute(path, parse, resource, options)
+    }, this.signal, this)
     const fallback = this.samlFallback
     if (!fallback) return work
     return work.catch((error: unknown) => {
@@ -253,7 +273,7 @@ export class GitHubClient {
     let serverErrors = 0
 
     for (;;) {
-      await this.waitForBudget(resource, options.step)
+      await this.waitForBudget(resource, options.step, options.cancel)
 
       const headers: Record<string, string> = { Accept: accept, 'X-GitHub-Api-Version': options.apiVersion ?? API_VERSION }
       if (this.token) headers.Authorization = `Bearer ${this.token}`
@@ -261,6 +281,7 @@ export class GitHubClient {
       if (body !== undefined) headers['Content-Type'] = 'application/json'
 
       this.requests++
+      const sentAt = this.now()
       const response = await this.send(`${API_ORIGIN}${path}`, body === undefined ? { headers } : { method: 'POST', headers, body })
       this.recordLimits(response.headers, resource)
       if (resource === 'search') {
@@ -270,7 +291,11 @@ export class GitHubClient {
         const budgetGap = search && search.remaining !== null && search.reset !== null
           ? Math.ceil(Math.max(0, search.reset * 1000 - now + RESET_MARGIN_MS) / (search.remaining + 1))
           : 0
-        this.coordinator.nextSearchAt = now + Math.max(this.coordinator.searchGapMs, budgetGap)
+        const gap = Math.max(this.coordinator.searchGapMs, budgetGap)
+        this.coordinator.nextSearchAt = now + gap
+        const cycle = now - sentAt + gap
+        const previous = this.coordinator.searchCycleMs
+        this.coordinator.searchCycleMs = previous === null ? cycle : previous + (cycle - previous) * SEARCH_CYCLE_WEIGHT
       }
 
       if (response.status === 304 && cached) return cached.value as T
@@ -303,7 +328,7 @@ export class GitHubClient {
         if (waitMs === null || waitMs > this.maxWaitMs || ++primaryWaits > MAX_PRIMARY_WAITS) {
           throw this.trip(resource, new RateLimitError(failure.resetEpoch, this.authenticated))
         }
-        await this.wait(Math.max(0, waitMs), resource === 'search' ? 'search-window' : 'core-window', options.step)
+        await this.wait(Math.max(0, waitMs), resource === 'search' ? 'search-window' : 'core-window', options.step, options.cancel)
         continue
       }
 
@@ -355,8 +380,9 @@ export class GitHubClient {
   }
 
   /** Waits for everything that must happen before the next request on `resource` may be sent. */
-  private async waitForBudget(resource: Resource, step: string | undefined): Promise<void> {
+  private async waitForBudget(resource: Resource, step: string | undefined, cancel?: AbortSignal): Promise<void> {
     for (;;) {
+      if (cancel?.aborted) throw new SkippedError()
       if (this.coordinator.invalidToken) throw this.coordinator.invalidToken
       if (this.coordinator.secondaryTripped) throw this.coordinator.secondaryTripped
       const tripped = this.coordinator.tripped[resource]
@@ -385,19 +411,23 @@ export class GitHubClient {
       const pacing = resource === 'search' ? this.coordinator.nextSearchAt - now : 0
       if (waitMs <= 0 && pacing <= 0) return
       if (waitMs <= 0) {
-        await this.wait(pacing, 'search-pacing', step)
+        await this.wait(pacing, 'search-pacing', step, cancel)
         continue
       }
-      await this.wait(waitMs, reason, step)
+      await this.wait(waitMs, reason, step, cancel)
       // The window has rolled over: forget the stale zero so we do not wait twice.
       if (state && reason !== 'secondary-limit') state.remaining = state.limit
     }
   }
 
-  private async wait(ms: number, reason: WaitReason, step: string | undefined): Promise<void> {
+  private async wait(ms: number, reason: WaitReason, step: string | undefined, cancel?: AbortSignal): Promise<void> {
     const announce = ms >= ANNOUNCE_THRESHOLD_MS
     let left = ms
     while (left > 0) {
+      if (cancel?.aborted) {
+        if (announce) this.onWait?.({ reason, seconds: 0, step })
+        throw new SkippedError()
+      }
       if (announce) this.onWait?.({ reason, seconds: Math.ceil(left / 1000), step })
       const chunk = Math.min(left, COUNTDOWN_TICK_MS)
       await this.sleepImpl(chunk, this.signal)

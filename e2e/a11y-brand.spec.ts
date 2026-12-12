@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
-import { mockNetwork, showChapter, showRepoChapter } from './qa-mock.mjs'
+import { mockBusyCommits, mockNetwork, showChapter, showRepoChapter, waitForMockedReport } from './qa-mock.mjs'
 
 // Every primary Flashback surface stays free of WCAG 2.2 AA violations.
 const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -131,6 +131,28 @@ test.describe('brand accessibility', () => {
     await expect(page.getByRole('status').filter({ hasText: /distinct commits? found so far/ })).toBeVisible()
     const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
     expect(violations.map((v) => `loading ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  })
+
+  test('a busy profile offers to skip the exact commit count, accessibly, and finishes with an estimate', async ({ page }) => {
+    await page.clock.install()
+    await mockNetwork(page)
+    await mockBusyCommits(page)
+    await page.route('https://github.com/*.png*', (route) => route.abort())
+    await page.goto('./#/u/monalisa?year=2025')
+    const prompt = page.locator('.wr-count-offer')
+    await expect.poll(async () => {
+      await page.clock.runFor(7_000)
+      return prompt.count()
+    }, { timeout: 30_000, intervals: [100] }).toBeGreaterThan(0)
+    await expect(prompt).toContainText('This profile has a lot of commits')
+    await expect(page.locator('.wr-progress__meta')).toContainText('left')
+    const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
+    expect(violations.map((v) => `skip prompt ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+
+    await prompt.getByRole('button', { name: 'Skip the exact count' }).click()
+    await expect(prompt.getByRole('button')).toBeDisabled()
+    await waitForMockedReport(page)
+    await expect(page.locator('#section-numbers')).toContainText('≈')
   })
 
   test('video audio preparation is accessible in both players with reduced motion', async ({ page }) => {

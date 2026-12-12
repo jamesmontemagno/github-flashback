@@ -2,6 +2,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { clearBoostToken, getIncludePrivate, setBoostToken } from '../../boost/tokenStore.ts'
+import { getFastPref, setFastPref } from '../speedPref.ts'
 import { UsernameForm } from './UsernameForm.tsx'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -19,6 +20,38 @@ function type(value: string) {
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
+
+describe('UsernameForm commit count choice', () => {
+  const chips = () => [...host.querySelectorAll<HTMLButtonElement>('.wr-form__speed [role="radio"]')]
+
+  beforeEach(() => {
+    setFastPref(false)
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    act(() => root.render(<UsernameForm onSubmit={() => {}} />))
+  })
+  afterEach(() => {
+    act(() => root.unmount())
+    host.remove()
+    setFastPref(false)
+    window.localStorage.clear()
+  })
+
+  it('starts on Exact and switches to Fast for later lookups', () => {
+    expect(chips().map((chip) => [chip.textContent, chip.getAttribute('aria-checked')])).toEqual([['Exact', 'true'], ['Fast', 'false']])
+    act(() => chips()[1].click())
+    expect(getFastPref()).toBe(true)
+    expect(chips().map((chip) => chip.getAttribute('aria-checked'))).toEqual(['false', 'true'])
+    expect(host.querySelector('.wr-form__speed-hint')?.textContent).toMatch(/first pages/)
+  })
+
+  it('is a labelled radio group with a single tab stop', () => {
+    const group = host.querySelector('.wr-form__speed [role="radiogroup"]')
+    expect(document.getElementById(group!.getAttribute('aria-labelledby')!)?.textContent).toBe('Commit count')
+    expect(chips().map((chip) => chip.tabIndex)).toEqual([0, -1])
+  })
+})
 
 describe('UsernameForm private contributions choice', () => {
   beforeEach(() => {

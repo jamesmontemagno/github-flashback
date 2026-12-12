@@ -76,6 +76,26 @@ describe('buildRows', () => {
     expect(stars.footnote).toContain('≈')
   })
 
+  it('only names a projected leader when the gap is clear, and explains the estimate', () => {
+    expect(decideEdge(side(1000, { approx: true, projected: true }), side(1250))).toBe('tie')
+    expect(decideEdge(side(1000, { approx: true, projected: true }), side(1500))).toBe('b')
+    expect(decideEdge(side(1000, { approx: true }), side(1250))).toBe('b')
+    const rows = buildRows(person({ commits: stat(3100, 'estimated') }), person({ commits: stat(3300) }))
+    const commits = row(rows, 'commits')
+    expect(commits.a.display).toBe('≈3,100')
+    expect(commits.edge).toBe('tie')
+    expect(commits.footnote).toContain('quick estimate from the first pages')
+    expect(commits.footnote).not.toContain('capped sample')
+  })
+
+  it('leaves out the Copilot co-authored row when either side is a quick collection', () => {
+    const full = person()
+    const quick = { ...person(), quick: true as const }
+    expect(buildRows(full, full).some((r) => r.id === 'copilot-coauthored')).toBe(true)
+    expect(buildRows(quick, full).some((r) => r.id === 'copilot-coauthored')).toBe(false)
+    expect(buildRows(full, quick).some((r) => r.id === 'copilot-coauthored')).toBe(false)
+  })
+
   it('flags detected counts and treats a within-tolerance estimate as a tie', () => {
     const rows = buildRows(person({ stars: stat(1000, 'sampled') }), person({ stars: stat(1010) }))
     expect(row(rows, 'stars-given').edge).toBe('tie')

@@ -1,6 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LoadingScreen } from './LoadingScreen.tsx'
 import type { CollectProgress, CommitSearchProgress } from '../../data/types.ts'
 
@@ -53,6 +53,56 @@ it('updates commit counts alongside a wait without moving the report-wide progre
   expect(line?.textContent).toBe('Commit search incomplete · at least 261 distinct commits found')
   renderWith('', { checked: 0, distinct: 0, totalMatches: null, state: 'unavailable' })
   expect(line?.textContent).toBe('Commit count unavailable')
+})
+
+describe('a long exact commit count', () => {
+  const counting: CommitSearchProgress = { checked: 200, totalMatches: 6604, distinct: 90, state: 'counting', estimate: 3100, pagesLeft: 30, etaSeconds: 200 }
+  const mount = (commitSearch: CommitSearchProgress | undefined, onSkip?: () => void) => {
+    const progress: CollectProgress = { step: 'commits', label: 'Counting your commits...', done: 3, total: 11, commitSearch }
+    act(() => root.render(<LoadingScreen username="octocat" year={2026} progress={progress} onCancel={vi.fn()} onSkip={onSkip} />))
+  }
+  const prompt = () => host.querySelector('.wr-count-offer')
+
+  it('shows the time left, and offers to skip when it is long', () => {
+    mount(counting, vi.fn())
+    expect(host.querySelector('.wr-progress__meta')?.textContent).toMatch(/about 3 minutes left$/)
+    expect(prompt()?.textContent).toContain('This profile has a lot of commits')
+    expect(prompt()?.textContent).toContain('About 3 minutes left to count each one exactly. Skip to see an estimate now (about 3,100 commits).')
+    expect(host.querySelector('.wr-progress__commits')?.textContent).toBe('Checked 200 of 6,604 matches · 90 distinct commits found so far')
+  })
+
+  it('calls onSkip once, then waits quietly for the estimate', () => {
+    const onSkip = vi.fn()
+    mount(counting, onSkip)
+    const button = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('Skip the exact count'))
+    expect(button).toBeDefined()
+    act(() => button?.click())
+    expect(onSkip).toHaveBeenCalledOnce()
+    expect(prompt()?.textContent).toContain('Wrapping up with an estimate')
+    expect(prompt()?.querySelector('button')?.disabled).toBe(true)
+  })
+
+  it.each([
+    ['the wait is short', { ...counting, etaSeconds: 30 }],
+    ['the time left is still unknown', { ...counting, etaSeconds: null }],
+    ['no extra pages are planned', { ...counting, pagesLeft: 0 }],
+    ['the count is already an estimate', { ...counting, state: 'estimated' as const }],
+  ])('does not offer to skip when %s', (_, search) => {
+    mount(search, vi.fn())
+    expect(prompt()).toBeNull()
+  })
+
+  it('does not offer to skip without a handler, and hides the time left when short', () => {
+    mount(counting)
+    expect(prompt()).toBeNull()
+    mount({ ...counting, etaSeconds: 12 }, vi.fn())
+    expect(host.querySelector('.wr-progress__meta')?.textContent).not.toMatch(/left/)
+  })
+
+  it('describes a skipped count as an estimate', () => {
+    mount({ checked: 400, totalMatches: 6604, distinct: 190, state: 'estimated', estimate: 3100 }, vi.fn())
+    expect(host.querySelector('.wr-progress__commits')?.textContent).toBe('Estimated about 3,100 commits · 400 matches checked')
+  })
 })
 
 it('keeps the step heading clean and its supporting caption directly beneath it', () => {

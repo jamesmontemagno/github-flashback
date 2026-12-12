@@ -348,3 +348,53 @@ describe('Boost keys and the store', () => {
     expect(late.actions[0]).toMatchObject({ type: 'start' })
   })
 })
+
+describe('Fast runs and skipping', () => {
+  it('gives a Fast run its own key, so projected and exact results never mix', () => {
+    expect(wrappedKey('OctoCat', 2025, false, { fast: true })).toBe('octocat:2025:fast')
+    expect(wrappedKey('OctoCat', 2025, false, { fast: false })).toBe(wrappedKey('OctoCat', 2025))
+    expect(wrappedKey('OctoCat', 2025, true, { includePrivate: true, fast: true })).toBe('octocat:2025:boost:private:fast')
+    expect(isBoostKey(wrappedKey('octocat', 2025, true, { fast: true }))).toBe(true)
+    expect(isBoostKey(wrappedKey('octocat', 2025, false, { fast: true }))).toBe(false)
+  })
+
+  it('tells the runner to go Fast', async () => {
+    const seen: (boolean | undefined)[] = []
+    const store = createWrappedStore(async ({ fast }) => {
+      seen.push(fast)
+      return sampleStats('light')
+    }, createResultCache(null))
+    store.subscribe('a:1', 'a', 1, () => {})
+    store.subscribe('a:1:fast', 'a', 1, () => {}, false, { fast: true })
+    await flush()
+    expect(seen).toEqual([undefined, true])
+  })
+
+  it('settles the loading run when skipped, without aborting it or reporting an error', async () => {
+    let settle: AbortSignal | undefined
+    let signal: AbortSignal | undefined
+    let finish: () => void = () => {}
+    const store = createWrappedStore((params) => {
+      settle = params.settle
+      signal = params.signal
+      return new Promise((resolve) => {
+        finish = () => resolve(sampleStats('light'))
+      })
+    }, createResultCache(null))
+    const seen = collect()
+    store.subscribe('a:1', 'a', 1, seen.listener)
+    store.skip('b:1')
+    expect(settle?.aborted).toBe(false)
+    store.skip('a:1')
+    expect(settle?.aborted).toBe(true)
+    expect(signal?.aborted).toBe(false)
+    finish()
+    await flush()
+    expect(seen.actions.map((action) => action.type)).toEqual(['start', 'success'])
+  })
+
+  it('ignores a skip when nothing is loading', () => {
+    const store = createWrappedStore(async () => sampleStats('light'), createResultCache(null))
+    expect(() => store.skip('a:1')).not.toThrow()
+  })
+})

@@ -318,9 +318,76 @@
   gap: var(--space-4) var(--space-3);
 }
 
-.wr-lookup .wr-form > :is(.wr-form__actions, .wr-cmp-form__actions, .wr-form__private, .rp-budget, .wr-form__error) {
+.wr-lookup .wr-form > :is(.wr-form__actions, .wr-cmp-form__actions, .wr-form__private, .wr-form__speed, .rp-budget, .wr-form__error) {
   grid-column: 1 / -1;
   margin: 0;
+}
+
+/* Exact or Fast commit counting, a pill choice like the Share tab's */
+.wr-form__speed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.wr-form__speed-label {
+  color: var(--text-strong);
+  font-size: var(--fs-small);
+  font-weight: 550;
+}
+
+.wr-form__speed-seg {
+  display: flex;
+  padding: 0 1px 1px 0;
+}
+
+.wr-form__speed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin: 0 -1px -1px 0;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--brand-borderRadius-small);
+  background: transparent;
+  color: var(--text-default);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wr-form__speed-chip:hover {
+  position: relative;
+  background: var(--surface-hover);
+  color: var(--text-strong);
+}
+
+.wr-form__speed-chip[aria-checked='true'] {
+  position: relative;
+  z-index: 1;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-strong);
+}
+
+.wr-form__speed-chip:focus-visible {
+  position: relative;
+  z-index: 2;
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wr-form__speed-hint {
+  flex: 1 1 100%;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
 }
 
 .wr-start-panel .wr-signin__actions,

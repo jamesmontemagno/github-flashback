@@ -301,6 +301,8 @@ export interface WrappedStats {
   /** last day covered, `YYYY-MM-DD` */
   through: IsoDate
   mode: 'public' | 'boost'
+  /** True for a quick comparison collection, which leaves out figures a full profile shows. */
+  quick?: true
   profile: ProfileInfo
   totals: Totals
   calendar: CalendarStats

@@ -250,6 +250,7 @@
 .wr-progress,
 .wr-loading__boost,
 .wr-wait,
+.wr-count-offer,
 .wr-loading__actions,
 .wr-loading > .wr-muted {
   width: var(--wr-loading-content-width);
@@ -312,6 +313,27 @@
 
 .wr-wait strong {
   color: var(--gh-yellow);
+}
+
+.wr-count-offer {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-width: 52ch;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  text-align: left;
+}
+
+.wr-count-offer strong {
+  color: var(--text-strong);
+}
+
+.wr-count-offer span {
+  color: var(--text-default);
+  text-wrap: pretty;
 }
 
 .wr-wait__count {

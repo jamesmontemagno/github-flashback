@@ -136,6 +136,29 @@ describe('result keys', () => {
   })
 })
 
+describe('quick results', () => {
+  const data = { username: 'MonaLisa', year: 2025 } as CollectedData
+
+  it('are kept apart from full profiles in both directions', async () => {
+    const { results } = createWrappedCache({ indexedDB: null })
+    await results.set(data, 42, { mode: 'public', quick: true })
+    expect(resultKey('MonaLisa', 2025, { mode: 'public', quick: true })).toBe('monalisa:2025:quick')
+    expect(await results.get('monalisa', 2025, { mode: 'public', quick: true })).toEqual({ data, storedAt: 42 })
+    expect(await results.get('monalisa', 2025)).toBeUndefined()
+    await results.set(data, 7)
+    expect(await results.get('monalisa', 2025)).toEqual({ data, storedAt: 7 })
+  })
+
+  it('never return an entry whose quick stamp does not match its key', async () => {
+    const idb = createFakeIndexedDB({
+      existing: { version: 2, stores: { http: {}, repos: {}, results: { 'monalisa:2025:quick': { v: 4, data, storedAt: 1 }, 'monalisa:2025': { v: 4, data, storedAt: 1, quick: true } } } },
+    })
+    const { results } = createWrappedCache({ indexedDB: idb.factory })
+    expect(await results.get('monalisa', 2025, { mode: 'public', quick: true })).toBeUndefined()
+    expect(await results.get('monalisa', 2025)).toBeUndefined()
+  })
+})
+
 describe('Boost results', () => {
   const data = { username: 'MonaLisa', year: 2025 } as CollectedData
 

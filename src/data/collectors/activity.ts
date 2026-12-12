@@ -11,7 +11,9 @@
  */
 import { daysBetween, rangeQuery, splitSpan, type DateSpan } from '../dates.ts'
 import type { CommitSearchProgress, Counted, RawCommit, RawIssue, RawPr, RawThread } from '../types.ts'
-import { attempt, failedCount, settleAll, type CollectContext } from './context.ts'
+import { projectDistinct, type RangeReading } from '../commitEstimate.ts'
+import { SkippedError } from '../errors.ts'
+import { attempt, failedCount, settleAll, skippedCount, type CollectContext, type Settled } from './context.ts'
 import type { ReposResult } from './repos.ts'
 import { parseCommit, parseIssue, parsePr, parseThread, searchCount, searchPage, sumPages, type SearchPage } from './search.ts'
 
@@ -36,7 +38,18 @@ export interface CommitsResult {
 
 const MAX_SEARCH_PAGES = 10 // GitHub returns at most 1,000 matches per query.
 
-/** Count a SHA once, even when unrelated repos contain copies of the same Git history. */
+/**
+ * Why one date range stopped paging. `done` is a full, consistent read; `skip` is the visitor (or Fast) stopping early,
+ * which can be projected; `cap` hit the paging limits; `error` is a failed or inconsistent page.
+ */
+type Stop = 'done' | 'skip' | 'cap' | 'error'
+
+/**
+ * Count a SHA once, even when unrelated repos contain copies of the same Git history.
+ *
+ * Paging stops early when `ctx.fastCommits` is set or `ctx.settle` fires. If nothing else went wrong the unread
+ * matches are then projected (`Counted.estimate`), instead of reporting a lower bound.
+ */
 export async function collectCommits(
   ctx: CollectContext,
   step: 'commits' | 'copilot' = 'commits',
@@ -46,56 +59,128 @@ export async function collectCommits(
   const what = trailer ? 'your Copilot co-authored commits' : 'your commits'
   const chunks = trailer ? [ctx.span] : chunksFor(ctx.span, 4)
   const unique = new Map<string, RawCommit>()
+  const readings: (RangeReading | null)[] = chunks.map(() => null)
+  // Extra pages each range still plans to request, once its first page has reported a total.
+  const planned: number[] = chunks.map(() => 0)
   let checked = 0
   let reportedMatches = 0
   let rangesRead = 0
   let reliableTotal = true
-  const report = (state: CommitSearchProgress['state']) => onProgress?.({
-    checked, distinct: unique.size, state,
-    totalMatches: rangesRead === chunks.length && reliableTotal ? reportedMatches : null,
-  })
   // Bound anonymous paging to one extra search window across all date ranges.
   let extraPages = (MAX_SEARCH_PAGES - 1) * (ctx.client.authenticated ? chunks.length : 1)
-  const jobs = chunks.map(async (chunk) => {
+  const syncLedger = () => {
+    if (rangesRead === chunks.length) ctx.ledger?.set(step, Math.min(extraPages, planned.reduce((sum, pages) => sum + pages, 0)))
+  }
+  const report = (state: CommitSearchProgress['state'], estimate?: number) => {
+    const known = rangesRead === chunks.length && reliableTotal
+    const projected = estimate ?? (known && state === 'counting' ? projectDistinct(readings.filter((reading) => reading !== null)) : undefined)
+    onProgress?.({
+      checked, distinct: unique.size, state,
+      totalMatches: known ? reportedMatches : null,
+      ...(projected === undefined ? {} : { estimate: projected }),
+    })
+  }
+  const jobs = chunks.map(async (chunk, index): Promise<Stop> => {
     const terms = [`author:${ctx.login}`, `author-date:${rangeQuery(chunk)}`]
     if (trailer) terms.unshift('"Co-authored-by: Copilot"')
-    const read = (page: number) =>
-      searchPage(ctx, { kind: 'commits', terms, perPage: MAX_PAGE_SIZE, page, sort: 'author-date', step }, parseCommit)
+    const read = (page: number, cancel?: AbortSignal) =>
+      searchPage(ctx, { kind: 'commits', terms, perPage: MAX_PAGE_SIZE, page, sort: 'author-date', step, cancel }, parseCommit)
     const first = await read(1)
+    const pages = Math.min(MAX_SEARCH_PAGES, Math.ceil(first.total / MAX_PAGE_SIZE))
+    const reading: RangeReading = { total: first.total, retrieved: 0, distinct: 0 }
+    readings[index] = reading
+    planned[index] = Math.max(0, pages - 1)
     rangesRead++
     reportedMatches += first.total
+    syncLedger()
     let received = 0
-    let incomplete = false
+    let unreliable = false
     const matches = new Set<string>()
+    const shas = new Set<string>()
     const record = (result: SearchPage<RawCommit>) => {
       received += result.items.length
       checked += result.items.length
       if (result.incomplete || result.total !== first.total || received > first.total) {
-        incomplete = true
+        unreliable = true
         reliableTotal = false
       }
       for (const item of result.items) {
         matches.add(`${item.repo.toLowerCase()}@${item.sha}`)
+        shas.add(item.sha)
         if (!unique.has(item.sha)) unique.set(item.sha, item)
       }
+      reading.retrieved = received
+      reading.distinct = shas.size
       report('counting')
     }
     record(first)
-    const pages = Math.min(MAX_SEARCH_PAGES, Math.ceil(first.total / MAX_PAGE_SIZE))
-    for (let page = 2; page <= pages && extraPages > 0; page++) {
-      if (received < (page - 1) * MAX_PAGE_SIZE) break
+    let stop: Stop = 'done'
+    for (let page = 2; page <= pages; page++) {
+      if (ctx.fastCommits || ctx.settle?.aborted) {
+        stop = 'skip'
+        break
+      }
+      if (received < (page - 1) * MAX_PAGE_SIZE) {
+        stop = 'error'
+        break
+      }
+      if (extraPages <= 0) {
+        stop = 'cap'
+        break
+      }
       extraPages--
-      const next = await attempt(ctx, what, () => read(page))
-      if (!next) break
+      planned[index] = pages - page
+      syncLedger()
+      const next = await attempt(ctx, what, async () => {
+        try {
+          return await read(page, ctx.settle ?? undefined)
+        } catch (error) {
+          if (error instanceof SkippedError) return 'skipped' as const
+          throw error
+        }
+      })
+      if (next === 'skipped') {
+        stop = 'skip'
+        break
+      }
+      if (!next) {
+        stop = 'error'
+        break
+      }
       record(next)
     }
+    planned[index] = 0
+    syncLedger()
     // A repeated result within one repo can mean an index change shifted the page boundary.
-    return incomplete || matches.size !== first.total
+    if (unreliable) return 'error'
+    if (stop !== 'done') return stop
+    if (received < first.total) return 'cap'
+    return matches.size === first.total ? 'done' : 'error'
   })
-  const { values: partialRanges, failed } = await settleAll(ctx, what, jobs)
-  const incomplete = failed > 0 || partialRanges.includes(true)
-  const counted = incomplete && !unique.size ? failedCount() : { total: unique.size, ok: true, incomplete }
-  report(!counted.ok ? 'unavailable' : incomplete ? 'partial' : 'complete')
+  let settled: Settled<Stop>
+  try {
+    settled = await settleAll(ctx, what, jobs)
+  } finally {
+    // Whatever happened, nothing more is planned, so the time left no longer waits on these pages.
+    for (let i = 0; i < planned.length; i++) planned[i] = 0
+    extraPages = 0
+    ctx.ledger?.set(step, 0)
+  }
+  const { values: stops, failed } = settled
+  const projectable = failed === 0 && stops.includes('skip') && !stops.includes('error')
+  const incomplete = failed > 0 || stops.some((stop) => stop !== 'done')
+  let counted: Counted
+  if (incomplete && !unique.size) counted = failedCount()
+  else if (projectable) {
+    const projected = projectDistinct(readings.filter((reading) => reading !== null))
+    counted = {
+      total: projected,
+      ok: true,
+      incomplete: true,
+      estimate: { matches: reportedMatches, checked, distinct: unique.size, by: ctx.fastCommits ? 'fast' : 'skip' },
+    }
+  } else counted = { total: unique.size, ok: true, incomplete }
+  report(!counted.ok ? 'unavailable' : counted.estimate ? 'estimated' : incomplete ? 'partial' : 'complete', counted.estimate ? counted.total : undefined)
   const ordered = [...unique.values()].sort((a, b) => Date.parse(b.authoredAt) - Date.parse(a.authoredAt))
   // Spread the retained details across the year without limiting the headline or the fallback calendar.
   const sample = ordered.length <= COMMIT_SAMPLE
@@ -111,7 +196,8 @@ export interface PullRequestsResult {
 }
 
 export async function collectPullRequests(ctx: CollectContext): Promise<PullRequestsResult> {
-  const chunks = chunksFor(ctx.span, 4)
+  // A quick comparison needs only the total, which one search over the whole year reports exactly.
+  const chunks = ctx.quick ? [ctx.span] : chunksFor(ctx.span, 4)
   const perPage = Math.min(MAX_PAGE_SIZE, Math.ceil(PR_SAMPLE / chunks.length))
   const openedJobs = chunks.map((chunk) =>
     searchPage(
@@ -141,7 +227,7 @@ export interface IssuesResult {
 }
 
 export async function collectIssues(ctx: CollectContext): Promise<IssuesResult> {
-  const halves = chunksFor(ctx.span, 2)
+  const halves = ctx.quick ? [ctx.span] : chunksFor(ctx.span, 2)
   const openedJobs = halves.map((half) =>
     searchPage(
       ctx,
@@ -155,9 +241,11 @@ export async function collectIssues(ctx: CollectContext): Promise<IssuesResult> 
       parseIssue,
     ),
   )
-  const closedJob = attempt(ctx, 'your closed issues', () =>
-    searchCount(ctx, { kind: 'issues', terms: ['type:issue', `author:${ctx.login}`, `closed:${ctx.range}`], step: 'issues' }),
-  )
+  const closedJob = ctx.quick
+    ? Promise.resolve(skippedCount())
+    : attempt(ctx, 'your closed issues', () =>
+        searchCount(ctx, { kind: 'issues', terms: ['type:issue', `author:${ctx.login}`, `closed:${ctx.range}`], step: 'issues' }),
+      )
   const [opened, closed] = await Promise.all([settleAll(ctx, 'your issues', openedJobs), closedJob])
   return {
     opened: sumPages(opened.values, opened.failed > 0),
@@ -212,13 +300,15 @@ export async function collectCommunity(ctx: CollectContext): Promise<CommunityRe
     ),
   )
   // `is:public` keeps the anonymous and token numbers comparable: the token would otherwise also see private repos.
-  const ossJob = attempt(ctx, 'your open-source pull requests', () =>
-    searchCount(ctx, {
-      kind: 'issues',
-      terms: ['type:pr', `author:${ctx.login}`, `-user:${ctx.login}`, 'is:public', `created:${ctx.range}`],
-      step: 'community',
-    }),
-  )
+  const ossJob = ctx.quick
+    ? Promise.resolve(skippedCount())
+    : attempt(ctx, 'your open-source pull requests', () =>
+        searchCount(ctx, {
+          kind: 'issues',
+          terms: ['type:pr', `author:${ctx.login}`, `-user:${ctx.login}`, 'is:public', `created:${ctx.range}`],
+          step: 'community',
+        }),
+      )
   const [commented, oss] = await Promise.all([commentedJob, ossJob])
   return {
     commented: commented

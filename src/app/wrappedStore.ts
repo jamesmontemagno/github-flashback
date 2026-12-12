@@ -26,6 +26,10 @@ export interface RunParams {
   includePrivate?: boolean
   /** Collect a public copy without the signed-in calendar or history. */
   forPublicShare?: boolean
+  /** Project commit counts from the first pages of search results instead of paging through all of them. */
+  fast?: boolean
+  /** Aborts when the visitor skips the exact count: the run keeps what it has and projects the rest. Unlike `signal`, it is not an error. */
+  settle?: AbortSignal
   /** Skip saved results and fetch again (the visitor pressed Refresh). */
   refresh?: boolean
   /** Called after a successful live collection, never for a saved or stale-fallback result. */
@@ -134,6 +138,7 @@ type Listener = (action: WrappedAction) => void
 
 interface Job {
   controller: AbortController
+  settle: AbortController
   listeners: Set<Listener>
   lastProgress: CollectProgress | null
   abortTimer: ReturnType<typeof setTimeout> | null
@@ -150,6 +155,8 @@ export interface WrappedStore {
   invalidateBoost(): void
   /** Drops the remembered result for `key` so the next `subscribe` fetches it again, bypassing saved copies. */
   refresh(key: string): void
+  /** Stops counting commits page by page for the run loading `key` and finishes with a projected count. */
+  skip(key: string): void
 }
 
 export function createWrappedStore(
@@ -169,6 +176,7 @@ export function createWrappedStore(
   const start = (key: string, username: string, year: number, boost: boolean, options: RunOptions): Job => {
     const job: Job = {
       controller: new AbortController(),
+      settle: new AbortController(),
       listeners: new Set(),
       lastProgress: null,
       abortTimer: null,
@@ -176,7 +184,7 @@ export function createWrappedStore(
     const epoch = boostEpoch
     const refresh = refreshing.delete(key)
     jobs.set(key, job)
-    const settle = () => {
+    const finish = () => {
       if (jobs.get(key) === job) jobs.delete(key)
     }
     const onProgress = (progress: CollectProgress) => {
@@ -189,8 +197,10 @@ export function createWrappedStore(
           username,
           year,
           signal: job.controller.signal,
+          settle: job.settle.signal,
           onProgress,
           ...(boost ? { boost } : {}),
+          ...(options.fast ? { fast: true } : {}),
           ...(boost && options.includePrivate ? { includePrivate: true } : {}),
           ...(refresh ? { refresh } : {}),
           ...(storeOptions.onFresh
@@ -203,10 +213,10 @@ export function createWrappedStore(
         })
         if (job.controller.signal.aborted) throw new AbortedError()
         if (!boost || epoch === boostEpoch) cache.set(key, stats)
-        settle()
+        finish()
         emit(job, { type: 'success', key, stats })
       } catch (error) {
-        settle()
+        finish()
         if (job.controller.signal.aborted || isAbort(error)) return
         emit(job, { type: 'failure', key, error: classifyError(error, username) })
       }
@@ -225,6 +235,9 @@ export function createWrappedStore(
       cache.deleteWhere((candidate) => candidate === key)
       // A job already loading this key keeps going; only a new one needs to know.
       if (!jobs.has(key)) refreshing.add(key)
+    },
+    skip(key) {
+      jobs.get(key)?.settle.abort()
     },
     subscribe(key, username, year, listener, boost = false, options = {}) {
       const cached = cache.get(key)

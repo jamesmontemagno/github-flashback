@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { clearCache, createWrappedCache, getSharedCache } from '../data/cache.ts'
-import type { CollectedData } from '../data/types.ts'
+import type { CollectedData, Counted } from '../data/types.ts'
 import { demoRepoStats } from '../repo/demo.ts'
 import { resetReportCache, setReportCache } from '../repo/session.ts'
 import { findSavedComparison, findSavedProfile, findSavedRepo } from './savedCopy.ts'
 
 const year = new Date().getUTCFullYear()
 const today = new Date().toISOString().slice(0, 10)
-const data = (username: string, through = today) => ({ username, year, through, warnings: [] }) as unknown as CollectedData
+const exact = { total: 3, ok: true, incomplete: false }
+const data = (username: string, through = today, commits: Counted = exact) =>
+  ({ username, year, through, warnings: [], counts: { commits }, copilot: { coAuthoredCommits: exact } }) as unknown as CollectedData
 
 afterEach(async () => {
   clearBoostToken()
@@ -33,6 +35,26 @@ describe('findSavedProfile', () => {
     expect(await findSavedProfile('mona', year, false)).toBeNull()
     await getSharedCache().results.set(data('mona'), now - 1, { mode: 'boost', viewer: 'mona' })
     expect(await findSavedProfile('mona', year, false)).toEqual({ storedAt: now - 1 })
+  })
+})
+
+describe('Fast and quick copies', () => {
+  const estimate = (by: 'fast' | 'skip'): Counted => ({ total: 120, ok: true, incomplete: true, estimate: { matches: 140, checked: 100, distinct: 86, by } })
+
+  it('only offers a Fast estimate to a Fast request, and keeps one the visitor skipped for both', async () => {
+    const now = Date.now()
+    await getSharedCache().results.set(data('mona', today, estimate('fast')), now)
+    expect(await findSavedProfile('mona', year, false)).toBeNull()
+    expect(await findSavedProfile('mona', year, false, true)).toEqual({ storedAt: now })
+    await getSharedCache().results.set(data('hubot', today, estimate('skip')), now)
+    expect(await findSavedProfile('hubot', year, false)).toEqual({ storedAt: now })
+  })
+
+  it('answers a comparison from a quick copy but never a profile', async () => {
+    const now = Date.now()
+    await getSharedCache().results.set(data('mona', today, estimate('fast')), now, { mode: 'public', quick: true })
+    expect(await findSavedProfile('mona', year, false, true)).toBeNull()
+    expect(await findSavedComparison('mona', 'hubot', year)).toEqual({ storedAt: now, count: 1 })
   })
 })
 
