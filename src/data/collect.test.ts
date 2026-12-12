@@ -188,7 +188,7 @@ describe('collectAll: distinct commits', () => {
 
   it('counts a SHA only once across repositories and pages, including the calendar and Copilot sample', async () => {
     const hits = Array.from({ length: 904 }, (_, i) => hit(i % 261, `copy-${Math.floor(i / 261)}`))
-    const { collect, github } = setup({ mock: { respond: (call) => {
+    const { collect, github, progress } = setup({ mock: { respond: (call) => {
       if (call.url.pathname !== '/search/commits') return undefined
       if (query(call).includes('Co-authored-by')) return jsonResponse(searchBody(2, [hit(1), hit(1, 'mirror')]))
       if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
@@ -197,6 +197,11 @@ describe('collectAll: distinct commits', () => {
     } } })
     const data = await collect()
     expect(commitSearches(github)).toHaveLength(13)
+    const live = progress.map((entry) => entry.commitSearch)
+    expect(live).toContainEqual({ checked: 100, totalMatches: null, distinct: 100, state: 'counting' })
+    expect(live).toContainEqual({ checked: 300, totalMatches: 904, distinct: 261, state: 'counting' })
+    expect(live).toContainEqual({ checked: 400, totalMatches: 904, distinct: 261, state: 'counting' })
+    expect(live.at(-1)).toEqual({ checked: 904, totalMatches: 904, distinct: 261, state: 'complete' })
     expect(data.counts.commits).toEqual({ total: 261, ok: true, incomplete: false })
     expect(data.samples.commits).toHaveLength(261)
     expect(data.calendar.days[6].count).toBe(261)
@@ -204,7 +209,7 @@ describe('collectAll: distinct commits', () => {
   })
 
   it.each(['cap', 'failed page', 'incomplete', 'overlap'])('keeps only observed SHAs on a %s', async (problem) => {
-    const { collect, github } = setup({ mock: { respond: (call) => {
+    const { collect, github, progress } = setup({ mock: { respond: (call) => {
       if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
       if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
       const page = Number(call.url.searchParams.get('page'))
@@ -215,6 +220,8 @@ describe('collectAll: distinct commits', () => {
     const data = await collect()
     const total = problem === 'cap' ? 1000 : problem === 'incomplete' ? 200 : 100
     expect(data.counts.commits).toEqual({ total, ok: true, incomplete: true })
+    expect(progress.at(-1)?.commitSearch).toMatchObject({ distinct: total, state: 'partial' })
+    if (problem === 'incomplete') expect(progress.at(-1)?.commitSearch?.totalMatches).toBeNull()
     expect(data.samples.commits).toHaveLength(Math.min(300, total))
     expect(data.calendar.days[6].count).toBe(total)
     expect(commitSearches(github).every((call) => Number(call.url.searchParams.get('page')) <= 10)).toBe(true)

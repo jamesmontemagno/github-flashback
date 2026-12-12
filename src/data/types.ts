@@ -6,6 +6,14 @@
 import type { DayCount, IsoDate } from '../stats/types.ts'
 import type { GitHubRequestCoordinator } from './client.ts'
 
+export interface CommitSearchProgress {
+  checked: number
+  /** Raw search matches, known only once every date range has reported a consistent total. */
+  totalMatches: number | null
+  distinct: number
+  state: 'counting' | 'complete' | 'partial' | 'unavailable'
+}
+
 export interface CollectProgress {
   /** stable machine id of the step, e.g. 'profile', 'calendar', 'commits', 'copilot' */
   step: string
@@ -17,6 +25,7 @@ export interface CollectProgress {
   total: number
   /** optional status line, e.g. "Rate limit: waiting 12s" */
   message?: string
+  commitSearch?: CommitSearchProgress
 }
 
 export interface CollectOptions {

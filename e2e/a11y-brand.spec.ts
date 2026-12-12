@@ -120,10 +120,15 @@ test.describe('brand accessibility', () => {
       expect(violations.map((v) => `${mode} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
     }
     await page.unrouteAll({ behavior: 'ignoreErrors' })
-    await page.route('https://api.github.com/**', () => {})
+    await mockNetwork(page)
+    // Let the first commit page through, then hold the next search while axe reads the live status.
+    await page.route('https://api.github.com/search/**', (route) => {
+      if (new URL(route.request().url()).searchParams.get('q')?.includes('author-date:2024-01-01')) return route.fallback()
+    })
     await page.route('https://github.com/*.png*', (route) => route.abort())
     await page.goto('./#/u/monalisa?year=2024')
     await expect(page.getByTestId('rewind-counter')).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: /distinct commits? found so far/ })).toBeVisible()
     const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
     expect(violations.map((v) => `loading ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   })
