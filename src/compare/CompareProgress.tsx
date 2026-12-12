@@ -3,6 +3,8 @@ import { Icon } from '../app/components/icons.tsx'
 import { formatClock, formatCommitSearch, formatCountdown, formatInt } from '../app/fmt.ts'
 import { useCountdown } from '../app/hooks.ts'
 import { progressFraction } from '../app/wrappedState.ts'
+import { Face } from '../app/dashboard/common.tsx'
+import { isValidUsername } from '../app/username.ts'
 import { isSignInEnabled } from '../auth/config.ts'
 import { beginSignIn } from '../auth/session.ts'
 import { formatStatNumber } from '../stats/copy.ts'
@@ -20,18 +22,9 @@ export interface CompareProgressProps {
 
 const SIDES: readonly Side[] = ['a', 'b']
 
-function Avatar({ login, url }: { login: string; url: string | undefined }) {
-  return url ? (
-    <img className="wr-cmp-face" src={url} alt="" width={48} height={48} referrerPolicy="no-referrer" />
-  ) : (
-    <span className="wr-cmp-face wr-cmp-face--mono" aria-hidden="true">
-      {login.slice(0, 1).toUpperCase()}
-    </span>
-  )
-}
-
 function statusLine(state: SideState): string {
   switch (state.status) {
+    case 'idle':
     case 'queued':
       return 'Up next'
     case 'loading':
@@ -61,9 +54,12 @@ function SideRow({ side, login, state, canRetry, onRetry, onEdit }: SideRowProps
   const countdown = useCountdown(reset)
   const copy = state.error ? sideErrorCopy(state.error, login) : null
   const signIn = copy?.tokenAction === 'signin'
+  const avatar = profile?.avatarUrl || (isValidUsername(login) ? `https://github.com/${login}.png?size=96` : '')
   return (
     <li className={`wr-cmp-load__row wr-cmp-load__row--${state.status}`} data-side={side}>
-      <Avatar login={login} url={profile?.avatarUrl || undefined} />
+      <span className="wr-cmp-load__avatar">
+        <Face key={avatar} src={avatar} label={login} size={48} />
+      </span>
       <div className="wr-cmp-load__main">
         <p className="wr-cmp-load__who">
           <strong>{profile?.name || `@${login}`}</strong>
@@ -197,7 +193,7 @@ export function CompareProgress({ data, logins, onEdit }: CompareProgressProps) 
         </p>
       )}
       {data.phase === 'blocked' && <BudgetNotice data={data} onEdit={onEdit} />}
-      {(idle || data.phase === 'blocked') && (
+      {(idle || data.phase === 'checking' || data.phase === 'blocked') && (
         <ul className="wr-cmp-load__rows" aria-label="Loading progress">
           {SIDES.map((side) => (
             <SideRow
