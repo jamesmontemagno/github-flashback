@@ -300,7 +300,7 @@ test("the entry forms reflow with text spacing on a narrow screen", async ({
   }
 });
 
-test("long-running hero decoration is limited to pausable report artwork", async ({
+test("hero decoration settles without a report artwork pause control", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -310,38 +310,17 @@ test("long-running hero decoration is limited to pausable report artwork", async
     .evaluate((hero) =>
       hero
         .getAnimations({ subtree: true })
-        .filter((animation) => {
-          const timing = animation.effect!.getComputedTiming();
-          return timing.iterations === Infinity || timing.endTime > 5000;
-        })
-        .map((animation) => {
-          const timing = animation.effect!.getComputedTiming();
-          const target = (animation.effect as KeyframeEffect).target;
-          return {
-            iterations: timing.iterations,
-            reportArtwork: target instanceof Element && !!target.closest(".fb-kind-picker .fb-kind__art"),
-            running: animation.playState === "running",
-          };
-        }),
+        .filter((animation) => animation.effect!.getComputedTiming().endTime > 5000)
+        .length,
     );
-  const runningArtworkCount = async () =>
-    (await longAnimations()).filter(
-      (animation) => animation.running && animation.reportArtwork && animation.iterations === Infinity,
-    ).length;
-  const uncontrolled = async () =>
-    (await longAnimations()).filter(
-      (animation) => !animation.reportArtwork || animation.iterations !== Infinity,
-    );
-  await expect.poll(runningArtworkCount).toBeGreaterThan(0);
-  expect(await uncontrolled()).toEqual([]);
 
-  const picker = page.locator(".fb-kind-picker");
-  await picker.getByRole("button", { name: "Pause animations" }).click();
-  await expect.poll(runningArtworkCount).toBe(0);
-  expect(await uncontrolled()).toEqual([]);
-  await picker.getByRole("button", { name: "Play animations" }).click();
-  await expect.poll(runningArtworkCount).toBeGreaterThan(0);
-  expect(await uncontrolled()).toEqual([]);
+  await expect(page.getByRole("button", { name: /^(Pause|Play) animations$/ })).toHaveCount(0);
+  expect(await longAnimations()).toBe(0);
+  const kinds = page.getByRole("radiogroup", { name: "1. Choose a Flashback" });
+  for (const kind of ["Head to head", "Repository", "AI usage"]) {
+    await kinds.getByRole("radio", { name: kind }).hover();
+    expect(await longAnimations()).toBe(0);
+  }
 });
 
 test("reduced motion drops the cold open and every tape effect", async ({ page }) => {
