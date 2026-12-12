@@ -20,7 +20,26 @@ export interface PlaybackOptions {
   loop?: boolean
 }
 
+interface AudioSessionNavigator {
+  audioSession?: { type: string }
+}
+
+/**
+ * iOS Safari treats Web Audio as ambient sound, which the ring/silent switch mutes. Declaring a playback session
+ * (Safari 16.4+) makes the soundtrack behave like a video's audio. Browsers without the API are left untouched.
+ */
+export function preferMediaPlayback(): void {
+  const session = typeof navigator === 'undefined' ? undefined : (navigator as AudioSessionNavigator).audioSession
+  if (!session) return
+  try {
+    if (session.type !== 'playback') session.type = 'playback'
+  } catch {
+    // An unsupported session type must not block playback.
+  }
+}
+
 export function playSoundtrack(buffer: AudioBuffer | Promise<AudioBuffer | null>, options: PlaybackOptions = {}): SoundtrackPlayback {
+  preferMediaPlayback()
   const ctx = new AudioContext({ sampleRate: 'sampleRate' in buffer ? buffer.sampleRate : 48000 })
   // Unlock the device during the gesture, before waiting for synthesis.
   const resumed = ctx.resume()
