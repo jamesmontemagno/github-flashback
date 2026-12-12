@@ -80,7 +80,7 @@ const legend: {
     icon: 'check',
     chip: 'Exact',
     title: 'Straight from GitHub',
-    text: 'A count from GitHub for the selected period. The public profile graph and the calendar you see when signed in can differ.',
+    text: 'A complete count for the stated source. A + means we could confirm at least that many, but the actual count may be higher.',
   },
   {
     tone: 'soft',
@@ -167,11 +167,11 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Public data by default': {
     title: 'Public profiles and Compare',
-    text: 'Even when signed in, public reports and Compare use each profile’s public contribution graph when it covers the selected period. This can include private contribution counts the owner makes public. If the graph is unavailable, Flashback uses your signed-in calendar for your own report when possible, then a labelled search estimate.',
+    text: 'Profiles and Compare use the contribution calendar GitHub shows you when signed in. It can include private contribution counts and differ from the public graph. Without a complete signed-in calendar, Flashback tries the public graph, then a labelled search estimate. Public links never publish your signed-in calendar.',
   },
   'Boost: exact numbers for your own account': {
     title: 'Boost: exact numbers for your own account',
-    text: 'Signing in adds yearly totals, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. “Include private contributions” is off by default. Turning it on uses your signed-in calendar first and adds private work the GitHub App can read. The app needs read access and an installation on the account or organization that owns those repositories. Elsewhere, GitHub shares one private total only if “Include private contributions on my profile” is on. Your token stays in this tab’s memory. It goes to GitHub for read-only lookups and to the broker for counter verification, sign-out, and optional public sharing. Lookups use your own account’s rate limit.',
+    text: 'Signing in adds yearly totals, lines changed, PR and review details, discussions, reactions, and eligible Copilot usage. “Include private contributions” is off by default. Turning it on adds private work the GitHub App can read to your own activity breakdowns. The app needs read access and an installation on the account or organization that owns those repositories. Elsewhere, GitHub shares one private total only if “Include private contributions on my profile” is on. Your token stays in this tab’s memory. It goes to GitHub for read-only lookups and to the broker for counter verification, sign-out, and optional public sharing. Lookups use your own account’s rate limit.',
   },
   'Stats stay in your browser': {
     title: 'A small server for sign-in and counters',
@@ -230,7 +230,7 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
             title="Where every number comes from"
             lead={
               isSignInEnabled()
-                ? 'GitHub’s public APIs, plus its GraphQL API for your own account when you are signed in. Here is each stat, its source, and the fine print.'
+                ? 'GitHub’s public APIs, plus its GraphQL API when you are signed in. Here is each stat, its source, and the fine print.'
                 : 'GitHub’s public APIs, reading public data only. Here is each stat, its source, and the fine print.'
             }
           >

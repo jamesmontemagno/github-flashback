@@ -318,6 +318,7 @@ export function makeCollectedData(overrides?: DeepPartial<CollectedData>): Colle
       ossPullRequests: counted(pullRequests.filter((p) => !p.repo.startsWith(`${username}/`)).length),
       newRepos: counted(2),
     },
+    collaboratorStars: counted(500),
     starsGiven: { total: 47, ok: true, incomplete: false },
     samples: {
       pullRequests,
@@ -367,7 +368,8 @@ export function makeZeroActivityData(overrides?: DeepPartial<CollectedData>): Co
       ossPullRequests: zero,
       newRepos: zero,
     },
-    starsGiven: { total: 0, ok: true, incomplete: false },
+    collaboratorStars: zero,
+    starsGiven: zero,
     samples: { pullRequests: [], issues: [], commits: [], commentedThreads: [], reviewedThreads: [] },
     copilot: {
       codingAgentPrs: zero,

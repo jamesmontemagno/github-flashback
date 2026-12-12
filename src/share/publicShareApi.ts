@@ -48,8 +48,8 @@ const fingerprintOf = (snapshot: PublicWrappedSnapshot) => {
 }
 
 /**
- * Results that include private contributions are never uploaded. Instead a public-only copy is collected with the
- * same sign-in (public search filters only), and that is what gets published.
+ * Never upload viewer-specific calendars. Collect the public copy with the same request budget, public-only
+ * searches, and the signed-out graph.
  */
 async function publicSnapshotOf(stats: WrappedStats): Promise<PublicWrappedSnapshot> {
   if (!isPrivateInclusive(stats)) return publicSnapshotFor(stats)
@@ -63,6 +63,7 @@ async function publicSnapshotOf(stats: WrappedStats): Promise<PublicWrappedSnaps
     onProgress: (step) => setPublishProgress({ label: step.label, done: step.done, total: step.total + 1 }),
     boost: true,
     includePrivate: false,
+    forPublicShare: true,
   })
   if (isPrivateInclusive(publicStats)) throw new Error('Could not make a public-only copy of your Flashback.')
   const collected = publishProgress?.total ?? 1

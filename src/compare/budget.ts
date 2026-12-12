@@ -6,7 +6,7 @@
 const RATE_LIMIT_URL = 'https://api.github.com/rate_limit'
 
 /** Conservative core-request cost of loading one uncached profile without a token. */
-export const CORE_COST_PER_USER = 9
+export const CORE_COST_PER_USER = 10
 
 /** Search is capped at 10 a minute, so a fresh profile takes roughly this long without a token. */
 export const SECONDS_PER_UNCACHED_USER = 75

@@ -39,21 +39,20 @@ export const dataSources: DataSourceNote[] = [
     id: 'calendar',
     stat: 'Contribution calendar: total, active days, streaks, peak dates, and quiet stretches',
     source:
-      'Public reports and Compare use the daily counts on each public GitHub profile, even when you sign in. ' +
-      'With private contributions on, your own report uses your signed-in GitHub calendar first. Its total can differ from your public graph.',
+      'When signed in, profiles and Compare use the GitHub contribution calendar available to you. ' +
+      'Signed out, or if that calendar is incomplete, Flashback uses the public profile graph when it covers the year.',
     query:
-      'GET github.com/{user}.contribs; GraphQL contributionsCollection.contributionCalendar (signed in); GET /search/commits, /search/issues (estimate)',
+      'GraphQL contributionsCollection.contributionCalendar (signed in); GET github.com/{user}.contribs; GET /search/commits, /search/issues (estimate)',
     caveat:
-      'The public graph covers about 53 weeks and can include private contribution counts the owner makes public. ' +
-      'Flashback sums only the selected year, from January 1 through the last day of the report. ' +
-      'If the graph is incomplete or unavailable, Flashback uses your signed-in calendar when available. ' +
-      'Without either calendar, Flashback estimates activity from the commits, pull requests, and issues found in search. This can miss entire days.',
+      'Contributions include more than commits: GitHub also counts activity such as pull requests, reviews, and issues. ' +
+      'Totals can vary by viewer. The public graph covers about 53 weeks and can include private activity the owner shows publicly. ' +
+      'Flashback uses January 1 through the last day of the report. Without a complete calendar, it estimates activity from dated search results and may miss entire days.',
   },
   {
     id: 'year-over-year',
     stat: 'Your years on GitHub and the change compared with last year',
     source:
-      'When you sign in, GitHub reports a contribution total for each year. If the report uses the public profile graph, its total also replaces that year in the history chart.',
+      'When you sign in, GitHub reports a contribution total for each year. The selected year uses the same complete calendar as the report.',
     query: 'GraphQL contributionsCollection(from, to).contributionCalendar.totalContributions, one per year; GET github.com/{user}.contribs for the selected year when available',
     caveat:
       'Without signing in these are not shown, rather than guessing. The current year is only partly over, ' +
@@ -62,12 +61,11 @@ export const dataSources: DataSourceNote[] = [
   {
     id: 'commits',
     stat: 'Commits',
-    source: 'GitHub Search API: commit search, split into up to four date ranges so we also get a sample from across the whole year.',
+    source: 'GitHub commit search, by author and date written. Flashback counts each commit ID (SHA) once across all repositories, even when projects share history.',
     query: 'GET /search/commits?q=author:{user} author-date:{range}',
     caveat:
-      "GitHub only indexes commits on a repository's default branch, so work on feature branches that never merged is missing. Dates are the day the commit was written, not pushed. " +
-      'The total is exact, but GitHub will only return 1,000 results per search, so everything derived from commit details ' +
-      '(timing, word cloud, and top repositories) uses a sample of up to 300. ' +
+      'GitHub searches default branches only and returns up to 1,000 matches per date range. Flashback searches up to four ranges. ' +
+      'A + means at least that many distinct commits were found before a request or paging limit. Timing, word clouds, and top repositories use up to 300 distinct commits. ' +
       `${PRIVATE_NOTE} ${LARGER_NOTE}`,
   },
   {
@@ -172,6 +170,16 @@ export const dataSources: DataSourceNote[] = [
       'Byte-level language mixes are fetched for up to 8 repositories from your sampled activity. Other repositories count only their primary language when it is available; this is not a complete history of every file you worked on.',
   },
   {
+    id: 'stars-earned',
+    stat: 'Stars on own repos and all-time public repo stars',
+    source: 'GitHub reports the current star count for each public repository. Stars on own repos exclude forks.',
+    query: 'GET /users/{user}/repos?type=owner; GET /users/{user}/repos?type=member',
+    caveat:
+      'The combined total includes owned originals, owned forks, and other public repos where GitHub lists you as a collaborator. ' +
+      'These are stars on the projects, not stars personally earned or gained in the selected year. A pull request alone does not make you a collaborator. ' +
+      'Flashback reads up to 200 owned repos and 200 collaborations. A + marks incomplete counts. Stars you gave are separate.',
+  },
+  {
     id: 'stars-given',
     stat: 'Stars you gave',
     source: 'GitHub REST API: the repositories you starred, with the date you starred them.',
@@ -208,12 +216,12 @@ export const dataSources: DataSourceNote[] = [
     query: 'GET /search/commits?q="Co-authored-by: Copilot" author:{user} author-date:{range}',
     caveat:
       'This is a text match, so it is "detected", not exact: commits where Copilot helped but did not add the trailer are missed, ' +
-      'and the same default-branch-only limit as all commit search applies.',
+      'and the same default-branch and distinct commit ID rules apply. A + marks a partial search.',
   },
   {
     id: 'partial-year',
     stat: 'Anything for the current year',
-    source: 'Every query uses Jan 1 through today (UTC) when the year is still running.',
+    source: 'Yearly activity covers Jan 1 through today (UTC) when the year is still running. Repository star counts are all-time.',
     caveat: 'The year is not over yet, so numbers keep growing and records may still be broken. Past years are complete.',
   },
   {
@@ -243,6 +251,6 @@ export const dataSources: DataSourceNote[] = [
     source: "GitHub's rate limits for unauthenticated visitors (60 core requests an hour, 10 searches a minute) apply to everything above.",
     caveat:
       'If GitHub throttles us, Flashback waits when the wait is short, and otherwise shows what it could fetch with a note about what is missing. ' +
-      'Results are saved in your browser for an hour (current year) or a day (past years) so reloading does not spend more of your allowance.',
+      'Results are reused until the UTC day changes for the current year, or for 30 days for past years. Refresh asks GitHub again.',
   },
 ]

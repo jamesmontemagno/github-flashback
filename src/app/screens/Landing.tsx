@@ -17,7 +17,7 @@ import { ReportKindPicker } from "../components/ReportKindPicker.tsx";
 import { TapeArtwork } from "../components/FlashbackTape.tsx";
 import { Icon } from "../components/icons.tsx";
 import { reportKinds, type ReportKind } from "../reportKinds.ts";
-import { brandConfig } from "../../brand/brand.config.ts";
+import { homeTitle } from "../../brand/site.ts";
 import {
   getIncludePrivate,
   getTokenLogin,
@@ -69,7 +69,7 @@ const refreshKeyFor = (route: PendingRoute): string =>
 const savedChoice = (saved: SavedCopy | null): SavedChoice | null => (saved ? { ...saved, refresh: false } : null);
 
 export function Landing({ navigate, initialKind = "profile", initialYear }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number }) {
-  useDocumentTitle(brandConfig.productName);
+  useDocumentTitle(homeTitle);
   const year = currentYear();
   const kindId = useId();
   const [kind, setKind] = useState<WrapKind>(initialKind);

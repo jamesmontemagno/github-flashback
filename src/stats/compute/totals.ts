@@ -16,7 +16,7 @@ import {
   worstProvenance,
 } from './shared.ts'
 
-const COMMITS_NOTE = 'Search only sees default-branch commits'
+const COMMITS_NOTE = 'Distinct default-branch commits found by GitHub search, counted once per SHA across repositories'
 const BOOST_NOTE = 'Exact count from GitHub'
 const STRICT_CALENDAR_NOTE = "Exact count from GitHub's contribution calendar"
 const PROFILE_NOTE = 'The total on the contribution graph of the GitHub profile'
@@ -33,7 +33,7 @@ function contributionsStat(data: CollectedData, calendar: CalendarStats): Stat<n
     return estimatedStat(calendar.total, 'Estimated from public GitHub search results, so this is a lower bound')
   }
   if (calendar.source === 'profile') return exactStat(calendar.total, PROFILE_NOTE)
-  return exactStat(calendar.total)
+  return exactStat(calendar.total, STRICT_CALENDAR_NOTE)
 }
 
 function pullRequestTotals(counts: CollectedData['counts']): Pick<Totals, 'pullRequests' | 'pullRequestsMerged' | 'mergeRate'> {
@@ -68,16 +68,28 @@ function largerOf(search: Stat<number>, contributions: number | undefined): Stat
   return { value: search.value, provenance: search.provenance, atLeast: true, note: LOWER_BOUND_NOTE }
 }
 
-function starsEarnedStat(data: CollectedData): Stat<number> {
-  const own = data.repos.filter((r) => !r.fork && isOwnRepo(r.fullName, data.username))
-  const publicRepos = data.profile.publicRepos
-  if (data.repos.length === 0 && publicRepos > 0) return unavailableStat(0)
-  const stars = sum(own.map((r) => r.stars))
-  const note = 'Stars across your own public repos (all-time)'
-  if (data.repos.length < publicRepos) {
-    return sampledStat(stars, `${note}; based on ${data.repos.length} of ${publicRepos} public repos`)
+function countedStars(value: number, partial: boolean, note: string): Stat<number> {
+  return partial ? { ...sampledStat(value, `${note}; some repositories were not counted`), atLeast: true } : exactStat(value, note)
+}
+
+function repositoryStars(data: CollectedData) {
+  const own = new Map(data.repos.filter((r) => isOwnRepo(r.fullName, data.username)).map((r) => [r.fullName.toLowerCase(), r]))
+  const ownedStars = (fork: boolean, note: string) => {
+    if (!own.size && data.profile.publicRepos > 0) return unavailableStat(0)
+    const stars = sum([...own.values()].filter((r) => r.fork === fork).map((r) => r.stars))
+    return countedStars(stars, own.size < data.profile.publicRepos, note)
   }
-  return exactStat(stars, note)
+  const starsEarned = ownedStars(false, 'All-time stars on owned public repositories, excluding forks')
+  const starsOnForks = ownedStars(true, 'All-time stars on owned public forks')
+  const member = data.collaboratorStars
+  const starsOnCollaborations = member.ok
+    ? countedStars(member.total, member.incomplete, 'All-time stars on other public repositories where GitHub lists this account as a collaborator')
+    : unavailableStat(0)
+  const parts = [starsEarned, starsOnForks, starsOnCollaborations]
+  const starsAcrossRepos = parts.some((part) => part.provenance === 'unavailable')
+    ? unavailableStat(0)
+    : countedStars(sum(parts.map((part) => part.value)), parts.some((part) => part.atLeast), 'All-time stars on owned repos, forks, and collaborations')
+  return { starsEarned, starsOnForks, starsOnCollaborations, starsAcrossRepos }
 }
 
 function starsGivenStat(data: CollectedData): Stat<number> {
@@ -88,17 +100,19 @@ function starsGivenStat(data: CollectedData): Stat<number> {
 
 export function computeTotals(data: CollectedData, calendar: CalendarStats): Totals {
   const exact = data.boost?.exactCounts ?? {}
+  const commits = statFromCounted(data.counts.commits, COMMITS_NOTE)
+  if (commits.provenance === 'sampled') commits.atLeast = true
 
   return {
     contributions: contributionsStat(data, calendar),
-    commits: largerOf(statFromCounted(data.counts.commits, COMMITS_NOTE), exact.commits),
+    commits: largerOf(commits, exact.commits),
     ...pullRequestTotals(data.counts),
     issuesOpened: largerOf(statFromCounted(data.counts.issuesOpened), exact.issues),
     issuesClosed: statFromCounted(data.counts.issuesClosed),
     reviews: largerOf(statFromCounted(data.counts.reviews, 'Pull requests you reviewed'), exact.reviews),
     commentedThreads: statFromCounted(data.counts.commentedThreads, 'Issues and pull requests you joined the conversation on'),
     newRepos: statFromCounted(data.counts.newRepos),
-    starsEarned: starsEarnedStat(data),
+    ...repositoryStars(data),
     starsGiven: starsGivenStat(data),
   }
 }

@@ -1,9 +1,8 @@
 /**
  * Search API plumbing shared by the activity and Copilot collectors.
  *
- * Search `total_count` is exact (even above the 1,000 results GitHub will actually *return*), so counts are
- * taken from one-item pages and samples are taken from the first page(s) of a sorted result list.
- * `Counted.incomplete` mirrors GitHub's own `incomplete_results` flag (a timed-out search).
+ * `total_count` counts matches, not unique commits: the same SHA can appear in multiple repositories.
+ * Only commit searches need additional pages to establish distinct counts.
  */
 import { dig, expectArray, expectRecord, bool, num, str, strOr } from '../json.ts'
 import type { Counted, RawCommit, RawIssue, RawPr, RawThread } from '../types.ts'
@@ -16,6 +15,7 @@ export interface SearchRequest {
   /** Query terms, space-joined (e.g. `['type:pr', 'author:octocat']`). */
   terms: string[]
   perPage: number
+  page?: number
   sort?: string
   step: string
 }
@@ -26,8 +26,9 @@ export interface SearchPage<T> {
   items: T[]
 }
 
-export function searchPath(request: Pick<SearchRequest, 'kind' | 'terms' | 'perPage' | 'sort'>): string {
+export function searchPath(request: Pick<SearchRequest, 'kind' | 'terms' | 'perPage' | 'page' | 'sort'>): string {
   const params = [`q=${encodeURIComponent(request.terms.join(' '))}`, `per_page=${request.perPage}`]
+  if (request.page) params.push(`page=${request.page}`)
   if (request.sort) params.push(`sort=${request.sort}`, 'order=desc')
   return `/search/${request.kind}?${params.join('&')}`
 }
@@ -69,8 +70,10 @@ function restSearchPage<T>(
     searchPath(request),
     (json) => {
       const root = expectRecord(json, 'search result')
+      const total = num(root.total_count, -1)
+      if (!Number.isSafeInteger(total) || total < 0) throw new TypeError('Invalid search total')
       return {
-        total: num(root.total_count),
+        total,
         incomplete: bool(root.incomplete_results),
         items: expectArray(root.items, 'search items').flatMap((item) => parseItem(item) ?? []),
       }
@@ -195,7 +198,7 @@ export function parseThread(item: unknown): RawThread | null {
 /** `authoredAt` is `commit.author.date` verbatim: it carries the author's UTC offset, which timing stats rely on. */
 export function parseCommit(item: unknown): RawCommit | null {
   const raw = expectRecord(item, 'commit')
-  const sha = str(raw.sha)
+  const sha = str(raw.sha)?.trim().toLowerCase()
   const authoredAt = str(dig(raw, 'commit', 'author', 'date'))
   if (!sha || !authoredAt) return null
   const repo = strOr(dig(raw, 'repository', 'full_name'), '')

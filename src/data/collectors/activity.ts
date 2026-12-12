@@ -1,10 +1,8 @@
 /**
  * Search-based activity counts and samples.
  *
- * Search budget is the bottleneck (10 requests/min anonymous), so the whole plan is ~15 search calls:
- *   commits 4 + PRs 4 + merged PRs 1 + issues 2 + closed issues 1 + reviews 1 + commented 1 + OSS PRs 1
- * (+ 4 for Copilot, see copilot.ts). Each function issues its requests synchronously, so the order in which
- * `collectAll` calls them is the order in which they drain the throttle queue: most important first.
+ * The initial searches (up to 15, plus 4 for Copilot) queue first. Additional commit pages share the same
+ * paced Search lane, behind the other stats, so a busy repository cannot starve them.
  *
  * Date qualifiers: `created:` is used for PRs, issues, reviews, and comments because it is immutable, so past
  * years never drift. The trade-off: a PR opened in December and merged in January counts for December, and a
@@ -33,30 +31,52 @@ function chunksFor(span: DateSpan, preferred: number): DateSpan[] {
 export interface CommitsResult {
   counted: Counted
   sample: RawCommit[]
+  dates: string[]
 }
 
-/** Per-chunk searches give both the total and a sample spread across the whole year (not just the newest 300). */
-export async function collectCommits(ctx: CollectContext): Promise<CommitsResult> {
-  const chunks = chunksFor(ctx.span, 4)
-  const perPage = Math.min(MAX_PAGE_SIZE, Math.ceil(COMMIT_SAMPLE / chunks.length))
-  const jobs = chunks.map((chunk) =>
-    searchPage(
-      ctx,
-      {
-        kind: 'commits',
-        terms: [`author:${ctx.login}`, `author-date:${rangeQuery(chunk)}`],
-        perPage,
-        sort: 'author-date',
-        step: 'commits',
-      },
-      parseCommit,
-    ),
-  )
-  const { values, failed } = await settleAll(ctx, 'your commits', jobs)
-  const sample = values
-    .flatMap((page) => page.items)
-    .sort((a, b) => Date.parse(b.authoredAt) - Date.parse(a.authoredAt))
-  return { counted: sumPages(values, failed > 0), sample }
+const MAX_SEARCH_PAGES = 10 // GitHub returns at most 1,000 matches per query.
+
+/** Count a SHA once, even when unrelated repos contain copies of the same Git history. */
+export async function collectCommits(ctx: CollectContext, step: 'commits' | 'copilot' = 'commits'): Promise<CommitsResult> {
+  const trailer = step === 'copilot'
+  const what = trailer ? 'your Copilot co-authored commits' : 'your commits'
+  const chunks = trailer ? [ctx.span] : chunksFor(ctx.span, 4)
+  // Bound anonymous paging to one extra search window across all date ranges.
+  let extraPages = (MAX_SEARCH_PAGES - 1) * (ctx.client.authenticated ? chunks.length : 1)
+  const jobs = chunks.map(async (chunk) => {
+    const terms = [`author:${ctx.login}`, `author-date:${rangeQuery(chunk)}`]
+    if (trailer) terms.unshift('"Co-authored-by: Copilot"')
+    const read = (page: number) =>
+      searchPage(ctx, { kind: 'commits', terms, perPage: MAX_PAGE_SIZE, page, sort: 'author-date', step }, parseCommit)
+    const first = await read(1)
+    const items = first.items
+    let incomplete = first.incomplete
+    const pages = Math.min(MAX_SEARCH_PAGES, Math.ceil(first.total / MAX_PAGE_SIZE))
+    for (let page = 2; page <= pages && extraPages > 0; page++) {
+      if (items.length < (page - 1) * MAX_PAGE_SIZE) break
+      extraPages--
+      const next = await attempt(ctx, what, () => read(page))
+      if (!next) break
+      incomplete ||= next.incomplete || next.total !== first.total
+      items.push(...next.items)
+    }
+    // A repeated result within one repo can mean an index change shifted the page boundary.
+    const matches = new Set(items.map((item) => `${item.repo.toLowerCase()}@${item.sha}`))
+    return { items, incomplete: incomplete || matches.size !== first.total }
+  })
+  const { values, failed } = await settleAll(ctx, what, jobs)
+  const unique = new Map<string, RawCommit>()
+  for (const { items } of values) {
+    for (const item of items) if (!unique.has(item.sha)) unique.set(item.sha, item)
+  }
+  const incomplete = failed > 0 || values.some((range) => range.incomplete)
+  const counted = incomplete && !unique.size ? failedCount() : { total: unique.size, ok: true, incomplete }
+  const ordered = [...unique.values()].sort((a, b) => Date.parse(b.authoredAt) - Date.parse(a.authoredAt))
+  // Spread the retained details across the year without limiting the headline or the fallback calendar.
+  const sample = ordered.length <= COMMIT_SAMPLE
+    ? ordered
+    : Array.from({ length: COMMIT_SAMPLE }, (_, i) => ordered[Math.floor(i * ordered.length / COMMIT_SAMPLE)])
+  return { counted, sample, dates: ordered.map((c) => c.authoredAt) }
 }
 
 export interface PullRequestsResult {

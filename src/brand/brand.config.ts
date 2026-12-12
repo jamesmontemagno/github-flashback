@@ -2,13 +2,13 @@
  * Swappable brand configuration. GitHub Flashback is an independent, unofficial project: everything that names the
  * product, its author, or its legal copy lives here so it can be changed in one place.
  */
-import { publicSite } from './site.ts'
+import { publicSite, siteName } from './site.ts'
 
 const BASE = import.meta.env.BASE_URL
 const REPOSITORY = 'jamesmontemagno/github-flashback'
 
 export const brandConfig = {
-  productName: 'GitHub Flashback',
+  productName: siteName,
   /** The name without the "GitHub" prefix, for tight spaces (card wordmark, nav). */
   shortName: 'Flashback',
   hashtag: '#GitHubFlashback',
@@ -25,6 +25,7 @@ export const brandConfig = {
   /** Always shown on the site and in About: this project is independent of GitHub, Inc. */
   unofficialNotice:
     'GitHub Flashback is an independent, unofficial community project. It is not affiliated with, endorsed by, or sponsored by GitHub, Inc.',
+  privateActivityNotice: 'Organization policies or GitHub Enterprise settings may limit which private contributions appear.',
   /** Always shown in the footer and the Brand section of About. */
   trademarkNotice:
     'GitHub, the Invertocat, Octocat, and GitHub Copilot are trademarks of GitHub, Inc., used here only to refer to GitHub.',

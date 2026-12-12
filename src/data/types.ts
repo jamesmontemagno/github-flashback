@@ -30,6 +30,8 @@ export interface CollectOptions {
    * lines changed, review outcomes, and so on.
    */
   includePrivate?: boolean
+  /** Publishing uses public searches and a credential-free calendar, never viewer-specific results. */
+  forPublicShare?: boolean
   /**
    * Token runs only: the token owner's login. Boost results are saved under it and only ever served back to that
    * same account; without it a token run neither reads nor saves results.
@@ -52,7 +54,7 @@ export interface Counted {
   total: number
   /** false => could not fetch; compute must report provenance 'unavailable' */
   ok: boolean
-  /** true when GitHub flagged incomplete_results or the 1000 cap was hit */
+  /** True for a partial response, including timeouts, failed pages, and paging caps. */
   incomplete: boolean
 }
 
@@ -250,13 +252,15 @@ export interface CollectedData {
     /** repos created in `year` by the user */
     newRepos: Counted
   }
-  starsGiven: { total: number; ok: boolean; incomplete: boolean }
+  /** Current stars on other people's public repos where GitHub lists this account as a member. */
+  collaboratorStars: Counted
+  starsGiven: Counted
   samples: {
     /** up to ~300 PRs authored in the year (created/closed/merged timestamps) */
     pullRequests: RawPr[]
     /** up to ~200 issues authored in the year */
     issues: RawIssue[]
-    /** up to ~300 commits authored in the year, newest spread across the year */
+    /** Up to 300 distinct commits spread across the year. */
     commits: RawCommit[]
     /** threads commented on / reviewed in the year (sampled) */
     commentedThreads: RawThread[]
@@ -264,7 +268,7 @@ export interface CollectedData {
   }
   copilot: RawCopilot
   boost: RawBoost | null
-  /** Signed-in GraphQL yearly totals. Compute aligns the selected year with the public graph when used. */
+  /** Signed-in GraphQL yearly totals. Compute aligns the selected year with the report's calendar. */
   history?: { year: number; total: number }[] | null
   /** Non-fatal problems ("calendar fallback used", "search rate limited for X"). Shown in Methodology. */
   warnings: string[]

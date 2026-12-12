@@ -4,7 +4,7 @@
  */
 import { formatStatNumber } from '../stats/copy.ts'
 import { formatNumber, formatShortDate, monthName } from '../stats/format.ts'
-import type { CopilotStats, Provenance, WrappedStats } from '../stats/types.ts'
+import type { CopilotStats, Provenance, Stat, WrappedStats } from '../stats/types.ts'
 
 export type Side = 'a' | 'b'
 export type Edge = Side | 'tie' | 'none'
@@ -49,6 +49,8 @@ export interface RowSide {
   value: number | null
   /** Estimated or sampled: shown with "≈" and compared with a small tolerance. */
   approx: boolean
+  /** Lower bounds do not earn points. */
+  atLeast?: boolean
   /** Found by pattern search; may miss a few. */
   detected: boolean
   available: boolean
@@ -82,9 +84,7 @@ export interface Tally {
 /** Two values this close are a dead heat when either one is an estimate. */
 export const APPROX_TIE_TOLERANCE = 0.02
 
-interface Raw {
-  value: number | null
-  provenance: Provenance
+interface Raw extends Stat<number | null> {
   /** Extra availability gate (e.g. a Copilot block with nothing detected). */
   available?: boolean
   display?: (n: number) => string
@@ -99,10 +99,11 @@ function makeSide(raw: Raw): RowSide {
     return { display: 'n/a', sub: raw.sub, value: null, approx: false, detected: false, available: false, share: 0 }
   }
   const value = raw.value as number
-  const approx = isApprox(raw.provenance)
+  const approx = !raw.atLeast && isApprox(raw.provenance)
   const text = (raw.display ?? formatNumber)(value)
   return {
-    display: approx ? `≈${text}` : text,
+    display: raw.atLeast ? `${text}+` : approx ? `≈${text}` : text,
+    atLeast: raw.atLeast,
     sub: raw.sub,
     value,
     approx,
@@ -113,7 +114,7 @@ function makeSide(raw: Raw): RowSide {
 }
 
 export function decideEdge(a: RowSide, b: RowSide): Edge {
-  if (!a.available || !b.available || a.value === null || b.value === null) return 'none'
+  if (!a.available || !b.available || a.atLeast || b.atLeast || a.value === null || b.value === null) return 'none'
   if (a.value === b.value) return 'tie'
   const max = Math.max(Math.abs(a.value), Math.abs(b.value))
   if ((a.approx || b.approx) && Math.abs(a.value - b.value) <= max * APPROX_TIE_TOLERANCE) return 'tie'
@@ -132,6 +133,7 @@ const FOOTNOTE_DETECTED = 'Detected by text pattern, so it can miss a few.'
 
 function footnoteFor(a: RowSide, b: RowSide, extra?: string): string | undefined {
   const parts: string[] = []
+  if (a.atLeast || b.atLeast) parts.push('A + means at least this many. This row is not scored.')
   if (a.approx || b.approx) parts.push(FOOTNOTE_APPROX)
   if (a.detected || b.detected) parts.push(FOOTNOTE_DETECTED)
   if (extra) parts.push(extra)
@@ -213,10 +215,10 @@ function copilotAvailable(c: CopilotStats): boolean {
   return c.detected
 }
 
-function copilotRaw(c: CopilotStats, stat: { value: number; provenance: Provenance }, sub?: string): Raw {
+function copilotRaw(c: CopilotStats, stat: Stat<number>, sub?: string): Raw {
   if (!copilotAvailable(c)) return { value: null, provenance: 'unavailable', sub: 'None detected' }
   if (stat.provenance === 'unavailable') return { value: null, provenance: 'unavailable', sub: 'Could not be checked' }
-  return { value: stat.value, provenance: stat.provenance, sub }
+  return { ...stat, sub }
 }
 
 /** Never mutates its inputs; the order is the display order inside each group. */
@@ -240,8 +242,8 @@ export function buildRows(a: WrappedStats, b: WrappedStats): CompareRow[] {
       group: 'output',
       label: 'Commits',
       scored: true,
-      a: { value: ta.commits.value, provenance: ta.commits.provenance },
-      b: { value: tb.commits.value, provenance: tb.commits.provenance },
+      a: ta.commits,
+      b: tb.commits,
     }),
     numberRow({
       id: 'prs-merged',

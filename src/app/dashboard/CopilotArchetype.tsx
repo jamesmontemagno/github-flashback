@@ -5,7 +5,7 @@ import type { WrappedStats } from '../../stats/types.ts'
 import { accents } from '../../brand/colors.ts'
 import { drawMascot } from '../../render/mascot.ts'
 import { themes } from '../../render/themes.ts'
-import { copilotLine } from '../../stats/copy.ts'
+import { copilotLine, formatStatNumber } from '../../stats/copy.ts'
 import { formatCompact, formatInt, formatPercent, plural } from '../fmt.ts'
 import { hasCopilotActivity, localHighlights } from '../../copilotCli/blend.ts'
 import { modelLabel } from '../../copilotCli/derive.ts'
@@ -92,7 +92,6 @@ export function PearlOrb({ calm }: { calm: boolean }) {
 }
 
 function Metric({ label, stat, sub, icon }: { label: string; stat: Stat<number>; sub?: ReactNode; icon: IconName }) {
-  const unavailable = stat.provenance === 'unavailable'
   return (
     <li className="wr-cop-metric">
       <div className="wr-tile__top">
@@ -103,7 +102,7 @@ function Metric({ label, stat, sub, icon }: { label: string; stat: Stat<number>;
         <ProvChip stat={stat} subject={label} />
       </div>
       <strong className="wr-cop-metric__value">
-        <CountUp text={unavailable ? 'n/a' : `${stat.provenance === 'sampled' || stat.provenance === 'estimated' ? '≈' : ''}${formatInt(stat.value)}`} />
+        <CountUp text={formatStatNumber(stat)} />
       </strong>
       {sub && <span className="wr-hl__sub">{sub}</span>}
     </li>

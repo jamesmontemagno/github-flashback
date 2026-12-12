@@ -49,7 +49,7 @@ export function computeStats(raw: CollectedData, opts: ComputeOptions = {}): Wra
   const languages = computeLanguages(data, activity)
   const commitText = computeCommitText(samples.commits)
   const collaborators = computeCollaborators(data.username, samples.reviewedThreads, samples.commentedThreads)
-  const copilot = computeCopilot(data, totals, samples)
+  const copilot = computeCopilot(data, totals)
   const profile = computeProfile(data)
   const yearOverYear = computeYearOverYear(data.year, calendar.total, data.calendar.previousYearTotal)
   const archetype = computeArchetype({ profile, totals, calendar, timing, prs, topRepos, languages, collaborators })
@@ -79,7 +79,7 @@ export function computeStats(raw: CollectedData, opts: ComputeOptions = {}): Wra
     totals,
     calendar,
     yearOverYear,
-    yearHistory: computeYearHistory(data.history, calendar.source === 'profile' ? { year: data.year, total: calendar.total } : undefined),
+    yearHistory: computeYearHistory(data.history, calendar.source === 'search-fallback' ? undefined : { year: data.year, total: calendar.total }),
     timing,
     prs,
     topRepos,

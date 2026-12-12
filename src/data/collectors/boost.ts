@@ -9,15 +9,15 @@
  *
  * Strictly public runs (`ctx.publicOnly`, the default for token runs) never ask for private contribution counts and
  * keep only items that are provably in public repositories: a node whose visibility is missing or private is dropped
- * (fail closed). The one exception is the contribution calendar, which GitHub itself builds from the visitor's own
- * "Include private contributions on my profile" setting and shows on the public profile too.
+ * (fail closed). The contribution calendar is a viewer-specific aggregate, not a public snapshot. It can differ
+ * from the public profile graph even with private repository searches disabled.
  */
 import type { GraphQLIssue } from '../client.ts'
 import { utcDate, type DateSpan } from '../dates.ts'
 import { AbortedError, HttpError, InvalidTokenError, RateLimitError } from '../errors.ts'
 import { dig, isRecord, num, str } from '../json.ts'
 import type { CollectedData, RawBoost } from '../types.ts'
-import { normaliseDays } from './calendar.ts'
+import { CALENDAR_FIELDS, parseGraphqlCalendar } from './calendar.ts'
 import { attempt, type CollectContext } from './context.ts'
 
 const STEP = 'boost'
@@ -56,7 +56,7 @@ const SUMMARY_QUERY = `query($login:String!,$from:DateTime!,$to:DateTime!,$pfrom
       totalCommitContributions
       totalIssueContributions
       totalPullRequestReviewContributions
-      contributionCalendar{ weeks{ contributionDays{ date contributionCount contributionLevel } } }
+      contributionCalendar{ ${CALENDAR_FIELDS} }
     }
     previous: contributionsCollection(from:$pfrom,to:$pto){ contributionCalendar{ totalContributions } }
   }
@@ -225,31 +225,14 @@ interface Summary {
   commits: number
   issues: number
   reviews: number
-  days: Map<string, { count: number; level: number }>
+  days: CollectedData['calendar']['days'] | null
   previousYearTotal: number | null
 }
 
-const LEVELS: Record<string, number> = {
-  NONE: 0,
-  FIRST_QUARTILE: 1,
-  SECOND_QUARTILE: 2,
-  THIRD_QUARTILE: 3,
-  FOURTH_QUARTILE: 4,
-}
-
-function parseSummary(data: unknown): Summary {
+function parseSummary(data: unknown, span: DateSpan): Summary {
   const collection = dig(data, 'user', 'contributionsCollection')
-  const weeks = dig(collection, 'contributionCalendar', 'weeks')
-  if (!isRecord(collection) || !Array.isArray(weeks)) throw new TypeError('Expected a contributions collection')
-  const days = new Map<string, { count: number; level: number }>()
-  for (const week of weeks) {
-    const list = dig(week, 'contributionDays')
-    if (!Array.isArray(list)) continue
-    for (const day of list) {
-      const date = str(dig(day, 'date'))
-      if (date) days.set(date, { count: num(dig(day, 'contributionCount')), level: LEVELS[str(dig(day, 'contributionLevel')) ?? ''] ?? 0 })
-    }
-  }
+  if (!isRecord(collection)) throw new TypeError('Expected a contributions collection')
+  const days = parseGraphqlCalendar(collection.contributionCalendar, span)
   const previous = dig(data, 'user', 'previous', 'contributionCalendar', 'totalContributions')
   return {
     viewer: str(dig(data, 'viewer', 'login')),
@@ -268,32 +251,26 @@ async function fetchSummary(ctx: CollectContext): Promise<Summary | null> {
     pto: `${ctx.year - 1}-12-31T23:59:59Z`,
   }
   const result = await attempt(ctx, 'your exact contribution counts', () =>
-    ctx.client.graphql(SUMMARY_QUERY, variables, parseSummary, { step: STEP }),
+    ctx.client.graphql(SUMMARY_QUERY, variables, (data) => parseSummary(data, ctx.span), { step: STEP }),
   )
   if (!result) return null
   if (samlBlocked(result.errors)) ctx.warn(SAML_WARNING)
+  if (!result.data.days) ctx.warn('GitHub returned an incomplete signed-in calendar.')
   return result.data
 }
 
-function summaryPiece(summary: Summary, span: DateSpan, publicOnly: boolean): Piece {
-  const calendarDays = normaliseDays(summary.days, span)
-  const contributions = calendarDays.reduce((total, day) => total + day.count, 0)
-  return {
-    fragment: {
-      calendarDays,
-      ...(summary.previousYearTotal !== null ? { previousYearTotal: summary.previousYearTotal } : {}),
-      // The per-type totals include private-repository work, so strictly public runs keep only the calendar total.
-      // Pull requests are left to search: GitHub's contribution count skips some PRs that the merged search finds.
-      exactCounts: publicOnly
-        ? { contributions }
-        : {
-            contributions,
-            commits: summary.commits,
-            issues: summary.issues,
-            reviews: summary.reviews,
-          },
-    },
+function summaryPiece(summary: Summary, publicOnly: boolean): Piece {
+  const fragment: RawBoost = {}
+  if (summary.previousYearTotal !== null) fragment.previousYearTotal = summary.previousYearTotal
+  if (summary.days) {
+    fragment.calendarDays = summary.days
+    fragment.exactCounts = { contributions: summary.days.reduce((total, day) => total + day.count, 0) }
   }
+  // Per-type totals can include private work. PRs stay on search so opened and merged match.
+  if (!publicOnly) {
+    fragment.exactCounts = { ...fragment.exactCounts, commits: summary.commits, issues: summary.issues, reviews: summary.reviews }
+  }
+  return { fragment }
 }
 
 // ---------- private contributions ----------
@@ -627,7 +604,7 @@ const sameLogin = (a: string, b: string): boolean => a.toLowerCase() === b.toLow
 
 export async function collectBoost(ctx: CollectContext): Promise<RawBoost> {
   const ignored = () => {
-    ctx.warn('Boost only works for your own account, and this token belongs to a different one, so it was ignored.')
+    ctx.warn('Boost details are only available for your own account. Other profiles can still use the signed-in calendar.')
     return {}
   }
   if (ctx.viewer && !sameLogin(ctx.viewer, ctx.login)) return ignored()
@@ -653,7 +630,7 @@ export async function collectBoost(ctx: CollectContext): Promise<RawBoost> {
   }
 
   const pieces: Piece[] = [privacy, pullRequests, reviews, issues, discussions]
-  if (summary) pieces.unshift(summaryPiece(summary, ctx.span, ctx.publicOnly))
+  if (summary) pieces.unshift(summaryPiece(summary, ctx.publicOnly))
 
   const boost: RawBoost = Object.assign({}, ...pieces.map((piece) => piece.fragment)) as RawBoost
   const partial: Coverage = Object.assign({}, ...pieces.map((piece) => piece.partial ?? {})) as Coverage

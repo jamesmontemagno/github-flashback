@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { GitHubClient } from '../client.ts'
 import { AbortedError } from '../errors.ts'
 import { makeContext } from './context.ts'
+import { parseGraphqlCalendar } from './calendar.ts'
 import { fetchYearHistory, historyQuery, parseYearTotals, toYearHistory } from './history.ts'
 
 const json = (body: unknown, status = 200) =>
@@ -29,6 +30,7 @@ function setup(total: (year: number) => number | null, init: { status?: number; 
   const ctx = makeContext(client, 'octocat', 2025, { from: '2025-01-01', to: '2025-12-31' }, {
     warn: () => undefined,
     noteRateLimited: () => undefined,
+    viewer: 'octocat',
   })
   return { ctx, bodies, headers }
 }
@@ -39,6 +41,27 @@ describe('historyQuery', () => {
     expect(yearsOf(query)).toEqual([2024, 2025])
     expect(query).toContain('from:"2024-01-01T00:00:00Z",to:"2024-12-31T23:59:59Z"')
     expect(query).toContain('user(login:$login)')
+  })
+})
+
+describe('signed-in calendars', () => {
+  it('requests days only for the selected year and never asks for private details', () => {
+    const query = historyQuery([2024, 2025], '2025-02-10')
+    expect(query.match(/contributionDays/g)).toHaveLength(1)
+    expect(query).toContain('to:"2025-02-10T23:59:59Z"')
+    expect(query).not.toMatch(/restrictedContributionsCount|totalCommitContributions|repository\b/)
+  })
+
+  it('accepts a quiet day but rejects gaps, repeated dates, invalid counts, and mismatched totals', () => {
+    const span = { from: '2025-01-01', to: '2025-01-02' }
+    const first = { date: span.from, contributionCount: 0, contributionLevel: 'NONE' }
+    const last = { date: span.to, contributionCount: 7, contributionLevel: 'FOURTH_QUARTILE' }
+    const parse = (days: unknown[], total = 7) => parseGraphqlCalendar({ totalContributions: total, weeks: [{ contributionDays: days }] }, span)
+    expect(parse([first, last])).toEqual([{ date: span.from, count: 0, level: 0 }, { date: span.to, count: 7, level: 4 }])
+    expect(parse([last])).toBeNull()
+    expect(parse([first, first, last])).toBeNull()
+    expect(parse([{ ...first, contributionCount: null }, last])).toBeNull()
+    expect(parse([first, last], 8)).toBeNull()
   })
 })
 
@@ -91,7 +114,7 @@ describe('fetchYearHistory', () => {
     expect(yearsOf(bodies[0].query)).toEqual([2021, 2022, 2023, 2024, 2025])
     expect(bodies[0].variables).toEqual({ login: 'octocat' })
     expect(headers[0].get('authorization')).toBe('Bearer ghp_secret')
-    expect(history).toEqual([
+    expect(history?.history).toEqual([
       { year: 2021, total: 21 },
       { year: 2022, total: 22 },
       { year: 2023, total: 23 },
@@ -107,7 +130,7 @@ describe('fetchYearHistory', () => {
   })
 
   it('is null for an account with no contributions, or one created after the wrapped year', async () => {
-    expect(await fetchYearHistory(setup(() => 0).ctx, '2024-01-01T00:00:00Z')).toBeNull()
+    expect((await fetchYearHistory(setup(() => 0).ctx, '2024-01-01T00:00:00Z'))?.history).toBeNull()
     const later = setup(() => 5)
     expect(await fetchYearHistory(later.ctx, '2026-02-01T00:00:00Z')).toBeNull()
     expect(later.bodies).toHaveLength(0)

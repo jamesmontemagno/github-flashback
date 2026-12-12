@@ -5,7 +5,38 @@
  * rebuilds a lower bound from the dated commits, pull requests, and issues returned by GitHub Search.
  */
 import { eachDay, utcDate, type DateSpan } from '../dates.ts'
+import { isRecord, strOr } from '../json.ts'
 import type { DayCount } from '../../stats/types.ts'
+
+export const CALENDAR_FIELDS = 'totalContributions weeks{ contributionDays{ date contributionCount contributionLevel } }'
+
+const LEVELS: Record<string, number> = {
+  NONE: 0,
+  FIRST_QUARTILE: 1,
+  SECOND_QUARTILE: 2,
+  THIRD_QUARTILE: 3,
+  FOURTH_QUARTILE: 4,
+}
+
+/** Only use GitHub's total if every requested date is present once and the daily counts agree. */
+export function parseGraphqlCalendar(value: unknown, span: DateSpan): DayCount[] | null {
+  if (!isRecord(value) || !Array.isArray(value.weeks)) return null
+  const days = new Map<string, { count: number; level: number }>()
+  let sum = 0
+  for (const week of value.weeks) {
+    if (!isRecord(week) || !Array.isArray(week.contributionDays)) return null
+    for (const day of week.contributionDays) {
+      if (!isRecord(day)) return null
+      const { date, contributionCount: count } = day
+      if (typeof date !== 'string' || days.has(date) || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return null
+      days.set(date, { count, level: LEVELS[strOr(day.contributionLevel, '')] ?? 0 })
+      sum += count
+    }
+  }
+  const dates = eachDay(span)
+  if (sum !== value.totalContributions || days.size !== dates.length || !dates.every((date) => days.has(date))) return null
+  return normaliseDays(days, span)
+}
 
 const clampLevel = (level: number): DayCount['level'] =>
   level >= 4 ? 4 : level >= 3 ? 3 : level >= 2 ? 2 : level >= 1 ? 1 : 0

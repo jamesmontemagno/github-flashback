@@ -95,7 +95,7 @@ function buildCalendar(year: number, scale: number, seed: number): CalendarStats
   const longestStreak = longestRun(days, (d) => d.count > 0)
   return {
     days,
-    source: 'graphql',
+    source: 'profile',
     total,
     activeDays: days.filter((d) => d.count > 0).length,
     busiestDay: { date: busiest.date, count: busiest.count },
@@ -228,6 +228,9 @@ export function sampleStats(variant: SampleVariant = 'heavy', year = 2025): Wrap
   const commits = Math.round(contributions * 0.68)
   const prs = Math.round(contributions * 0.09)
   const previousTotal = Math.round(contributions * 0.78)
+  const ownedStars = heavy ? 18_260 : 41
+  const forkStars = heavy ? 150 : 2
+  const collaboratorStars = heavy ? 12_490 : 83
 
   const languages: LanguageShare[] = languageSeed.map(([name, share], i) => ({
     name,
@@ -281,7 +284,10 @@ export function sampleStats(variant: SampleVariant = 'heavy', year = 2025): Wrap
       reviews: exact(Math.round(contributions * 0.07)),
       commentedThreads: exact(Math.round(contributions * 0.12), 'Conversations joined'),
       newRepos: exact(heavy ? 9 : 2),
-      starsEarned: exact(heavy ? 18_260 : 41),
+      starsEarned: exact(ownedStars),
+      starsOnForks: exact(forkStars),
+      starsOnCollaborations: exact(collaboratorStars),
+      starsAcrossRepos: exact(ownedStars + forkStars + collaboratorStars),
       starsGiven: sampled(heavy ? 420 : 35),
     },
     calendar,
