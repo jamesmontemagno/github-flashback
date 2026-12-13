@@ -1,7 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { Breadcrumbs } from '@primer/react-brand/esm'
 import { brandConfig } from '../../brand/brand.config.ts'
-import { AccountControl } from '../../auth/SignIn.tsx'
 import { routeHref, type Route } from '../router.ts'
 import { FlashbackMark, Invertocat } from './Logo.tsx'
 import { Icon } from './icons.tsx'
@@ -48,7 +47,6 @@ export function SiteHeader() {
         <a className="wr-header__source" href={brandConfig.repoUrl} target="_blank" rel="noopener noreferrer">
           View on GitHub <Icon name="arrow-up-right" size={16} />
         </a>
-        <div className="wr-header__account"><AccountControl /></div>
         <span className="wr-header__promise">No Ads. No Tracking. <strong>Just Stats</strong></span>
       </div>
     </header>
