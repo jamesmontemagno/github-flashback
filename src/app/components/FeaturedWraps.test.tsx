@@ -71,6 +71,42 @@ it('loops two drifting lanes with hidden duplicates and a pause control', () => 
   expect(toggle.textContent).toBe('Play featured stories')
 })
 
+it('opens a card in a lightbox, steps through each design, and returns focus on close', () => {
+  mockReducedMotion(false)
+  act(() => root.render(<FeaturedWraps />))
+  const section = host.querySelector('[data-testid="featured-wraps"]')!
+  const card = section.querySelector<HTMLButtonElement>('.wr-featured__set:not([aria-hidden]) .wr-featured__card')!
+  expect(section.querySelector('.wr-featured__set[aria-hidden] .wr-featured__card')?.getAttribute('tabindex')).toBe('-1')
+  const designs = new Set(FEATURED_WRAPS.map((item) => item.src)).size
+
+  card.focus()
+  act(() => card.click())
+  const dialog = host.querySelector<HTMLDialogElement>('[data-testid="featured-lightbox"]')!
+  expect(dialog.hasAttribute('open')).toBe(true)
+  expect(section.classList).toContain('is-paused')
+  expect(dialog.querySelector('img')?.getAttribute('src')).toBe(card.querySelector('img')?.getAttribute('src'))
+  expect(dialog.querySelector('.wr-lightbox__count')?.textContent).toBe(`1 of ${designs}`)
+
+  const seen = new Set<string | null>()
+  for (let i = 0; i < designs; i++) {
+    seen.add(dialog.querySelector('img')!.getAttribute('src'))
+    act(() => dialog.querySelector<HTMLButtonElement>('[aria-label="Next Flashback"]')!.click())
+  }
+  expect(seen.size).toBe(designs)
+  expect(dialog.querySelector('.wr-lightbox__count')?.textContent).toBe(`1 of ${designs}`)
+  act(() => {
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  })
+  expect(dialog.querySelector('.wr-lightbox__count')?.textContent).toBe(`${designs} of ${designs}`)
+
+  act(() => {
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }))
+  })
+  expect(host.querySelector('[data-testid="featured-lightbox"]')).toBeNull()
+  expect(section.classList).not.toContain('is-paused')
+  expect(document.activeElement).toBe(card)
+})
+
 it('shows still, keyboard-scrollable lanes when motion is reduced', () => {
   mockReducedMotion(true)
   act(() => root.render(<FeaturedWraps />))

@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
 import { arrangeFeatured, FEATURED_WRAPS, type FeaturedWrap } from '../featured.ts'
 import { useInView, useReducedMotion } from '../hooks.ts'
+import { FeaturedLightbox } from './FeaturedLightbox.tsx'
 import { Icon } from './icons.tsx'
 import '../styles/featured.css'
 import '../styles/motion.css'
@@ -16,8 +17,29 @@ export function FeaturedWraps({ items = FEATURED_WRAPS }: { items?: readonly Fea
   const [rows] = useState(() => arrangeFeatured(items, ROWS))
   const [paused, setPaused] = useState(false)
   const [ref, inView] = useInView<HTMLElement>({ threshold: 0.15 })
+  // The lightbox steps through each design once, in the order the lanes show them.
+  const designs = useMemo(() => {
+    const seen = new Set<string>()
+    return rows.flat().filter((item) => !seen.has(item.src) && seen.add(item.src))
+  }, [rows])
+  const [viewing, setViewing] = useState<number | null>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  const open = (item: FeaturedWrap, from: HTMLElement) => {
+    opener.current = from
+    setViewing(Math.max(0, designs.findIndex((d) => d.src === item.src)))
+  }
+  const close = () => setViewing(null)
+  const isOpen = viewing !== null
+  // Runs after the dialog unmounts, once the rest of the page is no longer inert.
+  useEffect(() => {
+    if (isOpen) return
+    opener.current?.focus({ preventScroll: true })
+    opener.current = null
+  }, [isOpen])
   const moving = !reduced
-  const classes = ['wr-featured', inView && 'is-in', moving ? 'is-moving' : 'is-still', paused && 'is-paused'].filter(Boolean).join(' ')
+  const classes = ['wr-featured', inView && 'is-in', moving ? 'is-moving' : 'is-still', (paused || viewing !== null) && 'is-paused']
+    .filter(Boolean)
+    .join(' ')
   return (
     <section ref={ref} className={classes} aria-labelledby="featured-title" data-testid="featured-wraps">
       <div className="wr-container wr-featured__head">
@@ -31,14 +53,17 @@ export function FeaturedWraps({ items = FEATURED_WRAPS }: { items?: readonly Fea
       </div>
       <div className="wr-featured__lanes">
         {rows.map((row, r) => (
-          <FeaturedLane key={r} items={row} row={r} moving={moving} />
+          <FeaturedLane key={r} items={row} row={r} moving={moving} onOpen={open} />
         ))}
       </div>
+      {viewing !== null && <FeaturedLightbox items={designs} index={viewing} onIndex={setViewing} onClose={close} />}
     </section>
   )
 }
 
-function FeaturedLane({ items, row, moving }: { items: FeaturedWrap[]; row: number; moving: boolean }) {
+type OpenCard = (item: FeaturedWrap, from: HTMLElement) => void
+
+function FeaturedLane({ items, row, moving, onOpen }: { items: FeaturedWrap[]; row: number; moving: boolean; onOpen: OpenCard }) {
   const copies = moving ? 2 : 1
   const style = { ['--wr-featured-duration' as string]: `${items.length * SECONDS_PER_CARD[row % SECONDS_PER_CARD.length]}s` } as CSSProperties
   // Without motion the lane becomes a plain horizontal scroller, so it needs to be reachable from the keyboard.
@@ -51,7 +76,7 @@ function FeaturedLane({ items, row, moving }: { items: FeaturedWrap[]; row: numb
           <ul key={copy} role="list" className="wr-featured__set" aria-hidden={copy > 0 || undefined}>
             {items.map((item, i) => (
               <li key={item.id} className="wr-featured__item" style={{ ['--i' as string]: row * 2 + i } as CSSProperties}>
-                <FeaturedCard item={item} />
+                <FeaturedCard item={item} hidden={copy > 0} onOpen={onOpen} />
               </li>
             ))}
           </ul>
@@ -61,15 +86,18 @@ function FeaturedLane({ items, row, moving }: { items: FeaturedWrap[]; row: numb
   )
 }
 
-function FeaturedCard({ item }: { item: FeaturedWrap }) {
+function FeaturedCard({ item, hidden, onOpen }: { item: FeaturedWrap; hidden: boolean; onOpen: OpenCard }) {
+  const kind = item.kind === 'repo' ? 'Repo' : 'Profile'
   return (
-    <figure className={`wr-featured__card wr-featured__card--${item.kind}`}>
+    <button type="button" className={`wr-featured__card wr-featured__card--${item.kind}`} aria-haspopup="dialog"
+      tabIndex={hidden ? -1 : undefined}
+      onClick={(event) => onOpen(item, event.currentTarget)}>
       <img className="wr-featured__img" src={item.src} alt={item.alt} width={item.width} height={item.height}
         loading="lazy" decoding="async" draggable={false} />
-      <figcaption className="wr-featured__caption">
-        <span className="wr-featured__kind">{item.kind === 'repo' ? 'Repo' : 'Profile'}</span>
+      <span className="wr-featured__caption">
+        <span className="wr-featured__kind">{kind}</span>
         <span className="wr-featured__label">{item.label}</span>
-      </figcaption>
-    </figure>
+      </span>
+    </button>
   )
 }

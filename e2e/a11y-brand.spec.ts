@@ -101,6 +101,27 @@ test.describe('brand accessibility', () => {
     }
   })
 
+  test('a Featured Flashback opens in an accessible lightbox and returns focus on Escape', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 850 })
+      await page.goto('./')
+      const card = page.locator('[data-testid="featured-wraps"] .wr-featured__set:not([aria-hidden]) .wr-featured__card').first()
+      await card.scrollIntoViewIfNeeded()
+      await card.click()
+      const lightbox = page.getByRole('dialog')
+      await expect(lightbox.locator('img')).toBeVisible()
+      await lightbox.getByRole('button', { name: 'Next Flashback' }).click()
+      await expect(lightbox.locator('.wr-lightbox__count')).toHaveText(/^2 of \d+$/)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      const { violations } = await new AxeBuilder({ page }).include('.wr-lightbox').withTags(tags).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(lightbox).toHaveCount(0)
+      await expect(card).toBeFocused()
+    }
+  })
+
   test('every report type block selection has no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./')
