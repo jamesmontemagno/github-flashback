@@ -39,10 +39,8 @@
 
 @media (max-width: 46rem) {
   .wr-header__source { display: none; }
-  .wr-header__account { margin-inline-start: auto; }
 }
 
-.wr-header__account:empty,
 .wr-header__promise {
   display: none;
 }
@@ -65,7 +63,6 @@
 
 @container (58rem <= width < 63rem) {
   .wr-header__promise { font-size: var(--fs-micro); padding-inline-start: var(--space-3); margin-inline-start: 0; }
-  .wr-header__account .wr-account__login { max-width: 9ch; }
 }
 
 .wr-skip {
@@ -173,8 +170,6 @@
   /* Keep the complete home link name for screen readers. */
   .wr-brand__gh { display: none; }
   .wr-header__bar { column-gap: var(--space-2); }
-  .wr-header__bar:has(.wr-header__account:not(:empty)) .wr-brand { font-size: 1.125rem; gap: var(--space-1); }
-  .wr-header__bar:has(.wr-header__account:not(:empty)) .wr-unofficial { font-size: 0.625rem; padding-inline: 0.375rem; }
 }
 
 @media (max-width: 560px) {

@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ExperienceBreadcrumbs, SiteFooter } from './SiteChrome.tsx'
+import { ExperienceBreadcrumbs, SiteFooter, SiteHeader } from './SiteChrome.tsx'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 let host: HTMLDivElement
@@ -21,6 +21,12 @@ afterEach(() => {
 it('does not show breadcrumbs on the home entry', () => {
   act(() => root.render(<ExperienceBreadcrumbs route={{ name: 'landing' }} />))
   expect(host.querySelector('nav')).toBeNull()
+})
+
+it('keeps sign-in and account controls out of the site header', () => {
+  act(() => root.render(<SiteHeader />))
+  expect(host.querySelector('.wr-header__account')).toBeNull()
+  expect(host.textContent).not.toMatch(/sign in|sign out/i)
 })
 
 it('links results back to the home entry and identifies the current report', () => {
