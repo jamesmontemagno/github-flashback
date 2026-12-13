@@ -415,3 +415,44 @@ test.describe('brand accessibility', () => {
     expect((await new AxeBuilder({ page }).include('#section-share').include('.wr-chapter-progress').withTags(tags).analyze()).violations).toEqual([])
   })
 })
+
+test.describe('featured lanes with motion', () => {
+  test.use({ reducedMotion: 'no-preference' })
+
+  test('keyboard focus brings each card into view, and pointer use leaves the lanes drifting', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.setViewportSize({ width: 1280, height: 850 })
+    await page.goto('./')
+    const section = page.getByTestId('featured-wraps')
+    await section.scrollIntoViewIfNeeded()
+    const tracks = section.locator('.wr-featured__track')
+
+    // Hovering holds the lanes still, so click whichever card sits in the middle of the first lane.
+    const lane = await section.locator('.wr-featured__lane').first().boundingBox()
+    await page.mouse.move(lane!.x + lane!.width / 2, lane!.y + lane!.height / 2)
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(section).not.toHaveClass(/is-paused|is-browsing/)
+    await expect(tracks.first()).toHaveCSS('animation-play-state', 'running')
+    await page.mouse.move(0, 0)
+
+    await section.getByRole('button', { name: /Pause/ }).focus()
+    let focused = 0
+    for (let i = 0; i < 24; i++) {
+      await page.keyboard.press('Tab')
+      const onCard = await page.evaluate(() => !!document.activeElement?.classList.contains('wr-featured__card'))
+      if (!onCard) break
+      focused++
+      await expect(section).toHaveClass(/is-browsing/)
+      await expect.poll(() => page.evaluate(() => {
+        const el = document.activeElement!
+        const lane = el.closest('.wr-featured__lane')!.getBoundingClientRect()
+        const box = el.getBoundingClientRect()
+        return box.left >= lane.left - 1 && box.right <= lane.right + 1
+      }), `card ${i + 1} is visible when focused`).toBe(true)
+    }
+    expect(focused).toBeGreaterThan(10)
+  })
+})

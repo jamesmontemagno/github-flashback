@@ -158,9 +158,9 @@
   outline-offset: 2px;
 }
 
-/* Keyboard focus holds the lane still so the focused card doesn't slide away. */
-.wr-featured__lanes:focus-within .wr-featured__track {
-  animation-play-state: paused;
+/* Keyboard browsing parks each lane at its start so the focused card can scroll into view instead of drifting off. */
+.wr-featured.is-browsing .wr-featured__track {
+  animation: none;
 }
 
 /* Zero width so a long label never stretches the card past its image. */

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
 import { arrangeFeatured, FEATURED_WRAPS, type FeaturedWrap } from '../featured.ts'
 import { useInView, useReducedMotion } from '../hooks.ts'
@@ -37,7 +37,20 @@ export function FeaturedWraps({ items = FEATURED_WRAPS }: { items?: readonly Fea
     opener.current = null
   }, [isOpen])
   const moving = !reduced
-  const classes = ['wr-featured', inView && 'is-in', moving ? 'is-moving' : 'is-still', (paused || viewing !== null) && 'is-paused']
+  // Keyboard focus parks the drift at its start so the focused card can be scrolled into view; pointer focus doesn't.
+  const [browsing, setBrowsing] = useState(false)
+  const onLanesFocus = (event: FocusEvent<HTMLDivElement>) => {
+    const card = event.target
+    if (!moving || !card.classList.contains('wr-featured__card') || !isKeyboardFocus(card)) return
+    setBrowsing(true)
+    requestAnimationFrame(() => card.scrollIntoView?.({ block: 'nearest', inline: 'center' }))
+  }
+  const onLanesBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+    setBrowsing(false)
+    event.currentTarget.querySelectorAll('.wr-featured__lane').forEach((lane) => (lane.scrollLeft = 0))
+  }
+  const classes = ['wr-featured', inView && 'is-in', moving ? 'is-moving' : 'is-still', (paused || viewing !== null) && 'is-paused', browsing && 'is-browsing']
     .filter(Boolean)
     .join(' ')
   return (
@@ -51,7 +64,7 @@ export function FeaturedWraps({ items = FEATURED_WRAPS }: { items?: readonly Fea
           </Button>
         )}
       </div>
-      <div className="wr-featured__lanes">
+      <div className="wr-featured__lanes" onFocus={onLanesFocus} onBlur={onLanesBlur}>
         {rows.map((row, r) => (
           <FeaturedLane key={r} items={row} row={r} moving={moving} onOpen={open} />
         ))}
@@ -62,6 +75,14 @@ export function FeaturedWraps({ items = FEATURED_WRAPS }: { items?: readonly Fea
 }
 
 type OpenCard = (item: FeaturedWrap, from: HTMLElement) => void
+
+function isKeyboardFocus(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible')
+  } catch {
+    return false
+  }
+}
 
 function FeaturedLane({ items, row, moving, onOpen }: { items: FeaturedWrap[]; row: number; moving: boolean; onOpen: OpenCard }) {
   const copies = moving ? 2 : 1
