@@ -47,6 +47,14 @@ describe('parseProfileGraph', () => {
     expect(parseProfileGraph({ ...body, weeks: 'soon' }, SPAN)).toBeNull()
     expect(parseProfileGraph('<html>', SPAN)).toBeNull()
   })
+
+  it('accepts a graph missing its first week before the span, as GitHub sometimes sends, if the days still fit the total', () => {
+    const body = profileGraphBody(TODAY, COUNTS)
+    const trimmed = { ...body, weeks: body.weeks.slice(1) }
+    expect(parseProfileGraph(trimmed, SPAN)?.days.reduce((sum, day) => sum + day.count, 0)).toBe(12)
+    expect(parseProfileGraph({ ...trimmed, total_contributions: 11 }, SPAN)).toBeNull()
+    expect(parseProfileGraph({ ...body, weeks: body.weeks.slice(0, -1) }, SPAN)).toBeNull()
+  })
 })
 
 describe('graphCanCover', () => {
