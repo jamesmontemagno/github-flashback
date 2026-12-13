@@ -172,7 +172,7 @@ const signInOverrides: Record<string, { title: string; text: string }> = {
   },
   'Public data by default': {
     title: 'Public profiles and Compare',
-    text: 'Profiles and Compare use the contribution calendar GitHub shows you when signed in. It can include private contribution counts and differ from the public graph. Without a complete signed-in calendar, Flashback tries the public graph, then a labelled search estimate. Public links never publish your signed-in calendar.',
+    text: 'Profiles and Compare read the public profile graph and the contribution calendar GitHub shows you when signed in. Flashback uses the complete public graph first, so totals match the profile, then the complete signed-in calendar. Signed-in totals can vary by viewer, and the public graph can include private counts shown on the profile. Without either complete calendar, Flashback uses a labelled search estimate. Public links never publish your signed-in calendar.',
   },
   'Boost: exact numbers for your own account': {
     title: 'Boost: exact numbers for your own account',

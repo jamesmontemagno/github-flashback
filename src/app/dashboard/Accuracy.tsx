@@ -36,8 +36,8 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
                   Your daily calendar is built from public search results, so it is an <strong>estimate</strong> and a lower
                   bound: quiet days can look quieter than they were.{' '}
                   {signIn
-                    ? 'When available, Flashback uses GitHub’s signed-in calendar and yearly totals.'
-                    : 'Signing in would let Flashback request the calendar and yearly totals from GitHub.'}{' '}
+                    ? 'When available, Flashback uses the public profile graph, then GitHub’s signed-in calendar.'
+                    : 'Flashback uses a complete public profile graph when available. Signing in adds another calendar source and yearly totals.'}{' '}
                 </>
               ) : (
                 <>
@@ -45,6 +45,7 @@ export function Accuracy({ stats }: { stats: WrappedStats }) {
                   {stats.calendar.source === 'profile'
                     ? 'the public GitHub profile graph.'
                     : 'GitHub’s signed-in calendar, which can differ from the public profile graph.'}{' '}
+                  Flashback prefers the public profile graph, so totals match the profile.{' '}
                 </>
               )}
               Contributions include commits, pull requests, reviews, and other activity. A <strong>+</strong> means at least that many.

@@ -2,8 +2,8 @@
  * `collectAll`: gathers everything the Flashback stats need from public GitHub data, entirely in the browser.
  *
  * Flow: validate -> (usable saved result and no refresh? done) -> profile (fails fast, saves search budget) -> fan out the
- * repos/orgs, stars, and the Search plan concurrently -> assemble `CollectedData`. Prefer a complete signed-in
- * GraphQL calendar, then the public profile graph. Dated search results are the last resort.
+ * repos/orgs, stars, and the Search plan concurrently ->  assemble `CollectedData`. Prefer the complete public
+  * profile graph, then a complete signed-in GraphQL calendar. Dated search results are the last resort.
  * Every request goes to api.github.com, except the credential-free profile graph read from github.com.
  *
  * Failure policy: only an unknown user, an unsupported account, a bad token, cancellation, or a rate limit that
@@ -236,10 +236,6 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     ])
     const readProfileGraph = async (): Promise<ProfileGraph | null> => {
       if (!graphCanCover(span, now.toISOString().slice(0, 10))) return null
-      if (signedInStats) {
-        const [boost, years] = await Promise.all([boostWork, historyWork])
-        if (boost?.calendarDays || years?.calendar) return null
-      }
       return attempt(ctx, 'the public contribution graph', () =>
         fetchProfileGraph(deps.fetch ?? fetch, profile.login, span, signal, apiWork),
       )
@@ -258,10 +254,11 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
     const signedIn = exact.calendar ?? years?.calendar
     const previousYearTotal = signedIn?.previousYearTotal ?? boost?.previousYearTotal ?? history?.find((entry) => entry.year === year - 1)?.total ?? null
     let calendar: CollectedData['calendar']
-    if (signedIn) {
-      calendar = { ...signedIn, previousYearTotal }
-    } else if (graph) {
+    // The public graph matches what everyone sees on the profile; a viewer-specific signed-in calendar is the fallback.
+    if (graph) {
       calendar = { days: graph.days, source: 'profile', previousYearTotal }
+    } else if (signedIn) {
+      calendar = { ...signedIn, previousYearTotal }
     } else {
       const observed = [
         ...commits.dates,

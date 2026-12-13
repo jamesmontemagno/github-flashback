@@ -39,13 +39,13 @@ export const dataSources: DataSourceNote[] = [
     id: 'calendar',
     stat: 'Contribution calendar: total, active days, streaks, peak dates, and quiet stretches',
     source:
-      'When signed in, profiles and Compare use the GitHub contribution calendar available to you. ' +
-      'Signed out, or if that calendar is incomplete, Flashback uses the public profile graph when it covers the year.',
+      'Profiles and Compare read the public GitHub profile graph and, when signed in, the contribution calendar available to you. ' +
+      'Flashback uses the public graph when it covers the year, so totals match the profile. Otherwise it uses the complete signed-in calendar, then a search estimate.',
     query:
       'GraphQL contributionsCollection.contributionCalendar (signed in); GET github.com/{user}.contribs; GET /search/commits, /search/issues (estimate)',
     caveat:
       'Contributions include more than commits: GitHub also counts activity such as pull requests, reviews, and issues. ' +
-      'Totals can vary by viewer. The public graph covers about 53 weeks and can include private activity the owner shows publicly. ' +
+      'Signed-in totals can vary by viewer. The public graph covers about 53 weeks and can include private activity the owner shows publicly. ' +
       'Flashback uses January 1 through the last day of the report. Without a complete calendar, it estimates activity from dated search results and may miss entire days.',
   },
   {
