@@ -6,9 +6,10 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SampleVariant } from '../stats/sample.ts'
 import { isValidRepoName, isValidUsername } from './username.ts'
 import { currentYear, normalizeYear } from './years.ts'
+import { reportIds, type ReportKind } from './reportKinds.ts'
 
 export type Route =
-  | { name: 'landing' }
+  | { name: 'landing'; kind?: ReportKind; year?: number }
   | { name: 'results'; username: string; year: number }
   /** Public, owner-published snapshot; no sign-in is needed to read it. */
   | { name: 'shared'; username: string; year: number }
@@ -60,6 +61,12 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
   const demo = query.get('demo') === '1'
 
   const head = segments[0]
+  if (!head) {
+    const kind = query.get('kind')
+    const selectedKind = reportIds.find((id) => id === kind)
+    const selectedYear = normalizeYear(query.get('year'), now)
+    return { name: 'landing', ...(selectedKind ? { kind: selectedKind } : {}), ...(selectedYear !== null ? { year: selectedYear } : {}) }
+  }
   if (head === 'u' && segments.length === 2) {
     const username = decode(segments[1])
     if (username === null || !isValidUsername(username)) return { name: 'landing' }
@@ -108,7 +115,13 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
 export function routeHref(route: Route): string {
   switch (route.name) {
     case 'landing':
-      return '#/'
+      if (!route.kind && route.year === undefined) return '#/'
+      {
+        const params = new URLSearchParams()
+        if (route.kind) params.set('kind', route.kind)
+        if (route.year !== undefined) params.set('year', String(route.year))
+        return `#/?${params}`
+      }
     case 'results':
       return `#/u/${encodeURIComponent(route.username)}?year=${route.year}`
     case 'shared':
@@ -139,6 +152,8 @@ export function routeHref(route: Route): string {
 /** Stable identity for a route, used to reset scroll/focus only when the page really changes. */
 export function routeKey(route: Route): string {
   switch (route.name) {
+    case 'landing':
+      return route.kind || route.year !== undefined ? `landing:${route.kind ?? ''}:${route.year ?? ''}` : 'landing'
     case 'results':
       return `u:${route.username.toLowerCase()}:${route.year}`
     case 'shared':

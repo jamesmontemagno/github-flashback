@@ -11,6 +11,7 @@ const pages: Array<[name: string, path: string]> = [
   ['snapshot link unavailable', './#/share/octocat?year=2025'],
   ['demo dashboard', './#/demo'],
   ['head-to-head scoreboard', './#/compare/octocat/hubot?year=2024&demo=1'],
+  ['repository report', './#/repo?year=2025&demo=1'],
   ['repo start', './#/repo'],
   ['compare start', './#/compare'],
   ['AI usage start', './#/copilot'],
@@ -131,6 +132,50 @@ test.describe('brand accessibility', () => {
       await expect(kinds.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'true')
       const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze()
       expect(violations.map((v) => `${kind} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    }
+  })
+
+  test('other Flashbacks link to the selected home-page report on desktop and phone', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    const reports = [
+      { path: './#/demo?year=2025', current: 'Developer profile' },
+      { path: './#/compare/octocat/hubot?year=2025&demo=1', current: 'Head to head' },
+      { path: './#/repo?year=2025&demo=1', current: 'Repository' },
+      { path: './#/copilot/report?year=2025&demo=1', current: 'AI usage' },
+    ]
+    const kinds = ['Developer profile', 'Head to head', 'Repository', 'AI usage']
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 850 })
+      for (const report of reports) {
+        await page.goto(report.path)
+        const more = page.getByRole('region', { name: 'Explore another Flashback' })
+        await expect(more.getByRole('link')).toHaveCount(3)
+        await expect(more.getByRole('link', { name: report.current })).toHaveCount(0)
+        await more.scrollIntoViewIfNeeded()
+        expect(await more.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+        const { violations } = await new AxeBuilder({ page }).include('.fb-more').withTags(tags).analyze()
+        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+        for (const kind of kinds.filter((item) => item !== report.current)) {
+          await more.getByRole('link', { name: new RegExp(`^${kind}`) }).click()
+          await expect(page.getByRole('radio', { name: kind })).toHaveAttribute('aria-checked', 'true')
+          await expect(page.getByLabel('Year', { exact: true }).first()).toHaveValue('2025')
+          await page.goBack()
+          await expect(more.getByRole('link')).toHaveCount(3)
+        }
+      }
+    }
+  })
+
+  test('profile and comparison reports can try another year', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    for (const [path, expected] of [
+      ['./#/demo?variant=light&year=2025', '#/demo?variant=light&year=2024'],
+      ['./#/compare/octocat/hubot?year=2025&demo=1', '#/compare/octocat/hubot?year=2024&demo=1'],
+    ]) {
+      await page.goto(path)
+      await page.getByLabel('Try another year').selectOption('2024')
+      await expect.poll(() => new URL(page.url()).hash).toBe(expected)
+      await expect(page.getByLabel('Try another year')).toHaveValue('2024')
     }
   })
 

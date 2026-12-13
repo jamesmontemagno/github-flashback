@@ -9,7 +9,7 @@ const levels = [1, 2, 4, 3, 1, 2, 1, 3, 4, 2, 3, 5, 3, 2, 4, 1, 3, 2, 4, 5, 4, 2
 const wave = [4, 9, 5, 11, 14, 7, 18, 23, 13, 17, 8, 4, 8, 12, 6, 10, 20, 15, 23, 12, 7, 13, 10, 5, 8, 3, 7, 13, 19, 9, 14, 6, 3]
 
 /** Cover art only: the meter on a finished report uses the visitor's real monthly counts. */
-function CoverArt({ kind }: { kind: ReportKind }) {
+export function CoverArt({ kind }: { kind: ReportKind }) {
   const spectrum = useId()
   if (kind === 'repo') {
     // Stretch only the connector. Percentage positions keep the nodes on the branch without scaling their radii.

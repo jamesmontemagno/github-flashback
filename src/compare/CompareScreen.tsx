@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { Heading } from '@primer/react-brand/esm'
 import { Icon } from '../app/components/icons.tsx'
+import { OtherFlashbacks } from '../app/components/OtherFlashbacks.tsx'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { routeHref, type Navigate } from '../app/router.ts'
 import { CompareForm } from './CompareForm.tsx'
@@ -121,6 +122,8 @@ export default function CompareScreen({ a, b, year, demo = false, navigate }: Co
           <CompareShare a={data.pair.a} b={data.pair.b} verdict={verdict} year={year} demo={demo} />
         </Suspense>
       </div>
+      <OtherFlashbacks current="compare" year={year} onYearChange={(nextYear) =>
+        navigate({ name: 'compare', a: target.a, b: target.b, year: nextYear, ...(demo ? { demo: true } : {}) })} />
     </section>
   )
 }

@@ -79,7 +79,7 @@ function App() {
         <ExperienceBreadcrumbs route={route} />
         <ErrorBoundary resetKey={key} fallback={(reset, error) => <CrashScreen onReset={reset} error={error} navigate={navigate} />}>
           <Suspense fallback={<PageFallback />}>
-            {route.name === 'landing' && <Landing navigate={openReport} />}
+            {route.name === 'landing' && <Landing key={key} navigate={openReport} initialKind={route.kind} initialYear={route.year} />}
             {route.name === 'about' && <Landing navigate={navigate} />}
             {route.name === 'demo' && <DemoScreen variant={route.variant} year={route.year} navigate={navigate} />}
             {route.name === 'copilot' && <Landing key="ai" navigate={openReport} initialKind="ai" initialYear={route.year} />}

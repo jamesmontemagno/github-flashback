@@ -19,6 +19,7 @@ import { Summary } from '../dashboard/Summary.tsx'
 import { VoiceSection } from '../dashboard/Voice.tsx'
 import { WorkSection } from '../dashboard/Work.tsx'
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
+import { OtherFlashbacks } from '../components/OtherFlashbacks.tsx'
 import '../styles/dashboard.css'
 import '../styles/story.css'
 
@@ -84,6 +85,10 @@ export function Dashboard({ stats: baseStats, mode, navigate, variant, openVideo
         download={baseStats} {...(openedFrom ? { openedFrom } : {})} />
       <ReportChapters key={`${stats.username}:${stats.year}:${mode}`}
         chapters={progressChapters.map((chapter, index) => ({ ...chapter, content: chapters[index] }))} />
+      <OtherFlashbacks current="profile" year={stats.year} onYearChange={(year) =>
+        navigate(mode === 'demo'
+          ? { name: 'demo', variant: variant ?? 'heavy', year }
+          : { name: 'results', username: stats.username, year })} />
     </div>
   )
 }
