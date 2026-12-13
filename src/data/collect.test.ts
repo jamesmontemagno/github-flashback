@@ -24,6 +24,7 @@ import {
 import repoFixtures from './__fixtures__/repos.json'
 import { createBoostFake, DEFAULT_EXPECTED, type BoostFakeOptions } from './__fixtures__/boostGraphql.ts'
 import { profileGraphBody } from './__fixtures__/profileGraph.ts'
+import { computeStats } from '../stats/compute/index.ts'
 
 const NOW = '2026-03-12T12:00:00Z'
 const query = (call: RecordedCall) => call.url.searchParams.get('q') ?? ''
@@ -396,7 +397,7 @@ describe('collectAll: calendar', () => {
     expect(calendar.days.filter((day) => day.count === 0).every((day) => day.level === 0)).toBe(true)
   })
 
-  it('falls back to the public graph without a token if the signed-in calendar is incomplete', async () => {
+  it('uses the credential-free public graph even if the signed-in calendar is incomplete', async () => {
     const profileGraph = profileGraphBody('2026-03-12', { '2025-12-30': 500, '2026-01-05': 40, '2026-03-12': 2 })
     const { collect, github } = setupBoost({
       viewer: 'other-person',
@@ -415,19 +416,24 @@ describe('collectAll: calendar', () => {
     expect(graphCalls[0].headers.has('authorization')).toBe(false)
   })
 
-  it.each([USERNAME, 'other-person'])('prefers the signed-in calendar for %s without enabling private details', async (viewer) => {
+  it.each([
+    { viewer: USERNAME, quick: false },
+    { viewer: 'other-person', quick: false },
+    { viewer: USERNAME, quick: true },
+    { viewer: 'other-person', quick: true },
+  ])('prefers the public graph for $viewer (quick: $quick) without enabling private details', async ({ viewer, quick }) => {
     const profileGraph = profileGraphBody('2026-03-12', { '2025-12-31': 500, '2026-03-12': 42 })
     const run = { options: { year: 2026 }, mock: { graphql: true, profileGraph } }
     const anonymous = await setup(run).collect()
-    const { collect, github, fake } = setupBoost({ viewer, previousYearTotal: 100, yearTotals: { 2025: 100 }, dayCount: () => 1 }, run)
-    const signed = await collect({ token: 'test', viewer })
+    const { collect, github, fake } = setupBoost({ viewer, previousYearTotal: 100, yearTotals: { 2025: 100 }, dayCount: () => 0 }, run)
+    const signed = await collect({ token: 'test', viewer, quick })
 
     expect(anonymous.calendar.source).toBe('profile')
     expect(anonymous.calendar.days.at(-1)?.count).toBe(42)
-    expect(signed.calendar).toMatchObject({ source: 'graphql', previousYearTotal: 100 })
+    expect(signed.calendar).toMatchObject({ source: 'profile', previousYearTotal: 100 })
     expect(signed.calendar.days).toHaveLength(71)
-    expect(signed.calendar.days.at(-1)).toEqual({ date: '2026-03-12', count: 1, level: 1 })
-    expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(false)
+    expect(signed.calendar.days).toEqual(anonymous.calendar.days)
+    expect(github.calls.filter((call) => call.url.hostname === 'github.com')).toHaveLength(1)
     expect(fake.ofDocument('private')).toHaveLength(0)
     if (viewer === USERNAME) {
       expect(signed.boost?.includesPrivate).toBe(false)
@@ -436,6 +442,18 @@ describe('collectAll: calendar', () => {
       expect(fake.ofDocument('calendar')).toHaveLength(1)
       expect(fake.requests.every((r) => r.document === 'calendar' || r.document === 'history')).toBe(true)
     }
+  })
+
+  it.each([USERNAME, 'other-person'])('keeps the public graph even when the signed-in total is higher for %s', async (viewer) => {
+    const profileGraph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
+    const { collect } = setupBoost({ viewer, dayCount: () => 1, yearTotals: { 2026: 999 } }, { mock: { graphql: true, profileGraph } })
+    const data = await collect({ year: 2026, token: 'test', viewer })
+    expect(data.calendar.source).toBe('profile')
+    expect(data.calendar.days.at(-1)?.count).toBe(42)
+    const stats = computeStats(data, { now: new Date(NOW) })
+    expect(stats.calendar.total).toBe(42)
+    expect(stats.totals.contributions.value).toBe(42)
+    expect(stats.yearHistory?.find((entry) => entry.year === 2026)?.total).toBe(42)
   })
 
   it('retains the selected calendar and previous year if a long account history times out', async () => {
@@ -454,7 +472,7 @@ describe('collectAll: calendar', () => {
     const cache = createWrappedCache({ indexedDB: null })
     const profileGraph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
     const run = { options: { year: 2026, token: 'test', viewer: USERNAME }, mock: { graphql: true, profileGraph }, deps: { cache } }
-    const signedIn = await setupBoost({}, run).collect()
+    const signedIn = await setupBoost({}, { ...run, mock: { graphql: true } }).collect()
     expect(signedIn.calendar.source).toBe('graphql')
     const { collect, fake, github } = setupBoost({}, run)
     const snapshot = await collect({ forPublicShare: true, includePrivate: true })
@@ -464,13 +482,15 @@ describe('collectAll: calendar', () => {
     expect(snapshot.boost).toBeNull()
     expect(fake.requests).toEqual([])
     expect(github.searches().every((call) => query(call).includes('is:public'))).toBe(true)
-    expect((await collect()).calendar).toEqual(signedIn.calendar)
+    const again = await collect()
+    expect(fake.requests.length).toBeGreaterThan(0)
+    expect(again.calendar.source).toBe('profile')
   })
 
-  it('starts the graph in parallel and accepts a late result up to ten seconds after the other requests finish', async () => {
+  it('starts the graph in parallel even when signed in and accepts a late result up to ten seconds after the other requests finish', async () => {
     vi.useFakeTimers()
     try {
-      const { collect, github } = setup({
+      const { collect, github } = setupBoost({ dayCount: () => 0 }, {
         mock: {
           respond: ({ url }) => {
             if (url.pathname.endsWith('/starred')) return new Promise((resolve) => setTimeout(() => resolve(jsonResponse([])), 12_000))
@@ -481,7 +501,7 @@ describe('collectAll: calendar', () => {
           },
         },
       })
-      const pending = collect({ year: 2026 })
+      const pending = collect({ year: 2026, token: 'test', viewer: USERNAME })
       await vi.advanceTimersByTimeAsync(0)
       expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(true)
       await vi.advanceTimersByTimeAsync(21_000)
@@ -494,13 +514,43 @@ describe('collectAll: calendar', () => {
     }
   })
 
-  it('keeps the signed-in calendar for private reports without waiting for a public graph', async () => {
+  it('uses the public graph for private reports while retaining signed-in details', async () => {
     const profileGraph = profileGraphBody('2026-03-12', { '2026-03-12': 42 })
-    const { collect, github } = setupBoost({ viewer: USERNAME }, { mock: { graphql: true, profileGraph } })
+    const { collect, github } = setupBoost({ viewer: USERNAME, dayCount: () => 0, yearTotals: { 2026: 999 } }, { mock: { graphql: true, profileGraph } })
     const data = await collect({ year: 2026, token: 'test', viewer: USERNAME, includePrivate: true })
 
-    expect(data.calendar.source).toBe('graphql')
-    expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(false)
+    expect(data.calendar.source).toBe('profile')
+    expect(github.calls.some((call) => call.url.hostname === 'github.com')).toBe(true)
+    expect(data.boost?.includesPrivate).toBe(true)
+    expect(data.boost?.exactCounts?.contributions).not.toBe(42)
+    const stats = computeStats(data, { now: new Date(NOW) })
+    expect(stats.calendar.total).toBe(42)
+    expect(stats.totals.contributions).toMatchObject({ value: 42, provenance: 'exact' })
+    expect(stats.yearHistory?.find((entry) => entry.year === 2026)?.total).toBe(42)
+  })
+
+  it.each(['missing', 'incomplete', 'mismatched', 'timed-out'])('falls back to the signed-in calendar when the public graph is %s', async (failure) => {
+    vi.useFakeTimers()
+    try {
+      const profileGraph = profileGraphBody('2026-03-12', { '2026-03-12': 42_000 })
+      if (failure === 'incomplete') profileGraph.weeks.at(-1)!.contribution_days.pop()
+      if (failure === 'mismatched') profileGraph.total_contributions++
+      const { collect } = setupBoost({ viewer: USERNAME, dayCount: () => 1 }, {
+        mock: {
+          profileGraph: failure === 'missing' ? undefined : profileGraph,
+          respond: ({ url }) => url.hostname === 'github.com' && failure === 'timed-out' ? new Promise(() => {}) : undefined,
+        },
+      })
+      const pending = collect({ year: 2026, token: 'test', viewer: USERNAME })
+      await vi.advanceTimersByTimeAsync(10_001)
+      const { calendar } = await pending
+      expect(calendar.source).toBe('graphql')
+      expect(calendar.days).toHaveLength(71)
+      expect(calendar.days.reduce((sum, day) => sum + day.count, 0)).toBe(71)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('uses the search estimate when neither the signed-in nor public calendar is complete', async () => {
