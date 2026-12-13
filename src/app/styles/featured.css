@@ -115,6 +115,13 @@
   display: grid;
   gap: var(--space-2);
   margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: zoom-in;
   opacity: 0;
   transform: translate3d(0, 1.5rem, 0) scale(0.96);
   transition:
@@ -140,6 +147,20 @@
 
 .wr-featured__card:hover .wr-featured__img {
   border-color: var(--accent-line);
+}
+
+.wr-featured__card:focus-visible {
+  outline: none;
+}
+
+.wr-featured__card:focus-visible .wr-featured__img {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Keyboard browsing parks each lane at its start so the focused card can scroll into view instead of drifting off. */
+.wr-featured.is-browsing .wr-featured__track {
+  animation: none;
 }
 
 /* Zero width so a long label never stretches the card past its image. */
@@ -204,5 +225,177 @@
 
   .wr-featured__head {
     margin-block-end: var(--space-5);
+  }
+}
+
+/* Lightbox: one Featured Flashback at full size over a dark backdrop. */
+.wr-lightbox {
+  width: min(1200px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  background: transparent;
+  color: var(--text-default);
+}
+
+.wr-lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.wr-lightbox::backdrop {
+  background: rgb(0 0 0 / 90%);
+  backdrop-filter: blur(6px);
+}
+
+.wr-lightbox__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.wr-lightbox__title {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.wr-lightbox__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wr-lightbox__count {
+  flex: none;
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.wr-lightbox__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: var(--brand-borderWidth-thin) solid var(--border-default);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  cursor: pointer;
+}
+
+.wr-lightbox__icon:hover {
+  border-color: var(--accent-line);
+}
+
+.wr-lightbox__icon:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wr-lightbox__stage {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.wr-lightbox__img {
+  grid-column: 2;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(calc(100dvh - 180px), 720px);
+  border: var(--brand-borderWidth-thin) solid var(--border-default);
+  background: var(--surface-raised);
+  object-fit: contain;
+}
+
+.wr-lightbox__nav--prev {
+  grid-column: 1;
+}
+
+.wr-lightbox__nav--prev svg {
+  transform: rotate(90deg);
+}
+
+.wr-lightbox__nav--next {
+  grid-column: 3;
+}
+
+.wr-lightbox__nav--next svg {
+  transform: rotate(-90deg);
+}
+
+.wr-lightbox__desc {
+  max-width: 70ch;
+  margin: 0 auto;
+  color: var(--text-default);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wr-lightbox[open] {
+    animation: wr-lightbox-in var(--dur) var(--ease-out) backwards;
+  }
+
+  .wr-lightbox__img {
+    animation: wr-lightbox-img 240ms var(--ease-out) backwards;
+  }
+}
+
+@keyframes wr-lightbox-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes wr-lightbox-img {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (max-width: 640px) {
+  .wr-lightbox__stage {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .wr-lightbox__img {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .wr-lightbox__nav {
+    grid-row: 2;
+  }
+
+  .wr-lightbox__nav--prev {
+    grid-column: 1;
+    justify-self: end;
+  }
+
+  .wr-lightbox__nav--next {
+    grid-column: 2;
+    justify-self: start;
   }
 }
