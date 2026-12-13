@@ -14,6 +14,7 @@ import { yearOptions } from '../app/years.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ReportSun } from '../app/components/ReportSun.tsx'
+import { OtherFlashbacks } from '../app/components/OtherFlashbacks.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { Section } from '../app/dashboard/common.tsx'
 import { ReportChapters } from '../app/dashboard/ReportChapters.tsx'
@@ -198,6 +199,7 @@ function AiReport({ usage, source, remembered, notes, navigate }: AiReportProps)
       <ReportChapters key={`${usage.year}:${usage.generatedAt}:${source}`} id="ai-chapters"
         label={`Your ${brand} usage Flashback story`} navigationLabel="AI usage Flashback chapters" chapters={chapters} />
       <AiControls usage={usage} isExample={isExample} remembered={remembered} navigate={navigate} />
+      <OtherFlashbacks current="ai" year={usage.year} />
     </div>
   )
 }

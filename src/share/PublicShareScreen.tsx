@@ -9,6 +9,7 @@ import type { Stat as StatValue } from '../stats/types.ts'
 import { shouldOpenTheater } from '../video/theaterPrefs.ts'
 import { useDocumentTitle, useMatchMedia } from '../app/hooks.ts'
 import { routeHref } from '../app/router.ts'
+import { OtherFlashbacks } from '../app/components/OtherFlashbacks.tsx'
 import { copyPlainText } from './flow.ts'
 import '../app/styles/status.css'
 import './publicShare.css'
@@ -265,6 +266,7 @@ export default function PublicShareScreen({ username, year }: { username: string
         </p>
         <YourTurn snapshot={snapshot} />
       </div>
+      <OtherFlashbacks current="profile" year={snapshot.year} />
     </section>
   )
 }
@@ -370,6 +372,7 @@ function FullPublicWrapped({ snapshot }: { snapshot: PublicWrappedSnapshotV2 }) 
         </p>
         <YourTurn snapshot={snapshot} />
       </div>
+      <OtherFlashbacks current="profile" year={snapshot.year} />
     </section>
   )
 }

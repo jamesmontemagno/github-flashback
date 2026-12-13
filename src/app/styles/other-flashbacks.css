@@ -1,0 +1,41 @@
+.fb-more {
+  padding-block: var(--space-6);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.fb-more > h2 {
+  margin: 0;
+}
+
+.fb-more > p {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+
+.fb-more__year {
+  width: min(100%, 14rem);
+  margin-top: var(--space-4);
+}
+
+.fb-more__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.fb-more__card {
+  color: var(--text-default);
+  text-decoration: none;
+}
+
+.fb-more__card .fb-kind__head > svg {
+  color: var(--kind-from);
+  flex: none;
+}
+
+@media (max-width: 42rem) {
+  .fb-more__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

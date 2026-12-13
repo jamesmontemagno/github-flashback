@@ -14,6 +14,7 @@ import { Freshness } from '../app/components/Freshness.tsx'
 import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ReportSun } from '../app/components/ReportSun.tsx'
+import { OtherFlashbacks } from '../app/components/OtherFlashbacks.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
@@ -795,6 +796,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
         </div>
       )}
       <RepoControls stats={stats} navigate={navigate} onRefresh={onRefresh} />
+      <OtherFlashbacks current="repo" year={stats.year} />
     </div>
   )
 }

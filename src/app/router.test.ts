@@ -12,6 +12,15 @@ describe('parseHash', () => {
     expect(parseHash('#/u', NOW)).toEqual({ name: 'landing' })
   })
 
+  it('round-trips a selected home-page Flashback and year, ignoring invalid values', () => {
+    for (const kind of ['profile', 'compare', 'repo', 'ai'] as const) {
+      const route = { name: 'landing', kind, year: 2024 } as const
+      expect(parseHash(routeHref(route), NOW)).toEqual(route)
+      expect(routeKey(route)).not.toBe(routeKey({ name: 'landing' }))
+    }
+    expect(parseHash('#/?kind=unknown&year=9999', NOW)).toEqual({ name: 'landing' })
+  })
+
   it('parses results with an optional year', () => {
     expect(parseHash('#/u/octocat?year=2024', NOW)).toEqual({
       name: 'results',
