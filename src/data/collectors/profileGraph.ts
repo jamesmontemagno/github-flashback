@@ -30,7 +30,7 @@ const isIsoDate = (value: unknown): value is IsoDate => typeof value === 'string
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 const isSunday = (date: IsoDate) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0
 
-/** The days of `span` from a `.contribs` body, or null unless it covers the span and adds up to its own total. */
+/** The days of `span` from a `.contribs` body, or null unless it has every day of the span and its days fit its own total. */
 export function parseProfileGraph(body: unknown, span: DateSpan): ProfileGraph | null {
   if (!isRecord(body) || !Array.isArray(body.weeks)) return null
   const { from, to, total_contributions: total } = body
@@ -53,8 +53,13 @@ export function parseProfileGraph(body: unknown, span: DateSpan): ProfileGraph |
       sum += day.count
     }
   }
-  // Check the whole window before normalisation can turn a missing date into a zero.
-  if (days.size !== windowDays || sum !== total) return null
+  // Check before normalisation can turn a missing date into a zero. GitHub sometimes omits the window's first
+  // week; that is fine when it falls before the span, but every day of the span must be there.
+  const spanDays = daysBetween(span.from, span.to) + 1
+  let covered = 0
+  for (const date of days.keys()) if (date >= span.from && date <= span.to) covered++
+  if (covered !== spanDays) return null
+  if (days.size === windowDays ? sum !== total : sum > total) return null
   return { days: normaliseDays(days, span) }
 }
 
