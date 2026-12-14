@@ -23,7 +23,8 @@ import {
 } from '../render/index.ts'
 import { drawTapeStripe, speedType } from '../render/sunset.ts'
 import { loadTape } from './cassette.ts'
-import { cameraAt, drawHighway, driveView } from './highway.ts'
+import { cameraAt, drawHighway, driveView, SIDE_PANEL } from './highway.ts'
+import { classicRide, type Ride } from './ride.ts'
 import { createScrubber, drawVideoHud, scrubAt } from './timeline/tape.ts'
 import { LATCH_AT, VIDEO_FPS, type VideoScene } from './types.ts'
 
@@ -34,7 +35,8 @@ interface DriveOptions {
   label: string
   cassette: string
   scenes: readonly VideoScene[]
-  urban?: boolean
+  /** Only the full-year cut has a personalized ride and camera. */
+  ride?: Ride
   theme?: Theme
 }
 
@@ -47,22 +49,23 @@ export interface DriveFrame {
   lt: number
   index: number
   seed: number
+  ride: Ride
 }
 
-/** The same landscape runs through the whole film. Only the camera and the typography change at a cut. */
-export function createDrive({ size, seed, year, label, cassette, scenes, urban = false, theme = themes.sunset }: DriveOptions) {
+export function createDrive({ size, seed, year, label, cassette, scenes, ride, theme = themes.sunset }: DriveOptions) {
   const L = makeLayout(size)
   const { width } = size
   const { safe, s } = L
   const duration = scenes[scenes.length - 1].end
   const boundaries = scenes.slice(1).map((scene) => scene.start)
   const scrub = createScrubber(size, seed, s)
-  const sides = scenes.map(({ id }) =>
-    Number(L.orientation === 'landscape' && !['totals', 'busiest', 'years', 'boost'].includes(id) && !id.startsWith('credits')),
+  const cutaways = scenes.map(({ id }) => id === 'busiest' || id === 'rhythm')
+  const sides = scenes.map(({ id }, i) =>
+    Number(L.orientation === 'landscape' && !cutaways[i] && !['totals', 'years', 'boost'].includes(id) && !id.startsWith('credits')),
   )
   const shots = scenes.map(({ id }, i) => {
     if (sides[i]) return 1
-    if (i === 0) return L.tall ? 0.8 : 0.31
+    if (i === 0) return L.tall ? (ride ? 0.45 : 0.8) : 0.31
     return ['streak', 'archetype', 'spotlight', 'outro'].includes(id) ? 0.18 : 0
   })
   const afterglow = scenes.map(({ id }) => Number(id.startsWith('copilot')))
@@ -79,30 +82,40 @@ export function createDrive({ size, seed, year, label, cassette, scenes, urban =
       const { start, end } = scenes[index]
       const lt = t - start
       const env = { ctx, size, dpr: 1, theme }
-      const side = cameraAt(t, start, end, sides, index)
-      const open = cameraAt(t, start, end, shots, index)
-      // Integrate the first second of acceleration analytically, so a seek never needs the preceding frames.
-      const elapsed = Math.max(0, t - LATCH_AT)
-      const travel = elapsed < 1 ? elapsed ** 2 / 2 : elapsed - 0.5
-      const view = driveView(env, travel, seed, urban, side, open)
-      view.violet = cameraAt(t, start, end, afterglow, index)
-      const exit = easeInOutCubic(progress(t, duration - 2.9, duration - 0.08))
-      ctx.globalAlpha = 1
-      drawHighway(env, view, year, side, exit)
-
-      // Reserve the whole sunset and car silhouette. Use the settled shot for layout so text never breathes with the camera.
       const split = sides[index] === 1
-      const settled = driveView(env, t, seed, urban, sides[index], shots[index])
-      const bottom = split ? safe.y + safe.h - s(12) : settled.horizon - settled.radius * 1.72
-      const body = { x: left, y: top, w: split ? safe.w * 0.545 : safe.w, h: bottom - top }
-      const entry = easeOutCubic(progress(lt, index ? 0 : 1.16, index ? 0.4 : 1.8))
-      const leave = index + 1 < scenes.length ? easeInOutCubic(progress(t, end - 0.23, end)) : 0
-      if (entry > 0)
-        withState(ctx, () => {
-          ctx.globalAlpha = entry * (1 - leave)
-          ctx.translate((1 - entry - leave) * s(56), 0)
-          paint({ env, L, lt, body, side: split, index, seed })
-        })
+      const body = { x: left, y: top, w: split ? safe.w * SIDE_PANEL : safe.w, h: safe.y + safe.h - s(12) - top }
+      const frame = { env, L, lt, body, side: split, index, seed, ride: ride ?? classicRide }
+      ctx.globalAlpha = 1
+      if (cutaways[index]) {
+        // These shots fill the frame, rather than sliding a title over the highway.
+        ctx.fillStyle = drive.ink
+        ctx.fillRect(0, 0, width, size.height)
+        withState(ctx, () => paint(frame))
+      } else {
+        const side = cameraAt(t, start, end, sides, index)
+        const open = cameraAt(t, start, end, shots, index)
+        // Project time includes the cutaways. A seek never needs the preceding frames.
+        const elapsed = Math.max(0, t - LATCH_AT)
+        const travel = elapsed < 1 ? elapsed ** 2 / 2 : elapsed - 0.5
+        const view = driveView(L, travel, seed, ride, side, open)
+        view.violet = cameraAt(t, start, end, afterglow, index)
+        const exit = easeInOutCubic(progress(t, duration - 2.9, duration - 0.08))
+        drawHighway(env, view, year, side, exit)
+
+        // Use the settled shot for layout so text never breathes with the camera.
+        if (!split) {
+          const settled = driveView(L, t, seed, ride, sides[index], shots[index])
+          body.h = settled.horizon - settled.radius * 1.72 - top
+        }
+        const entry = easeOutCubic(progress(lt, index ? 0 : 1.16, index ? 0.4 : 1.8))
+        const leave = index + 1 < scenes.length ? easeInOutCubic(progress(t, end - 0.23, end)) : 0
+        if (entry > 0)
+          withState(ctx, () => {
+            ctx.globalAlpha = entry * (1 - leave)
+            ctx.translate((1 - entry - leave) * s(56), 0)
+            paint(frame)
+          })
+      }
       const cut = scrubAt(t, boundaries)
       if (cut) scrub(ctx, theme, cut, t)
       const mark = drawLogo(env, left, safe.y, s(36))
@@ -111,7 +124,7 @@ export function createDrive({ size, seed, year, label, cassette, scenes, urban =
         { size: s(32), weight: 730, color: ink.paper }, { maxWidth: right - siteX - s(285), minSize: s(18) })
       drawText(
         env,
-        index || urban ? label : 'DRIVE BACK',
+        index ? label : 'DRIVE BACK',
         left,
         safe.y + s(73),
         { size: s(23), weight: 620, family: 'mono', color: ink.cream },

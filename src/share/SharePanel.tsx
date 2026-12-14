@@ -827,7 +827,7 @@ function VideoShare({
         <div>
           <Heading as="h3" size="6" className="sp-h">Share the video</Heading>
           <p className="sp-help">
-            {kind === 'copilot' ? 'Your AI tracks' : 'Your year on a sunset drive'}, rendered in your browser.
+            {kind === 'copilot' ? 'Your AI tracks' : 'A road trip through your GitHub year'}, rendered in your browser.
             Preparing takes a moment, then sharing is one tap.
           </p>
         </div>
