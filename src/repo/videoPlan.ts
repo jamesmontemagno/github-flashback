@@ -1,5 +1,7 @@
 import { formatInt, plural } from '../app/fmt.ts'
 import type { VideoAspectId } from '../render/types.ts'
+import { hashSeed } from '../util/rng.ts'
+import type { MusicStyleId } from '../video/audio/styles.ts'
 import { LATCH_AT, VIDEO_FPS, type AudioCue, type VideoScene } from '../video/types.ts'
 import { byContributorCommits, COPILOT_NAME, hasCopilot } from './compute.ts'
 import { isKnown, statText } from './copy.ts'
@@ -19,6 +21,18 @@ export type RepoVideoScene = VideoScene & SceneData
 export const creditColumns = (aspect: VideoAspectId): number => aspect === 'landscape' ? 3 : aspect === 'square' ? 2 : 1
 const PAGE_SIZE: Record<VideoAspectId, number> = { vertical: 8, square: 8, landscape: 12 }
 export const FINALE_CHORD_AT = 1.4
+
+/** Separate pools so the recap and thank-you cuts of one repo never share a style. */
+export const REPO_MUSIC_STYLES: Readonly<Record<RepoVideoKind, readonly MusicStyleId[]>> = {
+  recap: ['city-drive', 'daily-driver', 'polyglot', 'the-closer'],
+  thanks: ['victory-lap', 'the-pioneer', 'weekend-warrior'],
+}
+
+/** Seeded, not random: preview, studio, and export must all hear the same song for a repo and year. */
+export function repoMusicStyle({ repo, year }: Pick<RepoStats, 'repo' | 'year'>, kind: RepoVideoKind): MusicStyleId {
+  const pool = REPO_MUSIC_STYLES[kind]
+  return pool[hashSeed(`repo-music:${repo.fullName.toLowerCase()}:${year}:${kind}`) % pool.length]!
+}
 
 export interface RepoVideoMetric {
   label: string

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { VideoAspectId } from '../render/types.ts'
 import { demoRepoStats } from './demo.ts'
-import { collectPortraits, creditName, creditNote, rankedCredits, planRepoVideo, repoVideoCues, repoVideoMetrics, type RepoVideoKind } from './videoPlan.ts'
+import { collectPortraits, creditName, creditNote, rankedCredits, planRepoVideo, REPO_MUSIC_STYLES, repoMusicStyle, repoVideoCues, repoVideoMetrics, type RepoVideoKind } from './videoPlan.ts'
 import { buildRepoVideoProject } from './video.ts'
 import { atLeast, exact, sampled, unavailable } from './stat.ts'
 import type { RepoCopilot } from './types.ts'
@@ -159,6 +159,19 @@ describe('repository video cuts', () => {
     expect(main.size).toEqual({ width: 1080, height: 1920 })
     expect(thanks.size).toEqual({ width: 1920, height: 1080 })
     expect(main.seed).not.toBe(thanks.seed)
+    expect(main.musicStyle).toBe(repoMusicStyle(stats, 'recap'))
+    expect(thanks.musicStyle).toBe(repoMusicStyle(stats, 'thanks'))
+  })
+
+  it('picks each cut a steady song from its own pool, varying across repositories', () => {
+    const named = (fullName: string) => ({ repo: { ...stats.repo, fullName }, year: 2024 })
+    const repos = Array.from({ length: 40 }, (_, i) => named(`owner/repo-${i}`))
+    for (const kind of ['recap', 'thanks'] as const) {
+      const styles = repos.map((r) => repoMusicStyle(r, kind))
+      expect(new Set(styles)).toEqual(new Set(REPO_MUSIC_STYLES[kind]))
+      expect(repos.map((r) => repoMusicStyle(r, kind))).toEqual(styles)
+    }
+    expect(repoMusicStyle(named('Owner/Repo'), 'recap')).toBe(repoMusicStyle(named('owner/repo'), 'recap'))
   })
 
   it('gives a fuller credits page more reading time and keeps cues aligned', () => {
