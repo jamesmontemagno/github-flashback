@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent } from 'react'
 import { Button, Heading } from '@primer/react-brand/esm'
+import { brandConfig } from '../../brand/brand.config.ts'
 import { arrangeFeatured, FEATURED_WRAPS, type FeaturedWrap } from '../featured.ts'
 import { useInView, useReducedMotion } from '../hooks.ts'
 import { FeaturedLightbox } from './FeaturedLightbox.tsx'
@@ -68,6 +69,14 @@ export function FeaturedWraps({ items = FEATURED_WRAPS }: { items?: readonly Fea
         {rows.map((row, r) => (
           <FeaturedLane key={r} items={row} row={r} moving={moving} onOpen={open} />
         ))}
+      </div>
+      <div className="wr-container wr-featured__submit">
+        <p>Want to be featured? Open Share in your Flashback, choose a card, and select <strong>Download PNG</strong>.
+          Attach the PNG to the GitHub issue. Submissions are public.</p>
+        <Button as="a" variant="secondary" size="small"
+          href={`${brandConfig.repoUrl}/issues/new?template=featured-card.yml`}>
+          Submit yours
+        </Button>
       </div>
       {viewing !== null && <FeaturedLightbox items={designs} index={viewing} onIndex={setViewing} onClose={close} />}
     </section>
