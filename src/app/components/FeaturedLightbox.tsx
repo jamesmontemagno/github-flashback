@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react'
 import type { FeaturedWrap } from '../featured.ts'
+import { reportKinds } from '../reportKinds.ts'
 import { trapDialogTabKeyDown } from '../dialogKeys.ts'
 import { Icon } from './icons.tsx'
 
@@ -65,7 +66,7 @@ export function FeaturedLightbox({ items, index, onIndex, onClose }: Props) {
     >
       <div className="wr-lightbox__bar">
         <h2 id={`${id}-title`} className="wr-lightbox__title">
-          <span className="wr-featured__kind">{item.kind === 'repo' ? 'Repo' : 'Profile'}</span>
+          <span className="wr-featured__kind">{reportKinds[item.kind].label}</span>
           <span className="wr-lightbox__label">{item.label}</span>
         </h2>
         {count > 1 && (

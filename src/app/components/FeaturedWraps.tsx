@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEve
 import { Button, Heading } from '@primer/react-brand/esm'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { arrangeFeatured, FEATURED_WRAPS, type FeaturedWrap } from '../featured.ts'
+import { reportKinds } from '../reportKinds.ts'
 import { useInView, useReducedMotion } from '../hooks.ts'
 import { FeaturedLightbox } from './FeaturedLightbox.tsx'
 import { Icon } from './icons.tsx'
@@ -117,7 +118,7 @@ function FeaturedLane({ items, row, moving, onOpen }: { items: FeaturedWrap[]; r
 }
 
 function FeaturedCard({ item, hidden, onOpen }: { item: FeaturedWrap; hidden: boolean; onOpen: OpenCard }) {
-  const kind = item.kind === 'repo' ? 'Repo' : 'Profile'
+  const kind = reportKinds[item.kind].label
   return (
     <button type="button" className={`wr-featured__card wr-featured__card--${item.kind}`} aria-haspopup="dialog"
       tabIndex={hidden ? -1 : undefined}

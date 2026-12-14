@@ -118,6 +118,38 @@ test.describe('brand accessibility', () => {
     }
   })
 
+  test('featured submissions and Octocat samples use lightweight, correctly sized WebPs', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./')
+    const cards = page.locator('.wr-featured__set:not([aria-hidden]) .wr-featured__card')
+    await expect(cards.filter({ hasText: '@octocat' }).first()).toBeAttached()
+    await expect(cards.filter({ hasText: '@rajbos' }).first()).toBeAttached()
+    const images = await cards.locator('img').evaluateAll(async (nodes) => Promise.all(nodes.map(async (node) => {
+      const image = node as HTMLImageElement
+      const response = await fetch(image.src)
+      if (!response.ok) throw new Error(`Featured image failed: ${response.status} ${image.src}`)
+      const blob = await response.blob()
+      const bitmap = await createImageBitmap(blob)
+      const result = {
+        src: image.src, type: blob.type, bytes: blob.size,
+        width: bitmap.width, height: bitmap.height,
+        declaredWidth: Number(image.getAttribute('width')), declaredHeight: Number(image.getAttribute('height')),
+        loading: image.loading, decoding: image.decoding,
+      }
+      bitmap.close()
+      return result
+    })))
+    for (const image of images) {
+      expect(image.type, image.src).toBe('image/webp')
+      expect(image.bytes, image.src).toBeLessThanOrEqual(80 * 1024)
+      expect(image.height, image.src).toBeLessThanOrEqual(480)
+      expect(image.width, image.src).toBe(image.declaredWidth)
+      expect(image.height, image.src).toBe(image.declaredHeight)
+      expect(image.loading).toBe('lazy')
+      expect(image.decoding).toBe('async')
+    }
+  })
+
   test('a Featured Flashback opens in an accessible lightbox and returns focus on Escape', async ({ page }) => {
     await mockNetwork(page, 'ok')
     for (const width of [1280, 390]) {

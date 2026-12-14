@@ -119,3 +119,18 @@ it('shows still, keyboard-scrollable lanes when motion is reduced', () => {
     expect(lane.getAttribute('role')).toBe('region')
   }
 })
+
+it.each([
+  ['compare', 'Head to head'],
+  ['ai', 'AI usage'],
+] as const)('labels a featured %s card consistently in the lane and lightbox', (kind, label) => {
+  mockReducedMotion(true)
+  const items = FEATURED_WRAPS.filter((item) => item.kind === kind)
+  act(() => root.render(<FeaturedWraps items={items} />))
+  const card = host.querySelector<HTMLButtonElement>('.wr-featured__card')!
+  expect(card.querySelector('.wr-featured__kind')?.textContent).toBe(label)
+  expect(card.querySelector('img')?.getAttribute('loading')).toBe('lazy')
+  expect(card.querySelector('img')?.getAttribute('decoding')).toBe('async')
+  act(() => card.click())
+  expect(host.querySelector('.wr-lightbox__title .wr-featured__kind')?.textContent).toBe(label)
+})
