@@ -1,6 +1,6 @@
 /** Words for Repository Flashback: headlines, alt text, and share text. Celebratory, never a scoreboard. */
 import { brandConfig } from '../brand/brand.config.ts'
-import type { RepoCardTheme } from './card.ts'
+import type { RepoCardSize, RepoCardTheme } from './card.ts'
 import { defaultCardTheme } from '../render/themes.ts'
 import { routeHref } from '../app/router.ts'
 import { formatDate, formatHours, formatInt, MONTH_NAMES, plural, WEEKDAY_NAMES } from '../app/fmt.ts'
@@ -8,7 +8,7 @@ import { formatList } from '../stats/format.ts'
 import type { RepoStat, RepoStats } from './types.ts'
 import type { RepoDesign } from './highlights.ts'
 
-export type CardSizeName = 'landscape' | 'square'
+export type CardSizeName = RepoCardSize
 
 /** "n/a", "≈1,234", "100+", or "1,234": the number as a reader should see it. */
 export function statText(stat: RepoStat<number>, format: (n: number) => string = formatInt): string {

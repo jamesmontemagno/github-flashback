@@ -317,7 +317,7 @@ test('old bot-filter links show the standard report, cards, and video credits', 
 })
 
 const highDensity = test.extend({ deviceScaleFactor: 2 })
-highDensity('browses six designs and downloads the selected theme, design, and size', async ({ page }) => {
+highDensity('browses six designs and downloads the selected theme, design, and size', async ({ page }, testInfo) => {
   await mockNetwork(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
@@ -379,20 +379,26 @@ highDensity('browses six designs and downloads the selected theme, design, and s
   await share.getByRole('button', { name: 'Next card', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(share.getByRole('heading', { name: 'Shareable card: Pulse' })).toBeVisible()
-  await sizes.getByRole('radio', { name: 'Square' }).check()
-  await expect(share.getByRole('img', { name: /^Pulse card/ })).toBeVisible()
-  expect(await checkPng(/pulse-square-light\.png$/, 1080, 1080)).toBeGreaterThan(200)
-  const pendingZip = page.waitForEvent('download')
-  await share.getByRole('button', { name: 'Download all', exact: true }).click()
-  const archive = await pendingZip
-  expect(archive.suggestedFilename()).toBe('github-flashback-repo-2024-octocat-hello-world-all-square-light.zip')
-  const files = unzipSync(await readFile((await archive.path())!))
-  expect(Object.keys(files).sort()).toEqual(['crew', 'pace', 'pulse', 'ship', 'stack', 'yearbook'].map((design) =>
-    `github-flashback-repo-2024-octocat-hello-world-${design}-square-light.png`))
-  for (const bytes of Object.values(files)) {
-    const png = PNG.sync.read(Buffer.from(bytes))
-    expect([png.width, png.height]).toEqual([1080, 1080])
-    expect(png.data[0]).toBeGreaterThan(200)
+  for (const [label, size, height] of [['Square', 'square', 1080], ['Portrait', 'portrait', 1350]] as const) {
+    await sizes.getByRole('radio', { name: label }).check()
+    await expect(share.getByRole('img', { name: /^Pulse card/ })).toBeVisible()
+    await expect(share.locator('.sp-meta')).toHaveText(`1080×${height} PNG`)
+    const previewRatio = await share.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width / c.height)
+    expect(previewRatio).toBeCloseTo(1080 / height, 2)
+    expect(await checkPng(new RegExp(`pulse-${size}-light\\.png$`), 1080, height)).toBeGreaterThan(200)
+    const pendingZip = page.waitForEvent('download')
+    await share.getByRole('button', { name: 'Download all', exact: true }).click()
+    const archive = await pendingZip
+    expect(archive.suggestedFilename()).toBe(`github-flashback-repo-2024-octocat-hello-world-all-${size}-light.zip`)
+    const files = unzipSync(await readFile((await archive.path())!))
+    expect(Object.keys(files).sort()).toEqual(['crew', 'pace', 'pulse', 'ship', 'stack', 'yearbook'].map((design) =>
+      `github-flashback-repo-2024-octocat-hello-world-${design}-${size}-light.png`))
+    for (const [name, bytes] of Object.entries(files)) {
+      const png = PNG.sync.read(Buffer.from(bytes))
+      expect([png.width, png.height]).toEqual([1080, height])
+      expect(png.data[0]).toBeGreaterThan(200)
+      if (size === 'portrait') await testInfo.attach(name, { body: Buffer.from(bytes), contentType: 'image/png' })
+    }
   }
   await expect(share.getByRole('heading', { name: 'Shareable card: Pulse' })).toBeVisible()
   await expect(share.getByTestId('repo-share-status')).toHaveText('ZIP download started.')

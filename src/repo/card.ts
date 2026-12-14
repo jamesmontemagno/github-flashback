@@ -1,5 +1,5 @@
 /**
- * The Repository Flashback share card (landscape 1200x630 and square 1080x1080), drawn with the shared render
+ * The Repository Flashback share card (landscape 1200x630, square 1080x1080, and portrait 1080x1350), drawn with the shared render
  * primitives and themes. The card is a celebration of the project: the headline number, a few friendly totals, the
  * year's rhythm, the repository's personality, and its languages. It never ranks people.
  */
@@ -47,11 +47,11 @@ import { drawFeature } from './posters.ts'
 import { collectPortraits, creditPeople } from './videoPlan.ts'
 import type { Contributor, RepoStats } from './types.ts'
 
-export type RepoCardSize = Extract<ImageSizeId, 'landscape' | 'square'>
+export type RepoCardSize = Extract<ImageSizeId, 'landscape' | 'square' | 'portrait'>
 
-export const repoCardSizes: readonly RepoCardSize[] = ['landscape', 'square']
+export const repoCardSizes: readonly RepoCardSize[] = ['landscape', 'square', 'portrait']
 
-export const repoCardSizeLabels: Record<RepoCardSize, string> = { landscape: 'Landscape', square: 'Square' }
+export const repoCardSizeLabels: Record<RepoCardSize, string> = { landscape: 'Landscape', square: 'Square', portrait: 'Portrait' }
 
 export const repoCardThemes = selectableThemeIds
 export type RepoCardTheme = (typeof repoCardThemes)[number]
