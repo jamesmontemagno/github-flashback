@@ -35,6 +35,38 @@ export function stubSavePicker({ name = 'my-flashback.mp4', existing = '' } = {}
 }
 
 /**
+ * Makes one step of writing the picked file wait for `release()`, and resolves `began` as that step starts, so a test
+ * can cancel while a save is under way.
+ */
+export function holdStep(
+  { file, writable, written }: ReturnType<typeof stubSavePicker>,
+  step: 'open' | 'write',
+) {
+  let release!: () => void
+  let begin!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const began = new Promise<void>((resolve) => {
+    begin = resolve
+  })
+  if (step === 'open') {
+    file.createWritable.mockImplementation(async () => {
+      begin()
+      await held
+      return writable
+    })
+  } else {
+    writable.write.mockImplementation(async (blob: Blob) => {
+      begin()
+      await held
+      written.push(blob)
+    })
+  }
+  return { began, release }
+}
+
+/**
  * A Save dialog that rejects with AbortError after `thinkMs` on the clock. A person dismissing the dialog takes a
  * while; a dialog that is blocked, or has no display to open on, rejects at once (`thinkMs` 0).
  */

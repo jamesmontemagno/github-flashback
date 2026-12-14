@@ -7,7 +7,7 @@ import { buildVideoProject } from "./timeline/index.ts";
 import { prepareSoundtrack } from "./audio/prepare.ts";
 import { playSoundtrack } from "./audio/playback.ts";
 import { exportVideo } from "./export/index.ts";
-import { renderedVideo, stubDismissedSavePicker, stubSavePicker } from "./testSavePicker.ts";
+import { holdStep, renderedVideo, stubDismissedSavePicker, stubLinkDownloads, stubSavePicker } from "./testSavePicker.ts";
 import type { ExportOptions, ExportSupport } from "./types.ts";
 
 const renderFrame = vi.fn();
@@ -210,6 +210,24 @@ describe("video theater", () => {
     expect(options().signal?.aborted).toBe(true);
     await vi.waitFor(() => expect(file.remove).toHaveBeenCalledOnce());
     expect(written).toEqual([]);
+  });
+
+  it("leaves the chosen file as it was when the video is closed while it is being written", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const picked = stubSavePicker({ existing: "last year" });
+    const downloads = stubLinkDownloads();
+    const { began, release } = holdStep(picked, "write");
+    vi.mocked(exportVideo).mockResolvedValue(renderedVideo());
+    await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />));
+    await playToTheEnd();
+    await vi.waitFor(() => expect(button("Download MP4").disabled).toBe(false));
+    await act(async () => button("Download MP4").click());
+    await began;
+    await act(async () => root.render(<div />));
+    await act(async () => release());
+    await vi.waitFor(() => expect(picked.writable.abort).toHaveBeenCalledOnce());
+    expect(picked.writable.close).not.toHaveBeenCalled();
+    expect(downloads).toEqual([]);
   });
 
   it("leaves the end screen alone when the Save dialog is dismissed", async () => {

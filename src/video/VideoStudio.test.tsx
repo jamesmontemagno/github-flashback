@@ -6,7 +6,7 @@ import VideoStudio from './VideoStudio.tsx'
 import type { ExportResult, VideoProject } from './types.ts'
 import { prepareSoundtrack } from './audio/prepare.ts'
 import { playSoundtrack } from './audio/playback.ts'
-import { renderedVideo, stubDismissedSavePicker, stubLinkDownloads, stubSavePicker } from './testSavePicker.ts'
+import { holdStep, renderedVideo, stubDismissedSavePicker, stubLinkDownloads, stubSavePicker } from './testSavePicker.ts'
 
 vi.mock('./export/index.ts', () => ({
   detectExportSupport: vi.fn(async () => ({ mp4: true, webm: true, preferred: 'mp4' })),
@@ -225,5 +225,25 @@ describe('saving the video', () => {
     await startDownload()
     await vi.waitFor(() => expect(host.querySelector('[role="alert"]')?.textContent).toBe('The encoder stopped.'))
     expect(file.remove).toHaveBeenCalledOnce()
+  })
+
+  it('leaves the chosen file as it was when Cancel is clicked while the video is being written', async () => {
+    const picked = stubSavePicker({ existing: 'last year' })
+    const downloads = stubLinkDownloads()
+    const { began, release } = holdStep(picked, 'write')
+    vi.mocked(exportVideo).mockResolvedValue(renderedVideo())
+    await mount()
+    await startDownload()
+    await began
+    await act(async () => { cancel()!.click() })
+    await act(async () => release())
+    await vi.waitFor(() => expect(cancel()).toBeNull())
+    expect(picked.writable.abort).toHaveBeenCalledOnce()
+    expect(picked.writable.close).not.toHaveBeenCalled()
+    expect(picked.file.remove).not.toHaveBeenCalled()
+    expect(downloads).toEqual([])
+    expect(saved()).toBeUndefined()
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(download().disabled).toBe(false)
   })
 })

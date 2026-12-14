@@ -131,7 +131,7 @@ export function useVideoSave({ project, audio, meta, probe = true, onExport }: V
           renderRef.current = result
           onExport?.(result)
         }
-        const outcome = await target.save(result.blob, result.fileName)
+        const outcome = await target.save(result.blob, result.fileName, ac.signal)
         if (current()) setSaved(outcome)
       } catch (cause) {
         await target?.discard()

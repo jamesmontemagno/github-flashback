@@ -4,6 +4,7 @@
  * outlasts, so callers ask for a target first and render second.
  */
 import { downloadBlob } from '../app/downloadBlob.ts'
+import { AbortedError } from '../data/errors.ts'
 import type { ExportFormat } from './types.ts'
 
 interface SaveFilePickerOptions {
@@ -33,8 +34,11 @@ export interface SaveOutcome {
 }
 
 export interface SaveTarget {
-  /** Writes the finished file. If the chosen file cannot take it, the video downloads instead of being lost. */
-  save(blob: Blob, fileName: string): Promise<SaveOutcome>
+  /**
+   * Writes the finished file. If the chosen file cannot take it, the video downloads instead of being lost. Rejects with
+   * `AbortedError` when `signal` aborts before the file is committed, which leaves the chosen file as it was.
+   */
+  save(blob: Blob, fileName: string, signal?: AbortSignal): Promise<SaveOutcome>
   /** Gives up before saving and removes the empty file the Save dialog left behind. */
   discard(): Promise<void>
 }
@@ -47,8 +51,13 @@ const extensionOf = (name: string): string => {
   return dot < 0 ? '' : name.slice(dot + 1).toLowerCase()
 }
 
+const throwIfAborted = (signal?: AbortSignal): void => {
+  if (signal?.aborted) throw new AbortedError()
+}
+
 const downloadTarget: SaveTarget = {
-  save: async (blob, fileName) => {
+  save: async (blob, fileName, signal) => {
+    throwIfAborted(signal)
     downloadBlob(blob, fileName)
     return { how: 'downloaded', fileName }
   },
@@ -64,20 +73,25 @@ function fileTarget(file: PickedFile): SaveTarget {
       // A stray empty file is a nuisance, not a failure.
     }
   }
-  const download: SaveTarget['save'] = async (blob, fileName) => {
+  const download: SaveTarget['save'] = async (blob, fileName, signal) => {
     await discard()
-    return downloadTarget.save(blob, fileName)
+    return downloadTarget.save(blob, fileName, signal)
   }
   return {
     discard,
-    async save(blob, fileName) {
+    async save(blob, fileName, signal) {
+      throwIfAborted(signal)
       const chosen = extensionOf(file.name)
       // The render ended up in a different container than the one the dialog was asked for.
-      if (chosen && chosen !== extensionOf(fileName)) return download(blob, fileName)
+      if (chosen && chosen !== extensionOf(fileName)) return download(blob, fileName, signal)
       try {
         const writable = await file.createWritable()
         try {
+          // A cancel is honored until close() commits the file. A write locks the stream, so the signal is checked
+          // between the steps rather than during one.
+          throwIfAborted(signal)
           await writable.write(blob)
+          throwIfAborted(signal)
           await writable.close()
         } catch (error) {
           await writable.abort().catch(() => {})
@@ -85,8 +99,10 @@ function fileTarget(file: PickedFile): SaveTarget {
         }
         return { how: 'saved', fileName: file.name }
       } catch {
+        // A cancelled save is over; it must not fall back to a download.
+        throwIfAborted(signal)
         // A full disk or a revoked permission: the video is still in hand, so download it rather than lose it.
-        return download(blob, fileName)
+        return download(blob, fileName, signal)
       }
     },
   }

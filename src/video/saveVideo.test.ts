@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AbortedError } from '../data/errors.ts'
 import { openSaveTarget } from './saveVideo.ts'
-import { stubDismissedSavePicker, stubLinkDownloads, stubSavePicker } from './testSavePicker.ts'
+import { holdStep, stubDismissedSavePicker, stubLinkDownloads, stubSavePicker } from './testSavePicker.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -86,5 +87,75 @@ describe('saving to the chosen file', () => {
     const target = await openSaveTarget('a.mp4', 'mp4')
     await target!.discard()
     expect(file.remove).not.toHaveBeenCalled()
+  })
+})
+
+describe('cancelling a save', () => {
+  type Picked = ReturnType<typeof stubSavePicker>
+
+  it.each(['open', 'write'] as const)('abandons the file without committing it when cancelled during its %s step', async (step) => {
+    const picked = stubSavePicker({ existing: 'last year' })
+    const downloads = stubLinkDownloads()
+    const { began, release } = holdStep(picked, step)
+    const controller = new AbortController()
+    const target = await openSaveTarget('a.mp4', 'mp4')
+    const saving = target!.save(video, 'a.mp4', controller.signal)
+    await began
+    controller.abort()
+    release()
+    await expect(saving).rejects.toBeInstanceOf(AbortedError)
+    expect(picked.writable.write).toHaveBeenCalledTimes(step === 'open' ? 0 : 1)
+    expect(picked.writable.abort).toHaveBeenCalledOnce()
+    expect(picked.writable.close).not.toHaveBeenCalled()
+    expect(downloads).toEqual([])
+  })
+
+  it.each([
+    ['cannot be opened for writing', (s: Picked, cancel: () => void) => s.file.createWritable.mockImplementation(async () => {
+      cancel()
+      throw new Error('Permission revoked')
+    })],
+    ['fills up while it is written', (s: Picked, cancel: () => void) => s.writable.write.mockImplementation(async () => {
+      cancel()
+      throw new Error('Disk full')
+    })],
+  ])('rejects without a download or touching the file when the file %s as the person cancels', async (_name, fail) => {
+    const picked = stubSavePicker()
+    const downloads = stubLinkDownloads()
+    const controller = new AbortController()
+    fail(picked, () => controller.abort())
+    const target = await openSaveTarget('a.mp4', 'mp4')
+    await expect(target!.save(video, 'a.mp4', controller.signal)).rejects.toBeInstanceOf(AbortedError)
+    expect(picked.writable.close).not.toHaveBeenCalled()
+    expect(picked.file.remove).not.toHaveBeenCalled()
+    expect(downloads).toEqual([])
+  })
+
+  it('downloads nothing in a browser with no Save dialog once the save is cancelled', async () => {
+    const downloads = stubLinkDownloads()
+    const controller = new AbortController()
+    controller.abort()
+    const target = await openSaveTarget('a.mp4', 'mp4')
+    await expect(target!.save(video, 'a.mp4', controller.signal)).rejects.toBeInstanceOf(AbortedError)
+    expect(downloads).toEqual([])
+  })
+
+  it('downloads nothing when the save is cancelled while the empty file is being removed', async () => {
+    const { file } = stubSavePicker({ name: 'a.webm' })
+    const downloads = stubLinkDownloads()
+    const controller = new AbortController()
+    file.remove.mockImplementation(async () => controller.abort())
+    const target = await openSaveTarget('a.webm', 'webm')
+    await expect(target!.save(video, 'a.mp4', controller.signal)).rejects.toBeInstanceOf(AbortedError)
+    expect(downloads).toEqual([])
+  })
+
+  it('does not open the chosen file once the save is cancelled', async () => {
+    const { file } = stubSavePicker()
+    const controller = new AbortController()
+    controller.abort()
+    const target = await openSaveTarget('a.mp4', 'mp4')
+    await expect(target!.save(video, 'a.mp4', controller.signal)).rejects.toBeInstanceOf(AbortedError)
+    expect(file.createWritable).not.toHaveBeenCalled()
   })
 })
