@@ -23,6 +23,8 @@ export function subscribeActivityCounts(listener: () => void): () => void {
 export function updateKnownActivityCount(kind: ActivityKind, count: number): void {
   if (!Number.isSafeInteger(count) || count < 0) return
   revision++
+  const brokerUrl = getPublicBrokerUrl()
+  if (!counts && brokerUrl) restoreActivityCounts(brokerUrl, false)
   if (!counts) {
     expiresAt = 0
     if (pending) void pending.finally(() => void loadActivityCounts())
@@ -47,7 +49,7 @@ function saveActivityCounts(): void {
   }
 }
 
-function restoreActivityCounts(brokerUrl: string): void {
+function restoreActivityCounts(brokerUrl: string, notifyListeners = true): void {
   try {
     const saved: unknown = JSON.parse(window.localStorage.getItem(ACTIVITY_COUNTS_STORAGE_KEY) ?? 'null')
     if (typeof saved !== 'object' || saved === null) return
@@ -58,7 +60,7 @@ function restoreActivityCounts(brokerUrl: string): void {
     if (!Number.isFinite(remaining) || remaining <= 0 || remaining > CACHE_MS) return
     counts = saved.counts
     expiresAt = saved.expiresAt
-    notify()
+    if (notifyListeners) notify()
   } catch {
     // Invalid or unavailable storage is a cache miss; the public API remains the source of truth.
   }

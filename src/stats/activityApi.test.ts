@@ -7,6 +7,7 @@ import {
   loadActivityCounts,
   recordActivity,
   resetActivityCountsForTests,
+  subscribeActivityCounts,
 } from './activityApi.ts'
 
 afterEach(() => {
@@ -46,6 +47,32 @@ describe('activityApi', () => {
     await loadActivityCounts()
     expect(fetch).toHaveBeenCalledTimes(2)
     expect(getActivityCounts()).toEqual({ wrapped: 4, compare: 8, repo: 2, shared: 3 })
+  })
+
+  it('merges and saves a successful write after reloading directly onto a report', async () => {
+    const brokerUrl = 'https://broker.example'
+    setAuthConfigForTests({ clientId: 'client', brokerUrl })
+    const token = 'ghu_abcdefghijklmnopqrstuvwxyz'
+    setBoostToken(token, { login: 'mona' })
+    const initial = { wrapped: 4, compare: 7, repo: 2, shared: 3 }
+    const updated = { ...initial, compare: 8 }
+    window.localStorage.setItem(ACTIVITY_COUNTS_STORAGE_KEY, JSON.stringify({
+      brokerUrl,
+      counts: initial,
+      expiresAt: Date.now() + 60_000,
+    }))
+    const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ count: 8 })))
+    vi.stubGlobal('fetch', fetch)
+    const listener = vi.fn(() => getActivityCounts())
+    subscribeActivityCounts(listener)
+
+    await recordActivity('compare', token)
+
+    expect(getActivityCounts()).toEqual(updated)
+    expect(listener.mock.results.map(({ value }) => value)).toEqual([updated])
+    resetActivityCountsForTests()
+    expect(await loadActivityCounts()).toEqual(updated)
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([`${brokerUrl}/api/stats/compare`])
   })
 
   it('reuses public totals across reloads for five minutes, then fetches fresh totals', async () => {
