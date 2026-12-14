@@ -392,7 +392,7 @@ describe('computeStats: estimated and skipped counts', () => {
     expect(stats.totals.commits.atLeast).toBeUndefined()
     expect(stats.totals.commits.note).toContain('Estimated from 6,604 search matches')
     expect(stats.totals.commits.note).toContain('47% of the 300 checked')
-    expect(stats.notes.join('\n')).toMatch(/estimated from the first pages/)
+    expect(stats.notes.join('\n')).toMatch(/estimated from the share of distinct commits/)
     expect(stats.notes.join('\n')).not.toMatch(/the \+ means/)
   })
 
@@ -439,7 +439,7 @@ describe('computeStats: estimated and skipped counts', () => {
     expect(joined).toMatch(/quick collection that reads only what it shows, so closed issues, open-source pull requests, stars on collaborations, and Copilot co-authored commits are left out/)
     expect(joined).not.toMatch(/Couldn't load/)
     expect(joined).not.toMatch(/Not collected for a quick comparison/)
-    expect(joined).not.toMatch(/estimated from the first pages of GitHub search results instead/)
+    expect(joined).not.toMatch(/estimated from the share of distinct commits/)
     expect(compute().quick).toBeUndefined()
   })
 })

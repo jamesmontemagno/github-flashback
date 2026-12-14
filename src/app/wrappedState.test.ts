@@ -367,7 +367,7 @@ describe('Fast runs and skipping', () => {
     store.subscribe('a:1', 'a', 1, () => {})
     store.subscribe('a:1:fast', 'a', 1, () => {}, false, { fast: true })
     await flush()
-    expect(seen).toEqual([undefined, true])
+    expect(seen).toEqual([false, true])
   })
 
   it('settles the loading run when skipped, without aborting it or reporting an error', async () => {

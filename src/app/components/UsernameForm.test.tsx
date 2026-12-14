@@ -1,8 +1,8 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearBoostToken, getIncludePrivate, setBoostToken } from '../../boost/tokenStore.ts'
-import { getFastPref, setFastPref } from '../speedPref.ts'
+import { getFastPref } from '../speedPref.ts'
 import { UsernameForm } from './UsernameForm.tsx'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -25,7 +25,7 @@ describe('UsernameForm commit count choice', () => {
   const chips = () => [...host.querySelectorAll<HTMLButtonElement>('.wr-form__speed [role="radio"]')]
 
   beforeEach(() => {
-    setFastPref(false)
+    window.localStorage.clear()
     host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)
@@ -34,16 +34,23 @@ describe('UsernameForm commit count choice', () => {
   afterEach(() => {
     act(() => root.unmount())
     host.remove()
-    setFastPref(false)
+    vi.restoreAllMocks()
     window.localStorage.clear()
   })
 
-  it('starts on Exact and switches to Fast for later lookups', () => {
-    expect(chips().map((chip) => [chip.textContent, chip.getAttribute('aria-checked')])).toEqual([['Exact', 'true'], ['Fast', 'false']])
+  it('stays on Fast when the warning is dismissed, and remembers Exact only after confirmation', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+    expect(chips().map((chip) => [chip.textContent, chip.getAttribute('aria-checked')])).toEqual([['Fast', 'true'], ['Exact', 'false']])
     act(() => chips()[1].click())
     expect(getFastPref()).toBe(true)
+    expect(document.activeElement).toBe(chips()[0])
+    act(() => chips()[1].click())
+    expect(getFastPref()).toBe(false)
     expect(chips().map((chip) => chip.getAttribute('aria-checked'))).toEqual(['false', 'true'])
-    expect(host.querySelector('.wr-form__speed-hint')?.textContent).toMatch(/first pages/)
+    act(() => chips()[1].click())
+    act(() => chips()[0].click())
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(getFastPref()).toBe(true)
   })
 
   it('is a labelled radio group with a single tab stop', () => {

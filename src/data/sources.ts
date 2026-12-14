@@ -64,8 +64,8 @@ export const dataSources: DataSourceNote[] = [
     source: 'GitHub commit search, by author and date written. Flashback counts each commit ID (SHA) once across all repositories, even when projects share history.',
     query: 'GET /search/commits?q=author:{user} author-date:{range}',
     caveat:
-      'GitHub searches default branches only and returns up to 1,000 matches per query. Signed-in reports split busy date ranges and read every available page, unless you chose Fast or skipped the exact count. ' +
-      'Signed-out reports keep bounded paging and retain up to 300 distinct commits. A + means more may exist. ' +
+      'Fast (the default) reads up to 100 matches at a time across up to ten date ranges. An ≈ projects unread matches from the share of distinct commits found in each range. ' +
+      'Exact pages through searchable default-branch commits. Signed-in Exact splits ranges over 1,000 matches; signed-out Exact has a paging limit and retains up to 300 details. A + means more may exist. ' +
       `${PRIVATE_NOTE} ${LARGER_NOTE}`,
   },
   {
@@ -74,14 +74,14 @@ export const dataSources: DataSourceNote[] = [
     source: 'The collected commits above, read in the time zone each commit was written in.',
     caveat:
       'GitHub keeps each commit\'s own UTC offset, so a 23:15 commit from California counts as 23:15, not as the next morning in UTC. ' +
-      'Signed in, it uses all available commits for the selected year. Signed out, it uses up to 300 commits spread across the year. ' +
+      'Fast uses up to 1,000 distinct commits across the year. Exact uses all available commits signed in or up to 300 signed out. ' +
       'Commits with a wrongly configured clock or time zone will be placed wrongly.',
   },
   {
     id: 'commit-words',
     stat: 'Commit-message word cloud',
     source: 'The collected commits above (the first line of each message).',
-    caveat: 'All available commits signed in; up to 300 signed out. Common filler words are removed.',
+    caveat: 'Fast samples up to 1,000 commits. Exact uses all available commits signed in or up to 300 signed out. Common filler words are removed.',
   },
   {
     id: 'pull-requests',
@@ -107,7 +107,7 @@ export const dataSources: DataSourceNote[] = [
     id: 'pr-speed',
     stat: 'Fastest and slowest pull requests, time to merge, and top repositories',
     source: 'The collected pull requests above, which carry their created, closed, and merged timestamps.',
-    caveat: 'Signed-in reports read all available authored pull requests for the selected year. Signed-out reports retain up to 300; extremes may sit outside that sample. Repository activity adds collected commits, authored pull requests, and authored issues, not everyone’s repository-wide activity. A + marks incomplete coverage.',
+    caveat: 'Signed-in reports read all available authored pull requests. Signed-out reports retain up to 300; extremes may sit outside that sample. Repository activity combines your commits, pull requests, and issues. If a signed-in commit search is partial, Flashback uses the higher of the observed commits and GitHub’s commit contribution count for each public repo it returns (up to 100 repositories). A + marks incomplete coverage.',
   },
   {
     id: 'issues-opened',
@@ -167,7 +167,7 @@ export const dataSources: DataSourceNote[] = [
     source: 'GitHub REST API: language bytes in your most active repositories, plus primary language metadata for your own repositories.',
     query: 'GET /repos/{owner}/{repo}/languages',
     caveat:
-      'Byte-level language mixes are fetched for up to 8 repositories from your sampled activity. Other repositories count only their primary language when it is available; this is not a complete history of every file you worked on.',
+      'The same activity counts that rank your repositories weight the language mix. Flashback fetches language bytes for the eight most active repositories and uses the primary language elsewhere when available. This is not a history of every file you worked on.',
   },
   {
     id: 'stars-earned',
@@ -216,7 +216,7 @@ export const dataSources: DataSourceNote[] = [
     query: 'GET /search/commits?q="Co-authored-by: Copilot" author:{user} author-date:{range}',
     caveat:
       'This is a text match, so it is "detected", not exact: commits where Copilot helped but did not add the trailer are missed, ' +
-      'and the same default-branch and distinct commit ID rules apply. A + marks a partial search.',
+      'and the same default-branch and distinct commit ID rules apply. Both Fast and Exact read one page of up to 100 matches. An ≈ projects the rest; a + marks an incomplete search that could not be projected.',
   },
   {
     id: 'partial-year',

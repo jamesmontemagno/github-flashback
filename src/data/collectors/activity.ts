@@ -1,7 +1,7 @@
 /**
- * Search-based activity counts. Signed-in runs retain all available commits, PRs, and issues.
+ * Search-based activity counts. Signed-in profiles retain all available authored PRs and issues.
  *
- * The initial searches (up to 15, plus 4 for Copilot) queue first. Additional commit pages share the same
+ * The initial searches queue first. Additional commit pages share the same
  * paced Search lane, behind the other stats, so a busy repository cannot starve them.
  *
  * Date qualifiers: `created:` is used for PRs, issues, reviews, and comments because it is immutable, so past
@@ -23,6 +23,7 @@ const PR_SAMPLE = 300
 const ISSUE_PAGE = 100
 const THREAD_SAMPLE = 100
 const MAX_PAGE_SIZE = 100
+const FAST_WINDOWS = 10
 
 /** Fewer, bigger chunks for short spans (January of the current year) so we do not waste search calls. */
 function chunksFor(span: DateSpan, preferred: number): DateSpan[] {
@@ -38,6 +39,34 @@ export interface CommitsResult {
 }
 
 const MAX_SEARCH_PAGES = 10 // GitHub returns at most 1,000 matches per query.
+const FAST_MATCH_BUDGET = FAST_WINDOWS * MAX_PAGE_SIZE
+const commitMatchKey = (item: RawCommit) => `${item.repo.toLowerCase()}@${item.sha}`
+
+function reliableFirstPage(page: SearchPage<RawCommit>): boolean {
+  return !page.incomplete && page.items.length === Math.min(MAX_PAGE_SIZE, page.total) &&
+    new Set(page.items.map(commitMatchKey)).size === page.items.length
+}
+
+/** Give each time window its first page, then divide unused sample slots among windows with more matches. */
+async function fastPageLimits(firstPages: Promise<SearchPage<RawCommit>>[], annualTotal: number): Promise<number[]> {
+  const first = await Promise.allSettled(firstPages)
+  const limits = first.map(() => 1)
+  const pages = first.flatMap((p) => p.status === 'fulfilled' ? [p.value] : [])
+  if (pages.length !== first.length || !pages.every(reliableFirstPage) ||
+      pages.reduce((sum, p) => sum + p.total, 0) !== annualTotal) return limits
+  let left = FAST_MATCH_BUDGET - pages.reduce((sum, p) => sum + p.items.length, 0)
+  let extra = MAX_SEARCH_PAGES - 1
+  for (let page = 2; page <= MAX_SEARCH_PAGES && left > 0; page++) {
+    for (const [i, p] of pages.entries()) {
+      const size = Math.min(MAX_PAGE_SIZE, p.total - (page - 1) * MAX_PAGE_SIZE)
+      if (size <= 0 || size > left || limits[i] !== page - 1) continue
+      limits[i] = page
+      left -= size
+      if (--extra === 0) return limits
+    }
+  }
+  return limits
+}
 
 /**
  * Why one date range stopped paging. `done` is a full, consistent read; `skip` is the visitor (or Fast) stopping early,
@@ -48,21 +77,41 @@ type Stop = 'done' | 'skip' | 'cap' | 'error'
 /**
  * Count a SHA once, even when unrelated repos contain copies of the same Git history.
  *
- * Paging stops early when `ctx.fastCommits` is set or `ctx.settle` fires. If nothing else went wrong the unread
+ * Paging stops early at the Fast detail budget or when `ctx.settle` fires. If nothing else went wrong the unread
  * matches are then projected (`Counted.estimate`), instead of reporting a lower bound.
  *
- * A signed-in Exact run reads every commit (`collectFullCommits`). Fast and quick runs read one page per date range
- * here, signed in or not.
+ * Signed-in Exact pages through profile commits. Fast samples up to ten date ranges, quick comparisons use up to
+ * four, and the Copilot trailer search gets one page in either mode.
  */
 export async function collectCommits(
   ctx: CollectContext,
   step: 'commits' | 'copilot' = 'commits',
   onProgress?: (progress: CommitSearchProgress) => void,
 ): Promise<CommitsResult> {
-  if (ctx.client.authenticated && !ctx.fastCommits) return collectFullCommits(ctx, step, onProgress)
   const trailer = step === 'copilot'
+  const sampleOnly = ctx.fastCommits || trailer
+  if (ctx.client.authenticated && !sampleOnly) return collectFullCommits(ctx, onProgress)
   const what = trailer ? 'your Copilot co-authored commits' : 'your commits'
-  const chunks = trailer ? [ctx.span] : chunksFor(ctx.span, 4)
+  const read = (span: DateSpan, page: number, cancel?: AbortSignal) => {
+    const terms = [`author:${ctx.login}`, `author-date:${rangeQuery(span)}`]
+    if (trailer) terms.unshift('"Co-authored-by: Copilot"')
+    return searchPage(ctx, { kind: 'commits', terms, perPage: MAX_PAGE_SIZE, page, sort: 'author-date', step, cancel }, parseCommit)
+  }
+  let chunks = trailer ? [ctx.span] : chunksFor(ctx.span, 4)
+  let probe: SearchPage<RawCommit> | null = null
+  if (ctx.fastCommits && !ctx.quick && !trailer) {
+    probe = await attempt(ctx, what, () => read(ctx.span, 1))
+    if (!probe) {
+      ctx.ledger?.set(step, 0)
+      onProgress?.({ checked: 0, distinct: 0, totalMatches: null, state: 'unavailable' })
+      return { counted: failedCount(), sample: [], dates: [] }
+    }
+    // Small profiles finish with this page. For busy profiles, spend the detail budget across the year,
+    // not on the most recent 1,000 matches (the maximum GitHub lets a single query page through).
+    chunks = probe.total > FAST_MATCH_BUDGET && reliableFirstPage(probe)
+      ? splitSpan(ctx.span, FAST_WINDOWS)
+      : [ctx.span]
+  }
   const unique = new Map<string, RawCommit>()
   const readings: (RangeReading | null)[] = chunks.map(() => null)
   // Extra pages each range still plans to request, once its first page has reported a total.
@@ -71,12 +120,12 @@ export async function collectCommits(
   let reportedMatches = 0
   let rangesRead = 0
   let reliableTotal = true
-  // Bound anonymous paging to one extra search window across all date ranges.
+  // Bound extra requests across all ranges for Fast and signed-out Exact.
   let extraPages = MAX_SEARCH_PAGES - 1
   // Pages requested and not answered yet. The visitor can still skip these, so they stay in the ledger.
   let requested = 0
   const syncLedger = () => {
-    if (rangesRead === chunks.length) ctx.ledger?.set(step, Math.min(extraPages, planned.reduce((sum, pages) => sum + pages, 0)), requested)
+    if (rangesRead === chunks.length) ctx.ledger?.set(step, Math.min(extraPages, planned.reduce((sum, pages) => sum + pages, 0)), sampleOnly ? 0 : requested)
   }
   const report = (state: CommitSearchProgress['state'], estimate?: number) => {
     const known = rangesRead === chunks.length && reliableTotal
@@ -87,16 +136,14 @@ export async function collectCommits(
       ...(projected === undefined ? {} : { estimate: projected }),
     })
   }
+  const firstPages = chunks.map((chunk) => chunks.length === 1 && probe ? Promise.resolve(probe) : read(chunk, 1))
+  const fastLimits = probe ? fastPageLimits(firstPages, probe.total) : null
   const jobs = chunks.map(async (chunk, index): Promise<Stop> => {
-    const terms = [`author:${ctx.login}`, `author-date:${rangeQuery(chunk)}`]
-    if (trailer) terms.unshift('"Co-authored-by: Copilot"')
-    const read = (page: number, cancel?: AbortSignal) =>
-      searchPage(ctx, { kind: 'commits', terms, perPage: MAX_PAGE_SIZE, page, sort: 'author-date', step, cancel }, parseCommit)
-    const first = await read(1)
+    const first = await firstPages[index]
     const pages = Math.min(MAX_SEARCH_PAGES, Math.ceil(first.total / MAX_PAGE_SIZE))
     const reading: RangeReading = { total: first.total, retrieved: 0, distinct: 0 }
     readings[index] = reading
-    planned[index] = Math.max(0, pages - 1)
+    planned[index] = sampleOnly ? 0 : Math.max(0, pages - 1)
     rangesRead++
     reportedMatches += first.total
     syncLedger()
@@ -112,7 +159,7 @@ export async function collectCommits(
         reliableTotal = false
       }
       for (const item of result.items) {
-        matches.add(`${item.repo.toLowerCase()}@${item.sha}`)
+        matches.add(commitMatchKey(item))
         shas.add(item.sha)
         if (!unique.has(item.sha)) unique.set(item.sha, item)
       }
@@ -121,6 +168,7 @@ export async function collectCommits(
       report('counting')
     }
     record(first)
+    const limit = fastLimits ? (await fastLimits)[index] : sampleOnly ? 1 : MAX_SEARCH_PAGES
     let stop: Stop = 'done'
     for (let page = 2; page <= pages; page++) {
       // A short page means GitHub held results back, so what was read stays a lower bound even when Fast or skipped.
@@ -128,7 +176,7 @@ export async function collectCommits(
         stop = 'error'
         break
       }
-      if (ctx.fastCommits || ctx.settle?.aborted) {
+      if (page > limit || ctx.settle?.aborted) {
         stop = 'skip'
         break
       }
@@ -137,12 +185,12 @@ export async function collectCommits(
         break
       }
       extraPages--
-      planned[index] = pages - page
+      planned[index] = sampleOnly ? 0 : pages - page
       requested++
       syncLedger()
       const next = await attempt(ctx, what, async () => {
         try {
-          return await read(page, ctx.settle ?? undefined)
+          return await read(chunk, page, ctx.settle ?? undefined)
         } catch (error) {
           if (error instanceof SkippedError) return 'skipped' as const
           throw error
@@ -166,7 +214,9 @@ export async function collectCommits(
     // A repeated result within one repo can mean an index change shifted the page boundary, so it cannot be projected either.
     if (unreliable || matches.size !== received) return 'error'
     if (stop !== 'done') return stop
-    return received < first.total ? 'cap' : 'done'
+    if (received === first.total) return 'done'
+    // A busy Fast window can spend the entire budget before reaching its last match.
+    return fastLimits && received === MAX_SEARCH_PAGES * MAX_PAGE_SIZE ? 'skip' : 'cap'
   })
   let settled: Settled<Stop>
   try {
@@ -179,8 +229,17 @@ export async function collectCommits(
     ctx.ledger?.set(step, 0)
   }
   const { values: stops, failed } = settled
-  const projectable = failed === 0 && stops.includes('skip') && !stops.includes('error')
-  const incomplete = failed > 0 || stops.some((stop) => stop !== 'done')
+  // The annual probe and the disjoint windows describe the same matches. If a window failed or the index
+  // moved between requests, keep the known SHAs (including the probe), but don't extrapolate.
+  const unreliableWindow = stops.includes('error') || stops.includes('cap')
+  const overlappingShas = unique.size < readings.reduce((sum, range) => sum + (range?.distinct ?? 0), 0)
+  if (probe && chunks.length > 1 && (failed || reportedMatches !== probe.total || unreliableWindow || overlappingShas)) {
+    reliableTotal = false
+    checked += probe.items.length
+    for (const item of probe.items) if (!unique.has(item.sha)) unique.set(item.sha, item)
+  }
+  const projectable = reliableTotal && failed === 0 && stops.includes('skip') && !unreliableWindow
+  const incomplete = !reliableTotal || failed > 0 || stops.some((stop) => stop !== 'done')
   let counted: Counted
   if (incomplete && !unique.size) counted = failedCount()
   else if (projectable) {
@@ -189,16 +248,16 @@ export async function collectCommits(
       total: projected,
       ok: true,
       incomplete: true,
-      estimate: { matches: reportedMatches, checked, distinct: unique.size, by: ctx.fastCommits ? 'fast' : 'skip' },
+      estimate: { matches: reportedMatches, checked, distinct: unique.size, by: trailer ? 'trailer' : ctx.fastCommits ? 'fast' : 'skip' },
     }
   } else counted = { total: unique.size, ok: true, incomplete }
   report(!counted.ok ? 'unavailable' : counted.estimate ? 'estimated' : incomplete ? 'partial' : 'complete', counted.estimate ? counted.total : undefined)
   const ordered = [...unique.values()].sort((a, b) => Date.parse(b.authoredAt) - Date.parse(a.authoredAt))
   // Spread the retained details across the year without limiting the headline or the fallback calendar.
-  // A signed-in run keeps every commit it read, as `collectFullCommits` does.
-  const sample = ctx.client.authenticated || ordered.length <= COMMIT_SAMPLE
+  const sampleLimit = ctx.fastCommits && !ctx.quick ? FAST_MATCH_BUDGET : ctx.client.authenticated ? Infinity : COMMIT_SAMPLE
+  const sample = ordered.length <= sampleLimit
     ? ordered
-    : Array.from({ length: COMMIT_SAMPLE }, (_, i) => ordered[Math.floor(i * ordered.length / COMMIT_SAMPLE)])
+    : Array.from({ length: sampleLimit }, (_, i) => ordered[Math.floor(i * ordered.length / sampleLimit)])
   return { counted, sample, dates: ordered.map((c) => c.authoredAt) }
 }
 
@@ -208,12 +267,11 @@ export async function collectCommits(
  */
 async function collectFullCommits(
   ctx: CollectContext,
-  step: 'commits' | 'copilot',
   onProgress?: (progress: CommitSearchProgress) => void,
 ): Promise<CommitsResult> {
-  const trailer = step === 'copilot'
-  const what = trailer ? 'your Copilot co-authored commits' : 'your commits'
-  const spans = trailer ? [ctx.span] : chunksFor(ctx.span, 4)
+  const step = 'commits'
+  const what = 'your commits'
+  const spans = chunksFor(ctx.span, 4)
   const unique = new Map<string, RawCommit>()
   // Per date range. A subdivided range reads its first page again, so matches are held as a set and not a tally.
   const ranges = spans.map(() => ({ total: null as number | null, matches: new Set<string>(), shas: new Set<string>(), done: false }))
@@ -241,13 +299,13 @@ async function collectFullCommits(
     settled = await settleAll(ctx, what, spans.map((span, index) =>
       fullSearch(ctx, span, {
         kind: 'commits',
-        terms: [...(trailer ? ['"Co-authored-by: Copilot"'] : []), `author:${ctx.login}`],
+        terms: [`author:${ctx.login}`],
         date: 'author-date',
         sort: 'author-date',
         step,
         what,
         parse: parseCommit,
-        key: (item) => `${item.repo.toLowerCase()}@${item.sha}`,
+        key: commitMatchKey,
         settle: ctx.settle,
         onRequest: (change) => {
           requested += change
@@ -259,7 +317,7 @@ async function collectFullCommits(
           range.total ??= page.total
           checked += page.items.length
           for (const item of page.items) {
-            range.matches.add(`${item.repo.toLowerCase()}@${item.sha}`)
+            range.matches.add(commitMatchKey(item))
             range.shas.add(item.sha)
             if (!unique.has(item.sha)) unique.set(item.sha, item)
           }

@@ -8,14 +8,14 @@ afterEach(() => {
 })
 
 describe('speedPref', () => {
-  it('defaults to Exact, and remembers Fast under its own storage key', () => {
-    expect(getFastPref()).toBe(false)
+  it('defaults to Fast, and remembers an explicit choice under the existing storage key', () => {
+    expect(getFastPref()).toBe(true)
     setFastPref(true)
     expect(getFastPref()).toBe(true)
     expect(window.localStorage.getItem(SPEED_STORAGE_KEY)).toBe('fast')
     setFastPref(false)
     expect(getFastPref()).toBe(false)
-    expect(window.localStorage.getItem(SPEED_STORAGE_KEY)).toBeNull()
+    expect(window.localStorage.getItem(SPEED_STORAGE_KEY)).toBe('exact')
   })
 
   it('notifies subscribers of a change until they unsubscribe', () => {
@@ -35,8 +35,8 @@ describe('speedPref', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked')
     })
-    expect(() => setFastPref(true)).not.toThrow()
-    expect(getFastPref()).toBe(true)
+    expect(() => setFastPref(false)).not.toThrow()
+    expect(getFastPref()).toBe(false)
   })
 
   it('keeps the choice when storage can be read but not written, until a write works again', () => {

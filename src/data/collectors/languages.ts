@@ -3,29 +3,9 @@ import type { CollectContext } from './context.ts'
 import { isFatal, settleAll } from './context.ts'
 import { dig, num, str } from '../json.ts'
 import { parseRepoLanguageBytes, type RepoLanguageBytes } from '../languages.ts'
+import { activityByRepo } from '../repoActivity.ts'
 
 export const MAX_LANGUAGE_REPOS = 8
-
-function activeRepos(samples: CollectedData['samples']): { key: string; fullName: string; activity: number }[] {
-  const activity = new Map<string, { fullName: string; activity: number }>()
-  const bump = (fullName: string) => {
-    const key = fullName.toLowerCase()
-    const entry = activity.get(key)
-    if (entry) entry.activity += 1
-    else activity.set(key, { fullName, activity: 1 })
-  }
-  for (const commit of samples.commits) bump(commit.repo)
-  for (const pr of samples.pullRequests) bump(pr.repo)
-  for (const issue of samples.issues) bump(issue.repo)
-  if (activity.size === 0) {
-    for (const thread of samples.reviewedThreads) bump(thread.repo)
-    for (const thread of samples.commentedThreads) bump(thread.repo)
-  }
-  return [...activity.entries()]
-    .map(([key, entry]) => ({ key, ...entry }))
-    .sort((a, b) => b.activity - a.activity || a.fullName.localeCompare(b.fullName, 'en'))
-    .slice(0, MAX_LANGUAGE_REPOS)
-}
 
 function languagePath(fullName: string): string | null {
   const parts = fullName.split('/')
@@ -66,8 +46,12 @@ async function graphqlLanguages(
 export async function collectRepoLanguages(
   ctx: CollectContext,
   samples: CollectedData['samples'],
+  repoCommitCounts?: Record<string, number>,
 ): Promise<Record<string, RepoLanguageBytes>> {
-  const candidates = activeRepos(samples)
+  const candidates = [...activityByRepo(samples, repoCommitCounts).entries()]
+    .map(([key, entry]) => ({ key, ...entry }))
+    .sort((a, b) => b.activity - a.activity || a.fullName.localeCompare(b.fullName, 'en'))
+    .slice(0, MAX_LANGUAGE_REPOS)
     .map((repo) => ({ ...repo, path: languagePath(repo.fullName) }))
     .filter((repo): repo is typeof repo & { path: string } => repo.path !== null)
   if (ctx.searchBatch && candidates.length > 0) {

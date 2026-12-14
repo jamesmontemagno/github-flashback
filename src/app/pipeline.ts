@@ -33,7 +33,7 @@ export const runPipeline: Runner = async ({ username, year, signal, settle, onPr
       signal,
       onProgress,
       ...(settle ? { settle } : {}),
-      ...(fast ? { fast: true } : {}),
+      fast,
       ...(refresh ? { refresh: true } : {}),
       ...(forPublicShare ? { forPublicShare: true } : {}),
       onFresh: () => {

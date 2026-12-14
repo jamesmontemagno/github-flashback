@@ -117,9 +117,9 @@ export function LoadingScreen({ username, year, progress, onCancel, onSkip }: Lo
   const skipped = skippedLookup === lookup
   const search = progress?.commitSearch
   const timeLeft = formatTimeLeft(search?.etaSeconds)
-  // What skipping saves is the commit pages still unread, for the profile or for Copilot. The other searches run either way.
+  // Only the remaining profile commit pages can be skipped. The other searches run either way.
   const countLeft = formatTimeLeft(search?.skipSeconds)
-  const offerSkip = !!onSkip && !!search && (search.pagesLeft ?? 0) > 0 && (search.skipSeconds ?? 0) > SKIP_PROMPT_SECONDS
+  const offerSkip = !!onSkip && search?.state === 'counting' && (search.pagesLeft ?? 0) > 0 && (search.skipSeconds ?? 0) > SKIP_PROMPT_SECONDS
 
   useEffect(() => {
     const id = window.setInterval(() => setCaptionIndex((i) => (i + 1) % captions.length), 3600)

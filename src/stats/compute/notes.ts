@@ -95,7 +95,7 @@ export function computeNotes(input: NotesInput): string[] {
     notes.push("GitHub search only sees commits on a repository's default branch. Flashback counts each commit SHA once, even if multiple repositories share its history.")
     if (commits.atLeast) notes.push('Not all search results were available, so the + means the number of distinct commits may be higher than shown.')
     if (commits.provenance === 'estimated' && !data.quick) {
-      notes.push('Commits are estimated from the first pages of GitHub search results instead of being counted one by one, so the real number could be higher or lower.')
+      notes.push('Commits are estimated from the share of distinct commits in the search results we checked. The real number could be higher or lower.')
     }
   }
 
@@ -111,7 +111,7 @@ export function computeNotes(input: NotesInput): string[] {
   if (copilot.coAuthoredCommits.value > 0) {
     notes.push(
       copilot.coAuthoredCommits.provenance === 'estimated'
-        ? 'Copilot co-authored commits are detected from commit message text and estimated from the first pages of results, so they may under- or over-count.'
+        ? 'Copilot co-authored commits are detected from commit message text and estimated from up to 100 search matches, so they may under- or over-count.'
         : 'Copilot co-authored commits are detected from commit message text, so they may under- or over-count.',
     )
   }

@@ -5,7 +5,7 @@
 import type { CollectedData } from '../../data/types.ts'
 import { languageColor } from '../../brand/languageColors.ts'
 import type { LanguageShare } from '../types.ts'
-import type { RepoActivity } from './repos.ts'
+import type { RepoActivity } from '../../data/repoActivity.ts'
 import { repoLookup } from './repos.ts'
 import { isOwnRepo } from './shared.ts'
 

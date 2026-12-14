@@ -29,7 +29,7 @@ export interface CollectContext {
   searchBatch: SearchBatcher | null
   /** Aborting this makes commit searches stop paging and settle for an estimate. Nothing else is cancelled. */
   settle: AbortSignal | null
-  /** Commit searches read only their first page and estimate the rest. */
+  /** Sample profile commits within a fixed budget and estimate any unread matches. */
   fastCommits: boolean
   /** A comparison collection: only what Compare shows is fetched, and the rest is marked skipped. */
   quick: boolean

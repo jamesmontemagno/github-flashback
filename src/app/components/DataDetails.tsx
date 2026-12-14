@@ -87,7 +87,7 @@ const legend: {
     icon: 'info',
     chip: '≈ estimated',
     title: 'Worked out from a sample',
-    text: 'Signed-out reports use up to 300 commits, 300 pull requests, and 200 issues. Signed-in reports page through all available commits, pull requests, and issues for the selected year, splitting busy date ranges to avoid GitHub’s 1,000-result search cap. A + marks repository activity that may be incomplete.',
+    text: 'Fast samples up to 1,000 commits across the year. Exact reads every searchable commit when signed in; signed-out paging is limited. For partial signed-in searches, GitHub’s public per-repository contribution counts also inform the repository rankings and language mix. A + marks incomplete coverage.',
   },
   {
     tone: 'soft',
@@ -285,7 +285,7 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
                   </Heading>
                   <p className="wr-muted">
                     We search commit messages for a &ldquo;Co-authored-by: Copilot&rdquo; line. If Copilot helped but left no trailer, we
-                    cannot see it, so this number is a floor, not a ceiling.
+                    cannot see it. Both modes check up to 100 matches and estimate the rest when the search is reliable.
                   </p>
                 </div>
               </li>
@@ -295,8 +295,8 @@ export default function DataDetails({ reportFaqItem }: { reportFaqItem?: ReactNo
                     Sampled and estimated
                   </Heading>
                   <p className="wr-muted">
-                    Anything computed from up to 300 sampled items is marked ≈. So is a commit count you skipped or chose Fast for, which
-                    is projected from the first pages of results instead of counting every commit. Inline suggestions, chat, and Copilot in your editor are not
+                    An ≈ commit count projects unread matches from the distinct commits in the sample. It can be higher or lower than the full count.
+                    Inline suggestions, chat, and Copilot in your editor are not
                     visible from public data at all, so they are never counted. Your Copilot personality is a playful label based on the
                     signals above, not a measure of skill.
                   </p>

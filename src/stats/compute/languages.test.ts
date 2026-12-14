@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeCollectedData } from './fixtures.ts'
 import { computeLanguages } from './languages.ts'
-import type { RepoActivity } from './repos.ts'
+import type { RepoActivity } from '../../data/repoActivity.ts'
 
 describe('computeLanguages', () => {
   it('uses byte proportions for active repos and primary language for repos without a breakdown', () => {

@@ -29,7 +29,7 @@ import { fetchYearHistory } from './collectors/history.ts'
 import { collectRepoLanguages } from './collectors/languages.ts'
 import { fetchOrgs, fetchProfile } from './collectors/profile.ts'
 import { fetchProfileGraph, graphCanCover, type ProfileGraph } from './collectors/profileGraph.ts'
-import { fetchCollaboratorStars, fetchRepos } from './collectors/repos.ts'
+import { fetchCollaboratorStars, fetchRepoCommitCounts, fetchRepos } from './collectors/repos.ts'
 import { fetchStarsGiven } from './collectors/starred.ts'
 import { SearchLedger, secondsLeft } from './commitEstimate.ts'
 import { throughFor, yearStart } from './dates.ts'
@@ -100,7 +100,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
   const scope: ResultScope = authenticated ? { mode: includePrivate ? 'boost-private' : 'boost', viewer } : { mode: 'public' }
   const results = options.forPublicShare || (authenticated && !viewer) ? null : (shared?.results ?? null)
   const quick = options.quick === true
-  const fast = options.fast === true || quick
+  const fast = options.fast !== false || quick
   // A quick comparison saves apart from full profiles, but any full result is also good enough for it.
   const quickScope: ResultScope = { ...scope, quick: true }
   const writeScope = quick ? quickScope : scope
@@ -202,7 +202,10 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       })),
     )
     const starsWork = tracked('stars', bundle ? bundle.starsGiven(ctx) : fetchStarsGiven(ctx))
-    const repoLanguagesWork = Promise.all([commitsWork, prsWork, issuesWork]).then(async ([commits, prs, issues]) => {
+    const repoCountsWork = commitsWork.then((commits) =>
+      signedInStats && !quick && (!commits.counted.ok || commits.counted.incomplete) ? fetchRepoCommitCounts(ctx) : null,
+    )
+    const repoLanguagesWork = Promise.all([commitsWork, prsWork, issuesWork, repoCountsWork]).then(async ([commits, prs, issues, counts]) => {
       const samples: CollectedData['samples'] = {
         commits: commits.sample,
         pullRequests: prs.sample,
@@ -215,7 +218,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
         samples.reviewedThreads = reviews.sample
         samples.commentedThreads = community.commented.sample
       }
-      return collectRepoLanguages(ctx, samples)
+      return collectRepoLanguages(ctx, samples, counts ?? undefined)
     }).then((languages) => {
       progress.finish('languages')
       return languages
@@ -233,6 +236,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       reposWork,
       starsWork,
       repoLanguagesWork,
+      repoCountsWork,
     ])
     const readProfileGraph = async (): Promise<ProfileGraph | null> => {
       if (!graphCanCover(span, now.toISOString().slice(0, 10))) return null
@@ -241,7 +245,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       )
     }
     const [apiResults, graph] = await Promise.all([apiWork, readProfileGraph()])
-    const [commits, prs, issues, reviews, copilot, community, years, boost, repoBundle, starsGiven, repoLanguages] = apiResults
+    const [commits, prs, issues, reviews, copilot, community, years, boost, repoBundle, starsGiven, repoLanguages, repoCommitCounts] = apiResults
     const history = years?.history ?? null
 
     if (repoBundle.listed && !repoBundle.listed.complete) {
@@ -277,6 +281,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       orgs: repoBundle.orgs ?? [],
       repos: repoBundle.listed?.repos ?? [],
       repoLanguages,
+      ...(repoCommitCounts ? { repoCommitCounts } : {}),
       ...(quick ? { quick: true as const } : {}),
       calendar,
       counts: {
@@ -311,11 +316,11 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       progress.complete()
       return staleResult(stored)
     }
-    // A Fast or skipped count that could not be projected is only the first pages of results, so an Exact run must not reuse it.
+    // A Fast or skipped count that could not be projected is only a lower bound. Exact must not reuse it.
     const cutShort =
       !quick &&
       (fast || options.settle?.aborted === true) &&
-      [data.counts.commits, data.copilot.coAuthoredCommits].some((count) => count.ok && count.incomplete && !count.estimate)
+      commits.counted.ok && commits.counted.incomplete && !commits.counted.estimate
     if (cutShort) options.onCutShort?.()
     // A signed-in report is saved only with every authored detail. A quick comparison, and a commit count the visitor
     // chose to estimate, leave some out on purpose.
