@@ -83,7 +83,7 @@ test.describe('lookup flows (mocked)', () => {
     await expect(theater.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
     await theater.getByRole('slider', { name: 'Seek video' }).focus()
     await page.keyboard.press('End')
-    await expect(theater.getByRole('button')).toHaveText(['Go to stats'])
+    await expect(theater.getByRole('button')).toHaveText(['Go to stats', /^Download (MP4|WebM)$/])
     await expect(theater.getByRole('button', { name: 'Go to stats' })).toBeFocused()
     await page.screenshot({ path: testInfo.outputPath('profile-reveal-done.png') })
     await theater.getByRole('button', { name: 'Go to stats' }).click()

@@ -1,9 +1,11 @@
 // Real MP4 export through the production preview build in Edge, validated with ffprobe + ffmpeg.
-//   node e2e/qa-video.mjs [--url http://localhost:5213/] [--only heavy-vertical,...] [--out _shots/qa-video]
+//   node e2e/qa-video.mjs [--url http://localhost:5213/] [--only heavy-vertical,...] [--out _shots/qa-video] [--save-dialog]
+// Headless Edge cannot show the Save dialog, so by default the app falls back to a normal download. --save-dialog swaps in
+// a stand-in Save dialog that hands the file the app writes to this script, so the Chrome and Edge path is validated too.
 // The Copilot cases use Node 24 to load the same TypeScript export fixture as the app.
 // Needs a running `vite preview` (see README of this script's header) and msedge (H.264/AAC).
 import { execFile } from 'node:child_process'
-import { mkdirSync, openSync, readSync, closeSync, statSync } from 'node:fs'
+import { mkdirSync, openSync, readSync, closeSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { chromium } from '@playwright/test'
@@ -15,6 +17,7 @@ const flag = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 
 const base = flag('url', 'http://localhost:5213/')
 const only = flag('only', '')?.split(',').filter(Boolean)
 const outDir = flag('out', join('_shots', 'qa-video'))
+const saveDialog = args.includes('--save-dialog')
 mkdirSync(outDir, { recursive: true })
 
 const aspects = {
@@ -86,6 +89,35 @@ for (const c of cases) {
   page.setDefaultTimeout(60_000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
+  const written = []
+  if (saveDialog) {
+    await page.exposeFunction('qaWriteChunk', (name, base64) => written.push({ name, bytes: Buffer.from(base64, 'base64') }))
+    await page.addInitScript(() => {
+      window.showSaveFilePicker = async (options) => ({
+        name: options.suggestedName,
+        getFile: async () => new File([], options.suggestedName),
+        remove: async () => {},
+        createWritable: async () => {
+          const parts = []
+          return {
+            write: async (data) => void parts.push(data),
+            abort: async () => {},
+            close: async () => {
+              const blob = new Blob(parts)
+              for (let at = 0; at < blob.size; at += 1 << 20) {
+                const url = await new Promise((resolve) => {
+                  const reader = new FileReader()
+                  reader.onload = () => resolve(String(reader.result))
+                  reader.readAsDataURL(blob.slice(at, at + (1 << 20)))
+                })
+                await window.qaWriteChunk(options.suggestedName, url.slice(url.indexOf(',') + 1))
+              }
+            },
+          }
+        },
+      })
+    })
+  }
   await mockNetwork(page, c.mock ?? 'ok')
   // Exercise the in-product initials for offline playback, not the QA mock's blank avatar swatch.
   await page.route('https://avatars.githubusercontent.com/**', (route) => route.abort())
@@ -122,12 +154,24 @@ for (const c of cases) {
     const previewDuration = Number(await panel.getByRole('slider', { name: 'Seek' }).getAttribute('max'))
     if (!Number.isFinite(previewDuration) || previewDuration <= 0) throw new Error('Invalid preview duration')
     row.format = (await dl.getAttribute('aria-label')) ?? ''
-    await dl.click()
-    const link = panel.locator('a[download]')
-    await link.waitFor({ timeout: 8 * 60_000 })
-    const [download] = await Promise.all([page.waitForEvent('download'), link.click()])
-    const file = join(outDir, `${c.id}-${download.suggestedFilename()}`)
-    await download.saveAs(file)
+    // Saving starts with the Save dialog, straight from the click, with no preview step; the render goes into the chosen file.
+    let file
+    if (saveDialog) {
+      await dl.click()
+      await panel.locator('.vp-saved').waitFor({ timeout: 8 * 60_000 })
+      const name = written[0]?.name
+      if (!name) throw new Error('the Save dialog stand-in received no file')
+      file = join(outDir, `${c.id}-${name}`)
+      writeFileSync(file, Buffer.concat(written.map((chunk) => chunk.bytes)))
+    } else {
+      const [download] = await Promise.all([page.waitForEvent('download', { timeout: 8 * 60_000 }), dl.click()])
+      file = join(outDir, `${c.id}-${download.suggestedFilename()}`)
+      await download.saveAs(file)
+      await panel.locator('.vp-saved').waitFor()
+    }
+    const note = (await panel.locator('.vp-saved').innerText()).trim()
+    if (!note.startsWith(saveDialog ? 'Saved ' : 'Downloaded ')) problems.push(`unexpected save note: ${note}`)
+    if (await panel.locator('video, a[download]').count()) problems.push('a preview or save link is shown')
     row.file = file
     row.exportSec = Math.round((Date.now() - t0) / 1000)
 
