@@ -3,13 +3,15 @@ import type { KeyboardEvent } from 'react'
 import type { VideoAspectId } from '../render/index.ts'
 import { Icon } from '../app/components/icons.tsx'
 import { onRadioGroupKeyDown, radioTabIndex } from '../app/radioGroup.ts'
-import type { ExportMeta, ExportProgress, ExportResult, ExportSupport, VideoProject } from './types.ts'
+import type { ExportMeta, ExportResult, VideoProject } from './types.ts'
 import { soundtrackInputFor } from './types.ts'
 import { prepareSoundtrack } from './audio/prepare.ts'
 import { playSoundtrack } from './audio/playback.ts'
 import { nextPlayhead, type AudioClock } from './clock.ts'
 import { defaultVideoAspect } from './aspect.ts'
 import { PreparingAudio } from './PreparingAudio.tsx'
+import { savedMessage } from './saveVideo.ts'
+import { exportPhaseLabel, useVideoSave } from './useVideoSave.ts'
 import { useFullscreen } from './useFullscreen.ts'
 import './VideoPanel.css'
 
@@ -324,76 +326,20 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
   const sceneIdx = found < 0 ? project.scenes.length - 1 : found
   const scene = project.scenes[sceneIdx]
 
-  const [support, setSupport] = useState<ExportSupport | null>(null)
-  const [progress, setProgress] = useState<ExportProgress | null>(null)
-  const [exporting, setExporting] = useState(false)
-  const [result, setResult] = useState<{ url: string; res: ExportResult } | null>(null)
-  const [exportError, setExportError] = useState<string | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
-  const [resultProject, setResultProject] = useState(project)
-  if (resultProject !== project) {
-    setResultProject(project)
-    setResult(null)
-    setExportError(null)
-  }
+  const save = useVideoSave({
+    project,
+    audio: ensureAudio,
+    meta: meta(kind),
+    onExport: (result) => onExport?.(result, aspect, kind),
+  })
 
-  useEffect(() => () => abortRef.current?.abort(), [project])
-
-  useEffect(() => {
-    let alive = true
-    import('./export/index.ts')
-      .then((m) => m.detectExportSupport())
-      .then((s) => alive && setSupport(s))
-      .catch(() => alive && setSupport({ mp4: false, webm: false, preferred: null, reason: 'We could not check video export support. Reload this page to try again.' }))
-    return () => {
-      alive = false
-    }
-  }, [])
-
-  useEffect(
-    () => () => {
-      if (result) URL.revokeObjectURL(result.url)
-    },
-    [result],
-  )
-
-  const canExport = !!support && (support.mp4 || support.webm)
-  const formatLabel = support?.preferred === 'webm' ? 'WebM' : 'MP4'
-
-  const startExport = async () => {
+  const download = () => {
     pause()
-    setExportError(null)
-    setResult(null)
-    const ac = new AbortController()
-    abortRef.current = ac
-    setExporting(true)
-    setProgress({ phase: 'preparing', fraction: 0 })
-    try {
-      const w0 = project.size.width
-      const [exp, audio] = await Promise.all([import('./export/index.ts'), ensureAudio()])
-      await project.preload()
-      if (ac.signal.aborted) return
-      const res = await exp.exportVideo({ project, audio, meta: meta(kind), videoBitrate: w0 >= 1920 ? 6_000_000 : 4_500_000, onProgress: setProgress, signal: ac.signal })
-      if (ac.signal.aborted) return
-      setResult({ url: URL.createObjectURL(res.blob), res })
-      onExport?.(res, aspect, kind)
-    } catch (err) {
-      if (!ac.signal.aborted) setExportError(err instanceof Error ? err.message : 'Export failed')
-    } finally {
-      setExporting(false)
-      abortRef.current = null
-    }
+    save.start()
   }
 
-  const phaseLabel: Record<ExportProgress['phase'], string> = {
-    preparing: 'Preparing…',
-    rendering: 'Rendering frames…',
-    encoding: 'Encoding…',
-    muxing: 'Packaging…',
-    done: 'Done',
-  }
   const { width: w, height: h } = project.size
-  const pct = progress ? Math.round(progress.fraction * 100) : 0
+  const pct = save.progress ? Math.round(save.progress.fraction * 100) : 0
 
   return (
     <section className="vp" data-testid="video-panel" aria-label="Flashback video" onKeyDown={onKey}>
@@ -406,7 +352,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
           <span className="vp-field__label" aria-hidden="true">Format</span>
           <div className="vp-aspects" role="radiogroup" aria-label="Video format" onKeyDown={onRadioGroupKeyDown}>
             {ASPECTS.map((a) => (
-              <button key={a.id} type="button" role="radio" aria-checked={aspect === a.id} tabIndex={radioTabIndex(aspect === a.id)} className="vp-chip" data-active={aspect === a.id} title={a.hint} onClick={() => setAspect(a.id)} disabled={exporting}>
+              <button key={a.id} type="button" role="radio" aria-checked={aspect === a.id} tabIndex={radioTabIndex(aspect === a.id)} className="vp-chip" data-active={aspect === a.id} title={a.hint} onClick={() => setAspect(a.id)} disabled={save.busy}>
                 {a.label}
               </button>
             ))}
@@ -426,7 +372,7 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
                   className="vp-chip"
                   data-active={kind === k.id}
                   title={k.hint}
-                  disabled={exporting}
+                  disabled={save.busy}
                   onClick={() => setWantedKind(k.id)}
                 >
                   {k.label}
@@ -529,45 +475,43 @@ export default function VideoStudio<K extends string>({ cuts, buildProject, meta
 
       <div className="vp-export">
         <div className="vp-export-row">
-          <button type="button" className="vp-btn vp-primary" onClick={() => void startExport()} disabled={!canExport || exporting || !ready} aria-label={`Download ${formatLabel}`}>
-            Download {formatLabel}
+          <button type="button" className="vp-btn vp-primary" onClick={download} disabled={!save.canExport || save.busy || !ready} aria-label={`Download ${save.formatLabel}`}>
+            Download {save.formatLabel}
           </button>
-          {exporting && (
-            <button type="button" className="vp-btn" onClick={() => abortRef.current?.abort()} aria-label="Cancel export">
+          {save.busy && (
+            <button type="button" className="vp-btn" onClick={save.cancel} aria-label="Cancel export">
               Cancel
             </button>
           )}
           <span className="vp-note">
-            {w}×{h} · {Math.round(project.duration)}s{support?.preferred === 'webm' ? ' · WebM in this browser' : ''}
+            {w}×{h} · {Math.round(project.duration)}s{save.support?.preferred === 'webm' ? ' · WebM in this browser' : ''}
           </span>
         </div>
-        {support && !canExport && (
+        {save.support && !save.canExport && (
           <p className="vp-kind" role="status">
-            {support.reason ?? 'Video export is not available in this browser.'} You can still grab your image cards.
+            {save.support.reason ?? 'Video export is not available in this browser.'} You can still grab your image cards.
           </p>
         )}
-        {exporting && progress && (
+        {save.busy && save.progress && (
           <div className="vp-progress-row">
             <span className="vp-progress-label">
-              {phaseLabel[progress.phase]} {pct}%
+              {exportPhaseLabel[save.progress.phase]} {pct}%
             </span>
             <div className="vp-progress" role="progressbar" aria-label="Export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
               <div className="vp-progress-bar" style={{ transform: `scaleX(${pct / 100})` }} />
             </div>
           </div>
         )}
-        {exportError && (
+        {save.error && (
           <p className="vp-error" role="alert">
-            {exportError}
+            {save.error}
           </p>
         )}
-        {result && (
-          <div className="vp-result">
-            <video className="vp-video" src={result.url} controls playsInline aria-label="Your exported video" />
-            <a className="vp-btn vp-primary" href={result.url} download={result.res.fileName}>
-              Save {result.res.fileName}
-            </a>
-          </div>
+        {!save.busy && !save.error && save.saved && (
+          <p className="vp-saved" role="status">
+            <Icon name="check" size={18} />
+            {savedMessage(save.saved)}
+          </p>
         )}
       </div>
     </section>

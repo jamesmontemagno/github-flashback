@@ -6,6 +6,9 @@ import { sampleStats } from "../stats/sample.ts";
 import { buildVideoProject } from "./timeline/index.ts";
 import { prepareSoundtrack } from "./audio/prepare.ts";
 import { playSoundtrack } from "./audio/playback.ts";
+import { exportVideo } from "./export/index.ts";
+import { renderedVideo, stubDismissedSavePicker, stubSavePicker } from "./testSavePicker.ts";
+import type { ExportOptions, ExportSupport } from "./types.ts";
 
 const renderFrame = vi.fn();
 vi.mock("./timeline/index.ts", () => ({
@@ -30,7 +33,7 @@ vi.mock("./audio/prepare.ts", () => ({
 vi.mock("./audio/playback.ts", () => ({
   playSoundtrack: vi.fn(),
 }));
-const detectExportSupport = vi.fn(async () => ({
+const detectExportSupport = vi.fn(async (): Promise<ExportSupport> => ({
   mp4: true,
   webm: false,
   preferred: "mp4",
@@ -46,6 +49,8 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  detectExportSupport.mockClear();
+  vi.mocked(exportVideo).mockReset();
   vi.mocked(prepareSoundtrack).mockReset().mockRejectedValue(new Error("Audio unavailable"));
   vi.mocked(playSoundtrack).mockReset().mockImplementation((buffer) => ({
     stop: vi.fn(), setMuted: vi.fn(), currentTime: 0, running: false,
@@ -70,6 +75,34 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+const buttons = () => [...host.querySelectorAll("button")].map((b) => b.textContent?.trim());
+const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!;
+
+async function playToTheEnd() {
+  await act(async () => host.querySelector<HTMLButtonElement>(".vt-play")!.click());
+  const frame = vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0];
+  await act(async () => {
+    for (let i = 1; i <= 25; i++) frame(i * 100);
+    await vi.dynamicImportSettled();
+  });
+}
+
+/** Plays a profile video to its end screen and starts a download whose render never finishes by itself. */
+async function startPendingDownload() {
+  const picked = stubSavePicker();
+  let options!: ExportOptions;
+  vi.mocked(exportVideo).mockImplementation((given) => new Promise((_, reject) => {
+    options = given;
+    given.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+  }));
+  await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />));
+  await playToTheEnd();
+  await vi.waitFor(() => expect(button("Download MP4").disabled).toBe(false));
+  await act(async () => button("Download MP4").click());
+  await vi.waitFor(() => expect(exportVideo).toHaveBeenCalledOnce());
+  return { ...picked, options: () => options };
+}
 
 describe("video theater", () => {
   it("holds the opening frame during synthesis and cancels pending audio on close", async () => {
@@ -120,30 +153,82 @@ describe("video theater", () => {
     expect(document.documentElement.style.overflow).toBe("");
   });
 
-  it.each(["profile", "repository", "shared"])("ends a %s video with only Go to stats and no sharing or downloads", async (kind) => {
+  it.each(["profile", "repository", "shared"])("ends a %s video with Go to stats and a download, and no sharing or replay", async (kind) => {
     vi.spyOn(performance, "now").mockReturnValue(0);
     const onClose = vi.fn();
     await act(async () => root.render(
       kind === "repository"
-        ? <ProjectTheater project={buildVideoProject(stats, { aspect: "landscape" })} year={2025} repo="octocat/Hello-World" onClose={onClose} />
+        ? <ProjectTheater project={buildVideoProject(stats, { aspect: "landscape" })} year={2025} repo="octocat/Hello-World" exportMeta={{ username: "octocat-hello-world", year: 2025 }} onClose={onClose} />
         : <VideoTheater stats={stats} onClose={onClose} viewer={kind === "shared" ? { name: "Mona" } : undefined} />,
     ),
     );
-    const play = host.querySelector<HTMLButtonElement>(".vt-play")!;
-    await act(async () => play.click());
-    const frame = vi.mocked(requestAnimationFrame).mock.calls.at(-1)![0];
-    await act(async () => {
-      for (let i = 1; i <= 25; i++) frame(i * 100);
-      await vi.dynamicImportSettled();
-    });
+    expect(detectExportSupport).not.toHaveBeenCalled();
+    await playToTheEnd();
     const end = host.querySelector(".vt-overlay--end")!;
     expect(end).not.toBeNull();
-    expect(host.textContent).not.toMatch(/share|download|publish|replay|flash back on my year/i);
-    expect([...host.querySelectorAll("button")].map((button) => button.textContent?.trim())).toEqual(["Go to stats"]);
+    expect(host.textContent).not.toMatch(/share|publish|replay|flash back on my year/i);
+    await vi.waitFor(() => expect(buttons()).toEqual(["Go to stats", "Download MP4"]));
     expect(host.querySelector("a")).toBeNull();
-    expect(detectExportSupport).not.toHaveBeenCalled();
+    expect(detectExportSupport).toHaveBeenCalledOnce();
     await act(async () => end.querySelector<HTMLButtonElement>("button")!.click());
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("saves the video from the end screen: the Save dialog opens first, then the render goes into the chosen file", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const { picker, written } = stubSavePicker({ name: "my-year.mp4" });
+    const result = renderedVideo();
+    vi.mocked(exportVideo).mockResolvedValue(result);
+    await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />));
+    await playToTheEnd();
+    await vi.waitFor(() => expect(button("Download MP4").disabled).toBe(false));
+    await act(async () => button("Download MP4").click());
+    await vi.waitFor(() => expect(host.querySelector(".vt-end-note")?.textContent).toBe("Saved my-year.mp4."));
+    expect(picker).toHaveBeenCalledWith(expect.objectContaining({ suggestedName: "github-flashback-2025-octocat-landscape.mp4" }));
+    expect(picker.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(exportVideo).mock.invocationCallOrder[0]);
+    expect(written).toEqual([result.blob]);
+  });
+
+  it("shows the render's progress, and Cancel stops it and removes the empty file", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const { file, written, options } = await startPendingDownload();
+    await act(async () => options().onProgress?.({ phase: "rendering", fraction: 0.4 }));
+    expect(host.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("40");
+    expect(host.querySelector(".vt-end-note")?.textContent).toBe("Rendering frames… 40%");
+    expect(buttons()).toEqual(["Go to stats", "Cancel"]);
+    await act(async () => button("Cancel").click());
+    await vi.waitFor(() => expect(file.remove).toHaveBeenCalledOnce());
+    expect(written).toEqual([]);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(buttons()).toEqual(["Go to stats", "Download MP4"]);
+  });
+
+  it("stops rendering and removes the empty file when the video is closed mid-download", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const { file, written, options } = await startPendingDownload();
+    await act(async () => root.render(<div />));
+    expect(options().signal?.aborted).toBe(true);
+    await vi.waitFor(() => expect(file.remove).toHaveBeenCalledOnce());
+    expect(written).toEqual([]);
+  });
+
+  it("leaves the end screen alone when the Save dialog is dismissed", async () => {
+    stubDismissedSavePicker(5000);
+    await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />));
+    await playToTheEnd();
+    await vi.waitFor(() => expect(button("Download MP4").disabled).toBe(false));
+    await act(async () => button("Download MP4").click());
+    expect(exportVideo).not.toHaveBeenCalled();
+    expect(buttons()).toEqual(["Go to stats", "Download MP4"]);
+    expect(host.querySelector(".vt-end-note")).toBeNull();
+  });
+
+  it("offers no download where the browser cannot export video", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    detectExportSupport.mockResolvedValueOnce({ mp4: false, webm: false, preferred: null, reason: "No encoder." });
+    await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />));
+    await playToTheEnd();
+    await vi.waitFor(() => expect(buttons()).toEqual(["Go to stats"]));
   });
 
   it("uses the keyboard to seek between scenes and replays from the end", async () => {

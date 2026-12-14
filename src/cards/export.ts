@@ -1,3 +1,4 @@
+import { downloadBlob } from '../app/downloadBlob.ts'
 import { brandConfig } from '../brand/brand.config.ts'
 import type { ImageSizeId, ThemeId } from '../render/index.ts'
 import type { WrappedStats } from '../stats/types.ts'
@@ -83,16 +84,7 @@ export async function buildZip(
   return new Blob([data as BlobPart], { type: 'application/zip' })
 }
 
-export function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 4000)
-}
+export { downloadBlob }
 
 export async function downloadCard(spec: CardFileSpec, stats: WrappedStats): Promise<void> {
   const rendered = await renderCard({ ...spec, stats })

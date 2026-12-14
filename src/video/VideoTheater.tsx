@@ -2,7 +2,7 @@ import { Button } from '@primer/react-brand/esm'
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { WrappedStats } from "../stats/types.ts";
-import { soundtrackInputFor, type VideoProject } from "./types.ts";
+import { soundtrackInputFor, type ExportMeta, type VideoProject } from "./types.ts";
 import { prepareSoundtrack } from "./audio/prepare.ts";
 import { playSoundtrack } from "./audio/playback.ts";
 import { theaterAspect } from "./theaterPrefs.ts";
@@ -10,6 +10,8 @@ import { buildVideoProject } from "./timeline/index.ts";
 import { nextPlayhead, type AudioClock } from "./clock.ts";
 import { Icon } from "../app/components/icons.tsx";
 import { PreparingAudio } from "./PreparingAudio.tsx";
+import { savedMessage } from "./saveVideo.ts";
+import { exportPhaseLabel, useVideoSave, type VideoSave } from "./useVideoSave.ts";
 import "./VideoTheater.css";
 
 type Playback = AudioClock & { stop(): void; setMuted(m: boolean): void };
@@ -21,7 +23,8 @@ const BACK_GRACE = 1.2;
 
 /**
  * The finished report opens on its video, full screen. Playback waits for a click so the soundtrack can play
- * (browsers block autoplay with sound), and every state offers a way through to the stats.
+ * (browsers block autoplay with sound), and every state offers a way through to the stats. The end screen also
+ * offers the video as a download.
  */
 export default function VideoTheater({
   stats,
@@ -38,14 +41,17 @@ export default function VideoTheater({
     () => buildVideoProject(stats, { aspect, kind: "main" }),
     [stats, aspect],
   );
-  return <ProjectTheater project={project} year={stats.year} viewer={viewer} onClose={onClose} />;
+  const exportMeta = useMemo(() => ({ username: stats.username, year: stats.year }), [stats.username, stats.year]);
+  return <ProjectTheater project={project} year={stats.year} viewer={viewer} exportMeta={exportMeta} onClose={onClose} />;
 }
 
-export function ProjectTheater({ project, year, viewer, repo, onClose }: {
+export function ProjectTheater({ project, year, viewer, repo, exportMeta, onClose }: {
   project: VideoProject;
   year: number;
   viewer?: { name: string };
   repo?: string;
+  /** Names the file when the video is downloaded from the end screen. */
+  exportMeta: ExportMeta;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -92,6 +98,8 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
   const loadAudio = useCallback(() => {
     return prepareSoundtrack(soundtrackInputFor(project)).catch(() => null);
   }, [project]);
+
+  const save = useVideoSave({ project, audio: loadAudio, meta: exportMeta, probe: phase === "ended" });
 
   useEffect(() => {
     let cancelled = false;
@@ -345,10 +353,20 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
                 ? `That was ${viewer.name}'s ${year}.`
                 : `That was your ${year}.`}
             </p>
-            <Button variant="primary" size="medium" type="button" className="vt-play"
-              trailingVisual={<Icon name="arrow-right" />} onClick={close} autoFocus>
-              Go to stats
-            </Button>
+            <div className="vt-end-actions">
+              <Button variant="primary" size="medium" type="button" className="vt-play"
+                trailingVisual={<Icon name="arrow-right" />} onClick={close} autoFocus>
+                Go to stats
+              </Button>
+              {(!save.support || save.canExport) && (
+                <Button variant="secondary" size="medium" type="button" className="vt-btn"
+                  leadingVisual={save.busy ? undefined : <Icon name="download" />}
+                  onClick={save.busy ? save.cancel : save.start} disabled={!save.support}>
+                  {save.busy ? "Cancel" : `Download ${save.formatLabel}`}
+                </Button>
+              )}
+            </div>
+            <DownloadStatus save={save} />
           </div>
         )}
       </div>
@@ -385,4 +403,23 @@ export function ProjectTheater({ project, year, viewer, repo, onClose }: {
       </div>}
     </dialog>
   );
+}
+
+/** Progress while the video renders, then where it went (or why it did not). */
+function DownloadStatus({ save }: { save: VideoSave }) {
+  const pct = save.progress ? Math.round(save.progress.fraction * 100) : 0;
+  if (save.busy && save.progress) {
+    return (
+      <>
+        <div className="vt-save-progress" role="progressbar" aria-label="Export progress"
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <span style={{ transform: `scaleX(${pct / 100})` }} />
+        </div>
+        <p className="vt-end-note">{exportPhaseLabel[save.progress.phase]} {pct}%</p>
+      </>
+    );
+  }
+  if (save.error) return <p className="vt-end-note vt-end-note--error" role="alert">{save.error}</p>;
+  if (save.saved && !save.busy) return <p className="vt-end-note" role="status">{savedMessage(save.saved)}</p>;
+  return null;
 }

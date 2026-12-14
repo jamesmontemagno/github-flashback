@@ -3,9 +3,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { exportVideo } from './export/index.ts'
 import VideoStudio from './VideoStudio.tsx'
-import type { VideoProject } from './types.ts'
+import type { ExportResult, VideoProject } from './types.ts'
 import { prepareSoundtrack } from './audio/prepare.ts'
 import { playSoundtrack } from './audio/playback.ts'
+import { renderedVideo, stubDismissedSavePicker, stubLinkDownloads, stubSavePicker } from './testSavePicker.ts'
 
 vi.mock('./export/index.ts', () => ({
   detectExportSupport: vi.fn(async () => ({ mp4: true, webm: true, preferred: 'mp4' })),
@@ -20,6 +21,7 @@ let root: Root | null
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(exportVideo).mockReset()
   vi.mocked(prepareSoundtrack).mockReset().mockRejectedValue(new Error('Audio unavailable'))
   vi.mocked(playSoundtrack).mockImplementation((buffer) => ({
     stop: vi.fn(), setMuted: vi.fn(), currentTime: 0, running: false,
@@ -41,18 +43,25 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-async function mount(preload: () => Promise<void> = async () => {}) {
+async function mount(preload: () => Promise<void> = async () => {}, onExport?: (result: ExportResult) => void) {
   const project: VideoProject = {
     aspect: 'vertical', size: { width: 1080, height: 1920 }, duration: 2, fps: 30, seed: 1,
     scenes: [{ id: 'intro', title: 'Intro', start: 0, end: 2 }], cues: [], preload, renderFrame: vi.fn(),
   }
   await act(async () => {
     root!.render(<VideoStudio cuts={[{ id: 'main', label: 'Full year', hint: 'Full year' }]}
-      buildProject={() => project} meta={() => ({ username: 'octocat', year: 2024 })} label="Test video" />)
+      buildProject={() => project} meta={() => ({ username: 'octocat', year: 2024 })} label="Test video" onExport={onExport} />)
   })
 }
 
 const download = () => host.querySelector<HTMLButtonElement>('button[aria-label^="Download"]')!
+const cancel = () => host.querySelector<HTMLButtonElement>('button[aria-label="Cancel export"]')
+const saved = () => host.querySelector('.vp-saved')?.textContent
+
+async function startDownload() {
+  await vi.waitFor(() => expect(download().disabled).toBe(false))
+  await act(async () => { download().click() })
+}
 
 describe('shared video studio lifecycle', () => {
   it('prepares audio before visual assets finish loading, without waiting for visibility or idle callbacks', async () => {
@@ -133,5 +142,88 @@ describe('shared video studio lifecycle', () => {
       })
     }
     expect(activeSignal?.aborted).toBe(true)
+  })
+})
+
+describe('saving the video', () => {
+  it('opens the Save dialog from the click, then renders into the chosen file with no preview', async () => {
+    const { picker, written } = stubSavePicker({ name: 'my-year.mp4' })
+    const result = renderedVideo()
+    const onExport = vi.fn()
+    vi.mocked(exportVideo).mockResolvedValue(result)
+    await mount(undefined, onExport)
+    await startDownload()
+    await vi.waitFor(() => expect(saved()).toContain('Saved my-year.mp4.'))
+    expect(picker).toHaveBeenCalledOnce()
+    expect(picker).toHaveBeenCalledWith(expect.objectContaining({ suggestedName: 'github-flashback-2024-octocat-vertical.mp4' }))
+    expect(picker.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(exportVideo).mock.invocationCallOrder[0])
+    expect(written).toEqual([result.blob])
+    expect(onExport).toHaveBeenCalledWith(result, expect.any(String), 'main')
+    expect(host.querySelector('video, a')).toBeNull()
+  })
+
+  it('opens the Save dialog in the click itself, while the browser still counts it as a user action', async () => {
+    const { picker } = stubSavePicker()
+    vi.mocked(exportVideo).mockReturnValue(new Promise(() => {}))
+    await mount()
+    await vi.waitFor(() => expect(download().disabled).toBe(false))
+    act(() => { download().click() })
+    expect(picker).toHaveBeenCalledOnce()
+  })
+
+  it('downloads straight to the downloads folder where the browser has no Save dialog', async () => {
+    const downloads = stubLinkDownloads()
+    vi.mocked(exportVideo).mockResolvedValue(renderedVideo())
+    await mount()
+    await startDownload()
+    await vi.waitFor(() => expect(saved()).toContain('Downloaded github-flashback-2024-octocat-vertical.mp4. Find it in your downloads folder.'))
+    expect(downloads).toEqual(['github-flashback-2024-octocat-vertical.mp4'])
+    expect(host.querySelector('video, a')).toBeNull()
+  })
+
+  it('renders nothing when the Save dialog is dismissed', async () => {
+    stubDismissedSavePicker(5000)
+    await mount()
+    await startDownload()
+    expect(exportVideo).not.toHaveBeenCalled()
+    expect(cancel()).toBeNull()
+    expect(download().disabled).toBe(false)
+    expect(host.querySelector('[role="alert"], .vp-saved')).toBeNull()
+  })
+
+  it('saves another copy from the same render', async () => {
+    const { picker, written } = stubSavePicker()
+    vi.mocked(exportVideo).mockResolvedValue(renderedVideo())
+    await mount()
+    await startDownload()
+    await vi.waitFor(() => expect(written).toHaveLength(1))
+    await startDownload()
+    await vi.waitFor(() => expect(written).toHaveLength(2))
+    expect(picker).toHaveBeenCalledTimes(2)
+    expect(exportVideo).toHaveBeenCalledOnce()
+  })
+
+  it('removes the empty file the dialog made when the export is cancelled', async () => {
+    const { file, written } = stubSavePicker()
+    vi.mocked(exportVideo).mockImplementation(({ signal }) => new Promise((_, reject) => {
+      signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+    }))
+    await mount()
+    await startDownload()
+    await vi.waitFor(() => expect(exportVideo).toHaveBeenCalledOnce())
+    await act(async () => { cancel()!.click() })
+    await vi.waitFor(() => expect(file.remove).toHaveBeenCalledOnce())
+    expect(written).toEqual([])
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(download().disabled).toBe(false)
+  })
+
+  it('reports a failed export and removes the empty file', async () => {
+    const { file } = stubSavePicker()
+    vi.mocked(exportVideo).mockRejectedValue(new Error('The encoder stopped.'))
+    await mount()
+    await startDownload()
+    await vi.waitFor(() => expect(host.querySelector('[role="alert"]')?.textContent).toBe('The encoder stopped.'))
+    expect(file.remove).toHaveBeenCalledOnce()
   })
 })
