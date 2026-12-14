@@ -22,16 +22,20 @@ export const creditColumns = (aspect: VideoAspectId): number => aspect === 'land
 const PAGE_SIZE: Record<VideoAspectId, number> = { vertical: 8, square: 8, landscape: 12 }
 export const FINALE_CHORD_AT = 1.4
 
-/** Separate pools so the recap and thank-you cuts of one repo never share a style. */
 export const REPO_MUSIC_STYLES: Readonly<Record<RepoVideoKind, readonly MusicStyleId[]>> = {
-  recap: ['city-drive', 'daily-driver', 'polyglot', 'the-closer'],
+  recap: ['city-drive', 'daily-driver', 'the-pioneer', 'polyglot', 'the-closer'],
   thanks: ['victory-lap', 'the-pioneer', 'weekend-warrior'],
 }
 
 /** Seeded, not random: preview, studio, and export must all hear the same song for a repo and year. */
 export function repoMusicStyle({ repo, year }: Pick<RepoStats, 'repo' | 'year'>, kind: RepoVideoKind): MusicStyleId {
-  const pool = REPO_MUSIC_STYLES[kind]
-  return pool[hashSeed(`repo-music:${repo.fullName.toLowerCase()}:${year}:${kind}`) % pool.length]!
+  const pick = (k: RepoVideoKind) => hashSeed(`repo-music:${repo.fullName.toLowerCase()}:${year}:${k}`)
+  const thanks = REPO_MUSIC_STYLES.thanks[pick('thanks') % REPO_MUSIC_STYLES.thanks.length]!
+  if (kind === 'thanks') return thanks
+  // The pools share The Pioneer, so step past the thank-you pick to keep the two cuts sounding different.
+  const pool = REPO_MUSIC_STYLES.recap
+  const i = pick('recap') % pool.length
+  return pool[i] === thanks ? pool[(i + 1) % pool.length]! : pool[i]!
 }
 
 export interface RepoVideoMetric {

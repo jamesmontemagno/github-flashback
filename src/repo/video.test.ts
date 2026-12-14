@@ -171,6 +171,7 @@ describe('repository video cuts', () => {
       expect(new Set(styles)).toEqual(new Set(REPO_MUSIC_STYLES[kind]))
       expect(repos.map((r) => repoMusicStyle(r, kind))).toEqual(styles)
     }
+    for (const r of repos) expect(repoMusicStyle(r, 'recap')).not.toBe(repoMusicStyle(r, 'thanks'))
     expect(repoMusicStyle(named('Owner/Repo'), 'recap')).toBe(repoMusicStyle(named('owner/repo'), 'recap'))
   })
 
