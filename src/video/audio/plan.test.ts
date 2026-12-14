@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sampleStatsWithLocalCopilot } from '../../copilotCli/sample.ts'
 import { demoRepoStats } from '../../repo/demo.ts'
 import { buildRepoVideoProject } from '../../repo/video.ts'
+import { REPO_MUSIC_STYLES } from '../../repo/videoPlan.ts'
 import { buildVideoProject } from '../timeline/index.ts'
 import { LATCH_AT, soundtrackInputFor, type AudioCue, type SoundtrackInput, type VideoScene } from '../types.ts'
 import { realisticSoundtrackInput } from '../export/testProject.ts'
@@ -183,7 +184,9 @@ describe('Flashback scores', () => {
     ]
     const plans = projects.map((project) => planSoundtrack(soundtrackInputFor(project)))
     expect(plans[0].style).toBe(stats.archetype.id)
-    expect(new Set(plans.map((plan) => plan.style)).size).toBe(projects.length)
+    expect(plans[1].style).toBe('afterglow')
+    expect(REPO_MUSIC_STYLES.recap).toContain(plans[2].style)
+    expect(REPO_MUSIC_STYLES.thanks).toContain(plans[3].style)
     for (const plan of plans) {
       expect(plan.lead.length).toBeGreaterThan(0)
       const notes = [...plan.lead, ...plan.arp, ...plan.sparkle, ...plan.bass]

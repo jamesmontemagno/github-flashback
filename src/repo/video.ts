@@ -36,6 +36,7 @@ import {
   creditNote,
   planRepoVideo,
   repoCopilotMetrics,
+  repoMusicStyle,
   repoVideoCues,
   repoVideoMetrics,
   type RepoVideoKind,
@@ -284,7 +285,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
     scenes,
     cues: repoVideoCues(scenes),
     seed,
-    musicStyle: kind === 'thanks' ? 'victory-lap' : 'city-drive',
+    musicStyle: repoMusicStyle(stats, kind),
     preload,
     renderFrame: (ctx, t) => album.render(ctx, t, paint),
   }
