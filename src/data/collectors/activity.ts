@@ -122,10 +122,13 @@ export async function collectCommits(
   let reliableTotal = true
   // Bound extra requests across all ranges for Fast and signed-out Exact.
   let extraPages = MAX_SEARCH_PAGES - 1
-  // Pages requested and not answered yet. The visitor can still skip these, so they stay in the ledger.
+  // Exact pages stay skippable while queued or in flight.
   let requested = 0
   const syncLedger = () => {
-    if (rangesRead === chunks.length) ctx.ledger?.set(step, Math.min(extraPages, planned.reduce((sum, pages) => sum + pages, 0)), sampleOnly ? 0 : requested)
+    if (rangesRead !== chunks.length) return
+    const remaining = Math.min(extraPages, planned.reduce((sum, pages) => sum + pages, 0))
+    if (sampleOnly) ctx.ledger?.setMandatory(step, remaining)
+    else ctx.ledger?.set(step, remaining, requested)
   }
   const report = (state: CommitSearchProgress['state'], estimate?: number) => {
     const known = rangesRead === chunks.length && reliableTotal
@@ -137,13 +140,18 @@ export async function collectCommits(
     })
   }
   const firstPages = chunks.map((chunk) => chunks.length === 1 && probe ? Promise.resolve(probe) : read(chunk, 1))
-  const fastLimits = probe ? fastPageLimits(firstPages, probe.total) : null
+  const fastLimits = probe ? fastPageLimits(firstPages, probe.total).then((limits) => {
+    for (const [index, limit] of limits.entries()) planned[index] = limit - 1
+    return limits
+  }) : null
   const jobs = chunks.map(async (chunk, index): Promise<Stop> => {
     const first = await firstPages[index]
     const pages = Math.min(MAX_SEARCH_PAGES, Math.ceil(first.total / MAX_PAGE_SIZE))
     const reading: RangeReading = { total: first.total, retrieved: 0, distinct: 0 }
     readings[index] = reading
-    planned[index] = sampleOnly ? 0 : Math.max(0, pages - 1)
+    if (!sampleOnly) planned[index] = Math.max(0, pages - 1)
+    // Publish the last range's total with the Fast plan it makes possible.
+    if (fastLimits && rangesRead === chunks.length - 1) await fastLimits
     rangesRead++
     reportedMatches += first.total
     syncLedger()
@@ -185,7 +193,7 @@ export async function collectCommits(
         break
       }
       extraPages--
-      planned[index] = sampleOnly ? 0 : pages - page
+      planned[index]--
       requested++
       syncLedger()
       const next = await attempt(ctx, what, async () => {

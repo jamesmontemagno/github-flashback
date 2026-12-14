@@ -228,18 +228,18 @@ describe('collectAll: distinct commits', () => {
     expect(data.copilot.coAuthoredCommits).toEqual({ total: 1, ok: true, incomplete: false })
   })
 
-  /** 600 matches where every SHA shows up twice in a row, so about half of what is read is distinct. */
+  /** Every SHA shows up twice in a row, so half of each page is distinct. */
   const twice = (page: number) =>
     Array.from({ length: 100 }, (_, i) => {
       const index = (page - 1) * 100 + i
       return hit(Math.floor(index / 2), `copy-${index % 2}`)
     })
-  const pagedRespond = (onPage?: (page: number) => void): MockOptions['respond'] => (call) => {
+  const pagedRespond = (onPage?: (page: number) => void, total = 600): MockOptions['respond'] => (call) => {
     if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
     if (!query(call).includes('author-date:2025-01-01')) return jsonResponse(searchBody(0))
     const page = Number(call.url.searchParams.get('page'))
     onPage?.(page)
-    return jsonResponse(searchBody(600, twice(page)))
+    return jsonResponse(searchBody(total, twice(page)))
   }
 
   it('uses the default Fast budget to finish a medium year without splitting or estimating it', async () => {
@@ -248,6 +248,21 @@ describe('collectAll: distinct commits', () => {
     expect(commitSearches(github)).toHaveLength(6)
     expect(data.counts.commits).toEqual({ total: 300, ok: true, incomplete: false })
     expect(progress.at(-1)?.commitSearch).toMatchObject({ state: 'complete', checked: 600, pagesLeft: 0 })
+  })
+
+  it('includes the remaining Fast pages in the ETA without offering them as skip savings', async () => {
+    const coordinator = new GitHubRequestCoordinator()
+    coordinator.searchGapMs = 2000
+    const { collect, progress } = setup({ mock: { searchLimit: 100, respond: pagedRespond(undefined, 1400) } })
+    await collect({ fast: true, coordinator })
+    // All matches are in January. Nine extra pages fit the budget, and they run one at a time.
+    const counting = progress.flatMap(({ commitSearch }) => commitSearch?.state === 'counting' &&
+      commitSearch.totalMatches === 1400 ? [commitSearch] : [])
+    expect(counting[0]?.checked).toBe(100)
+    for (const search of counting) {
+      expect(search).toMatchObject({ etaSeconds: (1000 - search.checked) / 100 * 2, pagesLeft: 0, skipSeconds: 0 })
+    }
+    expect(progress.at(-1)?.commitSearch).toMatchObject({ etaSeconds: 0, pagesLeft: 0, skipSeconds: 0 })
   })
 
   it('stops paging when the visitor skips, and projects what is left', async () => {
