@@ -10,4 +10,6 @@ Rewind your year on GitHub. Explore a developer profile, compare two people, rev
 
 [Report a bug or suggest an improvement](https://github.com/jamesmontemagno/github-flashback/issues).
 
+Project code is licensed under the [MIT License](LICENSE). Third-party materials are not covered by this license.
+
 Made by [James Montemagno](https://github.com/jamesmontemagno) · © 2026 Refractored LLC · Built with [GitHub Copilot](https://github.com/features/copilot)
