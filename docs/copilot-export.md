@@ -119,7 +119,7 @@ browser's `localStorage` (key `github-wrapped.copilot.v2`). **Remove** deletes i
   streak, session, and busiest day.
 - **Archetype and rhythm:** your Copilot habits shape the Copilot archetype. Your main archetype and rhythm are not
   changed by the file.
-- **Video:** the sunset drive shifts to violet for AI tracks. The full-year video can include your surfaces, models, and prompt rhythm, depending on the data in the export.
+- **Video:** your full-year video keeps the same ride and route. The sky turns violet for AI tracks, which can show your surfaces, models, and prompt rhythm. The AI-only cut keeps the classic coupe.
 - **Cards:** the Copilot card shows your blended numbers.
 
 ## New downloads with a Copilot export

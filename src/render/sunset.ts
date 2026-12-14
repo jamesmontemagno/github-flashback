@@ -10,10 +10,18 @@ import { imageSizes, type Ctx2D, type RenderEnv } from './types.ts'
 
 const tau = Math.PI * 2
 
+const skies = {
+  sunset: { high: drive.plum, low: drive.sunset, glow: ink.orange, rim: drive.peach, disc: ink.yellow },
+  dawn: { high: drive.grape, low: drive.mauve, glow: drive.peach, rim: ink.cream, disc: ink.cream },
+  gold: { high: drive.plum, low: ink.deepOrange, glow: ink.yellow, rim: ink.coral, disc: ink.cream },
+  night: { high: drive.midnight, low: drive.glass, glow: ink.sky, rim: ink.pink, disc: ink.cyan },
+}
+export type SkyLight = keyof typeof skies
+
 /** A disc of screen-printed ink with strips of sky showing through the lower half. */
-function sun(ctx: Ctx2D, x: number, y: number, radius: number, violet: number) {
+function sun(ctx: Ctx2D, x: number, y: number, radius: number, light: SkyLight, violet: number) {
   const halo = ctx.createRadialGradient(x, y, 0, x, y, radius * 2.1)
-  const tint = mixColors(ink.orange, ink.pink, violet)
+  const tint = mixColors(skies[light].glow, ink.pink, violet)
   halo.addColorStop(0, withAlpha(tint, 0.72))
   halo.addColorStop(0.54, withAlpha(tint, 0.26))
   halo.addColorStop(1, withAlpha(tint, 0))
@@ -25,8 +33,8 @@ function sun(ctx: Ctx2D, x: number, y: number, radius: number, violet: number) {
     ctx.clip()
     const fill = ctx.createLinearGradient(x, y - radius, x, y + radius * 0.7)
     fill.addColorStop(0, ink.paper)
-    fill.addColorStop(0.25, mixColors(ink.yellow, ink.lilac, violet))
-    fill.addColorStop(0.63, mixColors(ink.orange, ink.pink, violet))
+    fill.addColorStop(0.25, mixColors(skies[light].disc, ink.lilac, violet))
+    fill.addColorStop(0.63, tint)
     fill.addColorStop(1, ink.magenta)
     ctx.fillStyle = withAlpha(drive.plum, 0.65)
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
@@ -122,20 +130,22 @@ export interface Vista {
   seed: number
   t: number
   urban?: boolean
+  light?: SkyLight
   /** The sky shifts from the warm sunset (0) to violet afterglow (1) for the AI tracks. */
   violet?: number
 }
 
 /** Paint the sky down to its vanishing point. The road or a dark foreground fills the remaining area. */
-export function drawSky(ctx: Ctx2D, width: number, { x, horizon, radius: r, seed, t, urban, violet = 0 }: Vista) {
+export function drawSky(ctx: Ctx2D, width: number, { x, horizon, radius: r, seed, t, urban, light = 'sunset', violet = 0 }: Vista) {
+  const sky = skies[light]
   withState(ctx, () => {
     const g = ctx.createLinearGradient(0, horizon - r * 3.6, 0, horizon)
     g.addColorStop(0, drive.ink)
     g.addColorStop(0.34, drive.midnight)
-    g.addColorStop(0.59, mixColors(drive.plum, drive.glass, violet))
-    g.addColorStop(0.78, mixColors(drive.sunset, ink.violet, violet))
-    g.addColorStop(0.93, mixColors(ink.orange, ink.pink, violet))
-    g.addColorStop(1, mixColors(drive.peach, ink.coral, violet))
+    g.addColorStop(0.59, mixColors(sky.high, drive.glass, violet))
+    g.addColorStop(0.78, mixColors(sky.low, ink.violet, violet))
+    g.addColorStop(0.93, mixColors(sky.glow, ink.pink, violet))
+    g.addColorStop(1, mixColors(sky.rim, ink.coral, violet))
     ctx.fillStyle = g
     ctx.fillRect(0, 0, width, Math.ceil(horizon) + 1)
     const rng = mulberry32(seed)
@@ -159,7 +169,7 @@ export function drawSky(ctx: Ctx2D, width: number, { x, horizon, radius: r, seed
       const w = r * (0.2 + rng() * 0.95)
       ctx.fillRect(px, py, w, (1 + rng() * 4) * u)
     }
-    sun(ctx, x, horizon - r * 0.59, r, violet)
+    sun(ctx, x, horizon - r * 0.59, r, light, violet)
     ridges(ctx, width, horizon, x, r, t)
     if (urban) city(ctx, width, horizon, x, r, t, seed)
   })

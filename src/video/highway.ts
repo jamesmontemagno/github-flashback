@@ -2,20 +2,140 @@
 import { drive, flashback as ink } from '../brand/colors.ts'
 import { withAlpha } from '../render/color.ts'
 import { withState } from '../render/env.ts'
+import type { Layout } from '../render/layout.ts'
 import { easeInOutCubic, fract, lerp, progress } from '../render/motion.ts'
-import { fillRoundRect } from '../render/shapes.ts'
+import { fillRoundRect, strokeRoundRect } from '../render/shapes.ts'
 import { drawPalm, drawSky, type Vista } from '../render/sunset.ts'
 import { drawText } from '../render/text.ts'
 import type { RenderEnv } from '../render/types.ts'
+import { classicRide, type Ride } from './ride.ts'
 
 type Point = [number, number]
+type RoadView = Vista & Ride & { roadBottom?: number; drift: number }
+
+export const SIDE_PANEL = 0.545
+
+function plate(env: RenderEnv, year: number, x: number, y: number) {
+  fillRoundRect(env.ctx, { x: x - 34, y: y - 18, w: 68, h: 34 }, 4, ink.cream)
+  drawText(env, String(year), x, y, { size: 22, weight: 850, family: 'mono', color: drive.ink, align: 'center', baseline: 'middle' })
+}
+
+function camper(env: RenderEnv, { paint, shade, trim }: Ride, year: number) {
+  const { ctx } = env
+  // A pair of cases strapped to the roof rack.
+  fillRoundRect(ctx, { x: -116, y: -290, w: 142, h: 55 }, 11, shade)
+  fillRoundRect(ctx, { x: 34, y: -280, w: 85, h: 45 }, 10, trim)
+  for (const x of [-93, -9, 53, 92]) {
+    ctx.fillStyle = drive.ink
+    ctx.fillRect(x, x < 0 ? -290 : -280, 9, 47)
+  }
+  strokeRoundRect(ctx, { x: -146, y: -265, w: 292, h: 31 }, 7, drive.chrome, 6)
+  fillRoundRect(ctx, { x: -164, y: -246, w: 328, h: 221 }, [36, 36, 10, 10], shade)
+  fillRoundRect(ctx, { x: -160, y: -247, w: 320, h: 137 }, [31, 31, 0, 0], ink.cream)
+  ctx.fillStyle = paint
+  ctx.fillRect(-160, -124, 320, 83)
+  ctx.fillStyle = shade
+  ctx.fillRect(-160, -110, 320, 13)
+  ctx.fillStyle = trim
+  ctx.fillRect(-160, -110, 320, 6)
+  ctx.fillStyle = drive.plum
+  ctx.fillRect(-2, -223, 4, 182)
+  const glass = ctx.createLinearGradient(0, -221, 0, -136)
+  glass.addColorStop(0, drive.midnight)
+  glass.addColorStop(0.7, drive.plum)
+  glass.addColorStop(1, drive.sunset)
+  for (const side of [-1, 1]) {
+    withState(ctx, () => {
+      ctx.scale(side, 1)
+      fillRoundRect(ctx, { x: 10, y: -225, w: 135, h: 94 }, [10, 21, 10, 10], drive.ink)
+      fillRoundRect(ctx, { x: 16, y: -219, w: 123, h: 82 }, [6, 16, 6, 6], glass)
+      ctx.fillStyle = withAlpha(ink.cream, 0.25)
+      for (let i = 0; i < 3; i++) ctx.fillRect(99 + i * 12, -210, 7, 65)
+      fillRoundRect(ctx, { x: 162, y: -195, w: 27, h: 38 }, 7, drive.ink)
+      ctx.fillStyle = paint
+      ctx.fillRect(169, -191, 16, 5)
+      fillRoundRect(ctx, { x: 119, y: -91, w: 31, h: 55 }, 7, drive.ink)
+      ctx.fillStyle = drive.tail
+      ctx.fillRect(124, -86, 21, 31)
+      ctx.fillStyle = ink.paper
+      ctx.fillRect(124, -83, 21, 6)
+      ctx.fillRect(124, -50, 21, 9)
+      ctx.fillStyle = shade
+      for (let i = 0; i < 4; i++) ctx.fillRect(63, -83 + i * 10, 44, 5)
+    })
+  }
+  fillRoundRect(ctx, { x: -172, y: -35, w: 344, h: 22 }, 7, drive.ink)
+  ctx.fillStyle = drive.chrome
+  ctx.fillRect(-164, -32, 328, 6)
+  fillRoundRect(ctx, { x: -42, y: -89, w: 84, h: 51 }, 6, shade)
+  plate(env, year, 0, -63)
+}
+
+function rally(env: RenderEnv, { paint, shade, trim }: Ride, year: number) {
+  const { ctx } = env
+  fillRoundRect(ctx, { x: -130, y: -234, w: 260, h: 31 }, 9, drive.shadow)
+  ctx.fillStyle = trim
+  for (let i = 0; i < 6; i++) ctx.fillRect(-114 + i * 40, -228, 29, 8)
+  fillRoundRect(ctx, { x: -150, y: -216, w: 300, h: 160 }, 16, paint)
+  fillRoundRect(ctx, { x: -139, y: -204, w: 278, h: 89 }, 8, drive.ink)
+  const glass = ctx.createLinearGradient(0, -198, 0, -120)
+  glass.addColorStop(0, drive.sunset)
+  glass.addColorStop(0.42, drive.mauve)
+  glass.addColorStop(1, drive.midnight)
+  fillRoundRect(ctx, { x: -133, y: -198, w: 266, h: 77 }, 4, glass)
+  ctx.fillStyle = drive.ink
+  for (const x of [-98, 82]) ctx.fillRect(x, -198, 16, 77)
+  fillRoundRect(ctx, { x: -168, y: -123, w: 336, h: 86 }, 8, shade)
+  ctx.fillStyle = paint
+  ctx.fillRect(-161, -118, 322, 58)
+  ctx.fillStyle = trim
+  ctx.fillRect(-161, -117, 322, 9)
+  for (const side of [-1, 1]) {
+    withState(ctx, () => {
+      ctx.scale(side, 1)
+      fillRoundRect(ctx, { x: 150, y: -170, w: 34, h: 26 }, 4, drive.ink)
+      fillRoundRect(ctx, { x: 161, y: -100, w: 38, h: 68 }, 9, drive.shadow)
+      ctx.fillStyle = paint
+      ctx.fillRect(164, -96, 30, 9)
+      fillRoundRect(ctx, { x: 113, y: -113, w: 43, h: 59 }, 6, drive.ink)
+      ctx.fillStyle = drive.tail
+      ctx.fillRect(119, -108, 31, 47)
+      ctx.fillStyle = ink.paper
+      ctx.fillRect(119, -104, 31, 7)
+      ctx.fillRect(119, -85, 31, 5)
+    })
+  }
+  fillRoundRect(ctx, { x: -180, y: -52, w: 360, h: 24 }, 6, drive.ink)
+  ctx.fillStyle = drive.chrome
+  ctx.fillRect(-107, -40, 214, 18)
+  ctx.fillStyle = drive.shadow
+  for (let i = -3; i <= 3; i++) ctx.fillRect(i * 23 - 6, -36, 12, 10)
+  plate(env, year, -64, -80)
+  withState(ctx, () => {
+    ctx.translate(38, -118)
+    for (let i = 0; i < 24; i++) {
+      ctx.rotate(Math.PI / 12)
+      ctx.fillStyle = drive.shadow
+      ctx.fillRect(-7, -69, 14, 12)
+    }
+    for (const [r, color] of [[64, drive.shadow], [51, drive.glass], [46, drive.ink], [37, drive.chrome], [32, drive.midnight], [12, paint]] as const) {
+      ctx.beginPath()
+      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.fillStyle = color
+      ctx.fill()
+    }
+    ctx.fillStyle = drive.chrome
+    for (let i = 0; i < 5; i++) {
+      ctx.rotate((Math.PI * 2) / 5)
+      ctx.fillRect(-4, 15, 8, 18)
+    }
+  })
+}
 
 /** Local coordinates are centred on the rear axle, 400 units across. */
-function coupe(env: RenderEnv, x: number, y: number, width: number, year: number, t: number, urban: boolean) {
+function vehicle(env: RenderEnv, x: number, y: number, width: number, year: number, view: RoadView) {
   const { ctx } = env
-  const body = urban ? ink.cyan : ink.pink
-  const dark = urban ? drive.teal : drive.rear
-  const rim = urban ? ink.sky : ink.magenta
+  const { paint: body, shade: dark, trim: rim, t } = view
   const shape = (color: string | CanvasGradient, points: Point[]) => {
     ctx.fillStyle = color
     ctx.beginPath()
@@ -28,8 +148,8 @@ function coupe(env: RenderEnv, x: number, y: number, width: number, year: number
     ctx.scale(width / 400, width / 400)
     // Reflected lights extend toward the viewer as the asphalt moves under the car.
     const reflection = ctx.createLinearGradient(0, -25, 0, 94)
-    reflection.addColorStop(0, withAlpha(ink.magenta, 0.74))
-    reflection.addColorStop(1, withAlpha(ink.magenta, 0))
+    reflection.addColorStop(0, withAlpha(rim, 0.74))
+    reflection.addColorStop(1, withAlpha(rim, 0))
     shape(reflection, [
       [-147, -25],
       [147, -25],
@@ -40,10 +160,13 @@ function coupe(env: RenderEnv, x: number, y: number, width: number, year: number
     ctx.beginPath()
     ctx.ellipse(0, 0, 208, 17, 0, 0, Math.PI * 2)
     ctx.fill()
-    for (const side of [-1, 1]) {
-      fillRoundRect(ctx, { x: side * 142 - 29, y: -58, w: 58, h: 64 }, 8, drive.shadow)
-    }
+    const axle = view.vehicle === 'camper' ? 121 : 142
+    const tire = view.vehicle === 'rally' ? 86 : 58
+    for (const side of [-1, 1]) fillRoundRect(ctx, { x: side * axle - tire / 2, y: -58, w: tire, h: 64 }, 8, drive.shadow)
     ctx.translate(0, Math.sin(t * 6) * 1.2 - 2)
+    if (view.vehicle === 'camper') return camper(env, view, year)
+    if (view.vehicle === 'rally') return rally(env, view, year)
+
     // The roof and rear window catch the last light from the horizon.
     shape(body, [
       [-181, -71],
@@ -161,12 +284,11 @@ function coupe(env: RenderEnv, x: number, y: number, width: number, year: number
     ])
     ctx.fillStyle = body
     ctx.fillRect(-183, -105, 366, 4)
-    fillRoundRect(ctx, { x: -34, y: -59, w: 68, h: 34 }, 4, ink.cream)
-    drawText(env, String(year), 0, -41, { size: 22, weight: 850, family: 'mono', color: drive.ink, align: 'center', baseline: 'middle' })
+    plate(env, year, 0, -41)
   })
 }
 
-function road(env: RenderEnv, view: Vista, year: number, exit: number) {
+function road(env: RenderEnv, view: RoadView, year: number, exit: number) {
   const {
     ctx,
     size: { width: w, height: h },
@@ -174,7 +296,7 @@ function road(env: RenderEnv, view: Vista, year: number, exit: number) {
   const { x, horizon: y, radius: r, t } = view
   const depth = h - y
   const half = Math.min(w * 0.67, depth * 2.55)
-  const bend = Math.sin(t * 0.62) * Math.min(r * 0.38, w * 0.08)
+  const bend = Math.sin(t * 0.62 + view.bendPhase) * Math.min(r * 0.38, w * 0.08) * view.drift
   const point = (z: number, side = 0): Point => [x + bend * Math.sin(z * Math.PI) + side * (w * 0.011 + z * half), y + depth * z]
   const strip = (left: number, right: number, from: number, to: number, color: string | CanvasGradient) => {
     const steps = Math.ceil((to - from) * 22)
@@ -236,14 +358,21 @@ function road(env: RenderEnv, view: Vista, year: number, exit: number) {
       })
     }
   }
-  const z = 0.78 - 0.72 * exit
-  const [cx, cy] = point(z, Math.sin(t * 0.55) * 0.05)
-  const carW = Math.min(half * 0.64, w * 0.44) * (1 - exit * 0.89)
-  coupe(env, cx, cy, carW, year, t, !!view.urban)
+  // The road runs to the canvas edge, but the ride stays above social captions.
+  const visibleDepth = (view.roadBottom ?? h) - y
+  const distance = 0.78 - 0.72 * exit
+  const z = distance * (visibleDepth / depth)
+  const [cx, cy] = point(z, Math.sin(t * 0.55) * 0.05 * view.drift)
+  // Scale with distance all the way to the horizon so even the roof rack clears it.
+  const maxWidth = visibleDepth * (view.vehicle === 'camper' ? 1 : view.vehicle === 'rally' ? 1.24 : 2.55 * 0.64)
+  const carW = view.roadBottom === undefined
+    ? half * 0.64 * (1 - exit * 0.89)
+    : Math.min(half * 0.64, maxWidth) * (distance / 0.78)
+  vehicle(env, cx, cy, carW, year, view)
 }
 
 /** Shots switch between a low panorama under the data and a full-height chase shot beside it. */
-export function drawHighway(env: RenderEnv, view: Vista, year: number, side: number, exit: number) {
+export function drawHighway(env: RenderEnv, view: RoadView, year: number, side: number, exit: number) {
   const {
     ctx,
     size: { width, height },
@@ -270,14 +399,17 @@ export function drawHighway(env: RenderEnv, view: Vista, year: number, side: num
   })
 }
 
-export function driveView(env: RenderEnv, t: number, seed: number, urban: boolean, side: number, open: number): Vista {
-  const { width: w, height: h } = env.size
-  const tall = h > w
+export function driveView({ size, safe, tall }: Layout, t: number, seed: number, ride: Ride | undefined, side: number, open: number): RoadView {
+  const { width: w } = size
+  const roadBottom = ride ? safe.y + safe.h : undefined
+  const h = roadBottom ?? size.height
+  // In the split shot, pan and corner within the space left by the data.
+  const drift = ride ? 1 - side * SIDE_PANEL : 1
   const sweep = Math.sin(t * 0.31 + (seed % 13))
   const horizon = lerp(h * (tall ? 0.77 : 0.815), h * (tall ? 0.65 : 0.636), open)
   const radius = lerp(h * (tall ? 0.11 : 0.126), Math.min(h * 0.254, w * 0.26), open)
-  const x = w * (0.5 + side * 0.244 + sweep * 0.028)
-  return { x, horizon, radius, seed, t, urban }
+  const x = w * (0.5 + side * 0.244 + sweep * 0.028 * drift)
+  return { ...(ride ?? classicRide), x, horizon, radius, seed, t, roadBottom, drift }
 }
 
 /** Camera changes ease on either side of a cut; seeking never depends on the previous frame. */

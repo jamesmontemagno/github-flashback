@@ -4,6 +4,7 @@ import { loadCopilotHead } from '../../render/mascot.ts'
 import { hashSeed } from '../../util/rng.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { createDrive } from '../drive.ts'
+import { profileRide } from '../ride.ts'
 import { VIDEO_FPS, type VideoProject } from '../types.ts'
 import { type VideoKind, buildCues, planScenes, resolveKind } from './cues.ts'
 import { SCENE_DRAW } from './scenes.ts'
@@ -29,6 +30,7 @@ export function buildVideoProject(stats: WrappedStats, opts: BuildOptions): Vide
     size,
     seed,
     scenes,
+    ride: kind === 'main' ? profileRide(stats, seed) : undefined,
     year: stats.year,
     theme: opts.theme,
     cassette: `@${stats.username}`,

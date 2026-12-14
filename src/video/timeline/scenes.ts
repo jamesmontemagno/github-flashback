@@ -8,7 +8,6 @@ import { chronotype, hourTotals, peakSlot, weekendShare } from '../../copilotCli
 import { activeSurfaces, modelsModel } from '../../copilotCli/mediaModel.ts'
 import {
   drawDonut,
-  drawHeatmap,
   drawProgressRing,
   drawText,
   drawTextBlock,
@@ -36,6 +35,7 @@ import {
 } from '../../stats/format.ts'
 import type { WrappedStats } from '../../stats/types.ts'
 import { equalizer, speedType } from '../../render/sunset.ts'
+import { drawContributionCity, drawMixtapeDeck } from '../cutaways.ts'
 import { band, dials, enter, line, titleShot, trackTitle, type Dial, type DriveFrame } from '../drive.ts'
 import type { SceneId, VideoKind } from './cues.ts'
 
@@ -95,32 +95,27 @@ function totals(c: SceneCtx) {
 }
 
 function busiest(c: SceneCtx) {
-  const { env, stats, lt, seed } = c
+  const { env, stats, lt } = c
   const cal = stats.calendar
   const day = cal.busiestDay
+  drawContributionCity(c, cal, c.weekly.length)
   const b = trackTitle(c, 'Busiest day', ink.pink)
+  const peak = { ...band(b, 0, 0.22), w: b.w * (c.L.tall ? 1 : 0.66) }
+  const detail = { ...band(b, 0.225, 0.1), w: b.w * 0.64 }
   if (!day || !day.count) {
-    speedType(env, 'A quiet year', band(b, 0.16, 0.4), 148)
-    line(c, 'Every great story has a slow chapter.', band(b, 0.62, 0.16), 44)
+    speedType(env, 'A quiet year', peak, 148)
+    line(c, 'Every great story has a slow chapter.', detail, 44)
     return
   }
-  const wide = b.w / b.h > 3
-  const [peak, art] = splitRect(b, wide ? [0.67, 1] : [0.84, 1], 18, wide ? 'x' : 'y')
   const count = Math.round(day.count * easeOutCubic(progress(lt, 0.4, 1.4)))
-  speedType(env, formatLongDate(day.date), band(peak, 0, 0.49), Math.min(132, peak.h * 0.52))
-  line(c, `${estimate(stats)}${formatNumber(count)} ${plural(day.count, 'contribution')}`, band(peak, 0.6, 0.32), 60, ink.paper, 760)
-  drawHeatmap(env, cal.days, band(art, 0, 0.7), {
-    seed,
-    gap: 0.21,
-    radius: 0.1,
-    progress: progress(lt, 0.3, 1.6),
-    highlight: { date: day.date, color: ink.cyan, progress: progress(lt, 1.6, 2) },
-  })
+  const value = formatStatNumber({ value: count, provenance: cal.source === 'search-fallback' ? 'estimated' : 'exact', atLeast: cal.partial })
+  speedType(env, formatLongDate(day.date), peak, 164)
+  line(c, `${value} ${plural(day.count, 'contribution')}`, detail, 68, ink.paper, 760)
   const labels = [
     cal.busiestMonth && `Peak month: ${monthName(cal.busiestMonth.month)}`,
     cal.busiestWeekday && `Peak day: ${weekdayName(cal.busiestWeekday.weekday)}`,
   ]
-  enter(c, 2.3, () => line(c, labels.filter(Boolean).join('   /   '), band(art, 0.75, 0.24), 35, ink.cyan))
+  enter(c, 2.3, () => line(c, labels.filter(Boolean).join('   /   '), band(b, 0.92, 0.08), 38, ink.cyan, 650, 'center'))
 }
 
 function rhythm(c: SceneCtx, ai = false) {
@@ -137,21 +132,25 @@ function rhythm(c: SceneCtx, ai = false) {
   const peak = usage && peakSlot(usage.hours)
   const weekend = usage ? weekendShare(usage.hours) : stats.calendar.weekendShare
   const detail = peak ? `Peak prompts: ${weekdayName(peak.weekday)}s around ${hourLabel(peak.hour)}` : chronotypeLine(stats)
-  speedType(env, title, band(b, 0, 0.24), Math.min(151, b.h * 0.25), ink.paper)
-  line(c, detail, band(b, 0.27, 0.1), 37, drive.haze)
-  equalizer(env, series, band(b, 0.41, 0.29), progress(lt, 0.37, 1.52), [ink.lilac, ink.pink, ink.coral, ink.gold, ink.cyan, ink.lilac])
+  const heading = ai ? b : band(b, 0, 0.75)
+  speedType(env, title, band(heading, 0, 0.24), Math.min(151, heading.h * 0.25), ink.paper)
+  line(c, detail, band(heading, 0.27, 0.1), 37, drive.haze)
+  const deck = ai ? null : drawMixtapeDeck(c, hasClock)
+  const bars = deck ? band(deck, 0, 0.75) : band(b, 0.41, 0.29)
+  const axis = deck ? band(deck, 0.78, 0.22) : band(b, 0.72, 0.08)
+  equalizer(env, series, bars, progress(lt, 0.37, 1.52), [ink.lilac, ink.pink, ink.coral, ink.gold, ink.cyan, ink.lilac])
   const labels = hasClock ? ['12am', '4am', '8am', '12pm', '4pm', '8pm'] : days.map((_, i) => weekdayName(i, true))
-  labels.forEach((label, i) => line(c, label, { ...band(b, 0.72, 0.08), x: b.x + (b.w * i) / labels.length, w: b.w / labels.length }, 26))
-  const sample = !usage && hasClock ? `   /   ${formatNumber(stats.timing.sampleSize)} timestamped commits` : ''
-  enter(c, 2.36, () =>
-    line(
-      c,
-      `${usage ? '' : estimate(stats)}${percent(weekend)} of ${usage ? 'prompts' : 'contributions'} on weekends${sample}`,
-      band(b, 0.86, 0.13),
-      34,
-      ink.gold,
-    ),
-  )
+  const step = axis.w / labels.length
+  labels.forEach((label, i) => {
+    const tick = { ...axis, x: axis.x + step * i, w: step }
+    if (deck && !hasClock) line(c, label, { ...tick, w: step * 0.78 }, 31, ink.cream, 620, 'center')
+    else line(c, label, tick, deck ? 31 : 26)
+  })
+  const caption = [
+    usage ? `${percent(weekend)} of prompts on weekends` : stats.calendar.total > 0 && `${estimate(stats)}${percent(weekend)} of contributions on weekends`,
+    !usage && hasClock && `${formatNumber(stats.timing.sampleSize)} timestamped ${plural(stats.timing.sampleSize, 'commit')}`,
+  ]
+  enter(c, 2.36, () => line(c, caption.filter(Boolean).join('   /   '), band(b, 0.86, 0.13), 34, ink.gold, 620, ai ? 'left' : 'center'))
 }
 
 interface Level {

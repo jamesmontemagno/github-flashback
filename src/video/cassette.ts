@@ -5,8 +5,30 @@ import { easeInOutCubic, easeOutCubic, progress } from '../render/motion.ts'
 import { fillRoundRect, strokeRoundRect } from '../render/shapes.ts'
 import { drawTapeStripe } from '../render/sunset.ts'
 import { drawText } from '../render/text.ts'
-import type { RenderEnv } from '../render/types.ts'
+import type { Ctx2D, RenderEnv } from '../render/types.ts'
 import { LATCH_AT } from './types.ts'
+
+export function tapeReel(ctx: Ctx2D, x: number, y: number, t: number) {
+  withState(ctx, () => {
+    ctx.translate(x, y)
+    ctx.rotate(-t * 4.2)
+    ctx.fillStyle = ink.cream
+    ctx.beginPath()
+    ctx.arc(0, 0, 36, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = drive.shadow
+    ctx.beginPath()
+    ctx.arc(0, 0, 22, 0, Math.PI * 2)
+    ctx.fill()
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = ink.cream
+      ctx.fillRect(-4, -24, 8, 9)
+      ctx.rotate(Math.PI / 3)
+    }
+    ctx.fillStyle = drive.ink
+    ctx.fillRect(-3, -32, 6, 6)
+  })
+}
 
 function cassette(env: RenderEnv, year: number, label: string, t: number) {
   const { ctx } = env
@@ -31,25 +53,7 @@ function cassette(env: RenderEnv, year: number, label: string, t: number) {
     ctx.fillRect(i * 9 - 1, i === 0 ? -25 : -20, 3, i === 0 ? 24 : 13)
   }
   for (const side of [-1, 1]) {
-    withState(ctx, () => {
-      ctx.translate(side * 98, -12)
-      ctx.rotate(-t * 4.2)
-      ctx.fillStyle = ink.cream
-      ctx.beginPath()
-      ctx.arc(0, 0, 36, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = drive.shadow
-      ctx.beginPath()
-      ctx.arc(0, 0, 22, 0, Math.PI * 2)
-      ctx.fill()
-      for (let i = 0; i < 6; i++) {
-        ctx.fillStyle = ink.cream
-        ctx.fillRect(-4, -24, 8, 9)
-        ctx.rotate(Math.PI / 3)
-      }
-      ctx.fillStyle = drive.ink
-      ctx.fillRect(-3, -32, 6, 6)
-    })
+    tapeReel(ctx, side * 98, -12, t)
     for (const y of [-128, 128]) {
       ctx.fillStyle = drive.chrome
       ctx.beginPath()
