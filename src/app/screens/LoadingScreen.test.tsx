@@ -99,9 +99,9 @@ describe('a long exact commit count', () => {
     expect(prompt()).toBeNull()
   })
 
-  it('still offers to skip after the profile count is done, while Copilot commit pages remain', () => {
+  it('does not offer to skip other work once the profile count is done', () => {
     mount({ ...counting, state: 'complete', estimate: undefined, pagesLeft: 9, etaSeconds: 70, skipSeconds: 70 }, vi.fn())
-    expect(prompt()?.textContent).toContain('About a minute left to count each one exactly. Skip to see an estimate now.')
+    expect(prompt()).toBeNull()
   })
 
   it('does not offer to skip without a handler, and hides the time left when short', () => {

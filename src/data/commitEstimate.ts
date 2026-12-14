@@ -48,22 +48,25 @@ export function projectDistinct(ranges: readonly RangeReading[]): number {
 
 export type LedgerKey = 'commits' | 'copilot'
 
-/**
- * Remembers the commit search pages each search has not read yet: the ones it still plans to request, and the ones
- * it has requested but not heard back from. The visitor can skip both kinds.
- */
+/** Tracks future requests for the ETA separately from the unread Exact pages the visitor can skip. */
 export class SearchLedger {
-  private readonly pages = new Map<LedgerKey, { planned: number; requested: number }>()
+  private readonly pages = new Map<LedgerKey, { planned: number; skippable: number }>()
 
-  /** `planned` pages are not requested yet; `requested` ones are queued or on their way. */
+  /** Exact pages remain skippable even after they have been requested. */
   set(key: LedgerKey, planned: number, requested = 0): void {
-    this.pages.set(key, { planned: Math.max(0, planned), requested: Math.max(0, requested) })
+    planned = Math.max(0, planned)
+    this.pages.set(key, { planned, skippable: planned + Math.max(0, requested) })
   }
 
-  /** Unread pages across both searches, or null until the profile's own commit search has a plan. */
+  /** Fast pages count toward the ETA, but not toward the time saved by skipping Exact. */
+  setMandatory(key: LedgerKey, planned: number): void {
+    this.pages.set(key, { planned: Math.max(0, planned), skippable: 0 })
+  }
+
+  /** Skippable pages across both searches, or null until the profile's own commit search has a plan. */
   pagesLeft(): number | null {
     if (!this.pages.has('commits')) return null
-    return this.unrequested() + [...this.pages.values()].reduce((sum, { requested }) => sum + requested, 0)
+    return [...this.pages.values()].reduce((sum, { skippable }) => sum + skippable, 0)
   }
 
   /** Unread pages not requested yet. The requested ones already count as pending on the Search lane. */

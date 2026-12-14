@@ -2,6 +2,7 @@ import { getAuthConfig } from '../auth/config.ts'
 import { getBoostToken, getTokenLogin, getTokenSource } from '../boost/tokenStore.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { routeHref } from '../app/router.ts'
+import { getFastPref } from '../app/speedPref.ts'
 import { brandConfig } from '../brand/brand.config.ts'
 import { updateKnownActivityCount } from '../stats/activityApi.ts'
 import { isPublicSharingEnabled, setPublicShareBrokerDisabled } from './config.ts'
@@ -62,6 +63,7 @@ async function publicSnapshotOf(stats: WrappedStats): Promise<PublicWrappedSnaps
     // One extra step for the upload that follows.
     onProgress: (step) => setPublishProgress({ label: step.label, done: step.done, total: step.total + 1 }),
     boost: true,
+    fast: getFastPref(),
     includePrivate: false,
     forPublicShare: true,
   })

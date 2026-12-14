@@ -144,7 +144,7 @@ export function UsernameForm({
           aria-describedby={`${uid}-speed-hint`}
           onKeyDown={onRadioGroupKeyDown}
         >
-          {([[false, 'Exact'], [true, 'Fast']] as const).map(([value, label]) => (
+          {([[true, 'Fast'], [false, 'Exact']] as const).map(([value, label]) => (
             <button
               key={label}
               type="button"
@@ -152,7 +152,14 @@ export function UsernameForm({
               aria-checked={fast === value}
               tabIndex={radioTabIndex(fast === value)}
               className="wr-form__speed-chip"
-              onClick={() => setFastPref(value)}
+              onClick={(event) => {
+                if (value === fast) return
+                if (!value && !window.confirm('Switch to Exact? Busy profiles can take 10 minutes or more because GitHub returns at most 100 commits per page. You can skip the remaining pages while loading.')) {
+                  event.currentTarget.parentElement?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus()
+                  return
+                }
+                setFastPref(value)
+              }}
             >
               {value && <Icon name="bolt" size={14} />}
               {label}
@@ -161,8 +168,8 @@ export function UsernameForm({
         </div>
         <span className="wr-form__speed-hint" id={`${uid}-speed-hint`}>
           {fast
-            ? 'Estimates your commits from the first pages of results, so busy profiles finish in about a minute.'
-            : 'Counts every commit once. Busy profiles can take a few minutes, and you can skip ahead.'}
+            ? 'Samples up to 1,000 commits across the year and estimates the rest.'
+            : 'Counts searchable commits page by page. You can skip ahead for an estimate.'}
         </span>
       </div>
       <div className="wr-form__actions">

@@ -201,14 +201,39 @@ describe('signed-in Fast, quick, and skipped counts', () => {
     expect(warnings).toEqual([])
   })
 
-  it('projects a Fast count from the first page of each range, keeping every commit it read', async () => {
-    const { ctx, requests } = setup(rows('commit', 350), { context: { fastCommits: true } })
+  it.each([true, false])('keeps 1,000 Fast details across a busy year (authenticated: %s)', async (authenticated) => {
+    const spread = rows('commit', 5000).map((row, i) => ({
+      ...row, date: new Date(Date.UTC(2025, 0, 1 + i % 365)).toISOString(),
+    }))
+    const { ctx, requests } = setup(spread, { authenticated, context: { fastCommits: true } })
     const result = await collectCommits(ctx)
-    expect(requests).toHaveLength(4)
-    expect(result.counted).toMatchObject({ total: 350, estimate: { by: 'fast' } })
-    expect(result.sample).toHaveLength(100)
+    expect(requests).toHaveLength(11)
+    expect(requests.every((r) => r.page === 1)).toBe(true)
+    expect(result.counted).toMatchObject({ total: 5000, estimate: { by: 'fast', checked: 1000 } })
+    expect(result.sample).toHaveLength(1000)
+    expect(new Set(result.sample.map((c) => c.authoredAt.slice(5, 7))).size).toBe(12)
+  })
+
+  it('finishes a small Fast profile with a single commit search', async () => {
     const small = setup(rows('commit', 80), { context: { fastCommits: true } })
     expect((await collectCommits(small.ctx)).counted).toEqual({ total: 80, ok: true, incomplete: false })
+    expect(small.requests).toHaveLength(1)
+  })
+
+  it('uses the spare Fast sample budget when all the work happened in one busy period', async () => {
+    const { ctx, requests } = setup(rows('commit', 4400), { context: { fastCommits: true } })
+    const result = await collectCommits(ctx)
+    expect(result.sample).toHaveLength(1000)
+    expect(result.counted).toMatchObject({ total: 4400, estimate: { checked: 1000, by: 'fast' } })
+    expect(requests).toHaveLength(20) // Annual probe, ten window starts, and nine more pages in the busy window.
+  })
+
+  it('does not extrapolate or spend more requests if the annual probe repeats a repository match', async () => {
+    const activity = rows('commit', 1400)
+    activity[1] = activity[0]
+    const { ctx, requests } = setup(activity, { context: { fastCommits: true } })
+    expect((await collectCommits(ctx)).counted).toEqual({ total: 99, ok: true, incomplete: true })
+    expect(requests).toHaveLength(1)
   })
 
   it('stops an exact count when the visitor skips, drops the queued pages, and projects the rest', async () => {

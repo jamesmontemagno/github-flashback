@@ -14,7 +14,8 @@ import { computeLanguages } from './languages.ts'
 import { computeNotes } from './notes.ts'
 import { computePrs } from './prs.ts'
 import { computeProfile } from './profile.ts'
-import { activityByRepo, computeTopRepos } from './repos.ts'
+import { activityByRepo } from '../../data/repoActivity.ts'
+import { computeTopRepos } from './repos.ts'
 import { cleanSamples } from './shared.ts'
 import { computeTiming } from './timing.ts'
 import { computeTotals } from './totals.ts'
@@ -51,7 +52,7 @@ export function computeStats(raw: CollectedData, opts: ComputeOptions = {}): Wra
   const totals = computeTotals(data, calendar)
   const timing = computeTiming(samples.commits)
   const prs = computePrs(data, samples)
-  const activity = activityByRepo(samples)
+  const activity = activityByRepo(samples, data.repoCommitCounts)
   const topRepos = computeTopRepos(data, activity)
   const languages = computeLanguages(data, activity)
   const commitText = computeCommitText(samples.commits)

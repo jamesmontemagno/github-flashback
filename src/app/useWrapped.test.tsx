@@ -43,13 +43,13 @@ it('reads the commit-count speed when a lookup starts, so changing it mid-lookup
   const before = runs.length
   act(() => root.render(<Probe username="nobody-here" />))
   // The not-found screen offers the same Exact or Fast choice next to the username being corrected.
-  act(() => setFastPref(true))
-  expect(runs.slice(before).map((run) => [run.username, run.fast === true])).toEqual([['nobody-here', false]])
+  act(() => setFastPref(false))
+  expect(runs.slice(before).map((run) => [run.username, run.fast === true])).toEqual([['nobody-here', true]])
   act(() => root.render(<Probe username="somebody" />))
   expect(runs.slice(before).map((run) => [run.username, run.fast === true])).toEqual([
-    ['nobody-here', false],
-    ['somebody', true],
+    ['nobody-here', true],
+    ['somebody', false],
   ])
   act(() => root.unmount())
-  setFastPref(false)
+  window.localStorage.clear()
 })

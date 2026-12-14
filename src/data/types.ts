@@ -15,7 +15,7 @@ export interface CommitSearchProgress {
   state: 'counting' | 'complete' | 'partial' | 'unavailable' | 'estimated'
   /** What the count would be if paging stopped now; null until every date range has reported a total. */
   estimate?: number | null
-  /** Commit search pages not read yet, across the profile and Copilot counts. Skipping the exact count saves these. */
+  /** Profile commit search pages that skipping the exact count would save. */
   pagesLeft?: number
   /** Seconds until the run's searches finish at the current pace; null until the paging plan is known. */
   etaSeconds?: number | null
@@ -59,7 +59,7 @@ export interface CollectOptions {
   coordinator?: GitHubRequestCoordinator
   /** Skip a saved result and fetch again. A saved one is still the fallback if GitHub's rate limit gets in the way. */
   refresh?: boolean
-  /** Read only the first page of commit results and estimate the rest, instead of paging for an exact count. */
+  /** Sample commits across the year and estimate the rest (default). False requests Exact paging. */
   fast?: boolean
   /**
    * Collect only what a comparison shows (implies `fast`): fewer searches, no Copilot trailer count, and results saved
@@ -99,7 +99,7 @@ export interface CountEstimate {
   checked: number
   /** Distinct commits among those read. */
   distinct: number
-  by: 'fast' | 'skip'
+  by: 'fast' | 'skip' | 'trailer'
 }
 
 export interface RawProfile {
@@ -275,6 +275,8 @@ export interface CollectedData {
   repos: RawRepo[]
   /** GitHub byte-level language breakdowns for up to 8 most-active repositories, keyed by lower-cased owner/name. */
   repoLanguages?: Record<string, Record<string, number>>
+  /** GitHub commit contributions by public owner/name; supplements partial search samples, never the headline. */
+  repoCommitCounts?: Record<string, number>
   /** Set on a quick comparison collection, which leaves out figures a full profile needs. Never satisfies a profile view. */
   quick?: true
   calendar: {
@@ -308,7 +310,7 @@ export interface CollectedData {
     pullRequests: RawPr[]
     /** Authored issues in the selected year; all available results signed in, up to 200 signed out. */
     issues: RawIssue[]
-    /** Distinct commits in the selected year; all available results signed in, up to 300 signed out. */
+    /** Distinct commits: up to 1,000 in Fast; Exact keeps all available signed in, up to 300 signed out. */
     commits: RawCommit[]
     /** threads commented on / reviewed in the year (sampled) */
     commentedThreads: RawThread[]

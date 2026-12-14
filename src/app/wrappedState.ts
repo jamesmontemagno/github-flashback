@@ -47,7 +47,7 @@ const FAST_SUFFIX = ':fast'
 export interface RunOptions {
   /** Token runs only: also count private repositories. Off means strictly public numbers. */
   includePrivate?: boolean
-  /** Project the commit count from the first pages of results instead of counting every page. */
+  /** Sample busy years and project any unread commit matches. */
   fast?: boolean
 }
 

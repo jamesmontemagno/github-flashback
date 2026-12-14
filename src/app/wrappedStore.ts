@@ -26,7 +26,7 @@ export interface RunParams {
   includePrivate?: boolean
   /** Collect a public copy without the signed-in calendar or history. */
   forPublicShare?: boolean
-  /** Project commit counts from the first pages of search results instead of paging through all of them. */
+  /** Sample busy years and project any unread commit matches. */
   fast?: boolean
   /** Aborts when the visitor skips the exact count: the run keeps what it has and projects the rest. Unlike `signal`, it is not an error. */
   settle?: AbortSignal
@@ -206,7 +206,7 @@ export function createWrappedStore(
             reusable = false
           },
           ...(boost ? { boost } : {}),
-          ...(options.fast ? { fast: true } : {}),
+          fast: options.fast === true,
           ...(boost && options.includePrivate ? { includePrivate: true } : {}),
           ...(refresh ? { refresh } : {}),
           ...(storeOptions.onFresh
