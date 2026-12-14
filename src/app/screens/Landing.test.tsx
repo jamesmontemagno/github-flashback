@@ -12,6 +12,7 @@ import { PHONE_MEDIA_QUERY } from '../hooks.ts'
 import { requestUnwrap } from '../unwrapRequest.ts'
 import { findSavedProfile, findSavedRepo } from '../savedCopy.ts'
 import { clearRefreshRequests, hasRefresh, profileRefreshKey, repoRefreshKey } from '../refreshIntent.ts'
+import { setFastPref } from '../speedPref.ts'
 import { currentYear } from '../years.ts'
 
 vi.mock('../components/ContributionWall.tsx', () => ({ ContributionWall: () => null }))
@@ -457,7 +458,7 @@ it('still asks about a saved copy for someone else without offering personal ext
   act(() => root.render(<Landing navigate={navigate} />))
   typeInto(host.querySelector<HTMLInputElement>('.wr-form input[name="username"]')!, 'octocat')
   await submitForm()
-  expect(findSavedProfile).toHaveBeenCalledWith('octocat', currentYear(), false, false)
+  expect(findSavedProfile).toHaveBeenCalledWith('octocat', currentYear(), false, true)
   expect(host.querySelector('[role="dialog"]')?.textContent).not.toContain('Add Copilot JSON')
   expect(host.querySelector('[data-testid="include-private"]')).toBeNull()
   expect(navigate).not.toHaveBeenCalled()
@@ -470,14 +471,19 @@ it('still asks about a saved copy for someone else without offering personal ext
   expect(hasRefresh(profileRefreshKey('octocat', currentYear()))).toBe(true)
 })
 
-it('looks up the saved copy for the mode the private toggle selects', async () => {
+it.each([
+  { speed: 'default Fast', fast: true },
+  { speed: 'remembered Exact', fast: false },
+])('keeps $speed for saved-copy lookups when the private toggle changes', async ({ fast }) => {
+  if (!fast) setFastPref(false)
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   vi.mocked(findSavedProfile).mockImplementation(async (_user, _year, includePrivate) => (includePrivate ? null : { storedAt: Date.now() }))
   act(() => root.render(<Landing navigate={vi.fn()} />))
   await submitForm()
+  expect(findSavedProfile).toHaveBeenCalledWith('mona', currentYear(), false, fast)
   expect(host.querySelector('[data-testid="saved-refresh"]')).not.toBeNull()
   await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="include-private"]')!.click())
-  expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), true, false)
+  expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), true, fast)
   expect(host.querySelector('[data-testid="saved-refresh"]')).toBeNull()
 })
 
