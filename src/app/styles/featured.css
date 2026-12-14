@@ -44,6 +44,21 @@
   gap: var(--featured-gap);
 }
 
+.wr-featured__submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin-block-start: var(--space-5);
+}
+
+.wr-featured__submit p {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--text-default);
+  font-size: var(--fs-small);
+}
+
 /* A soft accent glow behind the cards. */
 .wr-featured__lanes::before {
   position: absolute;

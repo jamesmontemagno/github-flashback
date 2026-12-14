@@ -1,0 +1,22 @@
+name: Submit a Featured Flashback
+description: Share a Flashback card for a chance to be featured on GitHubFlashback.com.
+title: "Featured Flashback: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Open **Share** in your Flashback, choose a card, and select **Download PNG**. Then drag the downloaded image into the field below and wait for it to upload.
+
+        This issue is public. Only share a card you're comfortable making public. By submitting it, you give GitHub Flashback permission to display the card on GitHubFlashback.com.
+  - type: textarea
+    id: card
+    attributes:
+      label: Flashback card
+      description: Attach your downloaded PNG here.
+    validations:
+      required: true
+  - type: input
+    id: caption
+    attributes:
+      label: Display name or caption (optional)
+      description: Tell us how you'd like the card to be credited or described if it's featured.

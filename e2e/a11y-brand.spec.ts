@@ -102,6 +102,22 @@ test.describe('brand accessibility', () => {
     }
   })
 
+  test('featured card submissions are accessible on desktop and mobile', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.goto('./')
+    const featured = page.getByRole('region', { name: 'Featured Flashbacks', exact: true })
+    const submit = featured.getByRole('link', { name: 'Submit yours' })
+    await expect(submit).toHaveAttribute('href', 'https://github.com/jamesmontemagno/github-flashback/issues/new?template=featured-card.yml')
+    await expect(featured).toContainText('Download PNG')
+    await expect(featured).toContainText('Submissions are public.')
+    for (const width of [1280, 320]) {
+      await page.setViewportSize({ width, height: 850 })
+      await submit.scrollIntoViewIfNeeded()
+      const { violations } = await new AxeBuilder({ page }).include('.wr-featured__submit').withTags(tags).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    }
+  })
+
   test('a Featured Flashback opens in an accessible lightbox and returns focus on Escape', async ({ page }) => {
     await mockNetwork(page, 'ok')
     for (const width of [1280, 390]) {
