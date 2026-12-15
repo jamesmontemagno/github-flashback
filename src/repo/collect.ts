@@ -476,7 +476,8 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
         client.get(`${path}/commits?${params}`, parseCommitAuthors, { step: 'people' }),
       )
       if (!entries) {
-        if (seen.size === 0) return null
+        // A regular report can show a partial sample; an explicit rescan must not replace its existing credits with one.
+        if (extendedScan() || seen.size === 0) return null
         break
       }
       for (const entry of entries) {

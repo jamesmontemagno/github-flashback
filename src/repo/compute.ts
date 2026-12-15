@@ -337,7 +337,7 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     for (const p of humans) roster.set(p.login.toLowerCase(), toContributor(p))
     const wall = withCopilot([...roster.values()], copilotEntry)
     peopleSection = {
-      contributors: boundaryActivity ? estimated(wall, peopleNote) : qualified ? sampled(wall, peopleNote) : exact(wall),
+      contributors: qualified ? sampled(wall, peopleNote) : boundaryActivity ? estimated(wall, peopleNote) : exact(wall),
       scope: 'year',
       bots: bots.size,
       truncated: sample ? !sample.complete : truncatedPeople,
@@ -439,6 +439,16 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     budget: raw.budget,
     generatedAt: raw.collectedAt,
     demo: raw.demo ?? false,
+  })
+}
+
+/** A new author scan updates credits, not the snapshot of the rest of the report. */
+export function withContributorScan(report: RepoStats, scan: Pick<RepoStats, 'people' | 'totals'>): RepoStats {
+  const { contributors, newContributors } = scan.totals
+  return finishReport({
+    ...report,
+    people: scan.people,
+    totals: { ...report.totals, contributors, newContributors },
   })
 }
 

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { computeRepoStats, CONTRIBUTOR_STATS_CAP, hasCopilot } from './compute.ts'
 import { demoRepoRaw, demoRepoStats } from './demo.ts'
+import { repoHighlight } from './highlights.ts'
 import { archetypes, pickPersonality, type PersonalityInput } from './personality.ts'
+import { isCompleteReport } from './session.ts'
 import type { RawContributorStats, RawCopilot, RepoRaw } from './types.ts'
+import { creditNote } from './videoPlan.ts'
 
 const NOW = new Date('2026-02-10T12:00:00Z')
 const sunday = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / 1000
@@ -186,6 +189,26 @@ describe('computeRepoStats with limited data', () => {
     expect(stats.totals.newContributors.provenance).toBe('estimated')
     expect(stats.totals.commits).toMatchObject({ value: 7, provenance: 'estimated' })
     expect(stats.people.contributors.note).toContain('report boundaries')
+  })
+
+  it('keeps a capped, boundary-affected roster partial after the dated commit listing is exhausted', () => {
+    const stats = computeRepoStats(blank({
+      contributorStats: [person('ana', [['2023-12-31', 7]])],
+      contributorStatsCapped: true,
+      contributorSample: {
+        contributors: [{ login: 'ben', avatarUrl: null, isBot: false, contributions: 1 }],
+        commits: 2,
+        complete: true,
+        unidentified: 1,
+      },
+    }))
+    expect(stats.people.truncated).toBe(false)
+    expect(stats.people.contributors).toMatchObject({ provenance: 'sampled', note: expect.stringContaining('report boundaries') })
+    expect(stats.totals.contributors).toEqual({ value: 2, provenance: 'estimated', note: expect.stringContaining('report boundaries') })
+    expect(stats.totals.newContributors).toEqual({ value: 1, provenance: 'estimated', note: expect.stringContaining('report boundaries') })
+    expect(repoHighlight(stats, 'crew')?.detail).toContain('Partial contributor list')
+    expect(creditNote(stats)).toContain('partial list')
+    expect(isCompleteReport(stats)).toBe(false)
   })
 
   it('falls back to contributor weeks: weekly stays exact, days are honestly unavailable', () => {

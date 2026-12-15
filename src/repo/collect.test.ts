@@ -643,6 +643,18 @@ describe('collectRepo: limits and failures', () => {
     expect(stats.languages.provenance).toBe('unavailable')
   })
 
+  it('discards an explicit contributor scan when the rate limit stops it after a successful page', async () => {
+    const env = createWorld({
+      graphql: true,
+      commits: Array.from({ length: 100 }, (_, i) => commitAuthor(`sha-${i}`, 'ana')),
+      respond: ({ url }) => url.pathname === `${SLUG}/commits` && url.searchParams.get('page') === '2' ? limited(3_000) : undefined,
+    })
+    const raw = await collectRepoRaw({ ...base, token: 'ghu_test', extendContributorScan: true }, deps(env))
+    expect(env.apiCalls(`${SLUG}/commits`).map(({ url }) => url.searchParams.get('page'))).toEqual(['1', '2'])
+    expect(raw.budget.rateLimitedUntil).not.toBeNull()
+    expect(raw.contributorSample).toBeNull()
+  })
+
   it('maps a dropped connection to NetworkError and a bad token to InvalidTokenError', async () => {
     const offline = { ...deps(createWorld()), fetch: (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch }
     await expect(collectRepo(base, offline)).rejects.toBeInstanceOf(NetworkError)

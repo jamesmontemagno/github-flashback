@@ -19,7 +19,7 @@ import '../app/styles/status.css'
 import './repo.css'
 import { collectRepo, collectRepoRaw, repoToken } from './collect.ts'
 import type { RepoProgress } from './collect.ts'
-import { computeRepoStats } from './compute.ts'
+import { computeRepoStats, withContributorScan } from './compute.ts'
 import { demoRepoStats } from './demo.ts'
 import { classifyRepoError } from './errors.ts'
 import type { RepoErrorInfo } from './errors.ts'
@@ -92,14 +92,16 @@ function Report({ stats, navigate, onRefresh, reveal, onArrive }: {
     setScan({ status: 'running', message: 'Looking for more contributor profiles on the default branch.' })
     try {
       const { owner, name: repo } = report.repo
-      const raw = await collectRepoRaw({ owner, repo, year: report.year, signal: active.signal, token, extendContributorScan: true })
+      const raw = await collectRepoRaw({
+        owner, repo, year: report.year, now: new Date(report.generatedAt), signal: active.signal, token, extendContributorScan: true,
+      })
       if (active.signal.aborted) return
       if (!raw.budget.authenticated || !raw.contributorSample) {
         const reason = raw.budget.rateLimitedUntil !== null ? 'GitHub reached its rate limit.' : 'The contributor scan could not finish.'
         setScan({ status: 'error', message: `${reason} Your existing credits are unchanged.` })
         return
       }
-      const next = computeRepoStats(raw)
+      const next = withContributorScan(report, computeRepoStats(raw))
       const previous = new Set(report.people.contributors.value.map((p) => p.login.toLowerCase()))
       const names = new Set(next.people.contributors.value.map((p) => p.login.toLowerCase()))
       if ([...previous].some((login) => !names.has(login))) {
@@ -109,7 +111,7 @@ function Report({ stats, navigate, onRefresh, reveal, onArrive }: {
       const added = names.size - previous.size
       const found = added > 0 ? `Found ${formatInt(added)} more ${plural(added, 'contributor')}.` : 'No additional contributor profiles found.'
       const message = next.people.truncated ? `${found} The list may still be incomplete.` : found
-      cacheReport(next, next.budget.authenticated)
+      cacheReport(next, raw.budget.authenticated)
       setScan({ status: 'done', message, stats: next })
     } catch (error) {
       if (!active.signal.aborted) {
