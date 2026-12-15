@@ -181,7 +181,6 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
     closedIssueSample: hoursSample(100, 52, 2.4),
     commitActivity: weeks,
     contributorStats,
-    contributorList: null,
     contributorSample: null,
     punchCard,
     languages: { TypeScript: 612_400, JavaScript: 181_900, CSS: 88_300, HTML: 71_600, Shell: 29_100 },

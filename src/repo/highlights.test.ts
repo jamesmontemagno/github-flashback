@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoRepoStats } from './demo.ts'
 import { repoDesignCopy, repoHighlight } from './highlights.ts'
-import { atLeast, exact, unavailable } from './stat.ts'
+import { atLeast, exact, sampled, unavailable } from './stat.ts'
 
 const stats = demoRepoStats(2024)
 
@@ -19,11 +19,14 @@ describe('repo poster stories', () => {
     expect(repoHighlight({ ...s, speed: { ...s.speed, mergedWithinDay: exact(null) } }, 'pace')).toBeNull()
   })
 
-  it('never turns an all-time wall into a yearly contributor total', () => {
+  it('does not make a yearly Crew card out of a legacy all-time roster', () => {
     const s = { ...stats, people: { ...stats.people, scope: 'all-time' as const, truncated: true }, totals: { ...stats.totals, contributors: unavailable(0) } }
-    expect(repoDesignCopy(s, 'crew').alt).toContain('identified all-time contributors')
-    expect(repoDesignCopy(s, 'crew').alt).toContain('Partial contributor list')
-    expect(repoDesignCopy(s, 'crew').text).not.toContain('first-time')
+    expect(repoHighlight(s, 'crew')).toBeNull()
+  })
+
+  it('labels a dated author scan as partial even when it reached the end of the commit listing', () => {
+    const people = { ...stats.people, contributors: sampled(stats.people.contributors.value), truncated: false }
+    expect(repoDesignCopy({ ...stats, people }, 'crew').alt).toContain('Partial contributor list')
   })
 
   it('keeps a known Crew total without claiming to show unavailable profiles', () => {

@@ -400,15 +400,14 @@
   }
 }
 
-.rp-wall__more,
-.rp-wall__note {
+.rp-wall__scan {
   margin-top: var(--space-4);
-  max-width: 70ch;
-  font-size: var(--fs-small);
 }
 
 .rp-wall__note {
   margin-top: var(--space-2);
+  max-width: 70ch;
+  font-size: var(--fs-small);
 }
 
 .rp-welcome {

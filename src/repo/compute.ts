@@ -16,7 +16,6 @@ import type {
   Contributor,
   LanguageSlice,
   RawCount,
-  RawListedContributor,
   RawTimedItem,
   ReleaseEntry,
   RepoActivity,
@@ -119,9 +118,6 @@ function peopleFromStats(raw: RepoRaw, weekSet: Set<IsoDate>): Person[] | null {
   })
 }
 
-const byCommitsThenLogin = (a: { yearCommits: number; login: string }, b: { yearCommits: number; login: string }): number =>
-  b.yearCommits - a.yearCommits || a.login.localeCompare(b.login)
-
 const profileUrl = (login: string): string => `https://github.com/${login}`
 
 /** GitHub Copilot's accounts: `Copilot` (co-authored and coding agent commits) and `copilot-swe-agent[bot]`. */
@@ -223,7 +219,7 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
 
   const daily = dailyFromCommitActivity(raw)
   const people = peopleFromStats(raw, weekSet)
-  const truncatedPeople = !!raw.contributorStats && raw.contributorStats.length >= CONTRIBUTOR_STATS_CAP
+  const truncatedPeople = raw.contributorStatsCapped ?? ((raw.contributorStats?.length ?? 0) >= CONTRIBUTOR_STATS_CAP)
   const boundaryActivity = raw.contributorStats?.some((c) => c.weeks.some((w) => {
     const first = isoOfSeconds(w.w)
     const last = addDays(first, 6)
@@ -296,12 +292,24 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   const copilot = computeCopilot(raw)
   const freshRepo = created >= start && created <= end
   const active = people?.filter((p) => p.yearCommits > 0) ?? []
-  const humans = active.filter((p) => !p.isBot && !isCopilotLogin(p.login)).sort(byCommitsThenLogin)
+  const humans = active.filter((p) => !p.isBot && !isCopilotLogin(p.login))
   const newcomers = freshRepo ? [] : humans.filter((p) => p.firstWeek !== null && weekSet.has(p.firstWeek))
+  const sample = raw.contributorSample
+  const datedPeople = sample?.contributors ?? []
+  const datedHumans: Contributor[] = datedPeople
+    .filter((c) => !c.isBot && !isCopilotLogin(c.login))
+    .map((c) => ({ login: c.login, avatarUrl: c.avatarUrl, url: profileUrl(c.login), commits: c.contributions, firstTime: false }))
+  const datedCopilot = sum(datedPeople.filter((c) => isCopilotLogin(c.login)).map((c) => c.contributions))
+  const bots = new Set([...active, ...datedPeople].filter((p) => p.isBot && !isCopilotLogin(p.login)).map((p) => p.login.toLowerCase()))
+
   const capNote = `GitHub lists at most ${CONTRIBUTOR_STATS_CAP} contributors per repository`
-  const peopleNote = [boundaryActivity ? BOUNDARY_NOTE : '', truncatedPeople ? capNote : ''].filter(Boolean).join('. ')
-  const asCount = (n: number): RepoStat<number> => boundaryActivity
-    ? estimated(n, peopleNote) : truncatedPeople ? atLeast(n, capNote) : exact(n)
+  const sampleNote = sample
+    ? `Identified GitHub authors in ${sample.commits.toLocaleString('en-US')} dated default-branch commits from ${year}. This scan includes merge commits and may miss co-authors or unlinked profiles${sample.complete ? '' : '; the commit listing was capped or interrupted'}`
+    : ''
+  const historyNote = [boundaryActivity ? BOUNDARY_NOTE : '', truncatedPeople ? capNote : ''].filter(Boolean).join('. ')
+  const peopleNote = [historyNote, sampleNote, people && sample ? 'Profiles found in both sources keep their commit counts from contributor history' : ''].filter(Boolean).join('. ')
+  const asCount = (n: number, note: string, lowerBound: boolean): RepoStat<number> => boundaryActivity
+    ? estimated(n, note) : lowerBound ? atLeast(n, note) : exact(n)
 
   // Copilot is new here when the search found nothing from it before the year, and no listed Copilot account is older.
   const prior = raw.copilot?.priorCommits
@@ -322,49 +330,33 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   let contributors: RepoStat<number>
   let newContributors: RepoStat<number>
   if (people) {
-    const copilotEntry = copilotContributor(copilot, sum(active.filter((p) => isCopilotLogin(p.login)).map((p) => p.yearCommits)), copilotFirstTime)
-    const wall = withCopilot(humans.map(toContributor), copilotEntry)
+    const qualified = truncatedPeople || !!sample
+    const listedCopilot = sum(active.filter((p) => isCopilotLogin(p.login)).map((p) => p.yearCommits))
+    const copilotEntry = copilotContributor(copilot, Math.max(listedCopilot, datedCopilot), copilotFirstTime)
+    const roster = new Map(datedHumans.map((p) => [p.login.toLowerCase(), p]))
+    for (const p of humans) roster.set(p.login.toLowerCase(), toContributor(p))
+    const wall = withCopilot([...roster.values()], copilotEntry)
     peopleSection = {
-      contributors: boundaryActivity ? estimated(wall, peopleNote) : truncatedPeople ? sampled(wall, capNote) : exact(wall),
+      contributors: qualified ? sampled(wall, peopleNote) : boundaryActivity ? estimated(wall, peopleNote) : exact(wall),
       scope: 'year',
-      bots: active.filter((p) => p.isBot && !isCopilotLogin(p.login)).length,
-      truncated: truncatedPeople,
+      bots: bots.size,
+      truncated: sample ? !sample.complete : truncatedPeople,
     }
-    contributors = asCount(humans.length + (copilotEntry ? 1 : 0))
-    newContributors = freshRepo ? unavailable(0) : asCount(newcomers.length + (copilotEntry?.firstTime ? 1 : 0))
-  } else if (raw.contributorSample) {
-    const sample = raw.contributorSample
-    const listed = sample.contributors.filter((c) => !c.isBot && !isCopilotLogin(c.login))
-    const copilotEntry = copilotContributor(copilot, sum(sample.contributors.filter((c) => isCopilotLogin(c.login)).map((c) => c.contributions)), copilotFirstTime)
-    const wall = withCopilot(
-      listed.map((c) => ({ login: c.login, avatarUrl: c.avatarUrl, url: profileUrl(c.login), commits: c.contributions, firstTime: false })),
-      copilotEntry,
-    )
-    const note = `Identified GitHub authors in ${sample.commits.toLocaleString('en-US')} dated default-branch commits from ${year}. This fallback includes merge commits and may miss co-authors or unlinked profiles${sample.complete ? '' : '; the commit listing was capped or interrupted'}`
+    contributors = qualified && !wall.length ? unavailable(0, peopleNote) : asCount(wall.length, peopleNote, qualified)
+    newContributors = freshRepo ? unavailable(0)
+      : asCount(newcomers.length + (copilotEntry?.firstTime ? 1 : 0), historyNote, truncatedPeople)
+  } else if (sample) {
+    const copilotEntry = copilotContributor(copilot, datedCopilot, copilotFirstTime)
+    const wall = withCopilot(datedHumans, copilotEntry)
     const empty = sample.complete && sample.commits === 0 && wall.length === 0
     peopleSection = {
-      contributors: empty ? exact([], note) : sampled(wall, note),
+      contributors: empty ? exact([], sampleNote) : sampled(wall, sampleNote),
       scope: 'year',
-      bots: sample.contributors.filter((c) => c.isBot && !isCopilotLogin(c.login)).length,
+      bots: bots.size,
       truncated: !sample.complete,
     }
-    contributors = wall.length > 0 ? atLeast(wall.length, note) : empty ? exact(0, note) : unavailable(0, note)
+    contributors = wall.length > 0 ? atLeast(wall.length, sampleNote) : empty ? exact(0, sampleNote) : unavailable(0, sampleNote)
     newContributors = unavailable(0, 'First-time contributors need the full contribution history, not just this year')
-  } else if (raw.contributorList) {
-    const all: RawListedContributor[] = raw.contributorList
-    const listed = all.filter((c) => !c.isBot && !isCopilotLogin(c.login))
-    const copilotEntry = copilotContributor(copilot, sum(all.filter((c) => isCopilotLogin(c.login)).map((c) => c.contributions)), false)
-    peopleSection = {
-      contributors: sampled(
-        withCopilot(listed.map((c) => ({ login: c.login, avatarUrl: c.avatarUrl, url: profileUrl(c.login), commits: c.contributions, firstTime: false })), copilotEntry),
-        "GitHub couldn't break contributors down by year, so this is everyone who has ever contributed",
-      ),
-      scope: 'all-time',
-      bots: all.filter((c) => c.isBot && !isCopilotLogin(c.login)).length,
-      truncated: all.length >= CONTRIBUTOR_STATS_CAP,
-    }
-    contributors = unavailable(0)
-    newContributors = unavailable(0)
   } else {
     peopleSection = { contributors: unavailable([]), scope: 'year', bots: 0, truncated: false }
     contributors = unavailable(0)
@@ -447,6 +439,16 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     budget: raw.budget,
     generatedAt: raw.collectedAt,
     demo: raw.demo ?? false,
+  })
+}
+
+/** A new author scan updates credits, not the snapshot of the rest of the report. */
+export function withContributorScan(report: RepoStats, scan: Pick<RepoStats, 'people' | 'totals'>): RepoStats {
+  const { contributors, newContributors } = scan.totals
+  return finishReport({
+    ...report,
+    people: scan.people,
+    totals: { ...report.totals, contributors, newContributors },
   })
 }
 

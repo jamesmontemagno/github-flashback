@@ -122,9 +122,9 @@ export interface RepoActivity {
 }
 
 export interface RepoPeople {
-  /** Thank-you wall: everyone who committed this year, most commits first (shown as a grid, never as a ranking). */
+  /** Identified commit contributors, most commits first (shown as a grid, never as a ranking). */
   contributors: RepoStat<Contributor[]>
-  /** `year` = commits during the year; `all-time` = GitHub's lifetime list (used when yearly data is unavailable). */
+  /** New reports use the selected year. Older saved reports can contain an all-time fallback. */
   scope: 'year' | 'all-time'
   /** Identified automation accounts left off the wall. By default Copilot gets one combined credit instead. */
   bots: number
@@ -316,10 +316,10 @@ export interface RepoRaw {
   commitActivity: RawCommitWeek[] | null
   /** All-time weekly commits per contributor (GitHub lists at most 100 people). */
   contributorStats: RawContributorStats[] | null
-  /** Year-filtered commit authors when GitHub's statistics are not ready. */
+  /** Whether the statistics response hit GitHub's cap before filtering unlinked profiles. */
+  contributorStatsCapped?: boolean
+  /** Dated default-branch authors when GitHub's statistics are capped or unavailable. */
   contributorSample: RawContributorSample | null
-  /** All-time contributor list, a fallback when `contributorStats` is unavailable. */
-  contributorList: RawListedContributor[] | null
   /** `[weekday 0-6, hour 0-23, commits]` rows, all-time. */
   punchCard: [number, number, number][] | null
   languages: Record<string, number> | null

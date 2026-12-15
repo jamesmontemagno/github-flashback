@@ -239,6 +239,7 @@ describe('collectRepo: a typical past year', () => {
     expect(stats.budget.authenticated).toBe(false)
     expect(searches.every((c) => (c.url.searchParams.get('q') ?? '').includes('repo:acme/widgets'))).toBe(true)
     expect(searches.some((c) => c.url.pathname === '/search/commits')).toBe(true)
+    expect(env.apiCalls(`${SLUG}/commits`)).toHaveLength(0)
     expect(stats.warnings).toEqual([])
   })
 
@@ -391,16 +392,57 @@ describe('collectRepo: statistics that GitHub is still computing', () => {
     expect(stats.warnings).toEqual([])
   })
 
-  it('gives up after a bounded number of tries and falls back to the all-time contributor list', async () => {
+  it('gives up after a bounded number of tries without substituting all-time names', async () => {
     const env = createWorld({ stats: { contributors: { status: 202 } } })
     const stats = await collectRepo(base, deps(env))
     expect(env.apiCalls('/stats/contributors')).toHaveLength(4)
     expect(env.clock.sleeps.filter((ms) => ms >= 2_000)).toEqual([2_000, 4_000, 6_000])
-    expect(env.apiCalls(`${SLUG}/contributors`).filter((c) => !c.url.pathname.includes('/stats/'))).toHaveLength(1)
-    expect(stats.people.scope).toBe('all-time')
-    expect(stats.people.contributors.value.map((c) => c.login)).toEqual(['amy'])
+    expect(env.apiCalls(`${SLUG}/contributors`)).toHaveLength(0)
+    expect(stats.people.scope).toBe('year')
+    expect(stats.people.contributors.provenance).toBe('unavailable')
     expect(stats.totals.contributors.provenance).toBe('unavailable')
     expect(stats.warnings.some((w) => /still computing/.test(w))).toBe(true)
+  })
+
+  it('supplements capped histories with dated authors even when some of the 100 stats rows have no login', async () => {
+    const env = createWorld({
+      stats: { contributors: [...contributorStats(), ...Array.from({ length: 98 }, () => ({ author: null, weeks: [] }))] },
+      commits: [
+        commitAuthor('a', 'ANA'), commitAuthor('b', 'new-for-year'), commitAuthor('c', 'helper[bot]', undefined, true),
+        commitAuthor('d', 'outside', '2024-12-31T23:59:59Z'),
+      ],
+    })
+    const stats = await collectRepo(base, deps(env))
+    expect(env.apiCalls(`${SLUG}/commits`)).toHaveLength(1)
+    expect(stats.people.contributors.value.map((p) => [p.login, p.commits, p.firstTime])).toEqual([
+      ['ana', 40, true], ['ben', 7, true], ['new-for-year', 1, false],
+    ])
+    expect(stats.totals.contributors).toMatchObject({ value: 3, atLeast: true })
+    expect(stats.totals.newContributors).toMatchObject({ value: 2, atLeast: true })
+    expect(stats.people).toMatchObject({ scope: 'year', bots: 1, truncated: false })
+    expect(stats.people.contributors.note).toContain('dated default-branch commits')
+    expect(stats.activity.weekly.provenance).toBe('sampled')
+  })
+
+  it.each([
+    { token: null, extendContributorScan: true, pages: 5 },
+    { token: 'ghu_test', extendContributorScan: false, pages: 5 },
+    { token: 'ghu_test', extendContributorScan: true, pages: 20 },
+  ])('caps the dated scan at $pages pages (signed-in token $token, explicit scan $extendContributorScan)', async ({ pages, ...options }) => {
+    const env = createWorld({
+      graphql: true,
+      commits: Array.from({ length: 2001 }, (_, i) =>
+        commitAuthor(`sha-${i}`, i < 500 ? 'ana' : i < 2000 ? 'deeper-author' : 'past-the-cap')),
+      stats: {
+        contributors: options.extendContributorScan && options.token ? contributorStats()
+          : [...contributorStats(), ...Array.from({ length: 98 }, () => ({ author: null, weeks: [] }))],
+      },
+    })
+    const stats = await collectRepo({ ...base, ...options }, deps(env))
+    expect(env.apiCalls(`${SLUG}/commits`)).toHaveLength(pages)
+    expect(stats.people.contributors.value.map((p) => p.login).sort()).toEqual(pages === 5 ? ['ana', 'ben'] : ['ana', 'ben', 'deeper-author'])
+    expect(stats.people.truncated).toBe(true)
+    expect(stats.totals.contributors.atLeast).toBe(true)
   })
 
   it('degrades the daily rhythm to n/a after two retries', async () => {
@@ -599,6 +641,18 @@ describe('collectRepo: limits and failures', () => {
     expect(stats.totals.pullRequestsMerged.provenance).toBe('exact')
     expect(stats.people.contributors.provenance).toBe('unavailable')
     expect(stats.languages.provenance).toBe('unavailable')
+  })
+
+  it('discards an explicit contributor scan when the rate limit stops it after a successful page', async () => {
+    const env = createWorld({
+      graphql: true,
+      commits: Array.from({ length: 100 }, (_, i) => commitAuthor(`sha-${i}`, 'ana')),
+      respond: ({ url }) => url.pathname === `${SLUG}/commits` && url.searchParams.get('page') === '2' ? limited(3_000) : undefined,
+    })
+    const raw = await collectRepoRaw({ ...base, token: 'ghu_test', extendContributorScan: true }, deps(env))
+    expect(env.apiCalls(`${SLUG}/commits`).map(({ url }) => url.searchParams.get('page'))).toEqual(['1', '2'])
+    expect(raw.budget.rateLimitedUntil).not.toBeNull()
+    expect(raw.contributorSample).toBeNull()
   })
 
   it('maps a dropped connection to NetworkError and a bad token to InvalidTokenError', async () => {

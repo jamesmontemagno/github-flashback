@@ -29,7 +29,7 @@ let persistent: () => WrappedCache | null = getSharedCache
 export const repoKey = repoReportKey
 
 export function isCompleteReport(stats: RepoStats): boolean {
-  return stats.warnings.length === 0 && stats.totals.contributors.provenance !== 'unavailable' && stats.people.contributors.provenance !== 'sampled'
+  return stats.warnings.length === 0 && !stats.people.truncated && stats.totals.contributors.provenance !== 'unavailable' && stats.people.contributors.provenance !== 'sampled'
 }
 
 const usable = (stats: RepoStats, storedAt: number, now: number): boolean =>

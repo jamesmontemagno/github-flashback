@@ -91,7 +91,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   const activity = stats.activity
   const weekly = isKnown(activity.weekly) ? activity.weekly.value.map((week) => week.commits) : []
   const album = createAlbum(size, aspect, stats.year, label, scenes, weekly)
-  const newcomers = isKnown(stats.people.contributors) ? stats.people.contributors.value.filter((p) => p.firstTime) : []
+  const newcomers = stats.people.scope === 'year' && isKnown(stats.people.contributors) ? stats.people.contributors.value.filter((p) => p.firstTime) : []
   let owner: ImageSource | null = null
   const avatars = new Map<string, ImageSource | null>()
   let crowd: ReturnType<typeof crowdLayout> | undefined
