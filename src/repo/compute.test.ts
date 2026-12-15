@@ -177,8 +177,11 @@ describe('computeRepoStats with limited data', () => {
       expect(stats.people.contributors.provenance).toBe('sampled')
       expect(stats.totals.newContributors.provenance).toBe('unavailable')
     }
-    const empty = computeRepoStats(blank({ contributorSample: { contributors: [], commits: 0, complete: true, unidentified: 0 } }))
+    const contributorSample = { contributors: [], commits: 0, complete: true, unidentified: 0 }
+    const empty = computeRepoStats(blank({ contributorSample }))
     expect(empty.totals.contributors).toMatchObject({ value: 0, provenance: 'exact' })
+    const conflict = computeRepoStats(blank({ contributorSample, commits: { total: 3, incomplete: false } }))
+    expect(conflict.totals.contributors.provenance).toBe('unavailable')
   })
 
   it('labels yearly people and fallback commit totals as estimated when weekly buckets cross the date boundaries', () => {
@@ -189,6 +192,34 @@ describe('computeRepoStats with limited data', () => {
     expect(stats.totals.newContributors.provenance).toBe('estimated')
     expect(stats.totals.commits).toMatchObject({ value: 7, provenance: 'estimated' })
     expect(stats.people.contributors.note).toContain('report boundaries')
+  })
+
+  it.each([
+    { total: 5, incomplete: false },
+    { total: 3, incomplete: true },
+    null,
+  ])('does not rank an uncapped weekly list without a matching annual count (%j)', (commits) => {
+    const stats = computeRepoStats(blank({
+      commits,
+      contributorStats: [person('ana', [['2024-03-03', 3]])],
+    }))
+    expect(stats.people.contributors.provenance).toBe('sampled')
+    expect(stats.totals.contributors).toMatchObject({ value: 1, atLeast: true })
+    expect(creditNote(stats)).toContain('partial list')
+  })
+
+  it('does not report zero first-timers when the only possible newcomer is a co-author without earlier history', () => {
+    const stats = computeRepoStats(blank({
+      commits: { total: 1, incomplete: false },
+      contributorStats: [person('ana', [['2022-03-06', 1], ['2024-03-03', 1]])],
+      contributorSample: {
+        contributors: ['ana', 'ben'].map((login) => ({ login, avatarUrl: null, isBot: false, contributions: 1 })),
+        commits: 1, complete: true, unidentified: 0, coAuthors: 'included',
+      },
+    }))
+    expect(stats.totals.contributors).toMatchObject({ value: 2, provenance: 'exact' })
+    expect(stats.totals.newContributors.provenance).toBe('unavailable')
+    expect(repoHighlight(stats, 'crew')?.detail).not.toContain('first-time')
   })
 
   it('keeps a capped, boundary-affected roster partial after the dated commit listing is exhausted', () => {

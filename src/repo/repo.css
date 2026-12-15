@@ -13,6 +13,16 @@
 }
 
 /* ───────── Loading ───────── */
+.rp-loading {
+  --text-on-green: var(--fb-black);
+}
+
+.rp-scan__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .rp-steps {
   display: flex;
   flex-wrap: wrap;
@@ -398,10 +408,6 @@
   .rp-copilot__tiles {
     width: 100%;
   }
-}
-
-.rp-wall__scan {
-  margin-top: var(--space-4);
 }
 
 .rp-wall__note {
@@ -816,6 +822,7 @@
   text-transform: uppercase;
 }
 
+.rp-wall__note + .rp-wall,
 .rp-wall__note + .wr-track {
   margin-block-start: var(--space-4);
 }
@@ -831,8 +838,10 @@
 
 .rp-video-credits li {
   break-inside: avoid;
-  list-style: decimal;
 }
+
+ol.rp-video-credits li { list-style: decimal; }
+ul.rp-video-credits li { list-style: disc; }
 
 /* ───────── Share ───────── */
 .rp-share__slide {

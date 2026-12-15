@@ -1,5 +1,5 @@
 /**
- * Repository Flashback collector: turns `owner/name` + a year into `RepoStats` using only public GitHub REST endpoints.
+ * Repository Flashback collector: turns `owner/name` + a year into `RepoStats` using public GitHub data.
  *
  * REQUEST BUDGET (anonymous visitors get 60 core requests/hour and 10 search requests/minute):
  *
@@ -8,7 +8,6 @@
  *           GET /repos/{o}/{r}/stats/contributors      ≤4  weekly commits per person; 202 while computing
  *           GET /repos/{o}/{r}/stats/punch_card        ≤3  weekday/hour rhythm; 202 while computing
  *           GET /repos/{o}/{r}/commits                 ≤5  dated authors if contributor statistics are capped or unavailable
- *                                                        an explicit signed-in scan always checks up to 20 pages
  *           GET /repos/{o}/{r}/languages               1
  *           GET /repos/{o}/{r}/releases                ≤2
  *           GET /repos/{o}/{r}/forks                   1   newest 100, to count forks created this year
@@ -17,10 +16,12 @@
  *           4 × GET /search/issues|commits             4   GitHub Copilot: coding agent commits and PRs, co-authored commits, code reviews
  *           ≤2 × GET /search/commits                   ≤2  only when Copilot committed this year in an older repo: did it commit here before?
  *   token   issue/PR searches use the shared GraphQL search batcher; commit searches stay on REST
+ *           GraphQL Commit.history with linked authors and co-authors replaces the dated REST listing,
+ *           even with uncapped statistics. Up to 5 pages, or 20 total if the visitor opts in.
  *
  * Typical anonymous report: about 19 requests (core + search). A token run batches its seven issue/PR searches into
- * two GraphQL requests and leaves three commit searches on REST, for about 13 requests total. Anonymous search
- * requests remain strictly serial and paced. Bounded fallback: 36 requests (24 core + 12 search), before retries.
+ * two GraphQL requests and leaves three commit searches on REST, for about 16 requests total with author history.
+ * Anonymous searches stay serial and paced. Bounded anonymous fallback: 36 requests (24 core + 12 search), before retries.
  * Every optional piece degrades to "n/a" with a warning instead of failing the report; only a missing repository,
  * an invalid token, a rate limit on the very first request or cancellation stop it.
  */
@@ -36,17 +37,16 @@ import { bool, dig, expectArray, expectRecord, isRecord, num, str, strOr } from 
 import type { CollectProgress } from '../data/types.ts'
 import { isValidRepoName, isValidUsername } from '../app/username.ts'
 import { computeRepoStats, CONTRIBUTOR_STATS_CAP, dailyFromCommitActivity } from './compute.ts'
+import { sampleContributors } from './contributors.ts'
 import { RepoNotFoundError } from './errors.ts'
 import { countStarsGained, STAR_HISTORY_PAGE_SIZE, type StarHistoryWeek } from './stars.ts'
 import type {
   RawAgentPullRequests,
   RawCommitWeek,
   RawContributorStats,
-  RawContributorSample,
   RawCopilot,
   RawCount,
   RawForksResult,
-  RawListedContributor,
   RawRelease,
   RawRepo,
   RawStarsResult,
@@ -63,8 +63,6 @@ export { REPO_REQUEST_BUDGET }
 const STAR_PAGES = 4
 const SAMPLE_SIZE = 100
 const RELEASE_PAGES = 2
-const CONTRIBUTOR_SAMPLE_PAGES = 5
-const EXTENDED_CONTRIBUTOR_PAGES = 20
 /** Waits between retries of a statistics endpoint that answered 202 (still computing). */
 const CONTRIBUTOR_STATS_DELAYS = [2_000, 4_000, 6_000]
 const OTHER_STATS_DELAYS = [2_000, 5_000]
@@ -87,9 +85,14 @@ export const REPO_STEPS: readonly RepoStep[] = [
   { id: 'stars', label: 'Counting stars and forks' },
 ]
 
+type ContributorScanProgress =
+  | { status: 'offered'; retry: boolean; choose: (extend: boolean) => void }
+  | { status: 'scanning' | 'finishing' }
+
 /** Steps run side by side, so progress also lists the ones already finished. */
 export interface RepoProgress extends CollectProgress {
   finished: string[]
+  contributorScan?: ContributorScanProgress
 }
 
 export interface CollectRepoOptions {
@@ -100,8 +103,8 @@ export interface CollectRepoOptions {
   onProgress?: (progress: RepoProgress) => void
   /** Optional personal token (see `getBoostToken`). With a token no API responses are cached (the finished report may be, see `session.ts`). */
   token?: string | null
-  /** Opt into more dated commit pages when a signed-in visitor explicitly requests them. */
-  extendContributorScan?: boolean
+  /** Offer signed-in visitors a choice via onProgress when there are more dated commit pages to scan. */
+  offerContributorScan?: boolean
   client?: GitHubClient
   /** Defaults to the current time. */
   now?: Date
@@ -236,30 +239,6 @@ function parseReleases(json: unknown): ReleasePage {
   return { listed: entries.length, releases }
 }
 
-interface DatedAuthor {
-  sha: string
-  date: string
-  author: Omit<RawListedContributor, 'contributions'> | null
-}
-
-function parseCommitAuthors(json: unknown): DatedAuthor[] {
-  return expectArray(json, 'dated commits').map((entry) => {
-    const sha = str(dig(entry, 'sha'))
-    const date = str(dig(entry, 'commit', 'committer', 'date'))
-    if (!sha || !date || !Number.isFinite(Date.parse(date))) throw new TypeError('Commit is missing its identity or date')
-    const login = str(dig(entry, 'author', 'login'))
-    return {
-      sha,
-      date,
-      author: login ? {
-        login,
-        avatarUrl: str(dig(entry, 'author', 'avatar_url')),
-        isBot: dig(entry, 'author', 'type') === 'Bot' || login.endsWith('[bot]'),
-      } : null,
-    }
-  })
-}
-
 function parseStarHistory(json: unknown): StarHistoryWeek[] {
   return expectArray(json, 'star history').flatMap((entry): StarHistoryWeek[] => {
     const week = dig(entry, 'week')
@@ -311,6 +290,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   const warnings: string[] = []
   const state: { rateLimitedUntil: number | null } = { rateLimitedUntil: null }
   let waitMessage: string | undefined
+  let contributorScan: ContributorScanProgress | undefined
 
   const finished = new Set<string>()
   const emit = (step: string, message?: string): void => {
@@ -322,6 +302,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       total,
       finished: [...finished],
       ...(message ? { message } : {}),
+      ...(contributorScan ? { contributorScan } : {}),
     })
   }
   const finish = (step: string): void => {
@@ -356,7 +337,24 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     })
   const client = options.client ?? makeClient(token)
   const authenticated = (): boolean => client.authenticated && !client.samlBlocked
-  const extendedScan = (): boolean => !!options.extendContributorScan && authenticated()
+
+  const chooseContributorScan = (retry: boolean): Promise<boolean> => {
+    if (!options.offerContributorScan || !options.onProgress || !authenticated()) return Promise.resolve(false)
+    if (signal?.aborted) throw new AbortedError()
+    return new Promise((resolve, reject) => {
+      const onAbort = () => reject(new AbortedError())
+      const choose = (extend: boolean) => {
+        if (signal?.aborted || contributorScan?.status !== 'offered' || contributorScan.choose !== choose) return
+        signal?.removeEventListener('abort', onAbort)
+        contributorScan = { status: extend ? 'scanning' : 'finishing' }
+        emit('people', waitMessage)
+        resolve(extend)
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      contributorScan = { status: 'offered', retry, choose }
+      emit('people', waitMessage)
+    })
+  }
 
   emit('repo')
   let meta: RawRepo
@@ -458,49 +456,6 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   const computing = (what: string): void =>
     ctx.warn(`GitHub was still computing ${what} for this repository. Try again in a minute for the full picture.`)
 
-  const sampleContributors = async (): Promise<RawContributorSample | null> => {
-    const people = new Map<string, RawListedContributor>()
-    const seen = new Set<string>()
-    let unidentified = 0
-    let complete = false
-    const from = Date.parse(`${start}T00:00:00Z`)
-    const until = Date.parse(`${addDays(through, 1)}T00:00:00Z`)
-    for (let page = 1; page <= (extendedScan() ? EXTENDED_CONTRIBUTOR_PAGES : CONTRIBUTOR_SAMPLE_PAGES); page++) {
-      const params = new URLSearchParams({
-        since: `${start}T00:00:00Z`,
-        until: `${through}T23:59:59Z`,
-        per_page: String(SAMPLE_SIZE),
-        page: String(page),
-      })
-      const entries = await attempt(ctx, 'yearly commit authors', () =>
-        client.get(`${path}/commits?${params}`, parseCommitAuthors, { step: 'people' }),
-      )
-      if (!entries) {
-        // A regular report can show a partial sample; an explicit rescan must not replace its existing credits with one.
-        if (extendedScan() || seen.size === 0) return null
-        break
-      }
-      for (const entry of entries) {
-        const time = Date.parse(entry.date)
-        if (time < from || time >= until || seen.has(entry.sha)) continue
-        seen.add(entry.sha)
-        if (!entry.author) {
-          unidentified++
-          continue
-        }
-        const key = entry.author.login.toLowerCase()
-        const current = people.get(key)
-        if (current) current.contributions++
-        else people.set(key, { ...entry.author, contributions: 1 })
-      }
-      if (entries.length < SAMPLE_SIZE) {
-        complete = true
-        break
-      }
-    }
-    return { contributors: [...people.values()], commits: seen.size, complete, unidentified }
-  }
-
   const nowDay = through
   const today = year === now.getUTCFullYear()
   const dailyCovered = today && commitActivityWindowStart(nowDay) <= sundayOf(start)
@@ -526,6 +481,26 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       return parse(await client.get(`/search/${kind}?${params}`, parseSearch, { resource: 'search', step }))
     })
 
+  // Queue the commit count first so the contributor scan can use it while the other searches run.
+  const commitsWork = tracked(
+    'commits',
+    (async () => {
+      if (skipStats) {
+        raw.commits = { total: 0, incomplete: false }
+        return 0
+      }
+      if (dailyCovered) {
+        const result = await attempt(ctx, 'daily commit activity', () => stats('commit_activity', parseCommitActivity, OTHER_STATS_DELAYS, 'commits'))
+        if (result?.kind === 'ready') raw.commitActivity = result.value
+        else if (result?.kind === 'computing') computing('daily commit activity')
+        const daily = dailyFromCommitActivity(raw)
+        if (daily) return [...daily.days.values()].reduce((total, n) => total + n, 0)
+      }
+      raw.commits = await search('the commit count', q(`committer-date:${range}`), toCount, 'commits', 1, 'commits')
+      return raw.commits && !raw.commits.incomplete ? raw.commits.total : null
+    })(),
+  )
+
   const prsWork = tracked(
     'prs',
     Promise.all([
@@ -550,12 +525,6 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       raw.closedIssueSample = closed?.items ?? null
     }),
   )
-  const commitsSearchWork =
-    dailyCovered || skipStats
-      ? Promise.resolve()
-      : search('the commit count', q(`committer-date:${range}`), toCount, 'commits').then((count) => {
-          raw.commits = count
-        })
 
   // Is Copilot new to this repository? Looks for any of its commits dated before the year began, but only for the
   // kinds it committed this year, and stops at the first hit.
@@ -595,25 +564,6 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
         }),
   )
 
-  const commitsWork = tracked(
-    'commits',
-    (async () => {
-      if (skipStats) {
-        raw.commits = { total: 0, incomplete: false }
-        return
-      }
-      if (dailyCovered) {
-        const result = await attempt(ctx, 'daily commit activity', () => stats('commit_activity', parseCommitActivity, OTHER_STATS_DELAYS, 'commits'))
-        if (result?.kind === 'ready') raw.commitActivity = result.value
-        else if (result?.kind === 'computing') computing('daily commit activity')
-        if (!dailyFromCommitActivity(raw)) {
-          raw.commits = await search('the commit count', q(`committer-date:${range}`), toCount, 'commits')
-        }
-      }
-      await commitsSearchWork
-    })(),
-  )
-
   const peopleWork = tracked(
     'people',
     (async () => {
@@ -625,10 +575,12 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
       if (result?.kind === 'ready' && result.value.entries.length > 0) {
         raw.contributorStats = result.value.entries
         raw.contributorStatsCapped = result.value.capped
-        if (!result.value.capped && !extendedScan()) return
       }
       if (result?.kind === 'computing') computing('the contributor breakdown')
-      raw.contributorSample = await sampleContributors()
+      const needsAuthors = !raw.contributorStats || !!raw.contributorStatsCapped
+      if (!needsAuthors && !authenticated()) return
+      raw.contributorSample = await sampleContributors(ctx, meta, await commitsWork, needsAuthors, chooseContributorScan)
+      if (contributorScan) contributorScan = { status: 'finishing' }
     })(),
   )
 
@@ -713,7 +665,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
   await Promise.all([prsWork, issuesWork, commitsWork, copilotWork, peopleWork, rhythmWork, releasesWork, starsWork])
   raw.budget = { requests: client.requestsMade, rateLimitedUntil: state.rateLimitedUntil, authenticated: authenticated() }
   if (state.rateLimitedUntil !== null) {
-    ctx.warn("GitHub's rate limit cut this report short, so some numbers show as n/a.")
+    ctx.warn("GitHub's rate limit cut this report short, so some results may be incomplete or unavailable.")
   }
   return raw
 }

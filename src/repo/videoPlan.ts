@@ -3,18 +3,18 @@ import type { VideoAspectId } from '../render/types.ts'
 import { hashSeed } from '../util/rng.ts'
 import type { MusicStyleId } from '../video/audio/styles.ts'
 import { LATCH_AT, VIDEO_FPS, type AudioCue, type VideoScene } from '../video/types.ts'
-import { byContributorCommits, COPILOT_NAME, hasCopilot } from './compute.ts'
+import { hasCopilot } from './compute.ts'
 import { isKnown, statText } from './copy.ts'
+import { contributorCredits, type ContributorCredit } from './credits.ts'
 import { pulseHighlight, repoHighlight, shippingHighlight, standout, type RepoHighlight } from './highlights.ts'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 
 export type RepoVideoKind = 'recap' | 'thanks'
-interface RankedContributor extends Contributor { rank: number }
 type SceneData =
   | { kind: 'intro' | 'copilot' }
   | { kind: 'totals' | 'rhythm' | 'languages'; fact: RepoHighlight }
   | { kind: 'spotlight'; fact: NonNullable<ReturnType<typeof standout>> }
-  | { kind: 'credits'; people: RankedContributor[]; page: number; pages: number; slots: number }
+  | { kind: 'credits'; heading: string; people: ContributorCredit[]; page: number; pages: number; slots: number }
   | { kind: 'outro'; people: Contributor[]; total: string | null }
 export type RepoVideoScene = VideoScene & SceneData
 
@@ -64,27 +64,6 @@ export function repoCopilotMetrics(stats: RepoStats): RepoVideoMetric[] {
   ].filter((m) => isKnown(m.stat) && m.stat.value > 0)
 }
 
-/** How a contributor is named in the credits: `@login`, or "GitHub Copilot". */
-export const creditName = (person: Contributor): string => (person.kind === 'copilot' ? COPILOT_NAME : `@${person.login}`)
-
-const byCreditName = (a: Contributor, b: Contributor): number =>
-  creditName(a).replace(/^@/, '').localeCompare(creditName(b).replace(/^@/, ''), 'en', { sensitivity: 'base' })
-
-export function creditPeople(stats: RepoStats, compare = byCreditName): Contributor[] {
-  return stats.people.scope === 'year' && isKnown(stats.people.contributors)
-    ? [...stats.people.contributors.value].sort(compare)
-    : []
-}
-
-export function rankedCredits(stats: RepoStats): RankedContributor[] {
-  const people = creditPeople(stats, byContributorCommits)
-  let rank = 0
-  return people.map((p, i) => {
-    if (i === 0 || p.commits !== people[i - 1]!.commits) rank = i + 1
-    return { ...p, rank }
-  })
-}
-
 /** Prefer the report's qualified year total; an incomplete roster is only a count of identified profiles. */
 function contributorTotal(stats: RepoStats, identified: number): string | null {
   if (stats.people.scope !== 'year') return null
@@ -131,7 +110,8 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
     if (stack) add({ kind: 'languages', fact: stack }, 'The language mix', 4.5)
     if (hasCopilot(stats)) add({ kind: 'copilot' }, 'Built with Copilot', 4.5)
   }
-  const people = rankedCredits(stats)
+  const people = contributorCredits(stats)
+  const heading = people[0]?.rank === undefined ? 'Contributors' : 'Contributors by commits'
   const size = PAGE_SIZE[aspect]
   const pages = Math.min(2, Math.ceil(people.length / size))
   const named = Math.min(people.length, pages * size)
@@ -139,14 +119,14 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
   const slots = pages ? Math.ceil(named / pages) : 0
   for (let page = 0; page < pages; page++) {
     const pagePeople = people.slice(page * slots, Math.min(named, (page + 1) * slots))
-    add({ kind: 'credits', people: pagePeople, page, pages, slots }, `Contributors by commits · ${page + 1} of ${pages}`, 4 + 2 * pagePeople.length / size)
+    add({ kind: 'credits', heading, people: pagePeople, page, pages, slots }, `${heading} · ${page + 1} of ${pages}`, 4 + 2 * pagePeople.length / size)
   }
   // Only the photo download budget is split. Everyone gets a spot in the finale, with initials as a fallback.
   const portraits = collectPortraits(people.slice(0, named), people.slice(named))
   const total = contributorTotal(stats, people.length)
   // Leave one video frame for the final AAC packet so even the muxed file stays within the cut's ceiling.
   add({ kind: 'outro', people, total }, 'Thank you to all contributors', people.length > named ? 5 - 1 / VIDEO_FPS : 3.5)
-  return { scenes, duration: frame / VIDEO_FPS, portraits }
+  return { scenes, duration: frame / VIDEO_FPS, portraits, people }
 }
 
 export function repoVideoCues(scenes: RepoVideoScene[]): AudioCue[] {

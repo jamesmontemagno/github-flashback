@@ -193,12 +193,13 @@ describe('RepoScreen live', () => {
     await mount(props)
     await settle(() => expect(buttonByText('Contributors')).toBeTruthy())
     await click(buttonByText('Contributors'))
-    await settle(() => expect(host.querySelector('.rp-wall__name')?.textContent).toBe('GitHub Copilot'))
+    await settle(() => expect(host.querySelector('.rp-wall__item--copilot .rp-wall__name')?.textContent).toBe('GitHub Copilot'))
+    expect(host.querySelector('.rp-wall__count')).toBeNull()
     const later = Date.now() + 120_000
     const clock = vi.spyOn(Date, 'now').mockReturnValue(later)
     try {
       await act(async () => root!.render(<RepoScreen {...props} navigate={navigate} />))
-      expect(host.querySelector('.rp-wall__name')?.textContent).toBe('GitHub Copilot')
+      expect(host.querySelector('.rp-wall__item--copilot .rp-wall__name')?.textContent).toBe('GitHub Copilot')
       expect(fetchSpy).not.toHaveBeenCalled()
     } finally {
       clock.mockRestore()
@@ -234,6 +235,20 @@ describe('RepoScreen live', () => {
     expect(buttonByText('Cancel')).toBeTruthy()
   })
 
+  it('checks for linked co-authors on sign-in instead of automatically reusing an anonymous report', async () => {
+    const stats = { ...demoRepoStats(2024), demo: false }
+    await browser.repos.set(stats, Date.now())
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchSpy)
+    await mount({ owner: stats.repo.owner, repo: stats.repo.name })
+    await settle(() => expect(buttonByText('Refresh')).toBeTruthy())
+    expect(fetchSpy).not.toHaveBeenCalled()
+
+    await act(async () => setBoostToken('ghu_test', { login: 'octocat' }))
+    await settle(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    expect(buttonByText('Cancel')).toBeTruthy()
+  })
+
   it('goes straight to GitHub when the landing pop-up asked for a refresh, and only that once', async () => {
     const stats = { ...demoRepoStats(2024), demo: false }
     await browser.repos.set(stats, Date.now())
@@ -249,6 +264,7 @@ describe('RepoScreen live', () => {
   it('opens an older saved report without GitHub when "Load last Flashback" asked for it', async () => {
     const stats = { ...demoRepoStats(2024), demo: false }
     await browser.repos.set(stats, Date.now() - 40 * 86_400_000)
+    setBoostToken('ghu_test', { login: 'octocat' })
     const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
     vi.stubGlobal('fetch', fetchSpy)
     requestSaved(repoRefreshKey(stats.repo.owner, stats.repo.name, 2024))

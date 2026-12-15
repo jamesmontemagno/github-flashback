@@ -44,7 +44,7 @@ export interface Contributor {
   login: string
   avatarUrl: string | null
   url: string
-  /** Commits in the covered period (the year, or all-time when `scope` says so). */
+  /** Observed commit credits, including linked co-authorship when available. */
   commits: number
   /** Their first-ever commit to the repository landed this year. */
   firstTime: boolean
@@ -93,7 +93,7 @@ export interface RepoTotals {
   issuesOpened: RepoStat<number>
   issuesClosed: RepoStat<number>
   releases: RepoStat<number>
-  /** People who committed during the year, plus GitHub Copilot when it helped (other bots excluded). */
+  /** People credited on commits during the year, plus GitHub Copilot when it helped (other bots excluded). */
   contributors: RepoStat<number>
   /** People whose first-ever commit to the repository landed during the year. */
   newContributors: RepoStat<number>
@@ -122,7 +122,7 @@ export interface RepoActivity {
 }
 
 export interface RepoPeople {
-  /** Identified commit contributors, most commits first (shown as a grid, never as a ranking). */
+  /** Stored by observed commit count. Use `contributorCredits` for the display order and any ranks. */
   contributors: RepoStat<Contributor[]>
   /** New reports use the selected year. Older saved reports can contain an all-time fallback. */
   scope: 'year' | 'all-time'
@@ -244,6 +244,8 @@ export interface RawContributorSample {
   complete: boolean
   /** Commits whose author could not be linked to a GitHub profile. */
   unidentified: number
+  /** GitHub-linked co-authors within the pages read. Absent for a primary-author-only REST scan. */
+  coAuthors?: 'included' | 'partial'
 }
 
 export interface RawTimedItem {
@@ -318,7 +320,7 @@ export interface RepoRaw {
   contributorStats: RawContributorStats[] | null
   /** Whether the statistics response hit GitHub's cap before filtering unlinked profiles. */
   contributorStatsCapped?: boolean
-  /** Dated default-branch authors when GitHub's statistics are capped or unavailable. */
+  /** Dated default-branch credits supplement capped statistics and check linked co-authors when signed in. */
   contributorSample: RawContributorSample | null
   /** `[weekday 0-6, hour 0-23, commits]` rows, all-time. */
   punchCard: [number, number, number][] | null

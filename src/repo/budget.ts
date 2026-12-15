@@ -2,9 +2,9 @@
 export const REPO_REQUEST_BUDGET = {
   /** Requests an anonymous typical report sends (core and search together). */
   typical: 19,
-  /** Requests a typical token run sends after batching issue/PR searches. */
-  authenticatedTypical: 13,
-  /** The most a standard report can send before retries. */
+  /** Batched issue/PR searches and three pages of linked commit authors. */
+  authenticatedTypical: 16,
+  /** The most a signed-out report can send before retries. */
   worst: 36,
   search: 10,
 } as const
