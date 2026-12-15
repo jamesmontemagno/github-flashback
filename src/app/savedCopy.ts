@@ -1,6 +1,7 @@
 /**
- * Is there a copy saved in this browser that a report would show instead of asking GitHub? The landing pop-up uses
- * this to offer "Use saved copy" or "Refresh from GitHub". Only copies `data/freshness.ts` calls usable count: older
+ * Is there a copy saved in this browser that a report would show instead of asking GitHub? The landing forms use
+ * this to offer "Load last Flashback" under the main button, which then fetches from GitHub again. Only copies
+ * `data/freshness.ts` calls usable count: older
  * ones are fetched again anyway. Each lookup uses the same saved-result scope as the run it stands in for, so a
  * private-inclusive copy never answers for a public-only run (or the other way round). The data modules load lazily
  * and every lookup resolves to `null` on any failure. A copy with a Fast estimate only answers a Fast request, and a

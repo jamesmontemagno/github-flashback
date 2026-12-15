@@ -5,16 +5,22 @@ import { currentYear, yearOptions } from '../app/years.ts'
 import { useHasBoostToken } from '../boost/tokenStore.ts'
 import { REPO_REQUEST_BUDGET } from './budget.ts'
 import { parseRepoInput } from './parse.ts'
+import { SavedCopyButton } from '../app/components/SavedCopyButton.tsx'
+import { findSavedRepo } from '../app/savedCopy.ts'
+import { useSavedCopy } from '../app/useSavedCopy.ts'
 import './repo.css'
 
 interface RepoFormProps {
   initialValue?: string
   initialYear?: number
   selectedYear?: number
-  onSubmit: (owner: string, repo: string, year: number) => void
+  /** `refresh`: a saved copy was offered beside the main button, so the main button fetches from GitHub again. */
+  onSubmit: (owner: string, repo: string, year: number, refresh: boolean) => void
+  /** Offers "Load last Flashback" when this browser holds a usable report for the typed repository and year. */
+  onOpenSaved?: (owner: string, repo: string, year: number) => void
 }
 
-export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmit }: RepoFormProps) {
+export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmit, onOpenSaved }: RepoFormProps) {
   const uid = useId()
   const inputId = `${uid}-repo`
   const errorId = `${uid}-error`
@@ -25,6 +31,12 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
   const signedIn = useHasBoostToken()
   const years = yearOptions()
   const yearList = years.includes(Number(year)) ? years : [Number(year), ...years]
+  const typed = parseRepoInput(value)
+  const target = typed.ok ? { owner: typed.owner, repo: typed.repo } : null
+  const saved = useSavedCopy(
+    onOpenSaved && target ? `${target.owner.toLowerCase()}/${target.repo.toLowerCase()}:${year}` : null,
+    () => (target ? findSavedRepo(target.owner, target.repo, Number(year)) : Promise.resolve(null)),
+  )
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -35,7 +47,7 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
       return
     }
     setError(null)
-    onSubmit(result.owner, result.repo, Number(year))
+    onSubmit(result.owner, result.repo, Number(year), saved !== null)
   }
 
   return (
@@ -82,6 +94,7 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
           Flash back on this repo
         </Button>
       </div>
+      {saved && target && onOpenSaved && <SavedCopyButton saved={saved} onOpen={() => onOpenSaved(target.owner, target.repo, Number(year))} />}
       {!signedIn && <p className="rp-budget">Uses about {REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests.</p>}
       <p id={errorId} className="wr-form__error" role="status" aria-live="polite">
         {error ?? ''}
