@@ -7,6 +7,7 @@ import {
   formatDate,
   formatHours,
   formatInt,
+  formatTimestamp,
   formatTimeLeft,
   hourLabel,
   plural,
@@ -27,6 +28,14 @@ describe('fmt', () => {
     expect(formatDate('2025-03-14', 'short')).toBe('Mar 14, 2025')
     expect(formatDate('2025-12-31', 'monthDay')).toBe('December 31')
     expect(weekdayOf('2025-03-14')).toBe(5)
+  })
+
+  it('formats saved timestamps in the visitor’s local time zone', () => {
+    const timestamp = Date.UTC(2026, 11, 12, 1, 40)
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(formatTimestamp(timestamp)).toBe(new Intl.DateTimeFormat('en-US', {
+      dateStyle: 'medium', timeStyle: 'short', timeZone,
+    }).format(timestamp))
   })
 
   it('labels hours and durations', () => {

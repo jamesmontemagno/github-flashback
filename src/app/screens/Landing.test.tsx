@@ -463,7 +463,8 @@ it('offers the saved copy under the main button, which then fetches from GitHub 
   expect(button.textContent).toBe('Load last Flashback')
   const when = document.getElementById(button.getAttribute('aria-describedby')!)!
   expect(when.querySelector('time')?.getAttribute('datetime')).toBe(new Date(storedAt).toISOString())
-  expect(when.textContent).toMatch(/^Saved Dec 1[12], 2026/)
+  expect(when.textContent).toContain('Public contributions only.')
+  expect(when.textContent).toContain('(your local time)')
   const route = { name: 'results', username: 'octocat', year: currentYear() }
   act(() => button.click())
   expect(navigate).toHaveBeenCalledWith(route)
@@ -492,6 +493,19 @@ it.each([
   await settleSavedLookup()
   expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), true, fast)
   expect(loadSavedButton()).toBeNull()
+})
+
+it('labels each saved profile according to the selected contribution scope', async () => {
+  setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
+  vi.mocked(findSavedProfile).mockResolvedValue({ storedAt: Date.now() })
+  act(() => root.render(<Landing navigate={vi.fn()} />))
+  await settleSavedLookup()
+  expect(host.querySelector('[data-testid="saved-copy"]')?.textContent).toContain('Public contributions only.')
+  act(() => host.querySelector<HTMLInputElement>('.wr-form__private input')!.click())
+  expect(loadSavedButton()).toBeNull()
+  await settleSavedLookup()
+  expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), true, true)
+  expect(host.querySelector('[data-testid="saved-copy"]')?.textContent).toContain('Private contributions enabled.')
 })
 
 it('keeps the fresh fetch through the power-ups when a saved copy was offered', async () => {
