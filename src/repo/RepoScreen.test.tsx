@@ -258,6 +258,15 @@ describe('RepoScreen live', () => {
     expect(hasSaved(repoRefreshKey(stats.repo.owner, stats.repo.name, 2024))).toBe(false)
   })
 
+  it('takes the "Load last Flashback" request when a fresh report is already in memory', async () => {
+    const stats = { ...demoRepoStats(2024), demo: false }
+    cacheReport(stats, false)
+    requestSaved(repoRefreshKey(stats.repo.owner, stats.repo.name, 2024))
+    await mount({ owner: stats.repo.owner, repo: stats.repo.name })
+    await settle(() => expect(buttonByText('Refresh')).toBeTruthy())
+    expect(hasSaved(repoRefreshKey(stats.repo.owner, stats.repo.name, 2024))).toBe(false)
+  })
+
   it('counts a refresh for that report only, so coming back to it does not fetch it again', async () => {
     const a = { ...demoRepoStats(2024), demo: false }
     const b = { ...a, repo: { ...a.repo, name: 'Spoon-Knife', fullName: `${a.repo.owner}/Spoon-Knife` } }

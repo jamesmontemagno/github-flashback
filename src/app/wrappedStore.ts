@@ -260,6 +260,7 @@ export function createWrappedStore(
     subscribe(key, username, year, listener, boost = false, options = {}) {
       const cached = cache.get(key)
       if (cached) {
+        preferringSaved.delete(key)
         listener({ type: 'success', key, stats: cached, fromCache: true })
         return () => {}
       }

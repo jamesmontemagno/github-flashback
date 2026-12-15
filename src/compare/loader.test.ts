@@ -386,6 +386,35 @@ describe('quick collection', () => {
       await getSharedCache().clear()
     }
   })
+
+  it('loads the newest retained copy when the saved comparison was asked for', async () => {
+    const { getSharedCache } = await import('../data/cache.ts')
+    const results = getSharedCache().results
+    const day = 24 * 60 * 60 * 1000
+    const copy = (through: string) => ({ username: 'savedmona', year: 2025, through }) as unknown as CollectedData
+    await results.set(copy('2025-11-01'), Date.now() - 40 * day, { mode: 'public' })
+    await results.set(copy('2025-12-10'), Date.now() - day, { mode: 'public', quick: true })
+    try {
+      const h = harness()
+      const shown: string[] = []
+      const modules: LoaderModules = {
+        ...h.modules,
+        computeStats: (data) => {
+          shown.push(data.through)
+          return h.modules.computeStats(data)
+        },
+      }
+      await runCompare({
+        a: 'savedmona', b: 'hubot', year: 2025, preferSaved: true, sides: ['a'],
+        signal: new AbortController().signal, onEvent: () => {},
+        deps: { loadModules: async () => modules, getToken: () => null },
+      })
+      expect(h.calls).toHaveLength(0)
+      expect(shown).toEqual(['2025-12-10'])
+    } finally {
+      await getSharedCache().clear()
+    }
+  })
 })
 
 describe('token handling', () => {

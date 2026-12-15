@@ -112,7 +112,12 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
     [live, key, attempt, owner, repo, year, boost])
 
   useEffect(() => {
-    if (!live || !key || cached) return
+    if (!live || !key) return
+    if (cached) {
+      // A fresh copy in memory already answers "Load last Flashback"; a later visit must not inherit the intent.
+      takeSaved(repoRefreshKey(owner, repo, year))
+      return
+    }
     const controller = new AbortController()
     const { signal } = controller
     const requestToken = repoToken()

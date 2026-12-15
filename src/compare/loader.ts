@@ -40,18 +40,25 @@ const defaultModules = async (): Promise<LoaderModules> => {
   return { collectAll: (options) => collectAll(options), computeStats: (data) => computeStats(data) }
 }
 
-/** A saved full profile is preferred, since it holds more than a quick collection, but either one answers a comparison. */
+/**
+ * A saved full profile is preferred, since it holds more than a quick collection, but either one answers a comparison.
+ * `anyRetained` takes the newest retained copy instead, matching the date "Load last Flashback" shows.
+ */
 const defaultReadCached = async (login: string, year: number, scope: ResultScope, anyRetained = false): Promise<CollectedData | undefined> => {
   try {
     const [{ getSharedCache }, { assessFreshness, isRetained }] = await Promise.all([import('../data/cache.ts'), import('../data/freshness.ts')])
     const now = new Date()
+    let newest: { data: CollectedData; storedAt: number } | undefined
     for (const from of [scope, { ...scope, quick: true }]) {
       const stored = await getSharedCache().results.get(login, year, from)
       if (!stored) continue
-      const shown = anyRetained ? isRetained(stored.storedAt, now) : assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable
-      if (shown) return stored.data
+      if (anyRetained) {
+        if (isRetained(stored.storedAt, now) && (!newest || stored.storedAt > newest.storedAt)) newest = stored
+      } else if (assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable) {
+        return stored.data
+      }
     }
-    return undefined
+    return newest?.data
   } catch {
     return undefined
   }
