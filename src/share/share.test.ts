@@ -94,6 +94,16 @@ describe('buildNetworkIntent', () => {
     expect(graphemes(body).every((g) => g === family)).toBe(true)
   })
 
+  it.each(['x', 'bluesky', 'threads'] as const)('keeps the whole homepage call to action when %s shortens the highlights', (network) => {
+    const url = 'https://githubflashback.com'
+    const intent = buildNetworkIntent(network, { text: '1,234 commits. '.repeat(60), url, urlLead: 'Get yours at' })
+    expect(intent.truncated).toBe(true)
+    expect(intent.length).toBeLessThanOrEqual(intent.limit!)
+    const params = new URL(intent.href!).searchParams
+    const post = [params.get('text'), params.get('url')].filter(Boolean).join(' ')
+    expect(post).toMatch(/^1,234 commits.*Get yours at https:\/\/githubflashback\.com$/)
+  })
+
   it('counts links as 23 and astral characters as 2 for X', () => {
     expect(measure('x', `hi ${URL_}`)).toBe(3 + 23)
     expect(measure('x', '😀')).toBe(2)

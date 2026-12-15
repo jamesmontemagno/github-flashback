@@ -1,8 +1,10 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import VideoTheater, { ProjectTheater } from "./VideoTheater.tsx";
+import VideoTheater from "./VideoTheater.tsx";
 import { sampleStats } from "../stats/sample.ts";
+import RepoTheater from "../repo/RepoTheater.tsx";
+import { demoRepoStats } from "../repo/demo.ts";
 import { buildVideoProject } from "./timeline/index.ts";
 import { prepareSoundtrack } from "./audio/prepare.ts";
 import { playSoundtrack } from "./audio/playback.ts";
@@ -26,6 +28,9 @@ vi.mock("./timeline/index.ts", () => ({
     preload: async () => {},
     renderFrame,
   })),
+}));
+vi.mock("../repo/video.ts", () => ({
+  buildRepoVideoProject: () => buildVideoProject(stats, { aspect: "landscape" }),
 }));
 vi.mock("./audio/prepare.ts", () => ({
   prepareSoundtrack: vi.fn(async () => null),
@@ -153,25 +158,64 @@ describe("video theater", () => {
     expect(document.documentElement.style.overflow).toBe("");
   });
 
-  it.each(["profile", "repository", "shared"])("ends a %s video with Go to stats and a download, and no sharing or replay", async (kind) => {
+  it.each(["profile", "repository", "shared"])("ends a %s video with download and stats actions, and only shares reports from the dashboard", async (kind) => {
     vi.spyOn(performance, "now").mockReturnValue(0);
     const onClose = vi.fn();
     await act(async () => root.render(
       kind === "repository"
-        ? <ProjectTheater project={buildVideoProject(stats, { aspect: "landscape" })} year={2025} repo="octocat/Hello-World" exportMeta={{ username: "octocat-hello-world", year: 2025 }} onClose={onClose} />
+        ? <RepoTheater stats={demoRepoStats(2024)} onClose={onClose} />
         : <VideoTheater stats={stats} onClose={onClose} viewer={kind === "shared" ? { name: "Mona" } : undefined} />,
     ),
     );
     expect(detectExportSupport).not.toHaveBeenCalled();
+    expect(host.querySelector(".vt-share")).toBeNull();
     await playToTheEnd();
     const end = host.querySelector(".vt-overlay--end")!;
     expect(end).not.toBeNull();
-    expect(host.textContent).not.toMatch(/share|publish|replay|flash back on my year/i);
     await vi.waitFor(() => expect(buttons()).toEqual(["Go to stats", "Download MP4"]));
-    expect(host.querySelector("a")).toBeNull();
+    const links = [...end.querySelectorAll<HTMLAnchorElement>(".vt-share a")];
+    if (kind === "shared") {
+      expect(links).toHaveLength(0);
+    } else {
+      expect(links.map((link) => new URL(link.href).hostname)).toEqual([
+        "x.com", "www.linkedin.com", "bsky.app", "www.threads.net",
+      ]);
+      const [x, linkedIn, ...textComposers] = links.map((link) => new URL(link.href).searchParams);
+      const home = "https://githubflashback.com";
+      const cta = `Get yours at ${home}`;
+      const highlights = kind === "profile"
+        ? /^My #GitHubFlashback 2025: .+ commits, .+ PRs, and my busiest day/
+        : /^octocat\/Hello-World in 2024 \(sample data\): .+ commits, .+ merged PRs, and .+ contributors/;
+      expect(x.get("url")).toBe(home);
+      expect(x.get("text")).toMatch(highlights);
+      expect(x.get("text")).toMatch(/Get yours at$/);
+      expect(linkedIn.get("url")).toBe(home);
+      expect(linkedIn.has("text")).toBe(false);
+      for (const composer of textComposers) {
+        const text = composer.get("text")!;
+        expect(text).toMatch(highlights);
+        expect(text.endsWith(cta)).toBe(true);
+        expect(text.match(/https?:\/\/\S+/g)).toEqual([home]);
+      }
+    }
     expect(detectExportSupport).toHaveBeenCalledOnce();
     await act(async () => end.querySelector<HTMLButtonElement>("button")!.click());
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("copies the stats and homepage for LinkedIn, with feedback if copying fails", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Clipboard blocked"));
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await act(async () => root.render(<VideoTheater stats={stats} onClose={() => {}} />));
+    await playToTheEnd();
+    const link = host.querySelector<HTMLAnchorElement>('a[aria-label^="Share on LinkedIn"]')!;
+    link.addEventListener("click", (event) => event.preventDefault());
+    await act(async () => link.click());
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/commits.*Get yours at https:\/\/githubflashback\.com$/));
+    expect(host.querySelector(".vt-share-status")?.textContent).toBe("Stats copied. Paste them into your LinkedIn post.");
+    await act(async () => link.click());
+    expect(host.querySelector(".vt-share-status")?.textContent).toBe("Could not copy the stats for LinkedIn.");
   });
 
   it("saves the video from the end screen: the Save dialog opens first, then the render goes into the chosen file", async () => {
