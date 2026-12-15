@@ -45,13 +45,15 @@ describe('incomplete snapshots', () => {
     expect(getCachedReport(stats.repo.owner, stats.repo.name, 2024)).toBeUndefined()
   })
 
-  it('are only reused for the same kind of visit and never saved in the browser', async () => {
+  it('are only reused for the same kind of visit, and saved in the browser only for an explicit reopen', async () => {
     const stats = partial()
     cacheReport(stats, true)
     await settle()
     expect(getCachedReport(stats.repo.owner, stats.repo.name, 2024, true)).toBe(stats)
     expect(getCachedReport(stats.repo.owner, stats.repo.name, 2024, false)).toBeUndefined()
-    expect(await browser.repos.get(stats.repo.owner, stats.repo.name, 2024)).toBeUndefined()
+    expect((await browser.repos.get(stats.repo.owner, stats.repo.name, 2024))?.stats).toEqual(stats)
+    expect(await loadSavedReport(stats.repo.owner, stats.repo.name, 2024)).toBeUndefined()
+    expect((await loadSavedReport(stats.repo.owner, stats.repo.name, 2024, { fallback: true }))?.stats).toEqual(stats)
   })
 })
 

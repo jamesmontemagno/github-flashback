@@ -54,7 +54,7 @@ const defaultReadCached = async (login: string, year: number, scope: ResultScope
       if (!stored) continue
       if (anyRetained) {
         if (isRetained(stored.storedAt, now) && (!newest || stored.storedAt > newest.storedAt)) newest = stored
-      } else if (assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable) {
+      } else if (!stored.partial && assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable) {
         return stored.data
       }
     }
