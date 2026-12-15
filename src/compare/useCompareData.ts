@@ -4,7 +4,7 @@ import { getBoostToken, useBoostTokenVersion } from '../boost/tokenStore.ts'
 import { recordActivity } from '../stats/activityApi.ts'
 import type { CollectProgress } from '../data/types.ts'
 import type { ErrorInfo } from '../app/wrappedState.ts'
-import { compareRefreshKey, hasRefresh, takeRefresh } from '../app/refreshIntent.ts'
+import { compareRefreshKey, hasRefresh, hasSaved, takeRefresh, takeSaved } from '../app/refreshIntent.ts'
 import type { WrappedStats } from '../stats/types.ts'
 import { assessBudget, fetchRateLimit, type BudgetAssessment } from './budget.ts'
 import { demoPair } from './demo.ts'
@@ -160,10 +160,11 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       dispatch({ type: 'phase', phase: 'checking' })
       const expectedToken = getBoostToken()
       const authenticated = Boolean(expectedToken)
-      // The landing pop-up may have asked to skip saved copies; it is only taken once the load really starts.
+      // The landing page may have asked to skip saved copies, or to open them however old; taken once the load starts.
       const intent = compareRefreshKey(target.a, target.b, year)
       const refresh = refreshPending.current || hasRefresh(intent)
-      const uncached = refresh ? 2 : await countUncached([target.a, target.b], year)
+      const preferSaved = !refresh && hasSaved(intent)
+      const uncached = refresh ? 2 : await countUncached([target.a, target.b], year, {}, preferSaved)
       if (signal.aborted) return
       let budget: BudgetAssessment | null = null
       if (!skipBudget && !authenticated && uncached > 0) {
@@ -178,12 +179,14 @@ export function useCompareData({ a, b, year, demo = false }: UseCompareOptions):
       dispatch({ type: 'phase', phase: 'loading' })
       refreshPending.current = false
       takeRefresh(intent)
+      takeSaved(intent)
       const result = await runCompare({
         a: target.a,
         b: target.b,
         year,
         signal,
         ...(refresh ? { refresh } : {}),
+        ...(preferSaved ? { preferSaved } : {}),
         onEvent: (event) => {
           if (!signal.aborted) dispatch({ type: 'event', event })
         },

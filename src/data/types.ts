@@ -59,6 +59,8 @@ export interface CollectOptions {
   coordinator?: GitHubRequestCoordinator
   /** Skip a saved result and fetch again. A saved one is still the fallback if GitHub's rate limit gets in the way. */
   refresh?: boolean
+  /** Show any retained saved result as it is, even one `data/freshness.ts` would fetch again ("Load last Flashback"). */
+  preferSaved?: boolean
   /** Sample commits across the year and estimate the rest (default). False requests Exact paging. */
   fast?: boolean
   /**

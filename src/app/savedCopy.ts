@@ -1,8 +1,8 @@
 /**
- * Is there a copy saved in this browser that a report would show instead of asking GitHub? The landing forms use
- * this to offer "Load last Flashback" under the main button, which then fetches from GitHub again. Only copies
- * `data/freshness.ts` calls usable count: older
- * ones are fetched again anyway. Each lookup uses the same saved-result scope as the run it stands in for, so a
+ * The copy saved in this browser that "Load last Flashback" would open. The landing forms offer it under the main
+ * button, which then fetches from GitHub again. Any copy within retention counts, even one `data/freshness.ts` would
+ * fetch again (a new UTC day, for example): the button shows its date, and the report opens it as it is. Each lookup
+ * uses the same saved-result scope as the run it stands in for, so a
  * private-inclusive copy never answers for a public-only run (or the other way round). The data modules load lazily
  * and every lookup resolves to `null` on any failure. A copy with a Fast estimate only answers a Fast request, and a
  * quick comparison copy only ever answers a comparison.
@@ -25,22 +25,16 @@ async function profileScope(includePrivate: boolean): Promise<ResultScope | null
   return viewer ? { mode: includePrivate ? 'boost-private' : 'boost', viewer } : null
 }
 
-/** The newest usable copy across `scopes`, skipping Fast estimates unless `fast` accepts them. */
+/** The newest retained copy across `scopes`, skipping Fast estimates unless `fast` accepts them. */
 async function usableResult(login: string, year: number, scopes: readonly ResultScope[], fast: boolean): Promise<number | null> {
-  const [{ getSharedCache }, { assessFreshness, isRetained }, { hasFastEstimate }] = await Promise.all([
+  const [{ getSharedCache }, { isRetained }, { hasFastEstimate }] = await Promise.all([
     import('../data/cache.ts'),
     import('../data/freshness.ts'),
     import('../data/commitEstimate.ts'),
   ])
   const now = new Date()
   const stored = await Promise.all(scopes.map((scope) => getSharedCache().results.get(login, year, scope)))
-  const usable = stored.filter(
-    (entry) =>
-      !!entry &&
-      isRetained(entry.storedAt, now) &&
-      (fast || !hasFastEstimate(entry.data)) &&
-      assessFreshness({ year, through: entry.data.through, storedAt: entry.storedAt }, now).usable,
-  )
+  const usable = stored.filter((entry) => !!entry && isRetained(entry.storedAt, now) && (fast || !hasFastEstimate(entry.data)))
   return usable.length === 0 ? null : Math.max(...usable.map((entry) => entry!.storedAt))
 }
 
@@ -79,7 +73,7 @@ export async function findSavedComparison(a: string, b: string, year: number): P
 export async function findSavedRepo(owner: string, repo: string, year: number): Promise<SavedCopy | null> {
   try {
     const { loadSavedReport } = await import('../repo/session.ts')
-    const saved = await loadSavedReport(owner, repo, year)
+    const saved = await loadSavedReport(owner, repo, year, { fallback: true })
     return saved ? { storedAt: saved.storedAt } : null
   } catch {
     return null

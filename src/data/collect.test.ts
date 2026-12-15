@@ -1299,6 +1299,15 @@ describe('collectAll: result cache', () => {
     expect(data.through).toBe('2026-03-13')
   })
 
+  it('shows a saved current-year copy from an earlier UTC day when the saved copy is preferred', async () => {
+    const cache = freshCache()
+    const saved = await setup({ deps: { cache }, options: { year: 2026 } }).collect()
+    const next = setup({ deps: { cache }, options: { year: 2026 }, start: '2026-03-13T00:30:00Z' })
+    const data = await next.collect({ preferSaved: true })
+    expect(next.github.calls).toHaveLength(0)
+    expect(data.through).toBe(saved.through)
+  })
+
   it('fetches again on refresh and saves the new result', async () => {
     const cache = freshCache()
     await setup({ deps: { cache } }).collect()

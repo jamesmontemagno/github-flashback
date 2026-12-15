@@ -26,8 +26,9 @@ export interface LoaderModules {
 export interface LoaderDeps {
   loadModules?: () => Promise<LoaderModules>
   /** Whether the browser cache already holds a usable result for this profile (so loading it is cheap). */
-  isCached?: (login: string, year: number, scope: ResultScope) => Promise<boolean>
-  readCached?: (login: string, year: number, scope: ResultScope) => Promise<CollectedData | undefined>
+  isCached?: (login: string, year: number, scope: ResultScope, anyRetained?: boolean) => Promise<boolean>
+  /** `anyRetained`: also accept an older copy within retention (the visitor asked for the saved comparison). */
+  readCached?: (login: string, year: number, scope: ResultScope, anyRetained?: boolean) => Promise<CollectedData | undefined>
   /** Read just in time; a public run never sees it. */
   getToken?: () => string | null
   /** The token owner's login, under which Boost results are saved. Only asked when a token is held. */
@@ -39,22 +40,31 @@ const defaultModules = async (): Promise<LoaderModules> => {
   return { collectAll: (options) => collectAll(options), computeStats: (data) => computeStats(data) }
 }
 
-/** A saved full profile is preferred, since it holds more than a quick collection, but either one answers a comparison. */
-const defaultReadCached = async (login: string, year: number, scope: ResultScope): Promise<CollectedData | undefined> => {
+/**
+ * A saved full profile is preferred, since it holds more than a quick collection, but either one answers a comparison.
+ * `anyRetained` takes the newest retained copy instead, matching the date "Load last Flashback" shows.
+ */
+const defaultReadCached = async (login: string, year: number, scope: ResultScope, anyRetained = false): Promise<CollectedData | undefined> => {
   try {
-    const [{ getSharedCache }, { assessFreshness }] = await Promise.all([import('../data/cache.ts'), import('../data/freshness.ts')])
+    const [{ getSharedCache }, { assessFreshness, isRetained }] = await Promise.all([import('../data/cache.ts'), import('../data/freshness.ts')])
     const now = new Date()
+    let newest: { data: CollectedData; storedAt: number } | undefined
     for (const from of [scope, { ...scope, quick: true }]) {
       const stored = await getSharedCache().results.get(login, year, from)
-      if (stored && assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable) return stored.data
+      if (!stored) continue
+      if (anyRetained) {
+        if (isRetained(stored.storedAt, now) && (!newest || stored.storedAt > newest.storedAt)) newest = stored
+      } else if (assessFreshness({ year, through: stored.data.through, storedAt: stored.storedAt }, now).usable) {
+        return stored.data
+      }
     }
-    return undefined
+    return newest?.data
   } catch {
     return undefined
   }
 }
-const defaultIsCached = async (login: string, year: number, scope: ResultScope): Promise<boolean> =>
-  (await defaultReadCached(login, year, scope)) !== undefined
+const defaultIsCached = async (login: string, year: number, scope: ResultScope, anyRetained = false): Promise<boolean> =>
+  (await defaultReadCached(login, year, scope, anyRetained)) !== undefined
 
 /**
  * Finished profiles for this tab only, so flipping back to a comparison (or retrying one side) costs nothing.
@@ -116,7 +126,7 @@ function scrub(error: unknown, token: string): void {
 }
 
 /** Profiles that would need real network work: not in memory and without a usable copy in the browser. */
-export async function countUncached(logins: readonly string[], year: number, deps: LoaderDeps = {}): Promise<number> {
+export async function countUncached(logins: readonly string[], year: number, deps: LoaderDeps = {}, anyRetained = false): Promise<number> {
   const authenticated = Boolean((deps.getToken ?? getBoostToken)())
   const isCached = deps.isCached ?? defaultIsCached
   // Compare token runs are always strictly public numbers (see `loadSide`), saved per token owner.
@@ -125,7 +135,7 @@ export async function countUncached(logins: readonly string[], year: number, dep
   const scope: ResultScope | null = !authenticated ? { mode: 'public' } : viewer ? { mode: 'boost', viewer } : null
   const flags = await Promise.all(
     logins.map(
-      async (login) => recall(memoryKey(login, year, authenticated)) !== undefined || (scope !== null && (await isCached(login, year, scope))),
+      async (login) => recall(memoryKey(login, year, authenticated)) !== undefined || (scope !== null && (await isCached(login, year, scope, anyRetained))),
     ),
   )
   return flags.filter((cached) => !cached).length
@@ -163,6 +173,8 @@ export interface RunCompareOptions {
   sides?: readonly Side[]
   /** Skip remembered and saved results and fetch both profiles again. */
   refresh?: boolean
+  /** Show any retained saved side, however old (the visitor pressed "Load last Flashback"). */
+  preferSaved?: boolean
   deps?: LoaderDeps
 }
 
@@ -247,7 +259,7 @@ export async function runCompare(opts: RunCompareOptions): Promise<RunCompareRes
     const key = memoryKey(login, opts.year, Boolean(token))
     let stats = recall(key)
     if (!stats && scope) {
-      const data = await (deps.readCached ?? defaultReadCached)(login, opts.year, scope)
+      const data = await (deps.readCached ?? defaultReadCached)(login, opts.year, scope, opts.preferSaved === true)
       if (data) stats = modules.computeStats(data)
     }
     if (!stats || !active()) return false

@@ -113,9 +113,10 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
   )
   const fresh = candidates.find((entry) => assessFreshness({ year, through: entry.data.through, storedAt: entry.storedAt }, now).usable)
   const stored = fresh ?? candidates[0]
-  if (fresh && !options.refresh) {
+  const shown = fresh ?? (options.preferSaved ? stored : undefined)
+  if (shown && !options.refresh) {
     progress.complete()
-    return fresh.data
+    return shown.data
   }
 
   const client = new GitHubClient({

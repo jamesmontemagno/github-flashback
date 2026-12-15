@@ -32,6 +32,8 @@ export interface RunParams {
   settle?: AbortSignal
   /** Skip saved results and fetch again (the visitor pressed Refresh). */
   refresh?: boolean
+  /** Show any retained saved result, however old (the visitor pressed "Load last Flashback"). */
+  preferSaved?: boolean
   /** Called after a successful live collection, never for a saved or stale-fallback result. */
   onFresh?: () => void
   /** Called when a Fast or skipped count could only report the pages it read. The result is shown, but not remembered. */
@@ -157,6 +159,8 @@ export interface WrappedStore {
   invalidateBoost(): void
   /** Drops the remembered result for `key` so the next `subscribe` fetches it again, bypassing saved copies. */
   refresh(key: string): void
+  /** Lets the next `subscribe` of `key` show any retained saved copy instead of fetching a stale one again. */
+  preferSaved(key: string): void
   /** Stops counting commits page by page for the run loading `key` and finishes with a projected count. */
   skip(key: string): void
 }
@@ -169,6 +173,7 @@ export function createWrappedStore(
   const grace = storeOptions.abortGraceMs ?? 150
   const jobs = new Map<string, Job>()
   const refreshing = new Set<string>()
+  const preferringSaved = new Set<string>()
   let boostEpoch = 0
 
   const emit = (job: Job, action: WrappedAction) => {
@@ -185,6 +190,7 @@ export function createWrappedStore(
     }
     const epoch = boostEpoch
     const refresh = refreshing.delete(key)
+    const preferSaved = preferringSaved.delete(key)
     jobs.set(key, job)
     const finish = () => {
       if (jobs.get(key) === job) jobs.delete(key)
@@ -209,6 +215,7 @@ export function createWrappedStore(
           fast: options.fast === true,
           ...(boost && options.includePrivate ? { includePrivate: true } : {}),
           ...(refresh ? { refresh } : {}),
+          ...(preferSaved ? { preferSaved } : {}),
           ...(storeOptions.onFresh
             ? {
                 onFresh: () => {
@@ -238,9 +245,14 @@ export function createWrappedStore(
       for (const key of [...jobs.keys()]) if (isBoostKey(key)) jobs.delete(key)
     },
     refresh(key) {
+      preferringSaved.delete(key)
       cache.deleteWhere((candidate) => candidate === key)
       // A job already loading this key keeps going; only a new one needs to know.
       if (!jobs.has(key)) refreshing.add(key)
+    },
+    preferSaved(key) {
+      refreshing.delete(key)
+      if (!jobs.has(key)) preferringSaved.add(key)
     },
     skip(key) {
       jobs.get(key)?.settle.abort()
@@ -248,6 +260,7 @@ export function createWrappedStore(
     subscribe(key, username, year, listener, boost = false, options = {}) {
       const cached = cache.get(key)
       if (cached) {
+        preferringSaved.delete(key)
         listener({ type: 'success', key, stats: cached, fromCache: true })
         return () => {}
       }

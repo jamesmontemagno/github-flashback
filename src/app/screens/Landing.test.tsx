@@ -12,7 +12,7 @@ import { PHONE_MEDIA_QUERY } from '../hooks.ts'
 import { requestUnwrap } from '../unwrapRequest.ts'
 import { findSavedProfile, findSavedRepo } from '../savedCopy.ts'
 import { SAVED_LOOKUP_DELAY_MS } from '../useSavedCopy.ts'
-import { clearRefreshRequests, hasRefresh, profileRefreshKey, repoRefreshKey } from '../refreshIntent.ts'
+import { clearRefreshRequests, hasRefresh, hasSaved, profileRefreshKey, repoRefreshKey } from '../refreshIntent.ts'
 import { setFastPref } from '../speedPref.ts'
 import { currentYear } from '../years.ts'
 
@@ -468,6 +468,7 @@ it('offers the saved copy under the main button, which then fetches from GitHub 
   act(() => button.click())
   expect(navigate).toHaveBeenCalledWith(route)
   expect(hasRefresh(profileRefreshKey('octocat', currentYear()))).toBe(false)
+  expect(hasSaved(profileRefreshKey('octocat', currentYear()))).toBe(true)
   expect(host.querySelector('[role="dialog"]')).toBeNull()
   navigate.mockClear()
   await submitForm()
@@ -526,6 +527,7 @@ it('offers a saved repository report, and goes straight there without refreshing
   act(() => loadSavedButton()!.click())
   expect(navigate).toHaveBeenCalledWith({ ...repoRoute, repo: 'world' })
   expect(hasRefresh(repoRefreshKey('octo', 'world', currentYear()))).toBe(false)
+  expect(hasSaved(repoRefreshKey('octo', 'world', currentYear()))).toBe(true)
   await submitForm()
   expect(hasRefresh(repoRefreshKey('octo', 'world', currentYear()))).toBe(true)
 })

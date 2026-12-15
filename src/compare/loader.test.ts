@@ -93,9 +93,22 @@ describe('runCompare', () => {
     await vi.waitFor(() => expect(h.calls).toHaveLength(1))
     expect(types(events)).toEqual(['ready:b', 'start:a'])
     expect(h.calls[0].username).toBe('mona')
-    expect(readCached).toHaveBeenCalledWith('hubot', 2025, token ? { mode: 'boost', viewer: 'mona' } : { mode: 'public' })
+    expect(readCached).toHaveBeenCalledWith('hubot', 2025, token ? { mode: 'boost', viewer: 'mona' } : { mode: 'public' }, false)
     release()
     expect(await comparison).toEqual({ readySides: ['a', 'b'], freshSides: token ? ['a'] : [] })
+  })
+
+  it('reads retained saved sides however old when the saved comparison was asked for', async () => {
+    const h = harness()
+    const readCached = vi.fn(async (login: string) => fakeData(login))
+    const result = await runCompare({
+      a: 'mona', b: 'hubot', year: 2025, preferSaved: true,
+      signal: new AbortController().signal, onEvent: () => {},
+      deps: { loadModules: async () => h.modules, getToken: () => null, readCached },
+    })
+    expect(readCached).toHaveBeenCalledWith('mona', 2025, { mode: 'public' }, true)
+    expect(h.calls).toHaveLength(0)
+    expect(result).toEqual({ readySides: ['a', 'b'], freshSides: [] })
   })
 
   it('bypasses saved sides on refresh', async () => {
@@ -373,6 +386,35 @@ describe('quick collection', () => {
       await getSharedCache().clear()
     }
   })
+
+  it('loads the newest retained copy when the saved comparison was asked for', async () => {
+    const { getSharedCache } = await import('../data/cache.ts')
+    const results = getSharedCache().results
+    const day = 24 * 60 * 60 * 1000
+    const copy = (through: string) => ({ username: 'savedmona', year: 2025, through }) as unknown as CollectedData
+    await results.set(copy('2025-11-01'), Date.now() - 40 * day, { mode: 'public' })
+    await results.set(copy('2025-12-10'), Date.now() - day, { mode: 'public', quick: true })
+    try {
+      const h = harness()
+      const shown: string[] = []
+      const modules: LoaderModules = {
+        ...h.modules,
+        computeStats: (data) => {
+          shown.push(data.through)
+          return h.modules.computeStats(data)
+        },
+      }
+      await runCompare({
+        a: 'savedmona', b: 'hubot', year: 2025, preferSaved: true, sides: ['a'],
+        signal: new AbortController().signal, onEvent: () => {},
+        deps: { loadModules: async () => modules, getToken: () => null },
+      })
+      expect(h.calls).toHaveLength(0)
+      expect(shown).toEqual(['2025-12-10'])
+    } finally {
+      await getSharedCache().clear()
+    }
+  })
 })
 
 describe('token handling', () => {
@@ -460,13 +502,13 @@ describe('countUncached', () => {
   it('checks public saved results for visitors without a token', async () => {
     const isCached = vi.fn(async () => true)
     expect(await countUncached(['mona'], 2025, { isCached, getToken: () => null })).toBe(0)
-    expect(isCached).toHaveBeenCalledWith('mona', 2025, { mode: 'public' })
+    expect(isCached).toHaveBeenCalledWith('mona', 2025, { mode: 'public' }, false)
   })
 
   it('checks only the token owner\'s saved Boost results, and none when the owner is unknown', async () => {
     const isCached = vi.fn(async () => true)
     expect(await countUncached(['mona', 'hubot'], 2025, { isCached, getToken: () => 'ghp_secret', getViewer: async () => 'monalisa' })).toBe(0)
-    expect(isCached).toHaveBeenCalledWith('mona', 2025, { mode: 'boost', viewer: 'monalisa' })
+    expect(isCached).toHaveBeenCalledWith('mona', 2025, { mode: 'boost', viewer: 'monalisa' }, false)
 
     isCached.mockClear()
     expect(await countUncached(['mona', 'hubot'], 2025, { isCached, getToken: () => 'ghp_secret', getViewer: async () => null })).toBe(2)

@@ -138,6 +138,37 @@ describe('createWrappedStore', () => {
     expect(c.actions).toEqual([expect.objectContaining({ type: 'success', fromCache: true })])
   })
 
+  it('passes a preferred saved copy to the next run only', async () => {
+    const runs: { preferSaved?: boolean }[] = []
+    const store = createWrappedStore(async ({ preferSaved }) => {
+      runs.push({ preferSaved })
+      return { ...sampleStats('light'), fetchedAt: '2020-01-01T00:00:00Z' }
+    }, createResultCache(null))
+    store.preferSaved('octocat:2025')
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})()
+    await flush()
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})()
+    await flush()
+    expect(runs).toEqual([{ preferSaved: true }, { preferSaved: undefined }])
+  })
+
+  it('drops a preferred saved copy when this tab already remembers the result', async () => {
+    const runs: { preferSaved?: boolean }[] = []
+    let now = Date.parse('2026-03-01T12:00:00Z')
+    const store = createWrappedStore(async ({ preferSaved }) => {
+      runs.push({ preferSaved })
+      return { ...sampleStats('heavy', 2025), fetchedAt: '2026-02-28T12:00:00.000Z' }
+    }, createResultCache(null, () => now, 5_000))
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})()
+    await flush()
+    store.preferSaved('octocat:2025')
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})()
+    now += 10_000
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})()
+    await flush()
+    expect(runs).toEqual([{ preferSaved: undefined }, { preferSaved: undefined }])
+  })
+
   it('refreshes a key once: one new run that skips saved copies, shared by a quick remount', async () => {
     const runs: { refresh?: boolean }[] = []
     const store = createWrappedStore(async ({ refresh }) => {
