@@ -461,6 +461,40 @@ test.describe('brand accessibility', () => {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   })
 
+  test('the video end screen keeps sharing accessible at desktop and phone sizes', async ({ page }) => {
+    await mockNetwork(page)
+    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
+    await showRepoChapter(page, 'Video')
+    await page.locator('#section-video').getByRole('button', { name: 'Play recap full screen' }).click()
+    const theater = page.getByTestId('video-theater')
+    const share = theater.getByRole('group', { name: 'Share', exact: true })
+    await expect(share).toHaveCount(0)
+    await theater.getByRole('button', { name: 'Play recap', exact: true }).click()
+    await theater.getByRole('slider', { name: 'Seek video' }).press('End')
+    const stats = theater.getByRole('button', { name: 'Go to stats' })
+    const download = theater.getByRole('button', { name: /^Download (MP4|WebM)$/ })
+    await expect(stats).toBeFocused()
+    await expect(download).toBeEnabled()
+    await expect(share.getByRole('link')).toHaveCount(4)
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 568 }, { width: 568, height: 220 }]) {
+      await page.setViewportSize(viewport)
+      await stats.focus()
+      await page.keyboard.press('Tab')
+      await expect(download).toBeFocused()
+      for (const network of ['X', 'LinkedIn', 'Bluesky', 'Threads']) {
+        await page.keyboard.press('Tab')
+        const link = share.getByRole('link', { name: `Share on ${network} (opens in a new tab)`, exact: true })
+        await expect(link).toBeFocused()
+        await expect(link).toBeInViewport({ ratio: 1 })
+        const box = await link.boundingBox()
+        expect(box?.width).toBeGreaterThanOrEqual(44)
+        expect(box?.height).toBeGreaterThanOrEqual(44)
+      }
+      const { violations } = await new AxeBuilder({ page }).include('[data-testid="video-theater"]').withTags(tags).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    }
+  })
+
   test('repo methodology opens from the footer FAQ with no axe violations', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')

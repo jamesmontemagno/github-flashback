@@ -93,8 +93,10 @@ function fitBody(network: NetworkId, body: string, tail: string, limit: number):
 export interface IntentInput {
   /** Share text. It normally already ends with the link. */
   text: string
-  /** Deep link to the result. */
+  /** Link to share. */
   url: string
+  /** Optional wording to keep immediately before the trailing URL when shortening the post. */
+  urlLead?: string
   /** Mastodon only: the user's instance host, already validated. */
   instance?: string
 }
@@ -120,7 +122,8 @@ export function buildNetworkIntent(network: NetworkId, input: IntentInput): Netw
   // When the link sits at the very end we can pass it separately and shorten only the prose.
   const trailing = url !== '' && full.endsWith(url)
   const body = trailing ? full.slice(0, full.length - url.length).trim() : full
-  const tail = trailing ? url : ''
+  const lead = trailing ? input.urlLead?.trim() ?? '' : ''
+  const tail = trailing ? [lead, url].filter(Boolean).join(' ') : ''
   const limit = info.limit
   const fitted = limit === null ? body : fitBody(network, body, tail, limit)
   const text = tail ? `${fitted} ${tail}`.trim() : fitted
@@ -128,7 +131,7 @@ export function buildNetworkIntent(network: NetworkId, input: IntentInput): Netw
 
   switch (network) {
     case 'x':
-      return { ...base, href: `https://x.com/intent/post?${[q('text', trailing ? fitted : text), trailing ? q('url', url) : ''].filter(Boolean).join('&')}` }
+      return { ...base, href: `https://x.com/intent/post?${[q('text', trailing ? `${fitted} ${lead}`.trim() : text), trailing ? q('url', url) : ''].filter(Boolean).join('&')}` }
     case 'linkedin':
       return { ...base, text: url || raw, length: url.length, href: `https://www.linkedin.com/sharing/share-offsite/?${q('url', url)}` }
     case 'bluesky':

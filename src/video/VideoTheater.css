@@ -87,6 +87,23 @@
   justify-content: center;
   gap: 12px;
 }
+.vt-share {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+.vt-share .cg-share__nets {
+  justify-content: center;
+}
+.vt-share-label {
+  font-size: var(--fs-small);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.vt-share-status:empty {
+  margin: 0;
+  position: absolute;
+}
 .vt-save-progress {
   width: min(100%, 360px);
   height: 4px;
@@ -102,7 +119,8 @@
   transform-origin: left center;
   transition: transform 0.2s;
 }
-.vt-end-note {
+.vt-end-note,
+.vt-share-status {
   margin: 0;
   max-width: min(100%, 520px);
   font-size: 14px;

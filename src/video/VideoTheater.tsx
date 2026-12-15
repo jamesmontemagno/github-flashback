@@ -1,6 +1,7 @@
 import { Button } from '@primer/react-brand/esm'
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { buildShareText } from "../stats/copy.ts";
 import type { WrappedStats } from "../stats/types.ts";
 import { soundtrackInputFor, type ExportMeta, type VideoProject } from "./types.ts";
 import { prepareSoundtrack } from "./audio/prepare.ts";
@@ -10,6 +11,7 @@ import { buildVideoProject } from "./timeline/index.ts";
 import { nextPlayhead, type AudioClock } from "./clock.ts";
 import { Icon } from "../app/components/icons.tsx";
 import { PreparingAudio } from "./PreparingAudio.tsx";
+import { VideoEndShare } from "./VideoEndShare.tsx";
 import { savedMessage } from "./saveVideo.ts";
 import { exportPhaseLabel, useVideoSave, type VideoSave } from "./useVideoSave.ts";
 import "./VideoTheater.css";
@@ -24,7 +26,7 @@ const BACK_GRACE = 1.2;
 /**
  * The finished report opens on its video, full screen. Playback waits for a click so the soundtrack can play
  * (browsers block autoplay with sound), and every state offers a way through to the stats. The end screen also
- * offers the video as a download.
+ * offers the video as a download and lets report viewers share their own stats.
  */
 export default function VideoTheater({
   stats,
@@ -42,16 +44,18 @@ export default function VideoTheater({
     [stats, aspect],
   );
   const exportMeta = useMemo(() => ({ username: stats.username, year: stats.year }), [stats.username, stats.year]);
-  return <ProjectTheater project={project} year={stats.year} viewer={viewer} exportMeta={exportMeta} onClose={onClose} />;
+  return <ProjectTheater project={project} year={stats.year} viewer={viewer} exportMeta={exportMeta}
+    shareText={viewer ? undefined : buildShareText(stats, "")} onClose={onClose} />;
 }
 
-export function ProjectTheater({ project, year, viewer, repo, exportMeta, onClose }: {
+export function ProjectTheater({ project, year, viewer, repo, exportMeta, shareText, onClose }: {
   project: VideoProject;
   year: number;
   viewer?: { name: string };
   repo?: string;
   /** Names the file when the video is downloaded from the end screen. */
   exportMeta: ExportMeta;
+  shareText?: string;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -280,7 +284,7 @@ export function ProjectTheater({ project, year, viewer, repo, exportMeta, onClos
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
-    if (e.key === " " && (e.target as HTMLElement).tagName !== "BUTTON") {
+    if (e.key === " " && e.target instanceof Element && !e.target.closest("button, a")) {
       e.preventDefault();
       if (phase === "playing") pause();
       else play();
@@ -366,6 +370,7 @@ export function ProjectTheater({ project, year, viewer, repo, exportMeta, onClos
                 </Button>
               )}
             </div>
+            {shareText && <VideoEndShare text={shareText} />}
             <DownloadStatus save={save} />
           </div>
         )}
