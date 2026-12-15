@@ -234,7 +234,7 @@ test('demo AI stats are not mistaken for a personal AI usage file', async ({ pag
   await expect(landing).not.toContainText('usage added')
 })
 
-test('a report saved in this browser asks before reusing it, and Refresh fetches it again', async ({ page }) => {
+test('a report saved in this browser is offered under the main button, which fetches it again', async ({ page }) => {
   test.setTimeout(150_000)
   const calls: string[] = []
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -244,24 +244,23 @@ test('a report saved in this browser asks before reusing it, and Refresh fetches
   await waitForMockedReport(page)
   await page.goto('./#/')
   await fillForm(page)
-  await submit(page)
-  const modal = page.getByRole('dialog', { name: 'Use the saved copy?' })
-  await expect(modal).toBeVisible()
-  await expect(modal.getByRole('button', { name: 'Add AI usage' })).toHaveCount(0)
-  await expect(modal).toContainText('Saved in this browser')
-  const choice = modal.getByRole('radiogroup', { name: 'Saved copy' })
-  await expect(choice.getByRole('radio', { name: 'Use saved copy' })).toHaveAttribute('aria-checked', 'true')
-  const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  const saved = page.getByTestId('saved-copy')
+  const load = saved.getByRole('button', { name: 'Load last Flashback' })
+  await expect(load).toBeVisible()
+  await expect(saved).toContainText(/Saved \w{3} \d{1,2}, \d{4}/)
+  await expect(load).toHaveAccessibleDescription(/^Saved .+Uses no GitHub requests\.$/)
+  const a11y = await new AxeBuilder({ page }).include('.wr-start-panel').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(a11y.violations).toEqual([])
-  await choice.getByRole('radio', { name: 'Use saved copy' }).focus()
-  await page.keyboard.press('ArrowRight')
-  await expect(choice.getByRole('radio', { name: 'Refresh from GitHub' })).toHaveAttribute('aria-checked', 'true')
+  await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2023')
+  await expect(saved).toHaveCount(0)
+  await page.getByRole('combobox', { name: 'Year', exact: true }).selectOption('2024')
+  await expect(load).toBeVisible()
   calls.length = 0
-  await modal.getByRole('button', { name: 'Continue', exact: true }).click()
+  await submit(page)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page).toHaveURL(/#\/u\/monalisa\?year=2024/)
   await expect.poll(() => calls.length).toBeGreaterThan(0)
 })
-
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
   const phone = viewport.width < 768
   test(`optional AI flow is accessible and responsive at ${viewport.width}px`, async ({ page }, testInfo) => {

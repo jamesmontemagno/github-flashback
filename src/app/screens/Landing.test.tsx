@@ -11,6 +11,7 @@ import { Landing } from './Landing.tsx'
 import { PHONE_MEDIA_QUERY } from '../hooks.ts'
 import { requestUnwrap } from '../unwrapRequest.ts'
 import { findSavedProfile, findSavedRepo } from '../savedCopy.ts'
+import { SAVED_LOOKUP_DELAY_MS } from '../useSavedCopy.ts'
 import { clearRefreshRequests, hasRefresh, profileRefreshKey, repoRefreshKey } from '../refreshIntent.ts'
 import { setFastPref } from '../speedPref.ts'
 import { currentYear } from '../years.ts'
@@ -26,15 +27,11 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
     missingCopilot,
     offerPrivate,
     onIncludePrivate,
-    saved,
-    onSavedRefresh,
     onContinue,
   }: {
     missingCopilot: boolean
     offerPrivate?: boolean
     onIncludePrivate?: (next: boolean) => void
-    saved?: { storedAt: number; refresh: boolean } | null
-    onSavedRefresh?: (refresh: boolean) => void
     onContinue: () => void
   }) => (
     <div role="dialog">
@@ -42,11 +39,6 @@ vi.mock('../components/MoreStatsDialog.tsx', () => ({
       {offerPrivate && (
         <button type="button" data-testid="include-private" onClick={() => onIncludePrivate?.(true)}>
           Include private
-        </button>
-      )}
-      {saved && (
-        <button type="button" data-testid="saved-refresh" data-refresh={String(saved.refresh)} onClick={() => onSavedRefresh?.(true)}>
-          Refresh
         </button>
       )}
       <button type="button" data-testid="continue" onClick={onContinue}>Continue</button>
@@ -353,8 +345,7 @@ it('offers private contributions in the power-ups when a signed-in user wraps th
   await submitForm()
   const toggle = host.querySelector<HTMLButtonElement>('[data-testid="include-private"]')
   expect(toggle).not.toBeNull()
-  // Toggling re-checks the saved copy asynchronously, so let that lookup settle inside act.
-  await act(async () => toggle!.click())
+  act(() => toggle!.click())
   expect(getIncludePrivate()).toBe(true)
 })
 
@@ -451,56 +442,90 @@ const typeInto = (input: HTMLInputElement, value: string) =>
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
 
-it('still asks about a saved copy for someone else without offering personal extras', async () => {
+
+const settleSavedLookup = () => act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, SAVED_LOOKUP_DELAY_MS + 20))
+})
+const loadSavedButton = () => host.querySelector<HTMLButtonElement>('[data-testid="saved-copy"] button')
+
+it('offers the saved copy under the main button, which then fetches from GitHub again', async () => {
   setBoostToken('test-token', { login: 'mona' })
-  vi.mocked(findSavedProfile).mockResolvedValue({ storedAt: Date.now() - 3_600_000 })
+  const storedAt = Date.UTC(2026, 11, 12, 15, 40)
+  vi.mocked(findSavedProfile).mockImplementation(async (user) => (user === 'octocat' ? { storedAt } : null))
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} />))
+  await settleSavedLookup()
+  expect(loadSavedButton()).toBeNull()
   typeInto(host.querySelector<HTMLInputElement>('.wr-form input[name="username"]')!, 'octocat')
+  await settleSavedLookup()
+  expect(findSavedProfile).toHaveBeenLastCalledWith('octocat', currentYear(), false, true)
+  const button = loadSavedButton()!
+  expect(button.textContent).toBe('Load last Flashback')
+  const when = document.getElementById(button.getAttribute('aria-describedby')!)!
+  expect(when.querySelector('time')?.getAttribute('datetime')).toBe(new Date(storedAt).toISOString())
+  expect(when.textContent).toMatch(/^Saved Dec 1[12], 2026/)
+  const route = { name: 'results', username: 'octocat', year: currentYear() }
+  act(() => button.click())
+  expect(navigate).toHaveBeenCalledWith(route)
+  expect(hasRefresh(profileRefreshKey('octocat', currentYear()))).toBe(false)
+  expect(host.querySelector('[role="dialog"]')).toBeNull()
+  navigate.mockClear()
   await submitForm()
-  expect(findSavedProfile).toHaveBeenCalledWith('octocat', currentYear(), false, true)
-  expect(host.querySelector('[role="dialog"]')?.textContent).not.toContain('Add Copilot JSON')
-  expect(host.querySelector('[data-testid="include-private"]')).toBeNull()
-  expect(navigate).not.toHaveBeenCalled()
-  const refresh = host.querySelector<HTMLButtonElement>('[data-testid="saved-refresh"]')!
-  expect(refresh.dataset.refresh).toBe('false')
-  act(() => refresh.click())
-  expect(host.querySelector<HTMLButtonElement>('[data-testid="saved-refresh"]')!.dataset.refresh).toBe('true')
-  act(() => host.querySelector<HTMLButtonElement>('[data-testid="continue"]')!.click())
-  expect(navigate).toHaveBeenCalledWith({ name: 'results', username: 'octocat', year: currentYear() })
+  expect(navigate).toHaveBeenCalledWith(route)
   expect(hasRefresh(profileRefreshKey('octocat', currentYear()))).toBe(true)
 })
 
 it.each([
   { speed: 'default Fast', fast: true },
   { speed: 'remembered Exact', fast: false },
-])('keeps $speed for saved-copy lookups when the private toggle changes', async ({ fast }) => {
+])('looks up the saved copy for $speed and the private toggle', async ({ fast }) => {
   if (!fast) setFastPref(false)
   setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
   vi.mocked(findSavedProfile).mockImplementation(async (_user, _year, includePrivate) => (includePrivate ? null : { storedAt: Date.now() }))
   act(() => root.render(<Landing navigate={vi.fn()} />))
-  await submitForm()
-  expect(findSavedProfile).toHaveBeenCalledWith('mona', currentYear(), false, fast)
-  expect(host.querySelector('[data-testid="saved-refresh"]')).not.toBeNull()
-  await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="include-private"]')!.click())
+  await settleSavedLookup()
+  expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), false, fast)
+  expect(loadSavedButton()).not.toBeNull()
+  act(() => host.querySelector<HTMLInputElement>('.wr-form__private input')!.click())
+  expect(loadSavedButton()).toBeNull()
+  await settleSavedLookup()
   expect(findSavedProfile).toHaveBeenLastCalledWith('mona', currentYear(), true, fast)
-  expect(host.querySelector('[data-testid="saved-refresh"]')).toBeNull()
+  expect(loadSavedButton()).toBeNull()
 })
 
-it('asks about a saved repository report, and goes straight there without one', async () => {
+it('keeps the fresh fetch through the power-ups when a saved copy was offered', async () => {
+  setBoostToken('test-token', { login: 'mona', source: 'github', includePrivate: false })
+  vi.mocked(findSavedProfile).mockResolvedValue({ storedAt: Date.now() })
+  const navigate = vi.fn()
+  act(() => root.render(<Landing navigate={navigate} />))
+  await settleSavedLookup()
+  await submitForm()
+  expect(navigate).not.toHaveBeenCalled()
+  expect(hasRefresh(profileRefreshKey('mona', currentYear()))).toBe(false)
+  act(() => host.querySelector<HTMLButtonElement>('[data-testid="continue"]')!.click())
+  expect(navigate).toHaveBeenCalledWith({ name: 'results', username: 'mona', year: currentYear() })
+  expect(hasRefresh(profileRefreshKey('mona', currentYear()))).toBe(true)
+})
+
+it('offers a saved repository report, and goes straight there without refreshing when none is saved', async () => {
   setAuthConfigForTests(null)
   const navigate = vi.fn()
   act(() => root.render(<Landing navigate={navigate} initialKind="repo" />))
   typeInto(host.querySelector<HTMLInputElement>('form input[name="repository"]')!, 'octo/hello')
-  const route = { name: 'repo', owner: 'octo', repo: 'hello', year: currentYear() }
+  await settleSavedLookup()
+  const repoRoute = { name: 'repo', owner: 'octo', repo: 'hello', year: currentYear() }
+  expect(loadSavedButton()).toBeNull()
   await submitForm()
-  expect(navigate).toHaveBeenCalledWith(route)
+  expect(navigate).toHaveBeenCalledWith(repoRoute)
+  expect(hasRefresh(repoRefreshKey('octo', 'hello', currentYear()))).toBe(false)
   navigate.mockClear()
   vi.mocked(findSavedRepo).mockResolvedValue({ storedAt: Date.now() })
+  typeInto(host.querySelector<HTMLInputElement>('form input[name="repository"]')!, 'https://github.com/octo/world')
+  await settleSavedLookup()
+  expect(findSavedRepo).toHaveBeenLastCalledWith('octo', 'world', currentYear())
+  act(() => loadSavedButton()!.click())
+  expect(navigate).toHaveBeenCalledWith({ ...repoRoute, repo: 'world' })
+  expect(hasRefresh(repoRefreshKey('octo', 'world', currentYear()))).toBe(false)
   await submitForm()
-  expect(navigate).not.toHaveBeenCalled()
-  act(() => host.querySelector<HTMLButtonElement>('[data-testid="saved-refresh"]')!.click())
-  act(() => host.querySelector<HTMLButtonElement>('[data-testid="continue"]')!.click())
-  expect(navigate).toHaveBeenCalledWith(route)
-  expect(hasRefresh(repoRefreshKey('octo', 'hello', currentYear()))).toBe(true)
+  expect(hasRefresh(repoRefreshKey('octo', 'world', currentYear()))).toBe(true)
 })

@@ -1,20 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { Button, Heading, Text } from '@primer/react-brand/esm'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { trapDialogTabKeyDown } from '../dialogKeys.ts'
-import { formatAge, formatTimestamp } from '../fmt.ts'
-import { onRadioGroupKeyDown, radioTabIndex } from '../radioGroup.ts'
 import { Icon } from './icons.tsx'
 import '../styles/moreStatsDialog.css'
-
-/** A usable copy of this report already saved in this browser. */
-export interface SavedChoice {
-  storedAt: number
-  /** Compare only: how many of the two people have a saved copy. */
-  count?: number
-  /** True: fetch from GitHub again. False (the default): show the saved copy. */
-  refresh: boolean
-}
 
 interface MoreStatsDialogProps {
   year: number
@@ -23,9 +12,6 @@ interface MoreStatsDialogProps {
   offerPrivate?: boolean
   includePrivate?: boolean
   onIncludePrivate?: (next: boolean) => void
-  /** Ask whether to use the saved copy or refresh it from GitHub. */
-  saved?: SavedChoice | null
-  onSavedRefresh?: (refresh: boolean) => void
   importedYear: number | null
   /** Opens the AI usage import on the landing page. */
   onAdd: () => void
@@ -39,8 +25,6 @@ export function MoreStatsDialog({
   offerPrivate = false,
   includePrivate = false,
   onIncludePrivate,
-  saved = null,
-  onSavedRefresh,
   importedYear,
   onAdd,
   onContinue,
@@ -50,35 +34,19 @@ export function MoreStatsDialog({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const copilotOption = missingCopilot
-  const extras = [copilotOption, offerPrivate].filter(Boolean).length
-  const count = extras + (saved ? 1 : 0)
+  const count = [copilotOption, offerPrivate].filter(Boolean).length
   const both = count > 1
-  const [openedAt] = useState(() => Date.now())
-  const savedAge = saved ? formatAge(Math.max(0, openedAt - saved.storedAt)) : ''
-  const savedText = !saved
-    ? ''
-    : saved.count === 1
-      ? `One of these profiles was saved in this browser ${savedAge}. Refreshing fetches both again.`
-      : saved.count === 2
-        ? `Both profiles were saved in this browser ${savedAge}.`
-        : `Saved in this browser ${savedAge}. Using it costs no GitHub requests.`
-  const title = saved && extras > 0
-    ? 'Before you start'
-    : extras > 1
-      ? 'Add more to your Flashback?'
-      : copilotOption
-        ? 'Add AI usage?'
-        : offerPrivate
-          ? 'Include private contributions?'
-          : 'Use the saved copy?'
+  const title = both
+    ? 'Add more to your Flashback?'
+    : copilotOption
+      ? 'Add AI usage?'
+      : 'Include private contributions?'
   const yearMismatch = importedYear !== null && importedYear !== year
   const intro = both
     ? 'Choose what goes into this Flashback.'
     : copilotOption
       ? 'Your export is read in your browser and never uploaded.'
-      : offerPrivate
-        ? `Off by default and only for your account. ${brandConfig.privateActivityNotice}`
-        : savedText
+      : `Off by default and only for your account. ${brandConfig.privateActivityNotice}`
   const continueLabel = copilotOption && !offerPrivate
     ? 'Continue without AI usage'
     : offerPrivate && !copilotOption && !includePrivate
@@ -171,32 +139,6 @@ export function MoreStatsDialog({
               <Button type="button" variant="secondary" size="small" onClick={() => finish(onAdd)}>
                 Add AI usage
               </Button>
-            </section>
-          )}
-          {saved && (
-            <section className="wr-extras__option wr-extras__option--saved" aria-labelledby={both ? `${id}-saved` : undefined}>
-              {both && <Heading as="h3" size="6" id={`${id}-saved`}>Saved copy</Heading>}
-              {extras > 0 && (
-                <Text as="p" size="100" variant="muted">
-                  <time dateTime={new Date(saved.storedAt).toISOString()} title={formatTimestamp(saved.storedAt)}>{savedText}</time>
-                </Text>
-              )}
-              <div className="wr-extras__seg" role="radiogroup" aria-label="Saved copy" onKeyDown={onRadioGroupKeyDown}>
-                {([[false, 'Use saved copy'], [true, 'Refresh from GitHub']] as const).map(([refresh, label]) => (
-                  <button
-                    key={label}
-                    type="button"
-                    role="radio"
-                    aria-checked={saved.refresh === refresh}
-                    tabIndex={radioTabIndex(saved.refresh === refresh)}
-                    className="wr-extras__chip"
-                    onClick={() => onSavedRefresh?.(refresh)}
-                  >
-                    {refresh && <Icon name="refresh" size={14} />}
-                    {label}
-                  </button>
-                ))}
-              </div>
             </section>
           )}
         </div>

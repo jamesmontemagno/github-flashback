@@ -5,6 +5,9 @@ import { parseUsernameInput } from '../app/username.ts'
 import { currentYear, yearOptions } from '../app/years.ts'
 import { Face } from '../app/dashboard/common.tsx'
 import { Icon } from '../app/components/icons.tsx'
+import { SavedCopyButton } from '../app/components/SavedCopyButton.tsx'
+import { findSavedComparison } from '../app/savedCopy.ts'
+import { useSavedCopy } from '../app/useSavedCopy.ts'
 import { beginSignIn } from '../auth/session.ts'
 import '../app/styles/landing.css'
 import { sideErrorCopy } from './errorCopy.ts'
@@ -18,7 +21,10 @@ export interface CompareFormProps {
   selectedYear?: number
   /** A problem with the pair itself (for example the same person twice), shown under the second field. */
   pairError?: string | null
-  onSubmit: (a: string, b: string, year: number) => void
+  /** `refresh`: a saved copy was offered beside the main button, so the main button fetches from GitHub again. */
+  onSubmit: (a: string, b: string, year: number, refresh: boolean) => void
+  /** Offers "Load last Flashback" when this browser holds usable copies of both people for the year. */
+  onOpenSaved?: (a: string, b: string, year: number) => void
 }
 
 interface PersonFieldProps {
@@ -85,7 +91,7 @@ function PersonField({ id, label, placeholder, value, error, check, onRetry, onC
   )
 }
 
-export function CompareForm({ initialA = '', initialB = '', initialYear, selectedYear, pairError = null, onSubmit }: CompareFormProps) {
+export function CompareForm({ initialA = '', initialB = '', initialYear, selectedYear, pairError = null, onSubmit, onOpenSaved }: CompareFormProps) {
   const uid = useId()
   const idA = `${uid}-a`
   const idB = `${uid}-b`
@@ -108,6 +114,15 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
     (checkedA.profile.id === checkedB.profile.id || sameUser(checkedA.profile.login, checkedB.profile.login))
   const checking = checkedA.status === 'checking' || checkedB.status === 'checking'
   const failed = checkedA.status === 'error' || checkedB.status === 'error'
+  const pair = checkedA.status === 'ready' && checkedB.status === 'ready' && !sameAccount
+    ? { a: checkedA.profile.login, b: checkedB.profile.login }
+    : null
+  // Only offered when both people are saved, so the whole comparison loads without GitHub.
+  const saved = useSavedCopy(onOpenSaved && pair ? `${pair.a.toLowerCase()}|${pair.b.toLowerCase()}|${year}` : null, async () => {
+    if (!pair) return null
+    const found = await findSavedComparison(pair.a, pair.b, Number(year))
+    return found?.count === 2 ? found : null
+  })
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -119,7 +134,7 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
     setErrorB(nextB)
     if (nextA) return void document.getElementById(idA)?.focus()
     if (nextB || sameTyped || sameAccount) return void document.getElementById(idB)?.focus()
-    if (checkedA.status === 'ready' && checkedB.status === 'ready') onSubmit(checkedA.profile.login, checkedB.profile.login, Number(year))
+    if (checkedA.status === 'ready' && checkedB.status === 'ready') onSubmit(checkedA.profile.login, checkedB.profile.login, Number(year), saved !== null)
   }
 
   const shownB = errorB ?? (sameTyped || sameAccount ? 'Pick two different people to compare.' : a === initialA && b === initialB ? pairError : null)
@@ -171,6 +186,7 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
           Compare
         </Button>
       </div>
+      {saved && pair && onOpenSaved && <SavedCopyButton saved={saved} onOpen={() => onOpenSaved(pair.a, pair.b, Number(year))} />}
     </form>
   )
 }

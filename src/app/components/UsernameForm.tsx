@@ -8,6 +8,9 @@ import { setFastPref, useFastPref } from '../speedPref.ts'
 import { setIncludePrivate, useIncludePrivate } from '../../boost/tokenStore.ts'
 import { brandConfig } from '../../brand/brand.config.ts'
 import { currentYear, yearOptions } from '../years.ts'
+import { findSavedProfile } from '../savedCopy.ts'
+import { useSavedCopy } from '../useSavedCopy.ts'
+import { SavedCopyButton } from './SavedCopyButton.tsx'
 import '../styles/landing.css'
 
 // Primer forwards these attributes to its validation span, but its public type omits them.
@@ -25,7 +28,10 @@ interface UsernameFormProps {
   /** Shown beside the submit button, e.g. the folder that reopens a saved data file. */
   actionExtras?: ReactNode
   onYearChange?: (year: number) => void
-  onSubmit: (username: string, year: number) => void
+  /** `refresh`: a saved copy was offered beside the main button, so the main button fetches from GitHub again. */
+  onSubmit: (username: string, year: number, refresh: boolean) => void
+  /** Offers "Load last Flashback" when this browser holds a usable copy of the typed profile and year. */
+  onOpenSaved?: (username: string, year: number) => void
 }
 
 export function UsernameForm({
@@ -38,6 +44,7 @@ export function UsernameForm({
   actionExtras,
   onYearChange,
   onSubmit,
+  onOpenSaved,
 }: UsernameFormProps) {
   const uid = useId()
   const inputId = `${uid}-user`
@@ -57,6 +64,12 @@ export function UsernameForm({
   const fast = useFastPref()
   const typed = parseUsernameInput(value)
   const ownAccount = typed.ok && isOwnProfile(typed.username, privateFor)
+  // The same saved-result scope the run would read: private data only for your own account, Fast only when chosen.
+  const withPrivate = ownAccount && includePrivate
+  const savedKey = onOpenSaved && typed.ok ? `${typed.username.toLowerCase()}:${year}:${withPrivate}:${fast}` : null
+  const saved = useSavedCopy(savedKey, () =>
+    typed.ok ? findSavedProfile(typed.username, Number(year), withPrivate, fast) : Promise.resolve(null),
+  )
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -67,7 +80,7 @@ export function UsernameForm({
       return
     }
     setError(null)
-    onSubmit(result.username, Number(year))
+    onSubmit(result.username, Number(year), saved !== null)
   }
 
   const form = (
@@ -178,6 +191,9 @@ export function UsernameForm({
         </Button>
         {actionExtras}
       </div>
+      {saved && typed.ok && onOpenSaved && (
+        <SavedCopyButton saved={saved} onOpen={() => onOpenSaved(typed.username, Number(year))} />
+      )}
     </form>
   )
 
