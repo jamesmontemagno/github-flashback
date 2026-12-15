@@ -8,7 +8,7 @@ import { cacheReport, clearCachedReports, getCachedReport, resetReportCache, set
 import { demoRepoStats } from './demo.ts'
 import RepoResults from './RepoResults.tsx'
 import RepoScreen, { type RepoScreenProps } from './RepoScreen.tsx'
-import { hasRefresh, repoRefreshKey, requestRefresh } from '../app/refreshIntent.ts'
+import { hasRefresh, hasSaved, repoRefreshKey, requestRefresh, requestSaved } from '../app/refreshIntent.ts'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -244,6 +244,18 @@ describe('RepoScreen live', () => {
     await settle(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
     expect(buttonByText('Cancel')).toBeTruthy()
     expect(hasRefresh(repoRefreshKey(stats.repo.owner, stats.repo.name, 2024))).toBe(false)
+  })
+
+  it('opens an older saved report without GitHub when "Load last Flashback" asked for it', async () => {
+    const stats = { ...demoRepoStats(2024), demo: false }
+    await browser.repos.set(stats, Date.now() - 40 * 86_400_000)
+    const fetchSpy = vi.fn(() => new Promise<Response>(() => undefined))
+    vi.stubGlobal('fetch', fetchSpy)
+    requestSaved(repoRefreshKey(stats.repo.owner, stats.repo.name, 2024))
+    await mount({ owner: stats.repo.owner, repo: stats.repo.name })
+    await settle(() => expect(host.querySelector(`time[datetime="${stats.generatedAt}"]`)).toBeTruthy())
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(hasSaved(repoRefreshKey(stats.repo.owner, stats.repo.name, 2024))).toBe(false)
   })
 
   it('counts a refresh for that report only, so coming back to it does not fetch it again', async () => {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearBoostToken, setBoostToken } from '../boost/tokenStore.ts'
 import { clearCache, createWrappedCache, getSharedCache } from '../data/cache.ts'
+import { MAX_RETENTION_MS } from '../data/freshness.ts'
 import type { CollectedData, Counted } from '../data/types.ts'
 import { demoRepoStats } from '../repo/demo.ts'
 import { resetReportCache, setReportCache } from '../repo/session.ts'
@@ -19,12 +20,14 @@ afterEach(async () => {
 })
 
 describe('findSavedProfile', () => {
-  it('finds a usable public copy and ignores a stale one', async () => {
+  it('finds a public copy from an earlier UTC day, and none past retention', async () => {
     const now = Date.now()
     await getSharedCache().results.set(data('mona'), now)
-    await getSharedCache().results.set(data('hubot', `${year - 1}-12-31`), now)
+    await getSharedCache().results.set(data('hubot', `${year}-01-01`), now - 2 * 86_400_000)
+    await getSharedCache().results.set(data('octocat'), now - MAX_RETENTION_MS - 60_000)
     expect(await findSavedProfile('Mona', year, false)).toEqual({ storedAt: now })
-    expect(await findSavedProfile('hubot', year, false)).toBeNull()
+    expect(await findSavedProfile('hubot', year, false)).toEqual({ storedAt: now - 2 * 86_400_000 })
+    expect(await findSavedProfile('octocat', year, false)).toBeNull()
   })
 
   it('only answers for the mode the run will use: private and public-only copies are kept apart', async () => {

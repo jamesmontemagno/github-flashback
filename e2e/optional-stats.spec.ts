@@ -261,6 +261,27 @@ test('a report saved in this browser is offered under the main button, which fet
   await expect(page).toHaveURL(/#\/u\/monalisa\?year=2024/)
   await expect.poll(() => calls.length).toBeGreaterThan(0)
 })
+
+test('Load last Flashback opens a saved report the freshness rules would fetch again, without GitHub', async ({ page }) => {
+  test.setTimeout(150_000)
+  const calls: string[] = []
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockNetwork(page, 'ok', { log: calls })
+  await page.clock.install()
+  await page.goto('./#/u/monalisa?year=2024')
+  await waitForMockedReport(page)
+  // A month on, the saved 2024 copy is past its 30-day freshness but still within retention.
+  await page.clock.setSystemTime(Date.now() + 31 * 86_400_000)
+  await page.goto('./#/')
+  await fillForm(page)
+  const load = page.getByTestId('saved-copy').getByRole('button', { name: 'Load last Flashback' })
+  await expect(load).toBeVisible()
+  calls.length = 0
+  await load.click()
+  await expect(page).toHaveURL(/#\/u\/monalisa\?year=2024/)
+  await expect(page.locator('#section-numbers, [data-testid="report-ready"]').first()).toBeVisible()
+  expect(calls).toEqual([])
+})
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
   const phone = viewport.width < 768
   test(`optional AI flow is accessible and responsive at ${viewport.width}px`, async ({ page }, testInfo) => {

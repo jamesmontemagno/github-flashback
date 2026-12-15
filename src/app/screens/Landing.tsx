@@ -9,7 +9,7 @@ import { routeHref, type Navigate } from "../router.ts";
 import { UsernameForm } from "../components/UsernameForm.tsx";
 import { isOwnProfile } from "../username.ts";
 import { MoreStatsDialog } from "../components/MoreStatsDialog.tsx";
-import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh } from "../refreshIntent.ts";
+import { compareRefreshKey, profileRefreshKey, repoRefreshKey, requestRefresh, requestSaved } from "../refreshIntent.ts";
 import { FeaturedWraps } from "../components/FeaturedWraps.tsx";
 import { FlashbackStats } from "../components/FlashbackStats.tsx";
 import { ReportKindPicker } from "../components/ReportKindPicker.tsx";
@@ -115,9 +115,10 @@ export function Landing({ navigate, initialKind = "profile", initialYear }: { na
       go(route, refresh);
     }
   };
-  /** "Load last Flashback" opens the copy saved in this browser as it is. */
+  /** "Load last Flashback" opens the copy saved in this browser as it is, however old. */
   const openSaved = (route: PendingRoute) => {
     clearOpenedProfile();
+    requestSaved(refreshKeyFor(route));
     navigate(route);
   };
   // The header's account link hands its click to this page so the same power-ups can be offered.

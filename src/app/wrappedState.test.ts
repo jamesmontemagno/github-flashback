@@ -138,6 +138,20 @@ describe('createWrappedStore', () => {
     expect(c.actions).toEqual([expect.objectContaining({ type: 'success', fromCache: true })])
   })
 
+  it('passes a preferred saved copy to the next run only', async () => {
+    const runs: { preferSaved?: boolean }[] = []
+    const store = createWrappedStore(async ({ preferSaved }) => {
+      runs.push({ preferSaved })
+      return { ...sampleStats('light'), fetchedAt: '2020-01-01T00:00:00Z' }
+    }, createResultCache(null))
+    store.preferSaved('octocat:2025')
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})()
+    await flush()
+    store.subscribe('octocat:2025', 'octocat', 2025, () => {})()
+    await flush()
+    expect(runs).toEqual([{ preferSaved: true }, { preferSaved: undefined }])
+  })
+
   it('refreshes a key once: one new run that skips saved copies, shared by a quick remount', async () => {
     const runs: { refresh?: boolean }[] = []
     const store = createWrappedStore(async ({ refresh }) => {

@@ -10,7 +10,7 @@ import { Heading } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
 import { useBoostTokenVersion, useHasBoostToken } from '../boost/tokenStore.ts'
-import { hasRefresh, repoRefreshKey, takeRefresh } from '../app/refreshIntent.ts'
+import { hasRefresh, hasSaved, repoRefreshKey, takeRefresh, takeSaved } from '../app/refreshIntent.ts'
 import '../app/styles/landing.css'
 import '../app/styles/dashboard.css'
 import '../app/styles/story.css'
@@ -147,8 +147,11 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
       if (takeRefresh(repoRefreshKey(owner, repo, year))) forgetCachedReport(owner, repo, year)
       void collect()
     } else {
-      void loadSavedReport(owner, repo, year).then((saved) => {
+      // "Load last Flashback" opens the saved report however old it is; the intent is taken once it has loaded.
+      const intent = repoRefreshKey(owner, repo, year)
+      void loadSavedReport(owner, repo, year, hasSaved(intent) ? { fallback: true } : {}).then((saved) => {
         if (signal.aborted) return
+        takeSaved(intent)
         if (saved) setLoad({ key, status: 'ready', stats: saved.stats })
         else void collect()
       })
