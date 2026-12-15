@@ -38,6 +38,18 @@ describe('findSavedProfile', () => {
     expect(await findSavedProfile('mona', year, false)).toBeNull()
     await getSharedCache().results.set(data('mona'), now - 1, { mode: 'boost', viewer: 'mona' })
     expect(await findSavedProfile('mona', year, false)).toEqual({ storedAt: now - 1 })
+    expect(await findSavedProfile('mona', year, true)).toEqual({ storedAt: now })
+    setBoostToken('another-token', { login: 'hubot', source: 'github' })
+    expect(await findSavedProfile('mona', year, true)).toBeNull()
+    expect(await findSavedProfile('mona', year, false)).toBeNull()
+  })
+
+  it('does not offer a public-only copy for a private-inclusive request', async () => {
+    setBoostToken('test-token', { login: 'mona', source: 'github' })
+    const now = Date.now()
+    await getSharedCache().results.set(data('mona'), now, { mode: 'boost', viewer: 'mona' })
+    expect(await findSavedProfile('mona', year, false)).toEqual({ storedAt: now })
+    expect(await findSavedProfile('mona', year, true)).toBeNull()
   })
 })
 

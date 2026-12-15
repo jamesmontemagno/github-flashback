@@ -192,7 +192,7 @@ export function UsernameForm({
         {actionExtras}
       </div>
       {saved && typed.ok && onOpenSaved && (
-        <SavedCopyButton saved={saved} onOpen={() => onOpenSaved(typed.username, Number(year))} />
+        <SavedCopyButton saved={saved} scope={withPrivate ? 'private' : 'public'} onOpen={() => onOpenSaved(typed.username, Number(year))} />
       )}
     </form>
   )

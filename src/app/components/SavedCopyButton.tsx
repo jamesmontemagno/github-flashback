@@ -5,7 +5,7 @@ import type { SavedCopy } from '../savedCopy.ts'
 import { Icon } from './icons.tsx'
 
 /** "Load last Flashback" under a form's main button, with the date the saved copy was fetched from GitHub. */
-export function SavedCopyButton({ saved, onOpen }: { saved: SavedCopy; onOpen: () => void }) {
+export function SavedCopyButton({ saved, onOpen, scope }: { saved: SavedCopy; onOpen: () => void; scope?: 'public' | 'private' }) {
   const id = useId()
   return (
     <div className="wr-form__saved" data-testid="saved-copy">
@@ -22,8 +22,9 @@ export function SavedCopyButton({ saved, onOpen }: { saved: SavedCopy; onOpen: (
         Load last Flashback
       </Button>
       <p className="wr-form__saved-when" id={`${id}-when`}>
-        Saved <time dateTime={new Date(saved.storedAt).toISOString()}>{formatTimestamp(saved.storedAt)}</time>. Uses no
-        GitHub requests.
+        {scope === 'private' ? 'Private contributions enabled. ' : scope === 'public' ? 'Public contributions only. ' : ''}
+        Saved <time dateTime={new Date(saved.storedAt).toISOString()}>{formatTimestamp(saved.storedAt)}</time> (your local time).
+        Uses no GitHub requests.
       </p>
     </div>
   )
