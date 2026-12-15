@@ -109,6 +109,13 @@ describe('runCompare', () => {
     expect(readCached).toHaveBeenCalledWith('mona', 2025, { mode: 'public' }, true)
     expect(h.calls).toHaveLength(0)
     expect(result).toEqual({ readySides: ['a', 'b'], freshSides: [] })
+    // A reopened copy may be partial, so an ordinary comparison afterwards collects again rather than recalling it.
+    await runCompare({
+      a: 'mona', b: 'hubot', year: 2025,
+      signal: new AbortController().signal, onEvent: () => {},
+      deps: { loadModules: async () => h.modules, getToken: () => null, readCached: async () => undefined },
+    })
+    expect(h.calls.map((call) => call.username)).toEqual(['mona', 'hubot'])
   })
 
   it('bypasses saved sides on refresh', async () => {

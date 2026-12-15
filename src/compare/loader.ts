@@ -258,12 +258,15 @@ export async function runCompare(opts: RunCompareOptions): Promise<RunCompareRes
     const login = side === 'a' ? opts.a : opts.b
     const key = memoryKey(login, opts.year, Boolean(token))
     let stats = recall(key)
+    let reopened = false
     if (!stats && scope) {
       const data = await (deps.readCached ?? defaultReadCached)(login, opts.year, scope, opts.preferSaved === true)
       if (data) stats = modules.computeStats(data)
+      reopened = opts.preferSaved === true
     }
     if (!stats || !active()) return false
-    memory.set(key, stats)
+    // A reopened copy may be partial, so later ordinary comparisons must not recall it.
+    if (!reopened) memory.set(key, stats)
     opts.onEvent({ type: 'ready', side, stats })
     return true
   }))

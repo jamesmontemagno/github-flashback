@@ -74,7 +74,7 @@ export interface CollectOptions {
   onProgress?: (p: CollectProgress) => void
   /** Called after a successful live collection, never for a saved or stale-fallback result. */
   onFresh?: () => void
-  /** Called when a Fast or skipped count could only report the pages it read, so the result must not be reused. */
+  /** Called when the result must not be reused: a count that could only report the pages it read, or a partial saved copy. */
   onCutShort?: () => void
   /** Injectable clock for tests. */
   now?: Date
