@@ -61,6 +61,8 @@ export interface HttpCache {
 export interface StoredResult {
   data: CollectedData
   storedAt: number
+  /** Saved from a run that finished with gaps (rate limit, failed or cut-short counts). Only opened on request. */
+  partial?: boolean
 }
 
 /** `public`: no token. `boost`: token, strictly public numbers. `boost-private`: token, private contributions allowed. */
@@ -78,7 +80,7 @@ const PUBLIC_SCOPE: ResultScope = { mode: 'public' }
 
 export interface ResultCache {
   get(username: string, year: number, scope?: ResultScope): Promise<StoredResult | undefined>
-  set(data: CollectedData, storedAt: number, scope?: ResultScope): Promise<void>
+  set(data: CollectedData, storedAt: number, scope?: ResultScope, options?: { partial?: boolean }): Promise<void>
 }
 
 export interface StoredRepoReport {
@@ -346,15 +348,18 @@ export function createWrappedCache(options: CreateCacheOptions = {}): WrappedCac
         const key = resultKey(username, year, scope)
         if (!key) return undefined
         const entry = await store.get(RESULT_STORE, key)
-        return isResult(entry, scope) ? { data: entry.data, storedAt: entry.storedAt } : undefined
+        return isResult(entry, scope)
+          ? { data: entry.data, storedAt: entry.storedAt, ...(entry.partial === true ? { partial: true } : {}) }
+          : undefined
       },
-      async set(data, storedAt, scope = PUBLIC_SCOPE) {
+      async set(data, storedAt, scope = PUBLIC_SCOPE, options = {}) {
         const key = resultKey(data.username, data.year, scope)
         if (!key) return
         const viewer = normalizedViewer(scope)
         const record: StoredRecord = { v: CACHE_VERSION, data, storedAt, mode: scope.mode }
         if (scope.mode !== 'public' && viewer) record.viewer = viewer
         if (scope.quick) record.quick = true
+        if (options.partial) record.partial = true
         await store.set(RESULT_STORE, key, record)
       },
     },

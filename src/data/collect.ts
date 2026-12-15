@@ -69,7 +69,8 @@ function degradedStats(data: CollectedData): number {
   return entries.filter((entry) => !entry.ok && !entry.skipped).length
 }
 
-function staleResult(stored: StoredResult): CollectedData {
+function staleResult(stored: StoredResult, onCutShort?: () => void): CollectedData {
+  if (stored.partial) onCutShort?.()
   const saved = new Date(stored.storedAt).toISOString().slice(0, 10)
   const warning = `GitHub's rate limit was reached, so these stats are the ones we saved on ${saved}.`
   return { ...stored.data, warnings: [...stored.data.warnings, warning] }
@@ -111,10 +112,16 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
   const candidates = saved.filter(
     (entry): entry is StoredResult => !!entry && isRetained(entry.storedAt, now) && (fast || !hasFastEstimate(entry.data)),
   )
-  const fresh = candidates.find((entry) => assessFreshness({ year, through: entry.data.through, storedAt: entry.storedAt }, now).usable)
-  const stored = fresh ?? candidates[0]
-  const shown = fresh ?? (options.preferSaved ? stored : undefined)
+  // A copy saved with gaps is never reused on its own; only "Load last Flashback" (preferSaved) opens it.
+  const fresh = candidates.find(
+    (entry) => !entry.partial && assessFreshness({ year, through: entry.data.through, storedAt: entry.storedAt }, now).usable,
+  )
+  const stored = fresh ?? candidates.find((entry) => !entry.partial) ?? candidates[0]
+  const newest = candidates.reduce<StoredResult | undefined>((best, entry) => (!best || entry.storedAt > best.storedAt ? entry : best), undefined)
+  const shown = options.preferSaved ? newest : fresh
   if (shown && !options.refresh) {
+    // A partial copy is shown, but whatever remembers results for this tab must not reuse it.
+    if (shown.partial) options.onCutShort?.()
     progress.complete()
     return shown.data
   }
@@ -315,7 +322,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
 
     if (rateLimited && stored && degradedStats(data) > degradedStats(stored.data)) {
       progress.complete()
-      return staleResult(stored)
+      return staleResult(stored, options.onCutShort)
     }
     // A Fast or skipped count that could not be projected is only a lower bound. Exact must not reuse it.
     const cutShort =
@@ -323,11 +330,13 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
       (fast || options.settle?.aborted === true) &&
       commits.counted.ok && commits.counted.incomplete && !commits.counted.estimate
     if (cutShort) options.onCutShort?.()
-    // A signed-in report is saved only with every authored detail. A quick comparison, and a commit count the visitor
-    // chose to estimate, leave some out on purpose.
+    // Every finished run is saved, so "Load last Flashback" can always reopen it. One with gaps is marked partial:
+    // a signed-in report missing authored details, a quick comparison aside, or a count that could only report the
+    // pages it read must never stand in for a complete run (an Exact request especially).
     const detailed = !authenticated || quick || data.activityComplete || (commits.counted.estimate !== undefined && authoredRetained)
-    if (results && !rateLimited && degradedStats(data) === 0 && !cutShort && detailed) {
-      await results.set(data, now.getTime(), writeScope).catch(() => undefined)
+    const partial = rateLimited || degradedStats(data) > 0 || cutShort || !detailed
+    if (results) {
+      await results.set(data, now.getTime(), writeScope, partial ? { partial } : {}).catch(() => undefined)
     }
     options.onFresh?.()
     progress.complete()
@@ -335,7 +344,7 @@ export async function collectAll(options: CollectOptions, deps: CollectDeps = {}
   } catch (error) {
     if (error instanceof RateLimitError && stored) {
       progress.complete()
-      return staleResult(stored)
+      return staleResult(stored, options.onCutShort)
     }
     throw error
   }

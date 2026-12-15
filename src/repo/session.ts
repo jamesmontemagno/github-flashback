@@ -1,11 +1,13 @@
 /**
  * Finished Repository Flashback reports, remembered so revisiting one costs no requests.
  *
- *  - Complete reports are kept in memory for this tab and saved in the browser (IndexedDB via `data/cache.ts`). They
- *    hold public repository data only (Repository Flashback never reads private repositories, even with a token), so
- *    they are shared by every visitor of this browser and served while `data/freshness.ts` says they are usable.
- *  - Incomplete snapshots (warnings, contributor numbers GitHub was still computing) stay in memory for a minute and
- *    only for the same kind of visit (with or without a token), so nobody is trapped on unavailable numbers.
+ *  - Every finished report is saved in the browser (IndexedDB via `data/cache.ts`), so "Load last Flashback" can
+ *    reopen it. They hold public repository data only (Repository Flashback never reads private repositories, even
+ *    with a token), so they are shared by every visitor of this browser. Complete ones are kept in memory for this tab
+ *    and served on their own while `data/freshness.ts` says they are usable.
+ *  - Incomplete snapshots (warnings, contributor numbers GitHub was still computing) are only reopened on request or
+ *    as a rate-limit fallback. In memory they last a minute and only for the same kind of visit (with or without a
+ *    token), so nobody is trapped on unavailable numbers.
  */
 import { getSharedCache, repoReportKey, type WrappedCache } from '../data/cache.ts'
 import { assessFreshness, isRetained } from '../data/freshness.ts'
@@ -75,21 +77,18 @@ export async function loadSavedReport(
     .catch(() => undefined)
   if (!saved) return undefined
   const now = Date.now()
-  if (usable(saved.stats, saved.storedAt, now)) {
+  if (isCompleteReport(saved.stats) && usable(saved.stats, saved.storedAt, now)) {
     remember(saved.stats, saved.storedAt, null)
     return saved
   }
   return options.fallback && isRetained(saved.storedAt, new Date(now)) ? saved : undefined
 }
 
-/** Remembers a finished report; complete ones are also saved in the browser. */
+/** Remembers a finished report and saves it in the browser; incomplete ones stay out of automatic reuse. */
 export function cacheReport(stats: RepoStats, authenticated: boolean): void {
   const now = Date.now()
-  if (!isCompleteReport(stats)) {
-    remember(stats, now, { authenticated, expires: now + PARTIAL_TTL })
-    return
-  }
-  remember(stats, now, null)
+  if (isCompleteReport(stats)) remember(stats, now, null)
+  else remember(stats, now, { authenticated, expires: now + PARTIAL_TTL })
   void Promise.resolve()
     .then(() => persistent()?.repos.set(stats, now))
     .catch(() => undefined)

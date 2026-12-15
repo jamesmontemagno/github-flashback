@@ -1208,7 +1208,7 @@ describe('collectAll: result cache', () => {
       expect(again.github.calls).toHaveLength(0)
     })
 
-    it('does not keep a Fast count that could only report the first pages, so an Exact run reads it again', async () => {
+    it('saves a Fast count that could only report the first pages as partial, so an Exact run reads it again', async () => {
       const cache = freshCache()
       const unreliable: MockOptions['respond'] = (call) => {
         if (call.url.pathname !== '/search/commits' || query(call).includes('Co-authored-by')) return undefined
@@ -1223,9 +1223,12 @@ describe('collectAll: result cache', () => {
       const onCutShort = vi.fn()
       const fast = await setup({ deps: { cache }, mock: { respond: unreliable } }).collect({ fast: true, onCutShort })
       expect(fast.counts.commits).toEqual({ total: 100, ok: true, incomplete: true })
-      expect(await cache.results.get(USERNAME, 2025)).toBeUndefined()
+      expect((await cache.results.get(USERNAME, 2025))?.partial).toBe(true)
       // Whatever remembers results for this tab is told not to keep it either.
       expect(onCutShort).toHaveBeenCalledOnce()
+      const exact = setup({ deps: { cache }, mock: { respond: unreliable } })
+      await exact.collect({ fast: false })
+      expect(exact.github.calls.length).toBeGreaterThan(0)
     })
 
     it('saves a signed-in report whose commits were estimated on purpose, and a quick comparison apart from it', async () => {
@@ -1343,10 +1346,19 @@ describe('collectAll: result cache', () => {
     expect(otherYear.github.calls.length).toBeGreaterThan(0)
   })
 
-  it('does not cache runs that had to degrade', async () => {
+  it('saves runs that had to degrade as partial: opened on request, never reused on their own', async () => {
     const cache = freshCache()
-    await setup({ deps: { cache }, mock: { respond: failQueries((q) => q.includes('commenter:')) } }).collect()
-    expect(await cache.results.get(USERNAME, 2025)).toBeUndefined()
+    const degraded = await setup({ deps: { cache }, mock: { respond: failQueries((q) => q.includes('commenter:')) } }).collect()
+    expect((await cache.results.get(USERNAME, 2025))?.partial).toBe(true)
+    const reopened = setup({ deps: { cache } })
+    const onCutShort = vi.fn()
+    expect((await reopened.collect({ preferSaved: true, onCutShort })).fetchedAt).toBe(degraded.fetchedAt)
+    expect(reopened.github.calls).toHaveLength(0)
+    expect(onCutShort).toHaveBeenCalledOnce()
+    const again = setup({ deps: { cache } })
+    await again.collect()
+    expect(again.github.calls.length).toBeGreaterThan(0)
+    expect((await cache.results.get(USERNAME, 2025))?.partial).toBeUndefined()
   })
 
   it('saves token runs apart, only for the same token owner and mode, without ETags or the token', async () => {
@@ -1400,11 +1412,11 @@ describe('collectAll: result cache', () => {
     expect(await cache.results.get(USERNAME, 2025, { mode: 'boost' })).toBeUndefined()
   })
 
-  it('does not save a signed-in report when authored activity details are incomplete', async () => {
+  it('saves a signed-in report with incomplete authored details as partial', async () => {
     const cache = freshCache()
     const data = await setupBoost({}, { deps: { cache } }).collect({ token: 'test', viewer: USERNAME })
     expect(data.activityComplete).toBe(false)
-    expect(await cache.results.get(USERNAME, 2025, { mode: 'boost', viewer: USERNAME })).toBeUndefined()
+    expect((await cache.results.get(USERNAME, 2025, { mode: 'boost', viewer: USERNAME }))?.partial).toBe(true)
   })
 
   it('returns the saved result with a warning when GitHub is rate limited on core', async () => {
