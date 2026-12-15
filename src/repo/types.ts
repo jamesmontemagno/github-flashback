@@ -3,6 +3,9 @@ import type { AccentKey, IsoDate, Stat } from '../stats/types.ts'
 /** Bump when the shape of `RepoStats` changes. */
 export const REPO_SCHEMA_VERSION = 1
 
+/** Version the optional scan separately so older reports can still be reopened. */
+export const CO_AUTHOR_SCAN_VERSION = 1
+
 /** A `Stat` that may also be a lower bound ("100+") rather than a point estimate. */
 export interface RepoStat<T> extends Stat<T> {
   atLeast?: boolean
@@ -130,6 +133,8 @@ export interface RepoPeople {
   bots: number
   /** The underlying contributor or commit listing was capped or interrupted. */
   truncated: boolean
+  /** Present only after a complete dated scan with linked co-authors. */
+  coAuthorScanVersion?: number
 }
 
 export interface RepoSpeed {

@@ -29,7 +29,7 @@ import type {
   RepoTotals,
   WeekBucket,
 } from './types.ts'
-import { REPO_SCHEMA_VERSION } from './types.ts'
+import { CO_AUTHOR_SCAN_VERSION, REPO_SCHEMA_VERSION } from './types.ts'
 import { isoOfSeconds, sundayOf, weekdayOfIso, yearWeekStarts } from './weeks.ts'
 
 /** GitHub lists at most this many contributors in `stats/contributors`. */
@@ -309,6 +309,7 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   const active = people?.filter((p) => p.yearCommits > 0) ?? []
   const humans = active.filter((p) => !p.isBot && !isCopilotLogin(p.login))
   const sample = raw.contributorSample
+  const checkedCoAuthors = sample?.complete && sample.coAuthors === 'included'
   const datedPeople = sample?.contributors ?? []
   const datedHumans: Contributor[] = datedPeople
     .filter((c) => !c.isBot && !isCopilotLogin(c.login))
@@ -352,7 +353,7 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     const listedCopilot = sum(active.filter((p) => isCopilotLogin(p.login)).map((p) => p.yearCommits))
     const copilotEntry = copilotContributor(copilot, Math.max(listedCopilot, datedCopilot), copilotFirstTime)
     const roster = new Map(datedHumans.map((p) => [p.login.toLowerCase(), p]))
-    const verified = sample?.complete && sample.coAuthors === 'included' && !sample.unidentified
+    const verified = checkedCoAuthors && !sample.unidentified
       && sample.commits === annualCount
       && humans.every((p) => (roster.get(p.login.toLowerCase())?.commits ?? 0) >= p.yearCommits)
     const qualified = truncatedPeople || unverifiedWeeks || (!!sample && !verified)
@@ -392,6 +393,7 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     contributors = unavailable(0)
     newContributors = unavailable(0)
   }
+  if (checkedCoAuthors) peopleSection.coAuthorScanVersion = CO_AUTHOR_SCAN_VERSION
 
   // Stars and forks.
   const stars = raw.stars

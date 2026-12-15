@@ -4,14 +4,14 @@
  *  - Every finished report is saved in the browser (IndexedDB via `data/cache.ts`), so "Load last Flashback" can
  *    reopen it. They hold public repository data only (Repository Flashback never reads private repositories, even
  *    with a token), so they are shared by every visitor of this browser. Complete ones are kept in memory for this tab
- *    and served on their own while fresh, unless signing in unlocks the linked co-author scan.
+ *    and served on their own while fresh, unless a signed-in visit still needs the linked co-author scan.
  *  - Incomplete snapshots (warnings, contributor numbers GitHub was still computing) are only reopened on request or
  *    as a rate-limit fallback. In memory they last a minute and only for the same kind of visit (with or without a
  *    token), so nobody is trapped on unavailable numbers.
  */
 import { getSharedCache, repoReportKey, type WrappedCache } from '../data/cache.ts'
 import { assessFreshness, isRetained } from '../data/freshness.ts'
-import type { RepoStats } from './types.ts'
+import { CO_AUTHOR_SCAN_VERSION, type RepoStats } from './types.ts'
 
 const MAX_ENTRIES = 6
 const PARTIAL_TTL = 60_000
@@ -36,7 +36,7 @@ const usable = (stats: RepoStats, storedAt: number, now: number): boolean =>
   assessFreshness({ year: stats.year, through: stats.through, storedAt }, new Date(now)).usable
 
 const needsCoAuthorScan = (stats: RepoStats, authenticated: boolean): boolean =>
-  authenticated && !stats.budget.authenticated && !stats.repo.isEmpty && !stats.notYetCreated
+  authenticated && !stats.repo.isEmpty && !stats.notYetCreated && stats.people.coAuthorScanVersion !== CO_AUTHOR_SCAN_VERSION
 
 /** A remembered report that is still worth showing without asking GitHub, from this tab's memory. */
 export function getCachedReport(owner: string, repo: string, year: number, authenticated = false): RepoStats | undefined {
