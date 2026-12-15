@@ -21,7 +21,8 @@ import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
 import { MonthlyMix } from '../app/dashboard/MonthlyMix.tsx'
 import { ReportChapters } from '../app/dashboard/ReportChapters.tsx'
-import type { Contributor, RepoStat, RepoStats } from './types.ts'
+import type { RepoStat, RepoStats } from './types.ts'
+import { contributorCredits, SHUFFLED_CREDITS_NOTE, type ContributorCredit } from './credits.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
 import { ReleaseChart, WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
@@ -302,8 +303,8 @@ function Numbers({ stats }: { stats: RepoStats }) {
             isKnown(totals.newContributors) && totals.newContributors.value > 0
               ? `${statText(totals.newContributors)} made their first commit here.`
               : stats.people.contributors.value.some((p) => p.kind === 'copilot')
-                ? `People who committed in ${year}, plus GitHub Copilot.`
-                : `People who committed in ${year}.`
+                ? `People credited on commits in ${year}, plus GitHub Copilot.`
+                : `People credited on commits in ${year}.`
           }
         />
         <Tile label="Stars gained" icon="star" stat={totals.starsGained} sub={`${formatCompact(repo.stars)} stars in total.`} />
@@ -387,10 +388,9 @@ function Rhythm({ stats }: { stats: RepoStats }) {
   )
 }
 
-function WallItem({ person }: { person: Contributor }) {
+function WallItem({ person }: { person: ContributorCredit }) {
   const copilot = person.kind === 'copilot'
   const name = copilot ? COPILOT_NAME : person.login
-  const commits = `${formatInt(person.commits)} ${plural(person.commits, 'commit')}`
   return (
     <li className={`rp-wall__item${copilot ? ' rp-wall__item--copilot' : ''}`}>
       <a
@@ -407,39 +407,32 @@ function WallItem({ person }: { person: Contributor }) {
           <Face src={person.avatarUrl ?? ''} label={person.login} size={64} />
         )}
         <span className="rp-wall__name">{name}</span>
-        <span className="wr-sr-only">, </span>
-        <span className="rp-wall__count">{commits}</span>
+        {person.rank !== undefined && (
+          <span className="rp-wall__count">
+            <span className="wr-sr-only">, </span>
+            {formatInt(person.commits)} {plural(person.commits, 'commit')}
+          </span>
+        )}
         <span className="wr-sr-only"> (opens {copilot ? 'the GitHub Copilot page' : 'GitHub profile'} in a new tab)</span>
       </a>
     </li>
   )
 }
 
-interface ContributorScan {
-  run: () => Promise<void>
-  status?: 'running' | 'done' | 'error'
-  message?: string
-}
-
-function People({ stats, contributorScan }: { stats: RepoStats; contributorScan?: ContributorScan }) {
+function People({ stats }: { stats: RepoStats }) {
   const { people, totals, repo, year } = stats
   const [showAll, setShowAll] = useState(false)
-  const list = people.scope === 'year' ? people.contributors.value : []
-  const known = isKnown(people.contributors) && list.length > 0
+  const list = contributorCredits(stats)
+  const known = list.length > 0
   const shown = list.slice(0, WALL_LIMIT)
   const rest = list.length - shown.length
   const welcome = list.filter((p) => p.firstTime).slice(0, WELCOME_LIMIT)
-  const partial = people.contributors.provenance !== 'exact'
 
   return (
-    <Section
-      id="people"
-      eyebrow="The people"
-      title="Thank you"
-      lead={`Recognizing contributors to ${repo.name} in ${year}.`}
-    >
+    <Section id="people" eyebrow="The people" title="Thank you">
       {known ? (
         <>
+          {list[0]?.rank === undefined && <p className="rp-wall__note wr-muted">{SHUFFLED_CREDITS_NOTE}</p>}
           <ul className="rp-wall" aria-label="Contributors">
             {shown.map((p) => (
               <WallItem key={p.login} person={p} />
@@ -455,7 +448,7 @@ function People({ stats, contributorScan }: { stats: RepoStats; contributorScan?
               )}
             </TrackDisclosure>
           )}
-          {partial && people.contributors.note && <p className="rp-wall__note wr-muted">{people.contributors.note}.</p>}
+          {people.contributors.note && <p className="rp-wall__note wr-muted">{people.contributors.note}.</p>}
           {people.truncated && <p className="rp-wall__note wr-muted">This is a partial contributor list. There may be more people to thank.</p>}
           {people.bots > 0 && (
             <p className="rp-wall__note wr-muted">
@@ -507,18 +500,6 @@ function People({ stats, contributorScan }: { stats: RepoStats; contributorScan?
         <Quiet>No GitHub profiles could be identified in this sample. That does not mean nobody contributed.</Quiet>
       ) : (
         <Quiet>GitHub could not provide the contributor list this time. Refresh the stats to try again.</Quiet>
-      )}
-      {contributorScan && (
-        <div className="rp-wall__scan">
-          <Button type="button" variant="secondary" size="small"
-            aria-disabled={contributorScan.status === 'running' || contributorScan.status === 'done' || undefined}
-            aria-describedby="rp-contributor-scan-status" onClick={() => void contributorScan.run()}>
-            Find more contributors
-          </Button>
-          <p id="rp-contributor-scan-status" className="rp-wall__note wr-muted" role="status">
-            {contributorScan.message ?? 'Scan more dated commits on the default branch for profiles missing from this report.'}
-          </p>
-        </div>
       )}
     </Section>
   )
@@ -724,7 +705,7 @@ function RepoMethodology({ stats }: { stats: RepoStats }) {
           {stats.demo ? 'Sample data: no requests were made to GitHub.' : (
             <>
               This report used {formatInt(requests)} of GitHub's API {plural(requests, 'request')} ({limit}). Collected {formatDate(stats.generatedAt.slice(0, 10), 'long')}.{' '}
-              Complete reports are saved in this browser so a revisit costs no requests.
+              Use “Load last Flashback” to reopen a saved report in this browser without new API requests.
             </>
           )}
         </Text>
@@ -758,19 +739,19 @@ function Nothing({ stats }: { stats: RepoStats }) {
   )
 }
 
-export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive, contributorScan }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void; contributorScan?: ContributorScan
+export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
 }) {
   return (
     <ReportArrival kind="repository" subject={stats.repo.fullName} year={stats.year} reveal={reveal}
       canPlayVideo={!stats.notYetCreated && !stats.repo.isEmpty} onArrive={onArrive}>
-      {(openVideo) => <RepoReport stats={stats} navigate={navigate} onRefresh={onRefresh} openVideo={openVideo} contributorScan={contributorScan} />}
+      {(openVideo) => <RepoReport stats={stats} navigate={navigate} onRefresh={onRefresh} openVideo={openVideo} />}
     </ReportArrival>
   )
 }
 
-function RepoReport({ stats, navigate, onRefresh, openVideo, contributorScan }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; openVideo: boolean; contributorScan?: ContributorScan
+function RepoReport({ stats, navigate, onRefresh, openVideo }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; openVideo: boolean
 }) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
   const [theater, setTheater] = useState<'arrival' | 'studio' | null>(() => openVideo && !empty ? 'arrival' : null)
@@ -799,7 +780,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo, contributorScan }: 
           chapters={[
             { label: 'Overview', content: <><Numbers stats={stats} /><Stack stats={stats} /><PersonalityCard stats={stats} /></> },
             { label: 'Timeline', content: <><Rhythm stats={stats} /><Speed stats={stats} /></> },
-            { label: 'Contributors', content: <><People stats={stats} contributorScan={contributorScan} /><CopilotSection stats={stats} /></> },
+            { label: 'Contributors', content: <><People stats={stats} /><CopilotSection stats={stats} /></> },
             { label: 'Releases', content: <Section id="releases" title="Shipped this year"><Releases stats={stats} /></Section> },
             { label: 'Video', content: (
               <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors.">

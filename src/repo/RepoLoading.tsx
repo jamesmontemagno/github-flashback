@@ -55,6 +55,8 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
   const finished = new Set(progress?.finished ?? [])
   const active = progress?.step ?? 'repo'
   const crunching = !!progress?.message && !isRateLimitWait(progress.message)
+  const scan = progress?.contributorScan
+  const offer = scan?.status === 'offered' ? scan : undefined
 
   useEffect(() => {
     const id = window.setInterval(() => setCaptionIndex((i) => (i + 1) % captions.length), 3600)
@@ -66,7 +68,7 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
   const label = progress?.label ?? 'Finding the repository'
 
   return (
-    <section className="wr-loading wr-container fb-kind-scope--repo" aria-labelledby="loading-title" aria-busy="true">
+    <section className="wr-loading wr-container fb-kind-scope--repo rp-loading" aria-labelledby="loading-title">
       <span className="wr-loading__who">
         {avatarOk && (
           <img src={`https://github.com/${encodeURIComponent(owner)}.png?size=64`} alt="" width={32} height={32} onError={() => setAvatarOk(false)} />
@@ -100,8 +102,29 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
       </div>
 
       <p className="wr-loading__label" aria-live="polite" role="status">
-        {crunching ? 'GitHub is still crunching this repository’s numbers…' : `${label}…`}
+        {offer ? (offer.retry ? 'The deeper contributor scan was interrupted.' : 'Choose how far to scan for contributors.')
+          : scan?.status === 'scanning' ? 'Scanning more commits for contributor profiles…'
+          : crunching ? 'GitHub is still crunching this repository’s numbers…' : `${label}…`}
       </p>
+
+      {scan && (
+        <div className="wr-count-offer" role="group" aria-labelledby="rp-scan-title" aria-describedby="rp-scan-copy">
+          <strong id="rp-scan-title">Look for more contributors</strong>
+          <span id="rp-scan-copy">
+            {offer?.retry ? 'Retry from the last page, or finish with the standard list.'
+              : scan.status === 'finishing' ? 'Finishing the report with the contributors found.'
+              : `Look for more contributors in up to 2,000 default-branch commits from ${year}. The list may still be incomplete.`}
+          </span>
+          <div className="rp-scan__actions">
+            <Button type="button" aria-disabled={!offer || undefined} onClick={() => offer?.choose(true)}>
+              Find more contributors
+            </Button>
+            <Button type="button" variant="secondary" aria-disabled={!offer || undefined} onClick={() => offer?.choose(false)}>
+              Continue with current list
+            </Button>
+          </div>
+        </div>
+      )}
 
       <ol className="rp-steps" aria-label="Steps">
         {REPO_STEPS.map((step) => {
@@ -148,7 +171,7 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
           GitHub builds a repository’s activity charts on first request, and big repositories take a few seconds. We will keep asking politely.
         </p>
       )}
-      {elapsed >= 15 && !crunching && !isRateLimitWait(progress?.message) && (
+      {elapsed >= 15 && !scan && !crunching && !isRateLimitWait(progress?.message) && (
         <p className="wr-muted">Search requests are paced to stay within GitHub’s limits, so this takes about ten seconds.</p>
       )}
       <p className="wr-muted rp-budget">

@@ -60,9 +60,9 @@ function commitActivity() {
   })
 }
 
-const contributorStats = () => [
-  { author: { login: 'ana', avatar_url: 'https://a.test/ana', type: 'User' }, weeks: [{ w: Date.parse('2025-03-02T00:00:00Z') / 1000, c: 40 }] },
-  { author: { login: 'ben', avatar_url: 'https://a.test/ben', type: 'User' }, weeks: [{ w: Date.parse('2025-03-09T00:00:00Z') / 1000, c: 7 }] },
+const contributorStats = (ana = 40, ben = 7) => [
+  { author: { login: 'ana', avatar_url: 'https://a.test/ana', type: 'User' }, weeks: [{ w: Date.parse('2025-03-02T00:00:00Z') / 1000, c: ana }] },
+  { author: { login: 'ben', avatar_url: 'https://a.test/ben', type: 'User' }, weeks: [{ w: Date.parse('2025-03-09T00:00:00Z') / 1000, c: ben }] },
 ]
 
 const dated = (createdAt: string, closedAt: string) => ({ created_at: createdAt, closed_at: closedAt, pull_request: { merged_at: closedAt } })
@@ -73,13 +73,14 @@ interface World {
   repo?: Response | Record<string, unknown>
   /** Runs first; return a Response to take over a request. */
   respond?: (call: RecordedCall) => Response | undefined
-  /** Answer the aliased GraphQL issue-search batches used by authenticated runs. */
+  /** Answer the GraphQL issue-search batches and public commit history used by authenticated runs. */
   graphql?: boolean
+  historyErrors?: boolean
   searchTotals?: Partial<Record<'prs' | 'merged' | 'unmerged' | 'issues' | 'closedIssues' | 'commits' | 'copilotCoAuthored' | 'copilotAgentCommits' | 'copilotAgentPrs' | 'copilotReviewed' | 'copilotPriorCoAuthored' | 'copilotPriorAgentCommits', number>>
   /** How many of the Copilot coding agent's pull requests in the answer are merged (default: none). */
   copilotAgentMerged?: number
   starDates?: string[]
-  commits?: unknown[]
+  commits?: (ReturnType<typeof commitAuthor> & { coAuthors?: (string | null)[] })[]
 }
 
 const commitAuthor = (sha: string, login: string | null, date = '2025-03-10T12:00:00Z', bot = false) => ({
@@ -87,6 +88,21 @@ const commitAuthor = (sha: string, login: string | null, date = '2025-03-10T12:0
   commit: { committer: { date } },
   author: login ? { login, avatar_url: `https://avatars.githubusercontent.com/${login}`, type: bot ? 'Bot' : 'User' } : null,
 })
+
+interface HistoryRequest {
+  owner: string
+  repo: string
+  since: string
+  until: string
+  after: string | null
+}
+
+function historyRequest(call: RecordedCall): HistoryRequest | undefined {
+  if (!call.body?.includes('ContributorHistory')) return undefined
+  return JSON.parse(call.body).variables
+}
+
+const historyCursor = (since: string, offset: number) => `cursor:${since.slice(0, 10)}:${offset}`
 
 function createWorld(world: World = {}) {
   const calls: RecordedCall[] = []
@@ -99,6 +115,32 @@ function createWorld(world: World = {}) {
     ...world.searchTotals,
   }
   const history = starHistory(world.starDates ?? starTimes())
+  const datedCommits = (since: string, until: string) =>
+    world.commits?.filter(({ commit: { committer: { date } } }) => Date.parse(date) >= Date.parse(since) && Date.parse(date) <= Date.parse(until))
+
+  const contributorHistory = ({ since, until, after }: HistoryRequest) => {
+    const matches: NonNullable<World['commits']> = datedCommits(since, until)
+      ?? Array.from({ length: totals.commits }, (_, i) => commitAuthor(`sha-${i}`, i < 7 ? 'ben' : 'ana'))
+    const offset = after ? Number(after.split(':').at(-1)) : 0
+    if (after && after !== historyCursor(since, offset)) return jsonResponse({ errors: [{ type: 'INVALID_CURSOR' }] })
+    const nodes = matches.slice(offset, offset + 100).map(({ sha, commit, author, coAuthors }) => {
+      const logins = [author?.login ?? null, ...(coAuthors ?? [])]
+      return {
+        oid: sha, committedDate: commit.committer.date,
+        authors: {
+          pageInfo: { hasNextPage: logins.length > 100 },
+          nodes: logins.slice(0, 100).map((login) => login
+            ? { user: { login, avatarUrl: `https://avatars.githubusercontent.com/${login}` } }
+            : { user: null, name: 'Unlinked Author', email: 'unlinked@example.com' }),
+        },
+      }
+    })
+    const pageInfo = { hasNextPage: matches.length > offset + 100, endCursor: historyCursor(since, offset + nodes.length) }
+    return jsonResponse({
+      data: { repository: { visibility: 'PUBLIC', defaultBranchRef: { target: { history: { nodes, pageInfo } } } } },
+      ...(world.historyErrors && { errors: [{ type: 'FORBIDDEN', message: 'raw error text' }] }),
+    })
+  }
   const searchAnswer = (q: string) => {
     if (q.includes('author:app/copilot-swe-agent')) {
       const items = Array.from({ length: Math.min(totals.copilotAgentPrs, 100) }, (_, i) => ({
@@ -133,6 +175,8 @@ function createWorld(world: World = {}) {
 
     if (path === '/graphql') {
       if (!world.graphql) return jsonResponse({ message: 'Not Found' }, { status: 404 })
+      const request = historyRequest(call)
+      if (request) return contributorHistory(request)
       const { query = '', variables = {} } = JSON.parse(call.body ?? '{}') as { query?: string; variables?: Record<string, unknown> }
       const data: Record<string, unknown> = {}
       for (const match of query.matchAll(/s(\d+): search\(query:\$q\d+,type:ISSUE/g)) {
@@ -190,13 +234,16 @@ function createWorld(world: World = {}) {
       }
       if (configured !== undefined) return jsonResponse(configured)
       if (kind === 'commit_activity') return jsonResponse(commitActivity())
-      if (kind === 'contributors') return jsonResponse(contributorStats())
+      if (kind === 'contributors') return jsonResponse(contributorStats(293))
       return jsonResponse([[1, 14, 20], [3, 10, 30], [3, 22, 5]])
     }
     if (path === `${SLUG}/contributors`) return jsonResponse([{ login: 'amy', avatar_url: null, type: 'User', contributions: 90 }])
     if (path === `${SLUG}/commits` && world.commits) {
       const page = Number(url.searchParams.get('page') ?? '1')
-      return jsonResponse(world.commits.slice((page - 1) * 100, page * 100))
+      const since = url.searchParams.get('since')!
+      const until = url.searchParams.get('until')!
+      const matches = datedCommits(since, until)!
+      return jsonResponse(matches.slice((page - 1) * 100, page * 100))
     }
     if (path === `${SLUG}/languages`) return jsonResponse({ Go: 9000, Shell: 1000 })
     if (path === `${SLUG}/releases`) {
@@ -216,14 +263,22 @@ function createWorld(world: World = {}) {
   }) as typeof fetch
 
   const apiCalls = (needle: string): RecordedCall[] => calls.filter((c) => c.url.pathname.toLowerCase().includes(needle))
+  const historyCalls = () => calls.map(historyRequest).filter((r) => r !== undefined)
+  const authorCalls = () => calls.filter((c) => c.url.pathname === `${SLUG}/commits` || historyRequest(c))
   /** The repository's own commit-count search, not the Copilot commit searches. */
   const commitCountSearches = (): RecordedCall[] => apiCalls('/search/commits').filter((c) => !/copilot/i.test(c.url.searchParams.get('q') ?? ''))
-  return { fetch: fetchImpl, calls, clock, apiCalls, commitCountSearches, maxSearching: () => maxSearching }
+  return { fetch: fetchImpl, calls, clock, apiCalls, historyCalls, authorCalls, commitCountSearches, maxSearching: () => maxSearching }
 }
 
 type Env = ReturnType<typeof createWorld>
 const deps = (env: Env) => ({ fetch: env.fetch, sleep: env.clock.sleep, clock: env.clock.now, cache: null })
 const base = { owner: 'acme', repo: 'widgets', year: 2025, now: NOW }
+const extendScan = {
+  token: 'ghu_test', offerContributorScan: true,
+  onProgress: ({ contributorScan }: RepoProgress) => {
+    if (contributorScan?.status === 'offered') contributorScan.choose(true)
+  },
+}
 
 describe('collectRepo: a typical past year', () => {
   it('stays within the request budget and runs the search lane strictly one request at a time', async () => {
@@ -424,25 +479,180 @@ describe('collectRepo: statistics that GitHub is still computing', () => {
     expect(stats.activity.weekly.provenance).toBe('sampled')
   })
 
-  it.each([
-    { token: null, extendContributorScan: true, pages: 5 },
-    { token: 'ghu_test', extendContributorScan: false, pages: 5 },
-    { token: 'ghu_test', extendContributorScan: true, pages: 20 },
-  ])('caps the dated scan at $pages pages (signed-in token $token, explicit scan $extendContributorScan)', async ({ pages, ...options }) => {
+  it('checks linked co-authors even below the weekly cap, without adding overlapping credits or guessing first-timers', async () => {
     const env = createWorld({
-      graphql: true,
+      graphql: true, searchTotals: { commits: 2 },
+      stats: { contributors: contributorStats(1, 1) },
+      commits: [
+        { ...commitAuthor('a', 'ana'), coAuthors: ['ANA', 'sam', 'Sam'] },
+        { ...commitAuthor('b', 'ben'), coAuthors: ['ana'] },
+      ],
+    })
+    const stats = await collectRepo({ ...base, token: 'ghu_test' }, deps(env))
+    expect(env.historyCalls()).toEqual([{
+      owner: 'acme', repo: 'widgets', since: '2025-01-01T00:00:00Z', until: '2025-12-31T23:59:59Z', after: null,
+    }])
+    expect(env.apiCalls(`${SLUG}/commits`)).toHaveLength(0)
+    expect(stats.people.contributors.value.map((p) => [p.login, p.commits, p.firstTime])).toEqual([
+      ['ana', 2, true], ['ben', 1, true], ['sam', 1, false],
+    ])
+    expect(stats.people.contributors.note).toContain('authors and co-authors linked to GitHub profiles')
+    expect(stats.totals.contributors).toMatchObject({ value: 3, provenance: 'exact' })
+    expect(stats.totals.newContributors).toMatchObject({ value: 2, atLeast: true })
+    expect(stats.totals.commits.value).toBe(2)
+  })
+
+  it('credits linked people once per SHA even with an unlinked primary author, and leaves names and emails out', async () => {
+    const env = createWorld({
+      graphql: true, stats: { contributors: { status: 204 } },
+      commits: [
+        { ...commitAuthor('a', null), coAuthors: ['pat', 'Pat', null, 'helper[bot]', 'Copilot', 'copilot-swe-agent[bot]'] },
+        { ...commitAuthor('a', 'duplicate'), coAuthors: ['duplicate'] },
+        { ...commitAuthor('b', 'PAT'), coAuthors: ['sam'] },
+        { ...commitAuthor('c', 'old', '2024-12-31T23:59:59Z'), coAuthors: ['outside'] },
+      ],
+    })
+    const stats = await collectRepo({ ...base, token: 'ghu_test' }, deps(env))
+    const query = env.authorCalls()[0]!.body!
+    expect(query).toContain('authors(first:100)')
+    expect(query).not.toMatch(/email|message/)
+    expect(JSON.stringify(stats)).not.toMatch(/unlinked@example.com|Unlinked Author|duplicate|outside/)
+    expect(stats.people.contributors.value.map((p) => [p.login, p.commits])).toEqual([['pat', 2], ['Copilot', 1], ['sam', 1]])
+    expect(stats.people.contributors.value[0]!.avatarUrl).toBe('https://avatars.githubusercontent.com/pat')
+    expect(stats.people.bots).toBe(1)
+    expect(stats.people.contributors.note).toContain('Some co-authors')
+    expect(stats.totals.contributors).toMatchObject({ value: 3, atLeast: true })
+  })
+
+  it.each(['truncated authors', 'partial GraphQL data', 'unlinked co-author'])('keeps linked credits but not rankings for %s', async (kind) => {
+    const coAuthors = kind === 'truncated authors' ? Array.from({ length: 100 }, (_, i) => `dev-${i}`)
+      : kind === 'unlinked co-author' ? ['dev-0', null] : ['dev-0']
+    const env = createWorld({
+      graphql: true, historyErrors: kind === 'partial GraphQL data',
+      searchTotals: { commits: 1 }, stats: { contributors: contributorStats(1, 0) },
+      commits: [{ ...commitAuthor('a', 'ana'), coAuthors }],
+    })
+    const stats = await collectRepo({ ...base, token: 'ghu_test' }, deps(env))
+    expect(stats.people.contributors.value.map((p) => p.login)).toContain('dev-0')
+    expect(stats.people.contributors.provenance).toBe('sampled')
+    expect(stats.people.contributors.note).toContain('Some co-authors')
+    expect(stats.totals.contributors.atLeast).toBe(true)
+    expect(JSON.stringify(stats)).not.toContain('raw error text')
+  })
+
+  it('falls back to primary authors when the authenticated history query is unavailable', async () => {
+    const env = createWorld({
+      graphql: true, stats: { contributors: { status: 204 } },
+      commits: [commitAuthor('a', 'ana')],
+      respond: (call) => historyRequest(call) ? jsonResponse({ errors: [{ type: 'FORBIDDEN' }] }) : undefined,
+    })
+    const stats = await collectRepo({ ...base, token: 'ghu_test' }, deps(env))
+    expect(env.historyCalls()).toHaveLength(1)
+    expect(env.apiCalls(`${SLUG}/commits`)).toHaveLength(1)
+    expect(stats.people.contributors.value.map((p) => p.login)).toEqual(['ana'])
+    expect(stats.people.contributors.note).toContain('only sees primary authors')
+    expect(stats.warnings.join(' ')).toContain('co-authors')
+  })
+
+  it.each([
+    { token: null, extend: true, pages: 5, offers: 0 },
+    { token: 'ghu_test', extend: false, pages: 5, offers: 1 },
+    { token: 'ghu_test', extend: true, pages: 20, offers: 1 },
+  ])('scans $pages pages (token $token, opt in $extend)', async ({ token, extend, pages, offers }) => {
+    const dates = ['01-20', '04-20', '06-20', '09-20', '12-20']
+    const env = createWorld({
+      graphql: true, searchTotals: { commits: 2001 },
       commits: Array.from({ length: 2001 }, (_, i) =>
-        commitAuthor(`sha-${i}`, i < 500 ? 'ana' : i < 2000 ? 'deeper-author' : 'past-the-cap')),
+        commitAuthor(`sha-${i}`, i < 500 ? 'ana' : i < 2000 ? 'deeper-author' : 'past-the-cap', `2025-${dates[i % 5]}T12:00:00Z`)),
       stats: {
-        contributors: options.extendContributorScan && options.token ? contributorStats()
-          : [...contributorStats(), ...Array.from({ length: 98 }, () => ({ author: null, weeks: [] }))],
+        contributors: [...contributorStats(), ...Array.from({ length: 98 }, () => ({ author: null, weeks: [] }))],
       },
     })
-    const stats = await collectRepo({ ...base, ...options }, deps(env))
-    expect(env.apiCalls(`${SLUG}/commits`)).toHaveLength(pages)
+    const offeredAfter: number[] = []
+    const stats = await collectRepo({
+      ...base, token, offerContributorScan: true,
+      onProgress: ({ contributorScan }) => {
+        if (contributorScan?.status !== 'offered') return
+        offeredAfter.push(env.authorCalls().length)
+        contributorScan.choose(extend)
+      },
+    }, deps(env))
+    expect(offeredAfter).toEqual(offers ? [5] : [])
+    const calls = env.authorCalls()
+    expect(calls).toHaveLength(pages)
+    expect(new Set(calls.map(({ url, body }) => body ?? url.href)).size).toBe(pages)
     expect(stats.people.contributors.value.map((p) => p.login).sort()).toEqual(pages === 5 ? ['ana', 'ben'] : ['ana', 'ben', 'deeper-author'])
     expect(stats.people.truncated).toBe(true)
     expect(stats.totals.contributors.atLeast).toBe(true)
+  })
+
+  it.each([
+    { token: null, extend: false, pages: 5 },
+    { token: 'ghu_test', extend: false, pages: 5 },
+    { token: 'ghu_test', extend: true, pages: 20 },
+  ])('spreads $pages pages across a busy year (token $token, extend $extend)', async ({ token, extend, pages }) => {
+    const commits = Array.from({ length: 3650 }, (_, i) => {
+      const day = 364 - Math.floor(i / 10)
+      const date = iso(Date.parse('2025-01-01T12:00:00Z') + day * DAY)
+      return commitAuthor(`sha-${i}`, day < 90 ? 'early' : day < 210 ? 'middle' : 'late', date)
+    })
+    const env = createWorld({ graphql: true, stats: { contributors: { status: 204 } }, commits, searchTotals: { commits: commits.length } })
+    const raw = await collectRepoRaw({ ...base, token, ...(extend && extendScan) }, deps(env))
+    const calls = env.authorCalls()
+    expect(calls).toHaveLength(pages)
+    expect(env.commitCountSearches()).toHaveLength(1)
+    expect(env.historyCalls()).toHaveLength(token ? pages : 0)
+    expect(raw.contributorSample).toMatchObject({ commits: pages * 100, complete: false })
+    expect(raw.contributorSample!.contributors.map((p) => p.login).sort()).toEqual(['early', 'late', 'middle'])
+    expect(new Set(calls.slice(0, 5).map((call) => historyRequest(call)?.since ?? call.url.searchParams.get('since'))).size).toBe(5)
+  })
+
+  it('reuses quiet windows for busy dates without rereading the prefix or going past today', async () => {
+    const commits = Array.from({ length: 1030 }, (_, i) => {
+      const date = i < 750 ? '2026-02-10' : '2026-01-01'
+      return commitAuthor(`sha-${i}`, i < 750 ? 'recent' : 'early', `${date}T00:00:00Z`)
+    })
+    const activity = commitActivity()
+    activity.at(-1)!.days[2] = 750
+    const env = createWorld({ graphql: true, stats: { contributors: { status: 204 }, commit_activity: activity }, commits })
+    const raw = await collectRepoRaw({ ...base, ...extendScan, year: 2026 }, deps(env))
+    const calls = env.historyCalls()
+    expect(calls.length).toBeLessThan(20)
+    expect(new Set(calls.map((c) => JSON.stringify(c))).size).toBe(calls.length)
+    expect(calls.every(({ until }) => until <= '2026-02-10T23:59:59Z')).toBe(true)
+    expect(env.commitCountSearches()).toHaveLength(0)
+    expect(raw.contributorSample).toMatchObject({
+      complete: true, commits: 1030,
+      contributors: [{ login: 'early', contributions: 280 }, { login: 'recent', contributions: 750 }],
+    })
+  })
+
+  it('keeps paging when a small annual count understates the history', async () => {
+    const commits = Array.from({ length: 501 }, (_, i) => commitAuthor(`sha-${i}`, i < 500 ? 'ana' : 'sam'))
+    const env = createWorld({ graphql: true, stats: { contributors: { status: 204 } }, commits })
+    const raw = await collectRepoRaw({ ...base, ...extendScan }, deps(env))
+    expect(env.historyCalls()).toHaveLength(6)
+    expect(raw.contributorSample).toMatchObject({ commits: 501, complete: true })
+  })
+
+  it.each([499, 500])('does not offer more when the last history page exhausts all %i commits', async (count) => {
+    const env = createWorld({
+      graphql: true,
+      searchTotals: { commits: count },
+      commits: Array.from({ length: count }, (_, i) => commitAuthor(`sha-${i}`, 'ana')),
+    })
+    const offers: string[] = []
+    await collectRepo({
+      ...base, token: 'ghu_test', offerContributorScan: true,
+      onProgress: ({ contributorScan }) => {
+        if (contributorScan?.status !== 'offered') return
+        offers.push(contributorScan.status)
+        contributorScan.choose(false)
+      },
+    }, deps(env))
+    expect(offers).toEqual([])
+    expect(env.historyCalls()).toHaveLength(5)
+    expect(new Set(env.historyCalls().map((c) => c.since)).size).toBe(1)
   })
 
   it('degrades the daily rhythm to n/a after two retries', async () => {
@@ -643,16 +853,47 @@ describe('collectRepo: limits and failures', () => {
     expect(stats.languages.provenance).toBe('unavailable')
   })
 
-  it('discards an explicit contributor scan when the rate limit stops it after a successful page', async () => {
+  it('keeps the standard sample unchanged when a rate limit interrupts the deeper scan', async () => {
     const env = createWorld({
       graphql: true,
-      commits: Array.from({ length: 100 }, (_, i) => commitAuthor(`sha-${i}`, 'ana')),
-      respond: ({ url }) => url.pathname === `${SLUG}/commits` && url.searchParams.get('page') === '2' ? limited(3_000) : undefined,
+      stats: { contributors: { status: 204 } },
+      commits: Array.from({ length: 601 }, (_, i) => commitAuthor(`sha-${i}`, i < 550 ? 'ana' : 'extra')),
+      respond: (call) => historyRequest(call)?.after === historyCursor('2025-01-01', 600) ? limited(3_000) : undefined,
     })
-    const raw = await collectRepoRaw({ ...base, token: 'ghu_test', extendContributorScan: true }, deps(env))
-    expect(env.apiCalls(`${SLUG}/commits`).map(({ url }) => url.searchParams.get('page'))).toEqual(['1', '2'])
+    const offers: boolean[] = []
+    const raw = await collectRepoRaw({
+      ...base, token: 'ghu_test', offerContributorScan: true,
+      onProgress: ({ contributorScan }) => {
+        if (contributorScan?.status !== 'offered') return
+        offers.push(contributorScan.retry)
+        contributorScan.choose(!contributorScan.retry)
+      },
+    }, deps(env))
+    expect(offers).toEqual([false])
+    expect(env.historyCalls().map((c) => c.after)).toEqual([null, ...[100, 200, 300, 400, 500, 600].map((n) => historyCursor('2025-01-01', n))])
     expect(raw.budget.rateLimitedUntil).not.toBeNull()
-    expect(raw.contributorSample).toBeNull()
+    expect(raw.contributorSample).toMatchObject({
+      commits: 500, complete: false, contributors: [{ login: 'ana', contributions: 500 }],
+    })
+    expect(raw.warnings.some((w) => /additional yearly commit authors/.test(w))).toBe(true)
+  })
+
+  it('cancels the run while a deeper contributor scan is waiting for a choice', async () => {
+    const controller = new AbortController()
+    const env = createWorld({
+      graphql: true,
+      stats: { contributors: { status: 204 } },
+      commits: Array.from({ length: 600 }, (_, i) => commitAuthor(`sha-${i}`, 'ana')),
+    })
+    await expect(collectRepoRaw({
+      ...base, token: 'ghu_test', signal: controller.signal, offerContributorScan: true,
+      onProgress: ({ contributorScan }) => {
+        if (contributorScan?.status !== 'offered') return
+        controller.abort()
+        contributorScan.choose(true)
+      },
+    }, deps(env))).rejects.toBeInstanceOf(AbortedError)
+    expect(env.historyCalls()).toHaveLength(5)
   })
 
   it('maps a dropped connection to NetworkError and a bad token to InvalidTokenError', async () => {
@@ -766,7 +1007,8 @@ describe('collectRepo: tokens', () => {
     expect(authenticated.speed).toEqual(anonymous.speed)
     expect(authenticated.copilot).toEqual(anonymous.copilot)
     expect(authenticated.warnings).toEqual(anonymous.warnings)
-    expect(graphqlCalls).toHaveLength(2)
+    expect(graphqlCalls.filter((call) => !historyRequest(call))).toHaveLength(2)
+    expect(env.historyCalls()).toHaveLength(3)
     expect(graphqlCalls.every((call) => call.headers.get('authorization') === `Bearer ${token}`)).toBe(true)
     expect(restSearches.every((call) => call.url.pathname === '/search/commits')).toBe(true)
     expect(restSearches).toHaveLength(3)
@@ -781,8 +1023,15 @@ describe('collectRepo: tokens', () => {
     const env = createWorld()
     const authenticated = await collectRepo({ ...base, token }, deps(env))
 
-    expect(authenticated.totals).toEqual(anonymous.totals)
-    expect(env.apiCalls('/graphql')).toHaveLength(2)
+    expect(authenticated.totals).toEqual({
+      ...anonymous.totals,
+      contributors: expect.objectContaining({ value: 2, atLeast: true }),
+      newContributors: expect.objectContaining({ value: 2, atLeast: true }),
+    })
+    expect(authenticated.people.contributors).toMatchObject({ provenance: 'sampled', value: anonymous.people.contributors.value })
+    expect(env.apiCalls(`${SLUG}/commits`)).toHaveLength(0)
+    expect(env.apiCalls('/graphql').filter((call) => !historyRequest(call))).toHaveLength(2)
+    expect(authenticated.warnings.join(' ')).toContain('co-authors')
     expect(env.apiCalls('/search/issues')).toHaveLength(7)
     expect(env.apiCalls('/search/commits')).toHaveLength(3)
   })

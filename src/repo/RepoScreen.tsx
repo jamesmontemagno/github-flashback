@@ -5,11 +5,10 @@
  * - `demo=1`: a bundled sample, zero network,
  * - otherwise: collect the report (see `collect.ts` for the request budget), then show it.
  */
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Heading } from '@primer/react-brand/esm'
 import type { Navigate } from '../app/router.ts'
 import { useDocumentTitle } from '../app/hooks.ts'
-import { formatInt, plural } from '../app/fmt.ts'
 import { useBoostTokenVersion, useHasBoostToken } from '../boost/tokenStore.ts'
 import { hasRefresh, hasSaved, repoRefreshKey, takeRefresh, takeSaved } from '../app/refreshIntent.ts'
 import '../app/styles/landing.css'
@@ -17,9 +16,8 @@ import '../app/styles/dashboard.css'
 import '../app/styles/story.css'
 import '../app/styles/status.css'
 import './repo.css'
-import { collectRepo, collectRepoRaw, repoToken } from './collect.ts'
+import { collectRepo, repoToken } from './collect.ts'
 import type { RepoProgress } from './collect.ts'
-import { computeRepoStats, withContributorScan } from './compute.ts'
 import { demoRepoStats } from './demo.ts'
 import { classifyRepoError } from './errors.ts'
 import type { RepoErrorInfo } from './errors.ts'
@@ -76,58 +74,10 @@ function ResultsFallback() {
 function Report({ stats, navigate, onRefresh, reveal, onArrive }: {
   stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
 }) {
-  const signedIn = useHasBoostToken()
-  const [scan, setScan] = useState<{ status: 'running' | 'done' | 'error'; message: string; stats?: RepoStats }>()
-  const controller = useRef<AbortController | null>(null)
-  useEffect(() => () => controller.current?.abort(), [])
-  const report = scan?.stats ?? stats
-  const canScan = !!onRefresh && signedIn && report.people.scope === 'year' && (report.people.truncated || !!scan)
-  useDocumentTitle(`${report.repo.fullName} ${report.year} Flashback · GitHub Flashback`)
-
-  const findMore = async () => {
-    const token = repoToken()
-    if (!token || controller.current || scan?.status === 'done') return
-    const active = new AbortController()
-    controller.current = active
-    setScan({ status: 'running', message: 'Looking for more contributor profiles on the default branch.' })
-    try {
-      const { owner, name: repo } = report.repo
-      const raw = await collectRepoRaw({
-        owner, repo, year: report.year, now: new Date(report.generatedAt), signal: active.signal, token, extendContributorScan: true,
-      })
-      if (active.signal.aborted) return
-      if (!raw.budget.authenticated || !raw.contributorSample) {
-        const reason = raw.budget.rateLimitedUntil !== null ? 'GitHub reached its rate limit.' : 'The contributor scan could not finish.'
-        setScan({ status: 'error', message: `${reason} Your existing credits are unchanged.` })
-        return
-      }
-      const next = withContributorScan(report, computeRepoStats(raw))
-      const previous = new Set(report.people.contributors.value.map((p) => p.login.toLowerCase()))
-      const names = new Set(next.people.contributors.value.map((p) => p.login.toLowerCase()))
-      if ([...previous].some((login) => !names.has(login))) {
-        setScan({ status: 'error', message: 'GitHub could not expand this list. Your existing credits are unchanged.' })
-        return
-      }
-      const added = names.size - previous.size
-      const found = added > 0 ? `Found ${formatInt(added)} more ${plural(added, 'contributor')}.` : 'No additional contributor profiles found.'
-      const message = next.people.truncated ? `${found} The list may still be incomplete.` : found
-      cacheReport(next, raw.budget.authenticated)
-      setScan({ status: 'done', message, stats: next })
-    } catch (error) {
-      if (!active.signal.aborted) {
-        const info = classifyRepoError(error, report.repo.fullName)
-        const reason = info.kind === 'rate-limit' ? 'GitHub reached its rate limit.' : 'The contributor scan could not finish.'
-        setScan({ status: 'error', message: `${reason} Your existing credits are unchanged.` })
-      }
-    } finally {
-      controller.current = null
-    }
-  }
-
+  useDocumentTitle(`${stats.repo.fullName} ${stats.year} Flashback · GitHub Flashback`)
   return (
     <Suspense fallback={<ResultsFallback />}>
-      <RepoResults stats={report} navigate={navigate} onRefresh={onRefresh} reveal={reveal} onArrive={onArrive}
-        contributorScan={canScan ? { run: findMore, status: scan?.status, message: scan?.message } : undefined} />
+      <RepoResults stats={stats} navigate={navigate} onRefresh={onRefresh} reveal={reveal} onArrive={onArrive} />
     </Suspense>
   )
 }
@@ -184,6 +134,7 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
         year,
         signal,
         token: requestToken,
+        offerContributorScan: true,
         onProgress: (progress) => {
           if (signal.aborted) return
           setLoad((prev) => (prev && prev.key === key && prev.status !== 'loading' ? prev : { key, status: 'loading', progress }))
@@ -196,7 +147,7 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
           if (requestToken && repoToken() === requestToken) void recordActivity('repo', requestToken)
         })
         .catch((error: unknown) => {
-          if (!signal.aborted) void fail(error)
+          if (!signal.aborted) void fail(error).finally(() => controller.abort())
         })
     if (attempt > 0) {
       if (takeRefresh(repoRefreshKey(owner, repo, year))) forgetCachedReport(owner, repo, year)
@@ -204,7 +155,7 @@ function useLiveReport(owner: string | undefined, repo: string | undefined, year
     } else {
       // "Load last Flashback" opens the saved report however old it is; the intent is taken once it has loaded.
       const intent = repoRefreshKey(owner, repo, year)
-      void loadSavedReport(owner, repo, year, hasSaved(intent) ? { fallback: true } : {}).then((saved) => {
+      void loadSavedReport(owner, repo, year, hasSaved(intent) ? { fallback: true } : { authenticated: !!requestToken }).then((saved) => {
         if (signal.aborted) return
         takeSaved(intent)
         if (saved) setLoad({ key, status: 'ready', stats: saved.stats })

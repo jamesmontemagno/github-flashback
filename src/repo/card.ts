@@ -44,7 +44,8 @@ import { formatDate } from '../app/fmt.ts'
 import { isKnown, statText } from './copy.ts'
 import { repoDesignCopy, repoHighlight, type RepoDesign } from './highlights.ts'
 import { drawFeature } from './posters.ts'
-import { collectPortraits, creditPeople } from './videoPlan.ts'
+import { contributorCredits } from './credits.ts'
+import { collectPortraits } from './videoPlan.ts'
 import type { Contributor, RepoStats } from './types.ts'
 
 export type RepoCardSize = Extract<ImageSizeId, 'landscape' | 'square' | 'portrait'>
@@ -355,7 +356,7 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
 export async function renderRepoCard(opts: RepoCardOptions): Promise<RenderedRepoCard> {
   const { stats, size, design = 'yearbook', theme = defaultCardTheme } = opts
   const colors = theme === 'dark' ? themeForAccent(stats.personality.accent) : repoPalettes[theme]
-  const crew = design === 'crew' ? creditPeople(stats) : []
+  const crew = design === 'crew' ? contributorCredits(stats, 'crew') : []
   const portraits = collectPortraits([], crew)
   const copilot = crew.find((p) => p.kind === 'copilot')
   if (copilot) portraits.push(copilot)

@@ -28,11 +28,11 @@ import { forest, signPrint } from '../render/instant.ts'
 import { VIDEO_FPS, type VideoProject } from '../video/types.ts'
 import { createAlbum, line, photoPair, printStripes, tilt, type AlbumFrame } from './album.ts'
 import { isKnown, statText } from './copy.ts'
+import { creditName } from './credits.ts'
 import { drawFeatureArt, portrait } from './posters.ts'
 import {
   FINALE_CHORD_AT,
   creditColumns,
-  creditName,
   creditNote,
   planRepoVideo,
   repoCopilotMetrics,
@@ -81,7 +81,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   const { width, height } = videoSizes[aspect],
     size = { width, height }
   const seed = hashSeed(`repo:${stats.repo.fullName}:${stats.year}:${kind}`)
-  const { scenes, duration, portraits } = planRepoVideo(stats, kind, aspect)
+  const { scenes, duration, portraits, people } = planRepoVideo(stats, kind, aspect)
   const metrics = repoVideoMetrics(stats),
     hero = metrics.find((m) => m.stat.value > 0) ?? metrics[0]
   const copilot = repoCopilotMetrics(stats)
@@ -91,7 +91,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   const activity = stats.activity
   const weekly = isKnown(activity.weekly) ? activity.weekly.value.map((week) => week.commits) : []
   const album = createAlbum(size, aspect, stats.year, label, scenes, weekly)
-  const newcomers = stats.people.scope === 'year' && isKnown(stats.people.contributors) ? stats.people.contributors.value.filter((p) => p.firstTime) : []
+  const newcomers = people.filter((p) => p.firstTime)
   let owner: ImageSource | null = null
   const avatars = new Map<string, ImageSource | null>()
   let crowd: ReturnType<typeof crowdLayout> | undefined
@@ -117,7 +117,7 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
   function creditPage({ env, body, lt }: AlbumFrame, scene: Extract<RepoVideoScene, { kind: 'credits' }>) {
     const { ctx } = env
     const header = band(body, 0, 0.13)
-    signPrint(env, 'Contributors by commits', { ...header, w: header.w - 350 }, 61, ink.paper)
+    signPrint(env, scene.heading, { ...header, w: header.w - 350 }, 61, ink.paper)
     printStripes(ctx, { ...header, w: header.w - 150 })
     drawText(env, `${scene.page + 1} / ${scene.pages}`, body.x + body.w, header.y + header.h * 0.66,
       { family: 'mono', size: 36, align: 'right', color: ink.gold, weight: 790 })
@@ -152,12 +152,15 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
         const left = box.x + side + 27, w = box.x + box.w - left - 15
         const name = creditName(person)
         const lines = Math.min(3, Math.ceil(measureText(env, name, { size: 22, weight: 770 }) / w))
-        drawTextBlock(env, name, { x: left, y: box.y + box.h * 0.03, w, h: box.h * 0.6 },
+        const nameBox = person.rank === undefined ? band(box, 0.05, 0.9) : band(box, 0.03, 0.6)
+        drawTextBlock(env, name, { ...nameBox, x: left, w },
           { size: Math.min(42, box.h * 0.32), weight: 770, color: ink.ink },
           { minSize: 12, maxLines: lines, lineHeight: 1.04, valign: 'middle' })
-        drawText(env, `#${person.rank} · ${formatInt(person.commits)} ${plural(person.commits, 'commit')}`,
-          left, box.y + box.h * 0.78, { size: Math.min(28, box.h * 0.245), weight: 700, baseline: 'middle',
-            family: 'mono', color: i % 2 ? ink.deepOrange : ink.deepCyan }, { maxWidth: w })
+        if (person.rank !== undefined) {
+          drawText(env, `#${person.rank} · ${formatInt(person.commits)} ${plural(person.commits, 'commit')}`,
+            left, box.y + box.h * 0.78, { size: Math.min(28, box.h * 0.245), weight: 700, baseline: 'middle',
+              family: 'mono', color: i % 2 ? ink.deepOrange : ink.deepCyan }, { maxWidth: w })
+        }
       })
     })
     line(env, note, band(body, 0.925, 0.075), 27, ink.cream, 550)

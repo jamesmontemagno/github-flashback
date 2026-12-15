@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWrappedCache, type WrappedCache } from '../data/cache.ts'
-import { demoRepoStats } from './demo.ts'
+import { computeRepoStats } from './compute.ts'
+import { demoRepoRaw, demoRepoStats } from './demo.ts'
 import {
   cacheReport,
   clearCachedReports,
@@ -11,6 +12,7 @@ import {
   resetReportCache,
   setReportCache,
 } from './session.ts'
+import { CO_AUTHOR_SCAN_VERSION } from './types.ts'
 
 const DAY = 86_400_000
 const START = new Date('2026-03-12T12:00:00Z')
@@ -58,7 +60,7 @@ describe('incomplete snapshots', () => {
 })
 
 describe('complete reports', () => {
-  it('are reused for any visitor while fresh and dropped from memory on refresh', () => {
+  it('are reused on signed-out visits while fresh and dropped from memory on refresh', () => {
     const stats = demoRepoStats(2024, START)
     expect(isCompleteReport(stats)).toBe(true)
     cacheReport(stats, true)
@@ -81,6 +83,42 @@ describe('complete reports', () => {
     advance(DAY)
     expect(await loadSavedReport(stats.repo.owner, stats.repo.name, 2024)).toEqual({ stats, storedAt: START.getTime() })
     expect(getCachedReport(stats.repo.owner, stats.repo.name, 2024)).toEqual(stats)
+  })
+
+  it.each([undefined, CO_AUTHOR_SCAN_VERSION + 1])('require a current scan for automatic signed-in reuse (saved version: %s)', async (version) => {
+    const stats = demoRepoStats(2024, START)
+    stats.budget.authenticated = true
+    if (version !== undefined) stats.people.coAuthorScanVersion = version
+    const { owner, name } = stats.repo
+    await browser.repos.set(stats, START.getTime())
+    advance(29 * DAY)
+
+    expect(await loadSavedReport(owner, name, 2024, { authenticated: true })).toBeUndefined()
+    expect((await loadSavedReport(owner, name, 2024, { fallback: true }))?.stats).toEqual(stats)
+    expect(getCachedReport(owner, name, 2024, true)).toBeUndefined()
+    expect(getCachedReport(owner, name, 2024)).toEqual(stats)
+  })
+
+  it('reuse a completed linked co-author scan on signed-in visits', async () => {
+    const author = { login: 'ana', avatarUrl: null, isBot: false }
+    const stats = computeRepoStats({
+      ...demoRepoRaw(2024, START),
+      budget: { requests: 20, rateLimitedUntil: null, authenticated: true },
+      commitActivity: null,
+      commits: { total: 1, incomplete: false },
+      contributorStats: [{ ...author, weeks: [{ w: Date.parse('2024-03-03') / 1000, c: 1 }] }],
+      contributorSample: {
+        contributors: [{ ...author, contributions: 1 }],
+        commits: 1, complete: true, unidentified: 0, coAuthors: 'included',
+      },
+    })
+    const { owner, name } = stats.repo
+    cacheReport(stats, true)
+    await settle()
+    clearCachedReports()
+
+    expect((await loadSavedReport(owner, name, 2024, { authenticated: true }))?.stats).toEqual(stats)
+    expect(getCachedReport(owner, name, 2024, true)).toEqual(stats)
   })
 
   it('stop being served once stale, but stay available as a rate-limit fallback until retention ends', async () => {

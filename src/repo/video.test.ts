@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { VideoAspectId } from '../render/types.ts'
 import { demoRepoStats } from './demo.ts'
-import { collectPortraits, creditName, creditNote, rankedCredits, planRepoVideo, REPO_MUSIC_STYLES, repoMusicStyle, repoVideoCues, repoVideoMetrics, type RepoVideoKind } from './videoPlan.ts'
+import { contributorCredits, creditName } from './credits.ts'
+import { collectPortraits, creditNote, planRepoVideo, REPO_MUSIC_STYLES, repoMusicStyle, repoVideoCues, repoVideoMetrics, type RepoVideoKind } from './videoPlan.ts'
 import { buildRepoVideoProject } from './video.ts'
 import { atLeast, exact, sampled, unavailable } from './stat.ts'
 import type { RepoCopilot } from './types.ts'
@@ -75,21 +76,69 @@ describe('repository video cuts', () => {
     }
   })
 
-  it('shares ranks across a page boundary and keeps a partial roster distinct from the report total', () => {
+  it('shares ranks across a page boundary when the commit counts are exact', () => {
     const people = Array.from({ length: 18 }, (_, i) => ({
       login: `member-${String(i).padStart(2, '0')}`, avatarUrl: null, url: '', commits: i === 8 ? 13 : 20 - i, firstTime: false,
     })).reverse()
-    const partial = { ...stats, totals: { ...stats.totals, contributors: atLeast(30) }, people: { ...stats.people, contributors: sampled(people), truncated: true } }
-    const { scenes } = planRepoVideo(partial, 'thanks', 'vertical')
+    const report = { ...stats, people: { ...stats.people, contributors: exact(people) } }
+    const { scenes } = planRepoVideo(report, 'thanks', 'vertical')
     const [first, second] = scenes.filter((s) => s.kind === 'credits')
+    expect(first!.heading).toBe('Contributors by commits')
     expect(first!.people.at(-1)).toMatchObject({ login: 'member-07', rank: 8 })
     expect(second!.people.slice(0, 2)).toMatchObject([{ login: 'member-08', rank: 8 }, { login: 'member-09', rank: 10 }])
-    expect(scenes.at(-1)).toMatchObject({
-      total: '30+ contributors in total',
-      alt: '30+ contributors in total. Thank you to all contributors.',
-      people: [...people].reverse(),
-    })
+  })
+
+  it('shuffles unranked credits once per report across both cuts and the Crew card', () => {
+    const people = ['zora', 'alex', 'bob', 'claire', 'dev', 'eve', 'felix', 'george']
+      .map((login, i) => ({ login, avatarUrl: null, url: '', commits: 10 - i, firstTime: false }))
+    const partial = { ...stats, totals: { ...stats.totals, contributors: atLeast(30) }, people: { ...stats.people, contributors: sampled(people), truncated: false } }
+    const credits = contributorCredits(partial)
+    expect(credits.map((p) => p.login).sort()).toEqual(people.map((p) => p.login).sort())
+    expect(credits.map((p) => p.login)).not.toEqual(people.map((p) => p.login).sort())
+    expect(credits).not.toEqual(people)
+    expect(contributorCredits({ ...partial, generatedAt: '2025-01-03T00:00:00Z' })).not.toEqual(credits)
+    expect(contributorCredits(partial, 'crew')).toEqual(credits)
+    for (const kind of ['recap', 'thanks'] as const) {
+      const { scenes } = planRepoVideo(partial, kind, 'vertical')
+      const page = scenes.find((s) => s.kind === 'credits')!
+      expect(page.title).toBe('Contributors · 1 of 1')
+      expect(page.people).toEqual(credits)
+      expect(page.people.every((p) => p.rank === undefined)).toBe(true)
+      expect(scenes.at(-1)).toMatchObject({
+        total: '30+ contributors in total',
+        alt: '30+ contributors in total. Thank you to all contributors.',
+        people: page.people,
+      })
+    }
     expect(creditNote(partial)).toContain('partial list')
+    expect(people[0]!.login).toBe('zora')
+  })
+
+  it('features frequent contributors more often without reserving named spots or repeating anyone', () => {
+    const crew = Array.from({ length: 100 }, (_, i) => ({
+      login: `dev-${i}`, avatarUrl: null, url: '', commits: i === 0 ? 100 : 1, firstTime: false,
+    }))
+    const people = { ...stats.people, contributors: sampled(crew), truncated: true }
+    const featured = new Map<string, number>()
+    for (let i = 0; i < 200; i++) {
+      const generatedAt = new Date(Date.UTC(2025, 0, 1, 0, i)).toISOString()
+      const cut = planRepoVideo({ ...stats, people, generatedAt }, 'thanks', 'vertical')
+      const named = cut.scenes.flatMap((s) => s.kind === 'credits' ? s.people : [])
+      expect(new Set(named.map((p) => p.login)).size).toBe(16)
+      for (const { login } of named) featured.set(login, (featured.get(login) ?? 0) + 1)
+    }
+    expect(featured.size).toBe(crew.length)
+    expect(featured.get('dev-0')).toBeGreaterThan(100)
+    expect(featured.get('dev-0')).toBeLessThan(200)
+    expect(featured.get('dev-0')).toBeGreaterThan(Math.max(...crew.slice(1).map((p) => featured.get(p.login)!)))
+  })
+
+  it('does not rank an exact roster when the commit total is only a lower bound', () => {
+    const people = { ...stats.people, contributors: exact(stats.people.contributors.value.filter((p) => !p.kind)) }
+    const totals = { ...stats.totals, commits: atLeast(500) }
+    const credits = contributorCredits({ ...stats, people, totals })
+    expect(credits).toHaveLength(people.contributors.value.length)
+    expect(credits.every((p) => p.rank === undefined)).toBe(true)
   })
 
   it('omits unavailable metrics instead of turning them into zeros, but keeps known zero values', () => {
@@ -130,7 +179,7 @@ describe('repository video cuts', () => {
     const recap = planRepoVideo(stats, 'recap', 'landscape').scenes.map((s) => s.kind)
     expect(recap.indexOf('copilot')).toBe(recap.indexOf('languages') + 1)
     expect(planRepoVideo(stats, 'thanks', 'landscape').scenes.some((s) => s.kind === 'copilot')).toBe(false)
-    const names = rankedCredits(stats).map(creditName)
+    const names = contributorCredits(stats).map(creditName)
     expect(names).toContain('GitHub Copilot')
     expect(names.filter((n) => n !== 'GitHub Copilot').every((n) => n.startsWith('@'))).toBe(true)
     const finale = planRepoVideo(stats, 'thanks', 'landscape').scenes.at(-1)
@@ -142,7 +191,7 @@ describe('repository video cuts', () => {
       people: { ...stats.people, contributors: { ...stats.people.contributors, value: stats.people.contributors.value.filter((c) => c.kind !== 'copilot') } },
     }
     expect(planRepoVideo(quiet, 'recap', 'landscape').scenes.some((s) => s.kind === 'copilot')).toBe(false)
-    expect(rankedCredits(quiet).map(creditName)).not.toContain('GitHub Copilot')
+    expect(contributorCredits(quiet).map(creditName)).not.toContain('GitHub Copilot')
   })
 
   it('omits legacy all-time names from yearly videos and keeps weekly estimates explicit', () => {

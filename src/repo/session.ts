@@ -4,14 +4,14 @@
  *  - Every finished report is saved in the browser (IndexedDB via `data/cache.ts`), so "Load last Flashback" can
  *    reopen it. They hold public repository data only (Repository Flashback never reads private repositories, even
  *    with a token), so they are shared by every visitor of this browser. Complete ones are kept in memory for this tab
- *    and served on their own while `data/freshness.ts` says they are usable.
+ *    and served on their own while fresh, unless a signed-in visit still needs the linked co-author scan.
  *  - Incomplete snapshots (warnings, contributor numbers GitHub was still computing) are only reopened on request or
  *    as a rate-limit fallback. In memory they last a minute and only for the same kind of visit (with or without a
  *    token), so nobody is trapped on unavailable numbers.
  */
 import { getSharedCache, repoReportKey, type WrappedCache } from '../data/cache.ts'
 import { assessFreshness, isRetained } from '../data/freshness.ts'
-import type { RepoStats } from './types.ts'
+import { CO_AUTHOR_SCAN_VERSION, type RepoStats } from './types.ts'
 
 const MAX_ENTRIES = 6
 const PARTIAL_TTL = 60_000
@@ -35,6 +35,9 @@ export function isCompleteReport(stats: RepoStats): boolean {
 const usable = (stats: RepoStats, storedAt: number, now: number): boolean =>
   assessFreshness({ year: stats.year, through: stats.through, storedAt }, new Date(now)).usable
 
+const needsCoAuthorScan = (stats: RepoStats, authenticated: boolean): boolean =>
+  authenticated && !stats.repo.isEmpty && !stats.notYetCreated && stats.people.coAuthorScanVersion !== CO_AUTHOR_SCAN_VERSION
+
 /** A remembered report that is still worth showing without asking GitHub, from this tab's memory. */
 export function getCachedReport(owner: string, repo: string, year: number, authenticated = false): RepoStats | undefined {
   const key = repoKey(owner, repo, year)
@@ -46,7 +49,7 @@ export function getCachedReport(owner: string, repo: string, year: number, authe
     reports.delete(key)
     return undefined
   }
-  if (entry.partial && entry.partial.authenticated !== authenticated) return undefined
+  if (entry.partial ? entry.partial.authenticated !== authenticated : needsCoAuthorScan(entry.stats, authenticated)) return undefined
   return entry.stats
 }
 
@@ -70,14 +73,14 @@ export async function loadSavedReport(
   owner: string,
   repo: string,
   year: number,
-  options: { fallback?: boolean } = {},
+  options: { fallback?: boolean; authenticated?: boolean } = {},
 ): Promise<{ stats: RepoStats; storedAt: number } | undefined> {
   const saved = await Promise.resolve()
     .then(() => persistent()?.repos.get(owner, repo, year))
     .catch(() => undefined)
   if (!saved) return undefined
   const now = Date.now()
-  if (isCompleteReport(saved.stats) && usable(saved.stats, saved.storedAt, now)) {
+  if (isCompleteReport(saved.stats) && !needsCoAuthorScan(saved.stats, !!options.authenticated) && usable(saved.stats, saved.storedAt, now)) {
     remember(saved.stats, saved.storedAt, null)
     return saved
   }

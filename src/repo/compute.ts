@@ -15,6 +15,7 @@ import type {
   BusiestDay,
   Contributor,
   LanguageSlice,
+  RawContributorSample,
   RawCount,
   RawTimedItem,
   ReleaseEntry,
@@ -28,7 +29,7 @@ import type {
   RepoTotals,
   WeekBucket,
 } from './types.ts'
-import { REPO_SCHEMA_VERSION } from './types.ts'
+import { CO_AUTHOR_SCAN_VERSION, REPO_SCHEMA_VERSION } from './types.ts'
 import { isoOfSeconds, sundayOf, weekdayOfIso, yearWeekStarts } from './weeks.ts'
 
 /** GitHub lists at most this many contributors in `stats/contributors`. */
@@ -209,6 +210,20 @@ function longestRun(flags: boolean[]): number {
 const WEEKLY_NOTE = 'GitHub keeps weekly numbers for past years, so days are grouped into weeks'
 const BOUNDARY_NOTE = 'Contributor history uses Sunday-start weeks assigned by their Wednesday; dates at the report boundaries are approximate'
 
+function contributorScanNote(sample: RawContributorSample, year: number, commits: RepoStat<number>): string {
+  if (!sample.complete && !sample.commits) return 'GitHub could not check the dated commit history for co-authors'
+  const coverage = sample.coAuthors === 'included' ? 'The scan includes authors and co-authors linked to GitHub profiles'
+    : sample.coAuthors === 'partial' ? 'Some co-authors could not be linked to GitHub profiles or retrieved'
+    : 'The scan only sees primary authors linked to GitHub profiles and may miss co-authors'
+  return [
+    `Checked ${sample.commits.toLocaleString('en-US')} dated default-branch commit${sample.commits === 1 ? '' : 's'} from ${year}, including merges`,
+    coverage,
+    sample.unidentified > 0 && 'Some commits had no linked primary author',
+    !sample.complete ? 'Some commits were not scanned'
+      : commits.provenance === 'exact' && sample.commits !== commits.value && 'The dated history differs from the reported commit total',
+  ].filter(Boolean).join('. ')
+}
+
 export function computeRepoStats(raw: RepoRaw): RepoStats {
   const { year, through } = raw
   const start = yearStart(year)
@@ -293,8 +308,8 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   const freshRepo = created >= start && created <= end
   const active = people?.filter((p) => p.yearCommits > 0) ?? []
   const humans = active.filter((p) => !p.isBot && !isCopilotLogin(p.login))
-  const newcomers = freshRepo ? [] : humans.filter((p) => p.firstWeek !== null && weekSet.has(p.firstWeek))
   const sample = raw.contributorSample
+  const checkedCoAuthors = sample?.complete && sample.coAuthors === 'included'
   const datedPeople = sample?.contributors ?? []
   const datedHumans: Contributor[] = datedPeople
     .filter((c) => !c.isBot && !isCopilotLogin(c.login))
@@ -302,12 +317,17 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   const datedCopilot = sum(datedPeople.filter((c) => isCopilotLogin(c.login)).map((c) => c.contributions))
   const bots = new Set([...active, ...datedPeople].filter((p) => p.isBot && !isCopilotLogin(p.login)).map((p) => p.login.toLowerCase()))
 
-  const capNote = `GitHub lists at most ${CONTRIBUTOR_STATS_CAP} contributors per repository`
-  const sampleNote = sample
-    ? `Identified GitHub authors in ${sample.commits.toLocaleString('en-US')} dated default-branch commits from ${year}. This scan includes merge commits and may miss co-authors or unlinked profiles${sample.complete ? '' : '; the commit listing was capped or interrupted'}`
-    : ''
-  const historyNote = [boundaryActivity ? BOUNDARY_NOTE : '', truncatedPeople ? capNote : ''].filter(Boolean).join('. ')
-  const peopleNote = [historyNote, sampleNote, people && sample ? 'Profiles found in both sources keep their commit counts from contributor history' : ''].filter(Boolean).join('. ')
+  const sampleNote = sample ? contributorScanNote(sample, year, commits) : ''
+  // The fallback commit total sums these same weekly rows, so it cannot verify their coverage.
+  const annualCount = daily || raw.commits?.incomplete === false ? commits.value : null
+  const unverifiedWeeks = !sample && !truncatedPeople && !boundaryActivity
+    && sum(active.map((p) => p.yearCommits)) !== annualCount
+  const historyNote = [
+    boundaryActivity && BOUNDARY_NOTE,
+    truncatedPeople && `GitHub's weekly statistics cover at most ${CONTRIBUTOR_STATS_CAP} contributors across the repository's history`,
+    unverifiedWeeks && 'Weekly contributor counts exclude merges. We could not confirm that they cover every commit',
+  ].filter(Boolean).join('. ')
+  const peopleNote = [historyNote, sampleNote].filter(Boolean).join('. ')
   const asCount = (n: number, note: string, lowerBound: boolean): RepoStat<number> => boundaryActivity
     ? estimated(n, note) : lowerBound ? atLeast(n, note) : exact(n)
 
@@ -330,25 +350,36 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
   let contributors: RepoStat<number>
   let newContributors: RepoStat<number>
   if (people) {
-    const qualified = truncatedPeople || !!sample
     const listedCopilot = sum(active.filter((p) => isCopilotLogin(p.login)).map((p) => p.yearCommits))
     const copilotEntry = copilotContributor(copilot, Math.max(listedCopilot, datedCopilot), copilotFirstTime)
     const roster = new Map(datedHumans.map((p) => [p.login.toLowerCase(), p]))
-    for (const p of humans) roster.set(p.login.toLowerCase(), toContributor(p))
+    const verified = checkedCoAuthors && !sample.unidentified
+      && sample.commits === annualCount
+      && humans.every((p) => (roster.get(p.login.toLowerCase())?.commits ?? 0) >= p.yearCommits)
+    const qualified = truncatedPeople || unverifiedWeeks || (!!sample && !verified)
+    for (const p of humans) {
+      const key = p.login.toLowerCase()
+      const dated = roster.get(key)
+      // Weekly stats and dated credits overlap. Never add them together.
+      roster.set(key, { ...toContributor(p), avatarUrl: p.avatarUrl ?? dated?.avatarUrl ?? null, commits: Math.max(p.yearCommits, dated?.commits ?? 0) })
+    }
     const wall = withCopilot([...roster.values()], copilotEntry)
     peopleSection = {
-      contributors: qualified ? sampled(wall, peopleNote) : boundaryActivity ? estimated(wall, peopleNote) : exact(wall),
+      contributors: qualified ? sampled(wall, peopleNote) : boundaryActivity ? estimated(wall, peopleNote) : exact(wall, peopleNote),
       scope: 'year',
       bots: bots.size,
       truncated: sample ? !sample.complete : truncatedPeople,
     }
     contributors = qualified && !wall.length ? unavailable(0, peopleNote) : asCount(wall.length, peopleNote, qualified)
+    const newcomers = wall.filter((p) => p.firstTime).length
+    const missingHistory = qualified || roster.size > humans.length
+    const newcomerNote = [historyNote, missingHistory && 'Only contributors with known history can be confirmed as first-timers'].filter(Boolean).join('. ')
     newContributors = freshRepo ? unavailable(0)
-      : asCount(newcomers.length + (copilotEntry?.firstTime ? 1 : 0), historyNote, truncatedPeople)
+      : missingHistory && newcomers === 0 ? unavailable(0, newcomerNote) : asCount(newcomers, newcomerNote, missingHistory)
   } else if (sample) {
     const copilotEntry = copilotContributor(copilot, datedCopilot, copilotFirstTime)
     const wall = withCopilot(datedHumans, copilotEntry)
-    const empty = sample.complete && sample.commits === 0 && wall.length === 0
+    const empty = sample.complete && !commits.value && sample.commits === 0 && sample.coAuthors !== 'partial' && wall.length === 0
     peopleSection = {
       contributors: empty ? exact([], sampleNote) : sampled(wall, sampleNote),
       scope: 'year',
@@ -362,6 +393,7 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     contributors = unavailable(0)
     newContributors = unavailable(0)
   }
+  if (checkedCoAuthors) peopleSection.coAuthorScanVersion = CO_AUTHOR_SCAN_VERSION
 
   // Stars and forks.
   const stars = raw.stars
@@ -439,16 +471,6 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     budget: raw.budget,
     generatedAt: raw.collectedAt,
     demo: raw.demo ?? false,
-  })
-}
-
-/** A new author scan updates credits, not the snapshot of the rest of the report. */
-export function withContributorScan(report: RepoStats, scan: Pick<RepoStats, 'people' | 'totals'>): RepoStats {
-  const { contributors, newContributors } = scan.totals
-  return finishReport({
-    ...report,
-    people: scan.people,
-    totals: { ...report.totals, contributors, newContributors },
   })
 }
 

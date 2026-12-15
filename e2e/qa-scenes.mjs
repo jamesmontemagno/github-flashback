@@ -33,9 +33,12 @@ const dataUrl = await page.evaluate(
         stats.repo.name = `${'W'.repeat(97)}end`
         stats.repo.owner = 'W'.repeat(39)
         stats.repo.fullName = `${stats.repo.owner}/${stats.repo.name}`
-        stats.people.contributors.value = Array.from({ length: 19 }, (_, i) => ({
-          login: `${'W'.repeat(36)}${String(i).padStart(3, '0')}`, avatarUrl: null, commits: i, firstTime: false,
+        // Exercise ranked credits with long names; the normal demo has unranked weekly estimates.
+        const people = Array.from({ length: 19 }, (_, i) => ({
+          login: `${'W'.repeat(36)}${String(i).padStart(3, '0')}`, avatarUrl: null, commits: i + 1, firstTime: false,
         }))
+        stats.people.contributors = { value: people, provenance: 'exact' }
+        stats.totals.contributors = { value: people.length, provenance: 'exact' }
       }
       if (variant === 'repo-missing') {
         for (const key of Object.keys(stats.totals)) stats.totals[key] = { value: 0, provenance: 'unavailable' }
@@ -86,9 +89,11 @@ const dataUrl = await page.evaluate(
       project.renderFrame(fctx, t)
       if (scene.kind === 'credits') {
         const text = paintedText.join('')
+        const ranked = variant === 'repo-long'
+        if (!ranked && paintedText.some((s) => /^#\d+|\d+ commits?\b/.test(s))) throw new Error('Unexpected individual counts or ranks')
         for (const person of scene.people) {
           const name = person.kind === 'copilot' ? 'GitHub Copilot' : `@${person.login}`
-          if (!text.includes(name) || !text.includes(`#${person.rank} ·`)) throw new Error(`Missing contributor credit: ${name}`)
+          if (!text.includes(name) || (ranked && !text.includes(`#${person.rank} ·`))) throw new Error(`Missing contributor credit: ${name}`)
         }
       }
       if (repoIdentity) {

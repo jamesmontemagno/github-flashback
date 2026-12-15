@@ -114,8 +114,8 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
       }
     } else if (p.endsWith('/stats/contributors')) {
       status = ready ? 200 : 202
-      data = ready ? [...authors, 'pat'].map((login) => ({
-        author: { login, type: 'User', avatar_url: null },
+      data = ready ? [...authors, 'pat', 'helper[bot]'].map((login) => ({
+        author: { login, type: login.endsWith('[bot]') ? 'Bot' : 'User', avatar_url: null },
         weeks: [{ w: Date.parse('2026-01-04T00:00:00Z') / 1000, c: 10 }],
       })) : {}
     } else if (p.endsWith('/stats/commit_activity')) {
@@ -158,7 +158,9 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await methodology.locator('summary').click()
   await expect(methodology.getByText(/This report used \d+ of GitHub's API requests/)).toBeVisible()
   await showRepoChapter(page, 'Contributors')
-  await expect(page.locator('.rp-wall__name')).toHaveText(['alex', 'cursoragent', 'zora'])
+  await expect(page.locator('.rp-wall__name')).toHaveCount(3)
+  expect((await page.locator('.rp-wall__name').allTextContents()).sort()).toEqual(['alex', 'cursoragent', 'zora'])
+  await expect(page.locator('.rp-wall__count')).toHaveCount(0)
   await showRepoChapter(page, 'Releases')
   await expect(page.getByText('No releases were published in 2026.')).toBeVisible()
   await expect(page.getByRole('figure', { name: 'Releases by month' })).toHaveCount(0)
@@ -184,6 +186,13 @@ test('a cold contributor endpoint recovers a yearly lower bound, then Refresh pi
   await waitForContributors('3')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(contributors.locator('.wr-tile__top .wr-sr-only')).toContainText('Contributors: Straight from GitHub')
+  await showRepoChapter(page, 'Contributors')
+  await expect(page.locator('.rp-wall__count')).toHaveCount(3)
+  await expect(page.locator('.rp-wall__link').first()).toHaveAccessibleName(/alex\s*, 10 commits/)
+  await showRepoChapter(page, 'Video')
+  await page.locator('#section-video details summary').click()
+  const ranked = page.getByRole('list', { name: 'Contributors ranked by recorded commits' })
+  await expect(ranked.getByRole('listitem').nth(1)).toHaveAttribute('value', '1')
   expect(metadataCalls).toBe(2)
 })
 
@@ -203,16 +212,17 @@ test('repository videos offer both cuts and every format, with accessible reduce
   await panel.getByRole('radio', { name: 'Contributor thanks' }).click()
   await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene octocat\/Hello-World · 2024 Flashback/)
   await panel.getByRole('button', { name: 'Next slide' }).click()
-  await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene Contributors by commits · 1 of 2/)
+  await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene Contributors · 1 of 2/)
   await panel.getByRole('button', { name: 'Next slide' }).click()
   await panel.getByRole('button', { name: 'Next slide' }).click()
   await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene ≈25 contributors in total/)
   const credits = page.locator('#section-video details')
   await credits.locator('summary').click()
-  const ranks = credits.getByRole('listitem')
-  await expect(ranks.nth(0)).toHaveText('GitHub Copilot')
-  await expect(ranks.nth(1)).toHaveText('@octocat')
-  await expect(ranks.nth(1)).toHaveAttribute('value', '2')
+  const names = credits.getByRole('list', { name: 'Contributors in random order' })
+  await expect(names.getByRole('listitem')).toHaveCount(25)
+  const order = (await names.getByRole('listitem').allTextContents()).map((name) => name.replace(/^@/, ''))
+  await expect(names.locator('li[value]')).toHaveCount(0)
+  await expect(names.getByRole('listitem').first()).toHaveCSS('list-style-type', 'disc')
   await expect(credits).not.toContainText('[bot]')
   for (const [label, aspect] of [['1:1', 'square'], ['16:9', 'landscape'], ['9:16', 'vertical']]) {
     await panel.getByRole('radio', { name: label!, exact: true }).click()
@@ -225,7 +235,8 @@ test('repository videos offer both cuts and every format, with accessible reduce
   await showRepoChapter(page, 'Contributors')
   expect((await new AxeBuilder({ page }).include('#section-copilot').include('#section-people').analyze()).violations).toEqual([])
   await expect(page.locator('#section-copilot')).toContainText('Copilot in Hello-World.')
-  await expect(page.locator('.rp-wall__name').first()).toHaveText('GitHub Copilot')
+  await expect(page.locator('.rp-wall__name')).toHaveText(order)
+  await expect(page.locator('.rp-wall__link').first()).not.toHaveAccessibleName(/commits?/)
   await showRepoChapter(page, 'Timeline')
   const monthLabels = await page.locator('.rp-chart__axis span').allTextContents()
   expect(new Set(monthLabels).size).toBe(monthLabels.length)
@@ -287,7 +298,7 @@ test('old bot-filter links show the standard report, cards, and video credits', 
   await showRepoChapter(page, 'Contributors')
   const people = page.locator('#section-people')
   await expect(people.locator('.rp-wall__name')).toHaveCount(25)
-  await expect(people.locator('.rp-wall__name').first()).toHaveText('GitHub Copilot')
+  await expect(people.locator('.rp-wall__name').filter({ hasText: 'GitHub Copilot' })).toHaveCount(1)
   await expect(people.locator('.rp-wall__name').filter({ hasText: /^hubot$/ })).toHaveCount(1)
   await expect(people.locator('.rp-welcome p')).toHaveText(/^≈13 people made a first commit/)
   await expect(page.locator('#section-copilot')).toContainText('Copilot in Hello-World')
@@ -303,8 +314,8 @@ test('old bot-filter links show the standard report, cards, and video credits', 
   await video.getByRole('radio', { name: 'Contributor thanks' }).click()
   const credits = page.locator('#section-video details')
   await credits.locator('summary').click()
-  await expect(credits.getByRole('listitem').first()).toHaveText('GitHub Copilot')
-  await expect(credits.getByRole('listitem').first()).toHaveAttribute('value', '1')
+  await expect(credits.getByRole('listitem').filter({ hasText: 'GitHub Copilot' })).toHaveCount(1)
+  await expect(credits.locator('li[value]')).toHaveCount(0)
   for (let i = 0; i < 3; i++) await video.getByRole('button', { name: 'Next slide' }).click()
   await expect(video.getByTestId('video-canvas')).toHaveAccessibleName(/scene ≈25 contributors in total/)
 
