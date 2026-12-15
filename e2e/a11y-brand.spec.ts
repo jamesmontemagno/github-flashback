@@ -522,6 +522,87 @@ test.describe('brand accessibility', () => {
     await expect(faq.getByText('How to read the stats')).toBeVisible()
   })
 
+  test('the repo contributor wall reveals all credits and extends a capped scan while signed in', async ({ page }) => {
+    await mockNetwork(page)
+    await page.setViewportSize({ width: 390, height: 850 })
+    const slug = '/repos/acme/widgets'
+    const week = (date: string) => [{ w: Date.parse(date) / 1000, c: 1 }]
+    const pages: number[] = []
+    let failScan = false
+    await page.route('https://api.github.com/**', async (route) => {
+      const { pathname, searchParams } = new URL(route.request().url())
+      let data: unknown = []
+      if (pathname === slug) {
+        data = {
+          name: 'widgets', owner: { login: 'acme' }, created_at: '2020-01-01T00:00:00Z',
+          size: 100, stargazers_count: 0, forks_count: 0,
+        }
+      } else if (pathname === `${slug}/stats/contributors`) {
+        data = Array.from({ length: 100 }, (_, i) => ({
+          author: { login: `dev-${String(i).padStart(2, '0')}` },
+          weeks: week(i < 49 ? '2024-06-02' : '2023-06-04'),
+        }))
+      } else if (pathname === `${slug}/commits`) {
+        const n = Number(searchParams.get('page'))
+        pages.push(n)
+        if (failScan) return route.fulfill({ status: 404, json: { message: 'Not Found' }, headers: { 'access-control-allow-origin': '*' } })
+        data = Array.from({ length: n <= 5 ? 100 : 1 }, (_, i) => ({
+          sha: `${n}-${i}`, commit: { committer: { date: '2024-06-03T12:00:00Z' } },
+          author: { login: n <= 5 ? 'dev-00' : 'zz-deeper-author' },
+        }))
+      } else if (pathname === '/graphql') {
+        const body = route.request().postDataJSON() as { query?: string }
+        data = { data: Object.fromEntries([...String(body.query).matchAll(/s\d+(?=: search)/g)]
+          .map(([alias]) => [alias, { issueCount: 0, nodes: [] }])) }
+      } else if (pathname.startsWith('/search/')) {
+        data = { total_count: 0, incomplete_results: false, items: [] }
+      } else if (pathname === `${slug}/languages`) {
+        data = {}
+      }
+      await route.fulfill({ json: data, headers: { 'access-control-allow-origin': '*' } })
+    })
+    await page.goto('./harness/signed-in.html#/repo/acme/widgets?year=2024')
+    await showRepoChapter(page, 'Contributors')
+    const people = page.locator('#section-people')
+    const showAll = people.locator('summary').filter({ hasText: 'Show all 49 contributors' })
+    const extend = people.getByRole('button', { name: 'Find more contributors' })
+    await expect(people.getByRole('list', { name: 'Contributors', exact: true }).getByRole('listitem')).toHaveCount(48)
+    await expect(people.getByRole('list', { name: 'More contributors' })).toHaveCount(0)
+    expect(pages).toEqual([1, 2, 3, 4, 5])
+    await showAll.press('Enter')
+    const extra = people.getByRole('list', { name: 'More contributors' })
+    await expect(extra.getByRole('listitem')).toHaveCount(1)
+    await people.locator('summary').filter({ hasText: 'Show fewer contributors' }).press('Enter')
+    await expect(extra).toHaveCount(0)
+    await showAll.press('Enter')
+    await expect(extra.getByRole('listitem')).toHaveCount(1)
+    const audit = async () => {
+      const { violations } = await new AxeBuilder({ page }).include('#section-people').withTags(tags).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    }
+    await audit()
+
+    failScan = true
+    await extend.click()
+    await expect(people.getByRole('status')).toContainText('Your existing credits are unchanged.')
+    await expect(extra.getByRole('listitem')).toHaveCount(1)
+    failScan = false
+    await extend.click()
+    await expect(people.getByRole('status')).toContainText('Found 1 more contributor.')
+    await expect(extra.getByRole('listitem')).toHaveCount(2)
+    await expect(extra.getByRole('link', { name: /zz-deeper-author/ })).toBeVisible()
+    expect(pages).toEqual([1, 2, 3, 4, 5, 1, 1, 2, 3, 4, 5, 6])
+    await audit()
+
+    await showRepoChapter(page, 'Video')
+    await expect(page.locator('#section-video summary').filter({ hasText: 'Read all 50 contributor credits' })).toBeVisible()
+    await showRepoChapter(page, 'Share')
+    const cards = page.getByTestId('repo-share')
+    await cards.getByRole('button', { name: 'Next card', exact: true }).click()
+    await cards.getByRole('button', { name: 'Next card', exact: true }).click()
+    await expect(cards.getByRole('img', { name: /Crew card.*50 identified profiles/ })).toBeVisible()
+  })
+
   test('repo release chart and card options have no axe violations on mobile', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.setViewportSize({ width: 320, height: 780 })

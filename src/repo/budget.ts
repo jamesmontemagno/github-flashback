@@ -4,7 +4,7 @@ export const REPO_REQUEST_BUDGET = {
   typical: 19,
   /** Requests a typical token run sends after batching issue/PR searches. */
   authenticatedTypical: 13,
-  /** The most a report can send. */
-  worst: 37,
+  /** The most a standard report can send before retries. */
+  worst: 36,
   search: 10,
 } as const

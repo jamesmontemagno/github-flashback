@@ -36,7 +36,6 @@ function blank(overrides: Partial<RepoRaw> = {}): RepoRaw {
     closedIssueSample: null,
     commitActivity: null,
     contributorStats: null,
-    contributorList: null,
     contributorSample: null,
     punchCard: null,
     languages: null,
@@ -238,23 +237,6 @@ describe('computeRepoStats with limited data', () => {
     expect(stats.people.contributors.provenance).toBe('sampled')
     expect(stats.totals.contributors).toMatchObject({ atLeast: true, value: CONTRIBUTOR_STATS_CAP })
     expect(stats.activity.weekly.provenance).toBe('sampled')
-  })
-
-  it('uses the all-time contributor list when yearly numbers never arrived', () => {
-    const stats = computeRepoStats(
-      blank({
-        contributorList: [
-          { login: 'zed', avatarUrl: null, isBot: false, contributions: 3 },
-          { login: 'amy', avatarUrl: null, isBot: false, contributions: 40 },
-          { login: 'dependabot[bot]', avatarUrl: null, isBot: true, contributions: 90 },
-        ],
-      }),
-    )
-    expect(stats.people.scope).toBe('all-time')
-    expect(stats.people.bots).toBe(1)
-    expect(stats.people.contributors.value.map((c) => c.login)).toEqual(['amy', 'zed'])
-    expect(stats.people.contributors.provenance).toBe('sampled')
-    expect(stats.totals.contributors.provenance).toBe('unavailable')
   })
 
   it('never throws on an empty payload: every stat is unavailable and the personality still shows', () => {

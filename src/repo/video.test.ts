@@ -90,8 +90,6 @@ describe('repository video cuts', () => {
       people: [...people].reverse(),
     })
     expect(creditNote(partial)).toContain('partial list')
-    const lifetime = { ...partial, people: { ...partial.people, scope: 'all-time' as const } }
-    expect(planRepoVideo(lifetime, 'thanks', 'vertical').scenes.at(-1)).toMatchObject({ total: '18 identified all-time contributors' })
   })
 
   it('omits unavailable metrics instead of turning them into zeros, but keeps known zero values', () => {
@@ -147,8 +145,12 @@ describe('repository video cuts', () => {
     expect(rankedCredits(quiet).map(creditName)).not.toContain('GitHub Copilot')
   })
 
-  it('keeps all-time and weekly-estimated credits explicit rather than attributing them exactly to this year', () => {
-    expect(creditNote({ ...stats, people: { ...stats.people, scope: 'all-time' } })).toContain('not limited to 2024')
+  it('omits legacy all-time names from yearly videos and keeps weekly estimates explicit', () => {
+    const lifetime = { ...stats, people: { ...stats.people, scope: 'all-time' as const } }
+    const { scenes } = planRepoVideo(lifetime, 'thanks', 'vertical')
+    expect(scenes.map((scene) => scene.kind)).toEqual(['intro', 'outro'])
+    expect(scenes.at(-1)).toMatchObject({ total: null, people: [] })
+    expect(creditNote(lifetime)).toContain('all-time names are left out')
     expect(creditNote(stats)).toContain('dates estimated from weeks')
   })
 

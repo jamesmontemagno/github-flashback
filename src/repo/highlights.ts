@@ -61,14 +61,16 @@ export function repoHighlight(stats: RepoStats, kind: RepoFeature): RepoHighligh
     case 'pulse': return pulseHighlight(stats)
     case 'pace': return paceHighlight(stats)
     case 'crew': {
+      if (people.scope !== 'year') return null
       const named = isKnown(people.contributors) ? people.contributors.value.length : 0
-      const yearly = people.scope === 'year' && isKnown(t.contributors)
+      const yearly = isKnown(t.contributors)
       if (!named && !(yearly && t.contributors.value > 0)) return null
       const welcome = yearly && isKnown(t.newContributors) ? `${statText(t.newContributors)} first-time contributors` : ''
-      const rosterNote = !named ? 'No identified profiles available' : people.truncated ? 'Partial contributor list' : ''
+      const rosterNote = !named ? 'No identified profiles available'
+        : people.truncated || people.contributors.provenance === 'sampled' ? 'Partial contributor list' : ''
       return {
         value: yearly ? statText(t.contributors) : String(named),
-        label: yearly ? plural(t.contributors.value, 'contributor') : people.scope === 'all-time' ? 'identified all-time contributors' : 'identified contributors',
+        label: yearly ? plural(t.contributors.value, 'contributor') : 'identified contributors',
         detail: [welcome, rosterNote].filter(Boolean).join('  ·  ') || 'Thank you for building this together',
       }
     }

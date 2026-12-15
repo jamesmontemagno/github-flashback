@@ -7,8 +7,8 @@
  *           GET /repos/{o}/{r}/stats/commit_activity   ≤3  current year only; 202 while GitHub computes it
  *           GET /repos/{o}/{r}/stats/contributors      ≤4  weekly commits per person; 202 while computing
  *           GET /repos/{o}/{r}/stats/punch_card        ≤3  weekday/hour rhythm; 202 while computing
- *           GET /repos/{o}/{r}/commits                 ≤5  dated author sample if contributor statistics fail
- *           GET /repos/{o}/{r}/contributors            1   all-time fallback if the dated listing also fails
+ *           GET /repos/{o}/{r}/commits                 ≤5  dated authors if contributor statistics are capped or unavailable
+ *                                                        an explicit signed-in scan always checks up to 20 pages
  *           GET /repos/{o}/{r}/languages               1
  *           GET /repos/{o}/{r}/releases                ≤2
  *           GET /repos/{o}/{r}/forks                   1   newest 100, to count forks created this year
@@ -20,7 +20,7 @@
  *
  * Typical anonymous report: about 19 requests (core + search). A token run batches its seven issue/PR searches into
  * two GraphQL requests and leaves three commit searches on REST, for about 13 requests total. Anonymous search
- * requests remain strictly serial and paced. Bounded fallback: 37 requests (25 core + 12 search), before retries.
+ * requests remain strictly serial and paced. Bounded fallback: 36 requests (24 core + 12 search), before retries.
  * Every optional piece degrades to "n/a" with a warning instead of failing the report; only a missing repository,
  * an invalid token, a rate limit on the very first request or cancellation stop it.
  */
@@ -35,7 +35,7 @@ import { AbortedError, HttpError } from '../data/errors.ts'
 import { bool, dig, expectArray, expectRecord, isRecord, num, str, strOr } from '../data/json.ts'
 import type { CollectProgress } from '../data/types.ts'
 import { isValidRepoName, isValidUsername } from '../app/username.ts'
-import { computeRepoStats, dailyFromCommitActivity } from './compute.ts'
+import { computeRepoStats, CONTRIBUTOR_STATS_CAP, dailyFromCommitActivity } from './compute.ts'
 import { RepoNotFoundError } from './errors.ts'
 import { countStarsGained, STAR_HISTORY_PAGE_SIZE, type StarHistoryWeek } from './stars.ts'
 import type {
@@ -64,6 +64,7 @@ const STAR_PAGES = 4
 const SAMPLE_SIZE = 100
 const RELEASE_PAGES = 2
 const CONTRIBUTOR_SAMPLE_PAGES = 5
+const EXTENDED_CONTRIBUTOR_PAGES = 20
 /** Waits between retries of a statistics endpoint that answered 202 (still computing). */
 const CONTRIBUTOR_STATS_DELAYS = [2_000, 4_000, 6_000]
 const OTHER_STATS_DELAYS = [2_000, 5_000]
@@ -99,6 +100,8 @@ export interface CollectRepoOptions {
   onProgress?: (progress: RepoProgress) => void
   /** Optional personal token (see `getBoostToken`). With a token no API responses are cached (the finished report may be, see `session.ts`). */
   token?: string | null
+  /** Opt into more dated commit pages when a signed-in visitor explicitly requests them. */
+  extendContributorScan?: boolean
   client?: GitHubClient
   /** Defaults to the current time. */
   now?: Date
@@ -188,8 +191,9 @@ function parseCommitActivity(json: unknown): RawCommitWeek[] {
 }
 
 /** Keeps only weeks with commits: zero weeks carry no information and the full history is large. */
-function parseContributorStats(json: unknown): RawContributorStats[] {
-  return expectArray(json, 'contributor stats').flatMap((entry): RawContributorStats[] => {
+function parseContributorStats(json: unknown) {
+  const rows = expectArray(json, 'contributor stats')
+  const entries = rows.flatMap((entry): RawContributorStats[] => {
     const login = str(dig(entry, 'author', 'login'))
     if (!login) return []
     return [
@@ -204,6 +208,7 @@ function parseContributorStats(json: unknown): RawContributorStats[] {
       },
     ]
   })
+  return { entries, capped: rows.length >= CONTRIBUTOR_STATS_CAP }
 }
 
 function parsePunchCard(json: unknown): [number, number, number][] {
@@ -229,14 +234,6 @@ function parseReleases(json: unknown): ReleasePage {
     return [{ tag, name: strOr(dig(entry, 'name'), '') || tag, publishedAt, prerelease: dig(entry, 'prerelease') === true, url: strOr(dig(entry, 'html_url'), '') }]
   })
   return { listed: entries.length, releases }
-}
-
-function parseListedContributors(json: unknown): RawListedContributor[] {
-  return expectArray(json, 'contributors').flatMap((entry): RawListedContributor[] => {
-    const login = str(dig(entry, 'login'))
-    if (!login) return []
-    return [{ login, avatarUrl: str(dig(entry, 'avatar_url')), isBot: dig(entry, 'type') === 'Bot' || login.endsWith('[bot]'), contributions: num(dig(entry, 'contributions')) }]
-  })
 }
 
 interface DatedAuthor {
@@ -359,6 +356,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     })
   const client = options.client ?? makeClient(token)
   const authenticated = (): boolean => client.authenticated && !client.samlBlocked
+  const extendedScan = (): boolean => !!options.extendContributorScan && authenticated()
 
   emit('repo')
   let meta: RawRepo
@@ -402,7 +400,6 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     commitActivity: null,
     contributorStats: null,
     contributorSample: null,
-    contributorList: null,
     punchCard: null,
     languages: null,
     releases: null,
@@ -468,7 +465,7 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     let complete = false
     const from = Date.parse(`${start}T00:00:00Z`)
     const until = Date.parse(`${addDays(through, 1)}T00:00:00Z`)
-    for (let page = 1; page <= CONTRIBUTOR_SAMPLE_PAGES; page++) {
+    for (let page = 1; page <= (extendedScan() ? EXTENDED_CONTRIBUTOR_PAGES : CONTRIBUTOR_SAMPLE_PAGES); page++) {
       const params = new URLSearchParams({
         since: `${start}T00:00:00Z`,
         until: `${through}T23:59:59Z`,
@@ -624,20 +621,13 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
         return
       }
       const result = await attempt(ctx, 'contributors', () => stats('contributors', parseContributorStats, CONTRIBUTOR_STATS_DELAYS, 'people'))
-      if (result?.kind === 'ready' && result.value.length > 0) raw.contributorStats = result.value
-      else {
-        if (result?.kind === 'computing') computing('the contributor breakdown')
-        raw.contributorSample = await sampleContributors()
-        if (raw.contributorSample) return
-        raw.contributorList = await attempt(ctx, 'the contributor list', async () => {
-          try {
-            return await client.get(`${path}/contributors?per_page=100`, parseListedContributors, { step: 'people' })
-          } catch (error) {
-            if (error instanceof HttpError && error.status === 204) return []
-            throw error
-          }
-        })
+      if (result?.kind === 'ready' && result.value.entries.length > 0) {
+        raw.contributorStats = result.value.entries
+        raw.contributorStatsCapped = result.value.capped
+        if (!result.value.capped && !extendedScan()) return
       }
+      if (result?.kind === 'computing') computing('the contributor breakdown')
+      raw.contributorSample = await sampleContributors()
     })(),
   )
 

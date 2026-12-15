@@ -15,6 +15,7 @@ import { ErrorBoundary } from '../app/components/ErrorBoundary.tsx'
 import { ReportArrival } from '../app/components/ReportArrival.tsx'
 import { ReportSun } from '../app/components/ReportSun.tsx'
 import { OtherFlashbacks } from '../app/components/OtherFlashbacks.tsx'
+import { TrackDisclosure } from '../app/components/TrackDisclosure.tsx'
 import { ReportFaqItemContext } from '../app/components/reportFaq.ts'
 import { ExternalLink, Face, Quiet, Section } from '../app/dashboard/common.tsx'
 import { MiniBars } from '../app/dashboard/Charts.tsx'
@@ -414,23 +415,28 @@ function WallItem({ person }: { person: Contributor }) {
   )
 }
 
-function People({ stats }: { stats: RepoStats }) {
+interface ContributorScan {
+  run: () => Promise<void>
+  status?: 'running' | 'done' | 'error'
+  message?: string
+}
+
+function People({ stats, contributorScan }: { stats: RepoStats; contributorScan?: ContributorScan }) {
   const { people, totals, repo, year } = stats
-  const list = people.contributors.value
+  const [showAll, setShowAll] = useState(false)
+  const list = people.scope === 'year' ? people.contributors.value : []
   const known = isKnown(people.contributors) && list.length > 0
   const shown = list.slice(0, WALL_LIMIT)
   const rest = list.length - shown.length
   const welcome = list.filter((p) => p.firstTime).slice(0, WELCOME_LIMIT)
-  const allTime = people.scope === 'all-time'
   const partial = people.contributors.provenance !== 'exact'
-  const who = partial ? 'Identified contributors' : 'Everyone who committed'
 
   return (
     <Section
       id="people"
       eyebrow="The people"
       title="Thank you"
-      lead={allTime ? `Contributors to ${repo.name} across its history, with gratitude.` : `${who} to ${repo.name} in ${year}.`}
+      lead={`Recognizing contributors to ${repo.name} in ${year}.`}
     >
       {known ? (
         <>
@@ -439,11 +445,17 @@ function People({ stats }: { stats: RepoStats }) {
               <WallItem key={p.login} person={p} />
             ))}
           </ul>
-          {rest > 0 && <p className="rp-wall__more wr-muted">…and {formatInt(rest)} more {plural(rest, 'person', 'people')}. Thank you too.</p>}
-          {allTime && (
-            <p className="rp-wall__note wr-muted">GitHub would not give us a breakdown for {year}, so this wall thanks the repository's all-time contributors.</p>
+          {rest > 0 && (
+            <TrackDisclosure icon="users" open={showAll} handleOpen={setShowAll}
+              title={showAll ? 'Show fewer contributors' : `Show all ${formatInt(list.length)} contributors`}>
+              {showAll && (
+                <ul className="rp-wall" aria-label="More contributors">
+                  {list.slice(WALL_LIMIT).map((p) => <WallItem key={p.login} person={p} />)}
+                </ul>
+              )}
+            </TrackDisclosure>
           )}
-          {partial && !allTime && people.contributors.note && <p className="rp-wall__note wr-muted">{people.contributors.note}.</p>}
+          {partial && people.contributors.note && <p className="rp-wall__note wr-muted">{people.contributors.note}.</p>}
           {people.truncated && <p className="rp-wall__note wr-muted">This is a partial contributor list. There may be more people to thank.</p>}
           {people.bots > 0 && (
             <p className="rp-wall__note wr-muted">
@@ -485,6 +497,8 @@ function People({ stats }: { stats: RepoStats }) {
             </div>
           )}
         </>
+      ) : people.scope === 'all-time' ? (
+        <Quiet>This saved report has no credits for {year}. Refresh to look for contributors who committed that year.</Quiet>
       ) : people.contributors.provenance === 'exact' ? (
         <Quiet>
           No contributor profiles to show for {repo.name} in {year}. Bot accounts other than GitHub Copilot are left off this wall. Thank you to everyone who helped build it.
@@ -493,6 +507,18 @@ function People({ stats }: { stats: RepoStats }) {
         <Quiet>No GitHub profiles could be identified in this sample. That does not mean nobody contributed.</Quiet>
       ) : (
         <Quiet>GitHub could not provide the contributor list this time. Refresh the stats to try again.</Quiet>
+      )}
+      {contributorScan && (
+        <div className="rp-wall__scan">
+          <Button type="button" variant="secondary" size="small"
+            aria-disabled={contributorScan.status === 'running' || contributorScan.status === 'done' || undefined}
+            aria-describedby="rp-contributor-scan-status" onClick={() => void contributorScan.run()}>
+            Find more contributors
+          </Button>
+          <p id="rp-contributor-scan-status" className="rp-wall__note wr-muted" role="status">
+            {contributorScan.message ?? 'Scan more dated commits on the default branch for profiles missing from this report.'}
+          </p>
+        </div>
       )}
     </Section>
   )
@@ -732,19 +758,19 @@ function Nothing({ stats }: { stats: RepoStats }) {
   )
 }
 
-export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void
+export default function RepoResults({ stats, navigate, onRefresh, reveal, onArrive, contributorScan }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; reveal: boolean; onArrive?: () => void; contributorScan?: ContributorScan
 }) {
   return (
     <ReportArrival kind="repository" subject={stats.repo.fullName} year={stats.year} reveal={reveal}
       canPlayVideo={!stats.notYetCreated && !stats.repo.isEmpty} onArrive={onArrive}>
-      {(openVideo) => <RepoReport stats={stats} navigate={navigate} onRefresh={onRefresh} openVideo={openVideo} />}
+      {(openVideo) => <RepoReport stats={stats} navigate={navigate} onRefresh={onRefresh} openVideo={openVideo} contributorScan={contributorScan} />}
     </ReportArrival>
   )
 }
 
-function RepoReport({ stats, navigate, onRefresh, openVideo }: {
-  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; openVideo: boolean
+function RepoReport({ stats, navigate, onRefresh, openVideo, contributorScan }: {
+  stats: RepoStats; navigate: Navigate; onRefresh?: () => void; openVideo: boolean; contributorScan?: ContributorScan
 }) {
   const empty = stats.notYetCreated || stats.repo.isEmpty
   const [theater, setTheater] = useState<'arrival' | 'studio' | null>(() => openVideo && !empty ? 'arrival' : null)
@@ -773,7 +799,7 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
           chapters={[
             { label: 'Overview', content: <><Numbers stats={stats} /><Stack stats={stats} /><PersonalityCard stats={stats} /></> },
             { label: 'Timeline', content: <><Rhythm stats={stats} /><Speed stats={stats} /></> },
-            { label: 'Contributors', content: <><People stats={stats} /><CopilotSection stats={stats} /></> },
+            { label: 'Contributors', content: <><People stats={stats} contributorScan={contributorScan} /><CopilotSection stats={stats} /></> },
             { label: 'Releases', content: <Section id="releases" title="Shipped this year"><Releases stats={stats} /></Section> },
             { label: 'Video', content: (
               <Section id="video" eyebrow="The year in motion" title="Built together. Worth celebrating." lead="A repository recap, or a thank-you to its contributors.">

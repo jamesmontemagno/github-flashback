@@ -71,7 +71,7 @@ const byCreditName = (a: Contributor, b: Contributor): number =>
   creditName(a).replace(/^@/, '').localeCompare(creditName(b).replace(/^@/, ''), 'en', { sensitivity: 'base' })
 
 export function creditPeople(stats: RepoStats, compare = byCreditName): Contributor[] {
-  return isKnown(stats.people.contributors)
+  return stats.people.scope === 'year' && isKnown(stats.people.contributors)
     ? [...stats.people.contributors.value].sort(compare)
     : []
 }
@@ -85,12 +85,13 @@ export function rankedCredits(stats: RepoStats): RankedContributor[] {
   })
 }
 
-/** Prefer the report's qualified year total; a lifetime or incomplete roster is only a count of identified profiles. */
+/** Prefer the report's qualified year total; an incomplete roster is only a count of identified profiles. */
 function contributorTotal(stats: RepoStats, identified: number): string | null {
+  if (stats.people.scope !== 'year') return null
   const total = stats.totals.contributors
-  if (stats.people.scope === 'year' && isKnown(total)) return `${statText(total)} ${plural(total.value, 'contributor')} in total`
+  if (isKnown(total)) return `${statText(total)} ${plural(total.value, 'contributor')} in total`
   if (!identified) return null
-  return `${formatInt(identified)} identified ${stats.people.scope === 'all-time' ? 'all-time ' : ''}${plural(identified, 'contributor')}`
+  return `${formatInt(identified)} identified ${plural(identified, 'contributor')}`
 }
 
 /** Keep the opening download bounded, but use as many real faces as the remaining budget permits. */
@@ -102,9 +103,9 @@ export function collectPortraits(named: Contributor[], rest: Contributor[]): Con
 }
 
 export function creditNote({ people, year }: RepoStats): string {
+  if (people.scope !== 'year') return `Contributor names unavailable for ${year}; all-time names are left out`
   if (!isKnown(people.contributors)) return 'Contributor names unavailable; thank you to everyone who helped'
   if (people.contributors.value.length === 0) return 'No named contributor profiles available in this report'
-  if (people.scope === 'all-time') return `All-time contributor credits${people.truncated ? ' (partial list)' : ''}; not limited to ${year}`
   if (people.contributors.provenance === 'estimated') return `${year} contributor history; dates estimated from weeks${people.truncated ? ' (partial list)' : ''}`
   if (people.truncated || people.contributors.provenance === 'sampled') return `${year} identified contributors (partial list)`
   return `${year} contributors`
