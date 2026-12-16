@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countStarsGained, STAR_HISTORY_PAGE_SIZE, type StarHistoryWeek } from './stars.ts'
+import { countStarsGained, spaceStarTicks, starPlot, starSeries, STAR_HISTORY_PAGE_SIZE, type StarHistoryWeek } from './stars.ts'
 
 const DAY = 86_400_000
 const WEEK = 7 * DAY
@@ -33,14 +33,43 @@ describe('countStarsGained', () => {
     // 2022-12-31 and 2024-01-01 sit in the same calendar weeks as the first and last day of 2023.
     const { fetchPage, requested } = server(history({ '2022-12-31': 7, '2023-01-01': 2, '2023-06-15': 5, '2023-12-31': 3, '2024-01-01': 9 }))
     const result = await countStarsGained({ ...window2025, startMs: at('2023-01-01'), endMs: at('2024-01-01'), fetchPage })
-    expect(result).toEqual({ gained: 10, pages: 3 })
+    expect(result).toMatchObject({ gained: 10, pages: 3, series: { from: '2023-01-01' } })
+    expect(result?.series?.points[5]).toEqual({ through: '2023-06-30', total: 7 })
+    expect(result?.series?.points.at(-1)).toEqual({ through: '2023-12-31', total: 10 })
     expect([...requested].sort()).toEqual([4, 5, 6])
   })
 
+  describe('star chart axes', () => {
+    it('aligns month labels to actual readings and stops at the last partial month', () => {
+      const series = starSeries(at('2024-01-16'), at('2024-03-03'), new Map([['2024-01', 4], ['2024-03', 1]]))
+      const { dots, ticks } = starPlot(series, 'year')
+      expect(ticks).toEqual([
+        { label: 'Jan', x: 16 / 48 }, { label: 'Feb', x: 45 / 48 }, { label: 'Mar', x: 1 },
+      ])
+      expect(dots.map(({ through, x, y }) => ({ through, x, y }))).toEqual([
+        { through: '2024-01-31', x: 16 / 48, y: 0.8 },
+        { through: '2024-02-29', x: 45 / 48, y: 0.8 },
+        { through: '2024-03-03', x: 1, y: 1 },
+      ])
+    })
+
+    it('places lifetime labels at calendar years and can omit labels without dropping dots', () => {
+      const series = starSeries(at('2019-10-10'), at('2025-06-28'))
+      const { ticks, dots } = starPlot(series, 'lifetime')
+      expect(ticks.map(({ label }) => label)).toEqual(['2019', '2020', '2021', '2022', '2023', '2024', '2025'])
+      expect(ticks[1]?.x).toBe((at('2020-01-01') - at('2019-10-10')) / (at('2025-06-29') - at('2019-10-10')))
+      expect(spaceStarTicks(ticks, 0.2).map(({ label }) => label)).toEqual(['2019', '2021', '2023', '2025'])
+      expect(dots).toHaveLength(23)
+      expect(dots.at(-1)).toMatchObject({ through: '2025-06-28', x: 1, y: 0 })
+    })
+  })
+
   it('needs one page for the current year and counts through today', async () => {
-    const { fetchPage, requested } = server(history({ '2025-12-31': 4, '2026-01-02': 1, '2026-03-16': 6, '2026-03-18': 2 }))
+    const { fetchPage, requested } = server(history({ '2025-12-31': 4, '2026-01-02': 1, '2026-03-16': 6, '2026-03-18': 2, '2026-03-19': 10 }))
     const result = await countStarsGained({ startMs: at('2026-01-01'), endMs: at('2026-03-19'), createdMs: CREATED, nowMs: NOW, maxPages: 4, fetchPage })
-    expect(result).toEqual({ gained: 9, pages: 1 })
+    expect(result).toEqual({ gained: 9, pages: 1, series: { from: '2026-01-01', points: [
+      { through: '2026-01-31', total: 1 }, { through: '2026-02-28', total: 1 }, { through: '2026-03-18', total: 9 },
+    ] } })
     expect(requested).toEqual([1])
   })
 
@@ -70,5 +99,10 @@ describe('countStarsGained', () => {
     const { fetchPage } = server(history({ '2025-06-15': 5 }))
     expect(await countStarsGained({ ...window2025, maxPages: 2, fetchPage })).toBeNull()
     expect(await countStarsGained({ ...window2025, fetchPage: async () => [] })).toBeNull()
+  })
+
+  it('does not turn an interior missing week into a flat stretch', async () => {
+    const { fetchPage } = server(history({}).filter((w) => w.startMs !== at('2025-04-06')))
+    expect(await countStarsGained({ ...window2025, fetchPage })).toBeNull()
   })
 })

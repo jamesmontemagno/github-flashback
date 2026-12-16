@@ -462,6 +462,7 @@ export function computeRepoStats(raw: RepoRaw): RepoStats {
     notYetCreated: created > end,
     totals,
     activity,
+    starHistory: raw.starHistory ?? { year: raw.stars?.series ?? null, lifetime: null },
     people: peopleSection,
     copilot,
     speed,

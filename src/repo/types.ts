@@ -179,6 +179,8 @@ export interface RepoStats {
   /** The repository was created after the year ended. */
   notYetCreated: boolean
   totals: RepoTotals
+  /** Absent only in reports saved before star charts were added. */
+  starHistory?: RepoStarHistory
   activity: RepoActivity
   people: RepoPeople
   copilot: RepoCopilot
@@ -294,6 +296,7 @@ export interface RawCopilot {
 }
 
 export interface RawStarsResult {
+  series?: StarSeries
   gained: number
   /** Number of star-history pages fetched. */
   pages: number
@@ -334,6 +337,7 @@ export interface RepoRaw {
   /** The releases listing was cut off before reaching the start of the year. */
   releasesTruncated: boolean
   stars: RawStarsResult | null
+  starHistory?: RepoStarHistory
   forksGained: RawForksResult | null
   /** GitHub Copilot searches; missing means they were not run. */
   copilot?: RawCopilot | null
@@ -341,3 +345,4 @@ export interface RepoRaw {
   budget: RepoBudget
   demo?: boolean
 }
+import type { RepoStarHistory, StarSeries } from './stars.ts'

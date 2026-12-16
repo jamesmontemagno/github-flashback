@@ -665,6 +665,43 @@ test.describe('brand accessibility', () => {
     expect(reportReads).toEqual({ languages: 1, releases: 1 })
   })
 
+  test('repo star history has accessible data and a share card on mobile', async ({ page }) => {
+    await mockNetwork(page, 'ok')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
+    await showRepoChapter(page, 'Timeline')
+    const history = page.locator('#section-star-history')
+    await expect(history.getByRole('heading', { name: '2024 stars gained', exact: true })).toBeVisible()
+    await expect(history.getByRole('heading', { name: 'Stars since creation', exact: true })).toBeVisible()
+    const year = history.locator('[data-range=year]')
+    const yearTicks = year.locator('.rp-star-chart__axis span:visible')
+    const lifetimeTicks = history.locator('[data-range=lifetime] .rp-star-chart__axis span:visible')
+    await expect(yearTicks).toHaveCount(12)
+    await expect(year.locator('.rp-star-chart__dot')).toHaveCount(12)
+    await expect(year.locator('.rp-star-chart__dot').last()).toHaveAttribute('title', 'Dec 31, 2024: 474 stars')
+    await expect(lifetimeTicks.first()).toHaveText('2011')
+    await expect(lifetimeTicks.last()).toHaveText('2024')
+
+    await page.setViewportSize({ width: 320, height: 780 })
+    await expect(yearTicks).toHaveText(['Jan', 'Apr', 'Jul', 'Dec'])
+    await page.evaluate(() => document.fonts.ready)
+    for (const ticks of [yearTicks, lifetimeTicks]) {
+      expect(await ticks.evaluateAll((labels) => labels.every((label, i) =>
+        i === 0 || label.getBoundingClientRect().left >= labels[i - 1]!.getBoundingClientRect().right,
+      ))).toBe(true)
+    }
+    await history.getByText('Data: 2024 stars gained', { exact: true }).click()
+    await expect(history.getByRole('table', { name: '2024 stars gained', exact: true })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect((await new AxeBuilder({ page }).include('#section-star-history').withTags(tags).analyze()).violations).toEqual([])
+
+    await showRepoChapter(page, 'Share')
+    const share = page.getByTestId('repo-share')
+    await share.getByRole('button', { name: 'Previous card', exact: true }).click()
+    await expect(share.getByRole('img', { name: /^Star History card.*2024 stars gained.*Stars since creation/ })).toBeVisible()
+    expect((await new AxeBuilder({ page }).include('#section-share').withTags(tags).analyze()).violations).toEqual([])
+  })
+
   test('repo release chart and card options have no axe violations on mobile', async ({ page }) => {
     await mockNetwork(page, 'ok')
     await page.setViewportSize({ width: 320, height: 780 })

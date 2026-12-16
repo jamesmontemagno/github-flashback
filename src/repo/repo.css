@@ -1028,3 +1028,131 @@ ul.rp-video-credits li { list-style: disc; }
     flex: 1 1 0;
   }
 }
+.rp-star-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.rp-star-chart {
+  margin: 0;
+  min-width: 0;
+  --star-ink: var(--kind-from);
+}
+
+.rp-star-chart[data-range='lifetime'] {
+  --star-ink: var(--kind-to);
+}
+
+.rp-star-history__note {
+  margin: 0 0 var(--space-4);
+}
+
+.rp-star-chart__total {
+  font-weight: 650;
+  margin: 0;
+}
+
+.rp-star-chart__trend {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 1.15em;
+  padding-inline-end: 1.45em;
+  color: var(--text-muted);
+  font: 500 var(--fs-small) / 1.2 var(--font-mono);
+}
+
+.rp-star-chart__graph {
+  position: relative;
+  height: 7rem;
+}
+
+.rp-star-chart__scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: end;
+  margin-block: -0.6em;
+}
+
+.rp-star-chart__scale span:last-child {
+  margin-top: auto;
+}
+
+.rp-star-chart__plot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+}
+
+.rp-star-chart__grid {
+  stroke: var(--border-subtle);
+  vector-effect: non-scaling-stroke;
+}
+
+.rp-star-chart__line {
+  stroke: var(--star-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.rp-star-chart__dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--star-ink);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  transform: translate(-50%, -50%);
+}
+
+.rp-star-chart__dot:last-child,
+.rp-star-chart__dot:hover {
+  background: var(--star-ink);
+}
+
+.rp-star-chart__axis {
+  position: relative;
+  grid-column: 2;
+  height: 1.2em;
+  margin-top: 0.62em;
+}
+
+.rp-star-chart__axis span {
+  display: none;
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.rp-star-chart__axis span::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -0.62em;
+  height: 0.35em;
+  border-left: 1px solid var(--border-subtle);
+}
+
+@container (width < 22rem) {
+  .rp-star-chart__axis span[data-compact] { display: block; }
+}
+
+@container (22rem <= width < 27rem) {
+  .rp-star-chart__axis span[data-medium] { display: block; }
+}
+
+@container (width >= 27rem) {
+  .rp-star-chart__axis span[data-wide] { display: block; }
+}
+
+.rp-star-chart__period {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  margin: 0;
+}

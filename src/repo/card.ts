@@ -44,6 +44,7 @@ import { formatDate } from '../app/fmt.ts'
 import { isKnown, statText } from './copy.ts'
 import { repoDesignCopy, repoHighlight, type RepoDesign } from './highlights.ts'
 import { drawFeature } from './posters.ts'
+import { drawStarHistory } from './drawStarHistory.ts'
 import { contributorCredits } from './credits.ts'
 import { collectPortraits } from './videoPlan.ts'
 import type { Contributor, RepoStats } from './types.ts'
@@ -291,12 +292,17 @@ export function drawRepoCard(env: RenderEnv, stats: RepoStats, avatar: ImageSour
   }
 
   if (design !== 'yearbook') {
-    const fact = repoHighlight(stats, design)
-    if (!fact) throw new Error('This card needs data not available in the report.')
     const top = safe.y + m.logoH + m.gap * (theme.id === 'vhs' ? 2.25 : 1.65)
     drawText(env, stats.repo.fullName, safe.x, top, { size: m.name * 0.77, weight: 730 }, { maxWidth: safe.w })
     const y = top + m.gap
-    drawFeature(env, stats, design, fact, { x: safe.x, y, w: safe.w, h: footerY - y - m.footer * 2.4 }, 1, crew, images)
+    const area = { x: safe.x, y, w: safe.w, h: footerY - y - m.footer * 2.4 }
+    if (design === 'stars') {
+      drawStarHistory(env, area, stats.starHistory, stats.year)
+    } else {
+      const fact = repoHighlight(stats, design)
+      if (!fact) throw new Error('This card needs data not available in the report.')
+      drawFeature(env, stats, design, fact, area, 1, crew, images)
+    }
     return
   }
 

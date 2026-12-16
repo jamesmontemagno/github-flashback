@@ -7,11 +7,12 @@ import { hasCopilot } from './compute.ts'
 import { isKnown, statText } from './copy.ts'
 import { contributorCredits, type ContributorCredit } from './credits.ts'
 import { pulseHighlight, repoHighlight, shippingHighlight, standout, type RepoHighlight } from './highlights.ts'
+import { STAR_HISTORY_BASIS, starHistorySummary } from './stars.ts'
 import type { Contributor, RepoStat, RepoStats } from './types.ts'
 
 export type RepoVideoKind = 'recap' | 'thanks'
 type SceneData =
-  | { kind: 'intro' | 'copilot' }
+  | { kind: 'intro' | 'copilot' | 'stars' }
   | { kind: 'totals' | 'rhythm' | 'languages'; fact: RepoHighlight }
   | { kind: 'spotlight'; fact: NonNullable<ReturnType<typeof standout>> }
   | { kind: 'credits'; heading: string; people: ContributorCredit[]; page: number; pages: number; slots: number }
@@ -98,17 +99,21 @@ export function planRepoVideo(stats: RepoStats, kind: RepoVideoKind, aspect: Vid
     frame += Math.round(seconds * VIDEO_FPS)
     const scene: RepoVideoScene = { ...data, id: data.kind === 'credits' ? `credits-${data.page}` : data.kind, title, start, end: frame / VIDEO_FPS }
     if ('fact' in scene) scene.alt = `${title}: ${scene.fact.value} ${scene.fact.label}. ${scene.fact.detail}`.trim()
+    if (scene.kind === 'stars') scene.alt = `${title}. ${STAR_HISTORY_BASIS}. ${starHistorySummary(stats.starHistory, stats.year)}`
     if (scene.kind === 'outro' && scene.total) scene.alt = `${scene.total}. ${title}.`
     scenes.push(scene)
   }
   add({ kind: 'intro' }, `${stats.repo.fullName} · ${stats.year} Flashback`, 3)
   if (kind === 'recap') {
     const ship = shippingHighlight(stats), pulse = pulseHighlight(stats), star = standout(stats), stack = repoHighlight(stats, 'stack')
-    if (ship) add({ kind: 'totals', fact: ship }, 'The shipping ledger', 6)
-    if (pulse) add({ kind: 'rhythm', fact: pulse }, 'The commit pulse', 5)
-    if (star) add({ kind: 'spotlight', fact: star }, 'In the spotlight', 5)
-    if (stack) add({ kind: 'languages', fact: stack }, 'The language mix', 4.5)
-    if (hasCopilot(stats)) add({ kind: 'copilot' }, 'Built with Copilot', 4.5)
+    const hasStars = Boolean(stats.starHistory?.year || stats.starHistory?.lifetime)
+    const shorter = hasStars ? 1 : 0
+    if (ship) add({ kind: 'totals', fact: ship }, 'The shipping ledger', 6 - shorter)
+    if (pulse) add({ kind: 'rhythm', fact: pulse }, 'The commit pulse', 5 - shorter)
+    if (star) add({ kind: 'spotlight', fact: star }, 'In the spotlight', 5 - shorter)
+    if (hasStars) add({ kind: 'stars' }, 'Star history', 5)
+    if (stack) add({ kind: 'languages', fact: stack }, 'The language mix', 4.5 - shorter)
+    if (hasCopilot(stats)) add({ kind: 'copilot' }, 'Built with Copilot', 4.5 - shorter)
   }
   const people = contributorCredits(stats)
   const heading = people[0]?.rank === undefined ? 'Contributors' : 'Contributors by commits'

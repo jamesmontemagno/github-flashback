@@ -38,6 +38,10 @@ const usable = (stats: RepoStats, storedAt: number, now: number): boolean =>
 const needsCoAuthorScan = (stats: RepoStats, authenticated: boolean): boolean =>
   authenticated && !stats.repo.isEmpty && !stats.notYetCreated && stats.people.coAuthorScanVersion !== CO_AUTHOR_SCAN_VERSION
 
+const needsStarHistory = (stats: RepoStats, authenticated: boolean): boolean =>
+  !stats.repo.isEmpty && !stats.notYetCreated &&
+  (!stats.starHistory || (authenticated && !stats.budget.authenticated && stats.starHistory.year !== null && !stats.starHistory.lifetime))
+
 /** A remembered report that is still worth showing without asking GitHub, from this tab's memory. */
 export function getCachedReport(owner: string, repo: string, year: number, authenticated = false): RepoStats | undefined {
   const key = repoKey(owner, repo, year)
@@ -49,7 +53,8 @@ export function getCachedReport(owner: string, repo: string, year: number, authe
     reports.delete(key)
     return undefined
   }
-  if (entry.partial ? entry.partial.authenticated !== authenticated : needsCoAuthorScan(entry.stats, authenticated)) return undefined
+  if (entry.partial ? entry.partial.authenticated !== authenticated :
+    needsCoAuthorScan(entry.stats, authenticated) || needsStarHistory(entry.stats, authenticated)) return undefined
   return entry.stats
 }
 
@@ -80,7 +85,8 @@ export async function loadSavedReport(
     .catch(() => undefined)
   if (!saved) return undefined
   const now = Date.now()
-  if (isCompleteReport(saved.stats) && !needsCoAuthorScan(saved.stats, !!options.authenticated) && usable(saved.stats, saved.storedAt, now)) {
+  if (isCompleteReport(saved.stats) && !needsCoAuthorScan(saved.stats, !!options.authenticated)
+    && !needsStarHistory(saved.stats, !!options.authenticated) && usable(saved.stats, saved.storedAt, now)) {
     remember(saved.stats, saved.storedAt, null)
     return saved
   }

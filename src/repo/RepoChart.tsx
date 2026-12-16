@@ -1,7 +1,72 @@
 import { useMemo, useState } from 'react'
 import { Heading } from '@primer/react-brand/esm'
-import { formatDate, formatInt, MONTH_NAMES, plural } from '../app/fmt.ts'
+import { formatCompact, formatDate, formatInt, MONTH_NAMES, plural } from '../app/fmt.ts'
+import { TrackDisclosure } from '../app/components/TrackDisclosure.tsx'
+import { spaceStarTicks, starHistoryRanges, starPlot, type RepoStarHistory, type StarSeries } from './stars.ts'
 import type { ReleaseEntry, WeekBucket } from './types.ts'
+
+function StarTrend({ series, range }: { series: StarSeries; range: keyof RepoStarHistory }) {
+  const { dots, ticks } = starPlot(series, range)
+  const last = dots.at(-1)!
+  const wide = new Set(spaceStarTicks(ticks, range === 'year' ? 0.074 : 0.095))
+  const medium = new Set(spaceStarTicks(ticks, range === 'year' ? 0.09 : 0.12))
+  const compact = new Set(spaceStarTicks(ticks, range === 'year' ? 0.18 : 0.23))
+  return (
+    <div className="rp-star-chart__trend" aria-hidden="true">
+      <div className="rp-star-chart__scale">{last.total > 0 && <span>{formatCompact(last.total)}</span>}<span>0</span></div>
+      <div className="rp-star-chart__graph">
+        <svg className="rp-star-chart__plot" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path d="M0 0H100 M0 50H100 M0 100H100" className="rp-star-chart__grid" />
+          <polyline points={`0,100 ${dots.map(({ x, y }) => `${x * 100},${(1 - y) * 100}`).join(' ')}`} className="rp-star-chart__line" />
+        </svg>
+        {dots.map(({ through, total, x, y }) => (
+          <span key={through} className="rp-star-chart__dot" style={{ left: `${x * 100}%`, top: `${(1 - y) * 100}%` }}
+            title={`${formatDate(through, 'short')}: ${formatInt(total)} ${plural(total, 'star')}`} />
+        ))}
+      </div>
+      <div className="rp-star-chart__axis">
+        {ticks.map((tick) => (
+          <span key={tick.label} data-compact={compact.has(tick) || undefined} data-medium={medium.has(tick) || undefined}
+            data-wide={wide.has(tick) || undefined} style={{ left: `${tick.x * 100}%` }}>
+            {tick.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function StarHistoryCharts({ history, year }: { history: RepoStarHistory | undefined; year: number }) {
+  return (
+    <div className="rp-star-charts">
+      {starHistoryRanges(history, year).map(({ range, label, series }) => {
+        const last = series?.points.at(-1)
+        return (
+          <figure className="wr-card rp-chart-card rp-star-chart" key={range} data-range={range}>
+            <figcaption>
+              <Heading as="h3" size="6" className="rp-h3">{label}</Heading>
+              {last && <p className="rp-star-chart__total">{formatInt(last.total)} {plural(last.total, 'star')}</p>}
+            </figcaption>
+            {series && last ? <>
+              <StarTrend series={series} range={range} />
+              <p className="rp-star-chart__period"><time dateTime={series.from}>{formatDate(series.from, 'short')}</time> – <time dateTime={last.through}>{formatDate(last.through, 'short')}</time></p>
+              <TrackDisclosure as="h4" icon="star" title={`Data: ${label}`}>
+                <div className="rp-chart__table" role="region" aria-label={`${label} data`} tabIndex={0}>
+                  <table aria-label={label}>
+                    <thead><tr><th scope="col">Through</th><th scope="col">Cumulative stars</th></tr></thead>
+                    <tbody>{series.points.map(({ through, total }) => (
+                      <tr key={through}><th scope="row">{formatDate(through, 'short')}</th><td>{formatInt(total)}</td></tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              </TrackDisclosure>
+            </> : <p>{history ? 'Not enough star history to chart this range.' : 'Refresh this saved Flashback to load star history.'}</p>}
+          </figure>
+        )
+      })}
+    </div>
+  )
+}
 
 const BAR = 14
 const GAP = 4

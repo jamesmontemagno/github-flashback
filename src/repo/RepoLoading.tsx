@@ -176,6 +176,7 @@ export function RepoLoading({ owner, repo, year, progress, onCancel }: RepoLoadi
       )}
       <p className="wr-muted rp-budget">
         This uses about {hasToken ? REPO_REQUEST_BUDGET.authenticatedTypical : REPO_REQUEST_BUDGET.typical} of the {hasToken ? '5,000' : '60'} requests GitHub gives you each hour.
+        {' '}Lifetime star history may use extra requests if there’s room.
       </p>
 
       <div className="wr-loading__actions">

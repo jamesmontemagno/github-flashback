@@ -289,7 +289,7 @@ describe('collectRepo: a typical past year', () => {
     expect(searches).toHaveLength(REPO_REQUEST_BUDGET.search)
     expect(env.maxSearching()).toBe(1)
     expect(env.calls.length).toBe(stats.budget.requests)
-    expect(stats.budget.requests).toBeLessThanOrEqual(REPO_REQUEST_BUDGET.typical)
+    expect(stats.budget.requests - (env.apiCalls('/stargazers').length - 2)).toBeLessThanOrEqual(REPO_REQUEST_BUDGET.typical)
     expect(stats.budget.requests).toBeLessThanOrEqual(REPO_REQUEST_BUDGET.worst)
     expect(stats.budget.authenticated).toBe(false)
     expect(searches.every((c) => (c.url.searchParams.get('q') ?? '').includes('repo:acme/widgets'))).toBe(true)
@@ -742,21 +742,26 @@ describe('collectRepo: statistics that GitHub is still computing', () => {
 })
 
 describe('collectRepo: stars gained', () => {
-  it('reads the year from two pages of GitHub’s star history, never the stargazer list', async () => {
+  it('reuses yearly pages for lifetime history, never reading the stargazer list', async () => {
     const env = createWorld()
     const stats = await collectRepo(base, deps(env))
     const pages = env.apiCalls('/stargazers')
-    expect(pages.map((c) => c.url.pathname.endsWith('/stargazers/history'))).toEqual([true, true])
-    expect(pages.map((c) => c.url.searchParams.get('page')).sort()).toEqual(['1', '2'])
-    expect(pages.every((c) => c.url.searchParams.get('per_page') === '30')).toBe(true)
+    expect(pages.every((c) => c.url.pathname.endsWith('/stargazers/history') && c.url.searchParams.get('per_page') === '30')).toBe(true)
+    expect(pages.map((c) => Number(c.url.searchParams.get('page'))).sort((a, b) => a - b)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1))
     expect(stats.totals.starsGained).toMatchObject({ provenance: 'exact', value: 30 })
+    expect(stats.starHistory?.year?.points.at(-1)).toEqual({ through: '2025-12-31', total: 30 })
+    expect(stats.starHistory?.lifetime?.from).toBe('2019-05-04')
+    expect(stats.starHistory?.lifetime?.points.at(-1)).toEqual({ through: NOW.toISOString().slice(0, 10), total: 120 })
+    expect(stats.starHistory?.lifetime?.points.length).toBeLessThanOrEqual(24)
   })
 
-  it('needs a single page for the current year and does not skip huge repositories', async () => {
-    const env = createWorld({ repo: { stargazers_count: 250_000 }, starDates: ['2026-01-03T10:00:00Z', '2026-02-09T10:00:00Z', '2025-12-31T10:00:00Z'] })
+  it('keeps the current-year chart for a popular old repo when lifetime pages exceed the signed-out budget', async () => {
+    const env = createWorld({ repo: { stargazers_count: 250_000, created_at: '2008-02-01T00:00:00Z' }, starDates: ['2026-01-03T10:00:00Z', '2026-02-09T10:00:00Z', '2025-12-31T10:00:00Z'] })
     const stats = await collectRepo({ ...base, year: 2026 }, deps(env))
     expect(env.apiCalls('/stargazers')).toHaveLength(1)
     expect(stats.totals.starsGained).toMatchObject({ provenance: 'exact', value: 2 })
+    expect(stats.starHistory?.year?.points.at(-1)?.total).toBe(2)
+    expect(stats.starHistory?.lifetime).toBeNull()
     expect(stats.repo.stars).toBe(250_000)
   })
 
@@ -781,6 +786,7 @@ describe('collectRepo: stars gained', () => {
     expect(env.apiCalls('/stargazers')).toHaveLength(0)
     expect(env.apiCalls('/forks')).toHaveLength(0)
     expect(stats.totals.starsGained).toMatchObject({ value: 0 })
+    expect(stats.starHistory?.lifetime?.points.at(-1)?.total).toBe(0)
     expect(stats.totals.forksGained).toMatchObject({ value: 0 })
   })
 })
@@ -1012,7 +1018,7 @@ describe('collectRepo: tokens', () => {
     expect(graphqlCalls.every((call) => call.headers.get('authorization') === `Bearer ${token}`)).toBe(true)
     expect(restSearches.every((call) => call.url.pathname === '/search/commits')).toBe(true)
     expect(restSearches).toHaveLength(3)
-    expect(authenticated.budget.requests).toBe(REPO_REQUEST_BUDGET.authenticatedTypical)
+    expect(authenticated.budget.requests - (env.apiCalls('/stargazers').length - 2)).toBe(REPO_REQUEST_BUDGET.authenticatedTypical)
     expect(env.calls.length).toBe(authenticated.budget.requests)
     expect(JSON.stringify(authenticated)).not.toContain(token)
   })
