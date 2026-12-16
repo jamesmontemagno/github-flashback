@@ -155,6 +155,8 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
     .reverse()
 
   const createdAt = '2011-01-26T19:01:12Z'
+  const createdDay = createdAt.slice(0, 10)
+  const lastDayMs = Date.parse(through)
   const monthlyStars = new Map<string, number>()
   for (let y = 2011; y <= year; y++) {
     for (let month = 1; month <= 12; month++) {
@@ -164,8 +166,8 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
       }
     }
   }
-  const yearStars = starSeries(Date.parse(start), Date.parse(through), monthlyStars)
-  const lifetimeStars = starSeries(Date.parse(createdAt), Date.parse(through), monthlyStars)
+  const yearStars = through < createdDay ? null : starSeries(Date.parse(start < createdDay ? createdDay : start), lastDayMs, monthlyStars)
+  const lifetimeStars = through < createdDay ? null : starSeries(Date.parse(createdDay), lastDayMs, monthlyStars)
 
   return {
     repo: {
@@ -173,7 +175,7 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
       name: DEMO_REPO,
       description: 'My first repository on GitHub!',
       avatarUrl: avatar(DEMO_OWNER, 0),
-      stars: lifetimeStars.points.at(-1)!.total,
+      stars: lifetimeStars?.points.at(-1)?.total ?? 0,
       forks: 1_307,
       language: 'TypeScript',
       license: 'MIT',
@@ -200,7 +202,7 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
     languages: { TypeScript: 612_400, JavaScript: 181_900, CSS: 88_300, HTML: 71_600, Shell: 29_100 },
     releases,
     releasesTruncated: false,
-    stars: { gained: yearStars.points.at(-1)!.total, pages: 0 },
+    stars: { gained: yearStars?.points.at(-1)?.total ?? 0, pages: 0 },
     starHistory: { year: yearStars, lifetime: lifetimeStars },
     forksGained: { gained: 97, atLeast: false },
     copilot: {

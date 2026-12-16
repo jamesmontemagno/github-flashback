@@ -97,16 +97,16 @@ export function standout(stats: RepoStats): (RepoHighlight & { art: 'crew' | 'sp
 
 export function repoDesignCopy(stats: RepoStats, design: RepoDesign) {
   if (design === 'yearbook') return { alt: repoAlt(stats), text: repoShareText(stats) }
+  const intro = `${stats.repo.fullName} · ${reportPeriod(stats)}`
   if (design === 'stars') {
     const summary = `${STAR_HISTORY_BASIS}. ${starHistorySummary(stats.starHistory, stats.year)}`
-    return { alt: `Star History card for ${stats.repo.fullName}. ${summary}`, text: `${stats.repo.fullName}: ${summary} ${brandConfig.hashtag}` }
+    return { alt: `Star History card for ${intro}. ${summary}`, text: `${intro}: ${summary} ${brandConfig.hashtag}` }
   }
   const fact = repoHighlight(stats, design)
   if (!fact) throw new Error('This card needs data not available in the report.')
   const name = repoDesigns.find((d) => d.id === design)!.name
   const release = design === 'ship' ? latestRelease(stats) : undefined
   const info = [factText(fact), fact.detail, release && `${release.tag} (${formatDate(release.date, 'short')})`].filter(Boolean).join('. ')
-  const intro = `${stats.repo.fullName} · ${reportPeriod(stats)}`
   const pictured = design === 'crew' && isKnown(stats.people.contributors) ? stats.people.contributors.value.length : 0
   const mural = pictured ? ` Avatars or initials for ${formatInt(pictured)} identified ${plural(pictured, 'profile')}.` : ''
   return { alt: `${name} card for ${intro}. ${info}.${mural}`, text: `${intro}: ${info}. ${brandConfig.hashtag}` }

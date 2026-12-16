@@ -37,7 +37,7 @@ describe('repo poster stories', () => {
 
   it('carries partial-year and sample labels into overview and specialty share copy', () => {
     const partial = { ...stats, through: '2024-06-30', isPartialYear: true }
-    for (const design of ['yearbook', 'pulse'] as const) {
+    for (const design of ['yearbook', 'pulse', 'stars'] as const) {
       const { alt, text } = repoDesignCopy(partial, design)
       expect(alt).toContain('2024 through 2024-06-30 (sample data)')
       expect(text).toContain('2024 through 2024-06-30 (sample data)')
