@@ -24,7 +24,7 @@ import { ReportChapters } from '../app/dashboard/ReportChapters.tsx'
 import type { RepoStat, RepoStats } from './types.ts'
 import { contributorCredits, SHUFFLED_CREDITS_NOTE, type ContributorCredit } from './credits.ts'
 import { COPILOT_NAME, hasCopilot } from './compute.ts'
-import { ReleaseChart, WeeklyChart } from './RepoChart.tsx'
+import { ReleaseChart, StarHistoryCharts, WeeklyChart } from './RepoChart.tsx'
 import { hoursText, isKnown, repoHeadline, statText, weekdayName } from './copy.ts'
 
 const RepoShare = lazy(() => import('./RepoShare.tsx'))
@@ -779,7 +779,10 @@ function RepoReport({ stats, navigate, onRefresh, openVideo }: {
           label="Your repository Flashback story" navigationLabel="Repository Flashback chapters"
           chapters={[
             { label: 'Overview', content: <><Numbers stats={stats} /><Stack stats={stats} /><PersonalityCard stats={stats} /></> },
-            { label: 'Timeline', content: <><Rhythm stats={stats} /><Speed stats={stats} /></> },
+            { label: 'Timeline', content: <><Rhythm stats={stats} /><Section id="star-history" title="Star history">
+              <p className="wr-muted rp-star-history__note">Each dot shows a cumulative count. Only stars GitHub still counts are included.</p>
+              <StarHistoryCharts history={stats.starHistory} year={stats.year} />
+            </Section><Speed stats={stats} /></> },
             { label: 'Contributors', content: <><People stats={stats} /><CopilotSection stats={stats} /></> },
             { label: 'Releases', content: <Section id="releases" title="Shipped this year"><Releases stats={stats} /></Section> },
             { label: 'Video', content: (

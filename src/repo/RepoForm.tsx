@@ -95,7 +95,7 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
         </Button>
       </div>
       {saved && target && onOpenSaved && <SavedCopyButton saved={saved} onOpen={() => onOpenSaved(target.owner, target.repo, Number(year))} />}
-      {!signedIn && <p className="rp-budget">Uses about {REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests.</p>}
+      {!signedIn && <p className="rp-budget">Uses about {REPO_REQUEST_BUDGET.typical} of GitHub's 60 free requests, plus extra for lifetime star history when there’s room.</p>}
       <p id={errorId} className="wr-form__error" role="status" aria-live="polite">
         {error ?? ''}
       </p>

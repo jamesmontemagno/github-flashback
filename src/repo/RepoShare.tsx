@@ -27,7 +27,9 @@ export default function RepoShare({ stats }: { stats: RepoStats }) {
   const [size, setSize] = useState<RepoCardSize>('landscape')
   const [theme, setTheme] = useState<RepoCardTheme>(defaultCardTheme)
   const [picked, setPicked] = useState<RepoDesign>('yearbook')
-  const available = useMemo(() => repoDesigns.filter((d) => d.id === 'yearbook' || repoHighlight(stats, d.id)), [stats])
+  const available = useMemo(() => repoDesigns.filter(({ id }) => id === 'yearbook' || (
+    id === 'stars' ? stats.starHistory?.year || stats.starHistory?.lifetime : repoHighlight(stats, id)
+  )), [stats])
   const index = Math.max(0, available.findIndex((d) => d.id === picked))
   const { id: design, name } = available[index]!
   const [status, setStatus] = useState('')

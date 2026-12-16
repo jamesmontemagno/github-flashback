@@ -85,6 +85,18 @@ describe('complete reports', () => {
     expect(getCachedReport(stats.repo.owner, stats.repo.name, 2024)).toEqual(stats)
   })
 
+  it('refreshes reports saved before star charts without removing the saved copy', async () => {
+    const stats = demoRepoStats(2024, START)
+    delete stats.starHistory
+    const { owner, name } = stats.repo
+    cacheReport(stats, false)
+    await settle()
+
+    expect(getCachedReport(owner, name, 2024)).toBeUndefined()
+    expect(await loadSavedReport(owner, name, 2024)).toBeUndefined()
+    expect((await loadSavedReport(owner, name, 2024, { fallback: true }))?.stats).toEqual(stats)
+  })
+
   it.each([undefined, CO_AUTHOR_SCAN_VERSION + 1])('require a current scan for automatic signed-in reuse (saved version: %s)', async (version) => {
     const stats = demoRepoStats(2024, START)
     stats.budget.authenticated = true

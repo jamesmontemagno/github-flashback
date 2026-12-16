@@ -108,6 +108,11 @@ describe('RepoScreen without a repository', () => {
 })
 
 describe('RepoScreen demo', () => {
+  it('shows the existing empty state for a year before the sample repository was created', async () => {
+    await mount({ owner: 'octocat', repo: 'Hello-World', year: 2010, demo: true })
+    await settle(() => expect(host.querySelector('.rp-nothing')?.textContent).toContain('Try a later year'))
+  })
+
   it('renders a full report with zero network requests', async () => {
     const fetchSpy = vi.fn(() => Promise.reject(new Error('the demo must not use the network')))
     vi.stubGlobal('fetch', fetchSpy)

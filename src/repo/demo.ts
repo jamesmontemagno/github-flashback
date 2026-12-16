@@ -5,6 +5,7 @@
 import { addDays, eachDay, yearStart } from '../data/dates.ts'
 import type { IsoDate } from '../stats/types.ts'
 import { computeRepoStats } from './compute.ts'
+import { starSeries } from './stars.ts'
 import type { RawCommitWeek, RawContributorStats, RawRelease, RawTimedItem, RepoRaw, RepoStats } from './types.ts'
 import { isoOfSeconds, sundayOf, weekdayOfIso, yearOfIso } from './weeks.ts'
 
@@ -153,17 +154,32 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
     })
     .reverse()
 
+  const createdAt = '2011-01-26T19:01:12Z'
+  const createdDay = createdAt.slice(0, 10)
+  const lastDayMs = Date.parse(through)
+  const monthlyStars = new Map<string, number>()
+  for (let y = 2011; y <= year; y++) {
+    for (let month = 1; month <= 12; month++) {
+      const key = `${y}-${String(month).padStart(2, '0')}`
+      if (`${key}-${y === 2011 && month === 1 ? '26' : '10'}` <= through) {
+        monthlyStars.set(key, 2 * (y - 2010) + (month * 17 + y) % 22)
+      }
+    }
+  }
+  const yearStars = through < createdDay ? null : starSeries(Date.parse(start < createdDay ? createdDay : start), lastDayMs, monthlyStars)
+  const lifetimeStars = through < createdDay ? null : starSeries(Date.parse(createdDay), lastDayMs, monthlyStars)
+
   return {
     repo: {
       owner: DEMO_OWNER,
       name: DEMO_REPO,
       description: 'My first repository on GitHub!',
       avatarUrl: avatar(DEMO_OWNER, 0),
-      stars: 4_218,
+      stars: lifetimeStars?.points.at(-1)?.total ?? 0,
       forks: 1_307,
       language: 'TypeScript',
       license: 'MIT',
-      createdAt: '2011-01-26T19:01:12Z',
+      createdAt,
       archived: false,
       isFork: false,
       isEmpty: false,
@@ -186,7 +202,8 @@ export function demoRepoRaw(year: number, now: Date = new Date()): RepoRaw {
     languages: { TypeScript: 612_400, JavaScript: 181_900, CSS: 88_300, HTML: 71_600, Shell: 29_100 },
     releases,
     releasesTruncated: false,
-    stars: { gained: 412, pages: 2 },
+    stars: { gained: yearStars?.points.at(-1)?.total ?? 0, pages: 0 },
+    starHistory: { year: yearStars, lifetime: lifetimeStars },
     forksGained: { gained: 97, atLeast: false },
     copilot: {
       agentCommits: { total: 140, incomplete: false },

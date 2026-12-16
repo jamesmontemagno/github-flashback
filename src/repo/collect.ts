@@ -11,7 +11,7 @@
  *           GET /repos/{o}/{r}/languages               1
  *           GET /repos/{o}/{r}/releases                ≤2
  *           GET /repos/{o}/{r}/forks                   1   newest 100, to count forks created this year
- *           GET /repos/{o}/{r}/stargazers/history      ≤4  weekly star history, to count "stars gained" (≤3 pages cover a year)
+ *           GET /repos/{o}/{r}/stargazers/history      ≤4  for the selected year; lifetime history uses spare capacity
  *   search  6 × GET /search/issues|commits             6   PRs opened / merged / closed unmerged, issues opened / closed, commits
  *           4 × GET /search/issues|commits             4   GitHub Copilot: coding agent commits and PRs, co-authored commits, code reviews
  *           ≤2 × GET /search/commits                   ≤2  only when Copilot committed this year in an older repo: did it commit here before?
@@ -39,7 +39,7 @@ import { isValidRepoName, isValidUsername } from '../app/username.ts'
 import { computeRepoStats, CONTRIBUTOR_STATS_CAP, dailyFromCommitActivity } from './compute.ts'
 import { sampleContributors } from './contributors.ts'
 import { RepoNotFoundError } from './errors.ts'
-import { countStarsGained, STAR_HISTORY_PAGE_SIZE, type StarHistoryWeek } from './stars.ts'
+import { countStarsGained, STAR_HISTORY_PAGE_SIZE, starSeries, type StarHistoryWeek } from './stars.ts'
 import type {
   RawAgentPullRequests,
   RawCommitWeek,
@@ -61,6 +61,7 @@ import { REPO_REQUEST_BUDGET } from './budget.ts'
 export { REPO_REQUEST_BUDGET }
 
 const STAR_PAGES = 4
+const LIFETIME_STAR_PAGES = 36
 const SAMPLE_SIZE = 100
 const RELEASE_PAGES = 2
 /** Waits between retries of a statistics endpoint that answered 202 (still computing). */
@@ -132,7 +133,9 @@ function parseRepo(json: unknown): RawRepo {
   const owner = str(dig(root, 'owner', 'login'))
   const name = str(root.name)
   const createdAt = str(root.created_at)
-  if (!owner || !name || !createdAt) throw new TypeError('Repository is missing its name or creation date')
+  if (!owner || !name || !createdAt || !Number.isFinite(Date.parse(createdAt))) {
+    throw new TypeError('Repository is missing its name or a valid creation date')
+  }
   const license = dig(root, 'license')
   const licenseName = isRecord(license) ? (str(license.spdx_id) && license.spdx_id !== 'NOASSERTION' ? str(license.spdx_id) : str(license.name)) : null
   return {
@@ -240,11 +243,14 @@ function parseReleases(json: unknown): ReleasePage {
 }
 
 function parseStarHistory(json: unknown): StarHistoryWeek[] {
-  return expectArray(json, 'star history').flatMap((entry): StarHistoryWeek[] => {
+  return expectArray(json, 'star history').map((entry) => {
     const week = dig(entry, 'week')
     const days = dig(entry, 'days')
-    if (typeof week !== 'number' || !Number.isFinite(week) || !Array.isArray(days) || days.length !== 7) return []
-    return [{ startMs: week * 1000, days: days.map((d) => num(d)) }]
+    if (typeof week !== 'number' || !Number.isFinite(week) || !Array.isArray(days) || days.length !== 7 ||
+      !days.every((d): d is number => typeof d === 'number' && Number.isSafeInteger(d) && d >= 0)) {
+      throw new TypeError('GitHub returned an invalid week of star history')
+    }
+    return { startMs: week * 1000, days }
   })
 }
 
@@ -623,46 +629,80 @@ export async function collectRepoRaw(options: CollectRepoOptions, deps: CollectR
     ]),
   )
 
-  const starsWork = tracked(
-    'stars',
-    Promise.all([
-      (async () => {
-        if (meta.stars === 0) {
-          raw.stars = { gained: 0, pages: 0 }
-          return
-        }
-        raw.stars = await attempt<RawStarsResult>(ctx, 'stars gained', async () => {
-          const result = await countStarsGained({
-            startMs: Date.parse(`${start}T00:00:00Z`),
-            endMs: Date.parse(`${addDays(through, 1)}T00:00:00Z`),
-            createdMs: Date.parse(meta.createdAt),
-            nowMs: now.getTime(),
-            maxPages: STAR_PAGES,
-            fetchPage: (page) => client.get(`${path}/stargazers/history?per_page=${STAR_HISTORY_PAGE_SIZE}&page=${page}`, parseStarHistory, { step: 'stars' }),
-          })
-          if (!result) throw new TypeError('The star history pages did not line up with the year')
-          return result
+  const starPages = new Map<number, Promise<StarHistoryWeek[]>>()
+  const fetchStarPage = (page: number) => {
+    const cached = starPages.get(page)
+    if (cached) return cached
+    const pending = client.get(`${path}/stargazers/history?per_page=${STAR_HISTORY_PAGE_SIZE}&page=${page}`, parseStarHistory, { step: 'stars' })
+    starPages.set(page, pending)
+    return pending
+  }
+  const nowMs = now.getTime()
+  const createdMs = Date.parse(meta.createdAt)
+  const yearStartMs = Date.parse(start)
+  const yearEndMs = Date.parse(addDays(through, 1))
+  const starsWork = Promise.all([
+    (async () => {
+      if (meta.stars === 0) {
+        const from = Math.max(yearStartMs, Date.parse(meta.createdAt.slice(0, 10)))
+        const last = Math.min(yearEndMs - 1, nowMs)
+        raw.stars = { gained: 0, pages: 0, series: from <= last ? starSeries(from, last) : undefined }
+        return
+      }
+      raw.stars = await attempt<RawStarsResult>(ctx, 'stars gained', async () => {
+        const result = await countStarsGained({
+          startMs: yearStartMs,
+          endMs: yearEndMs,
+          createdMs,
+          nowMs,
+          maxPages: STAR_PAGES,
+          fetchPage: fetchStarPage,
         })
-      })(),
-      (async () => {
-        if (meta.forks === 0) {
-          raw.forksGained = { gained: 0, atLeast: false }
-          return
-        }
-        raw.forksGained = await attempt<RawForksResult | null>(ctx, 'forks', async () => {
-          const times = await client.get(`${path}/forks?sort=newest&per_page=100`, parseForkTimes, { step: 'stars' })
-          const from = Date.parse(`${start}T00:00:00Z`)
-          const to = Date.parse(`${addDays(through, 1)}T00:00:00Z`)
-          const gained = times.filter((t) => t >= from && t < to).length
-          const reachedStart = times.length < 100 || times.some((t) => t < from)
-          if (reachedStart) return { gained, atLeast: false }
-          return gained > 0 ? { gained, atLeast: true } : null
-        })
-      })(),
-    ]),
-  )
+        if (!result) throw new TypeError('The star history pages did not line up with the year')
+        return result
+      })
+    })(),
+    (async () => {
+      if (meta.forks === 0) {
+        raw.forksGained = { gained: 0, atLeast: false }
+        return
+      }
+      raw.forksGained = await attempt<RawForksResult | null>(ctx, 'forks', async () => {
+        const times = await client.get(`${path}/forks?sort=newest&per_page=100`, parseForkTimes, { step: 'stars' })
+        const gained = times.filter((t) => t >= yearStartMs && t < yearEndMs).length
+        const reachedStart = times.length < 100 || times.some((t) => t < yearStartMs)
+        if (reachedStart) return { gained, atLeast: false }
+        return gained > 0 ? { gained, atLeast: true } : null
+      })
+    })(),
+  ])
 
   await Promise.all([prsWork, issuesWork, commitsWork, copilotWork, peopleWork, rhythmWork, releasesWork, starsWork])
+  raw.starHistory = { year: raw.stars?.series ?? null, lifetime: null }
+  if (raw.stars && createdMs <= nowMs) {
+    if (meta.stars === 0) {
+      raw.starHistory.lifetime = starSeries(createdMs, nowMs)
+    } else if (state.rateLimitedUntil === null) {
+      const remaining = client.rateLimit().remaining
+      const extra = Math.max(0, Math.min(
+        authenticated() ? LIFETIME_STAR_PAGES : REPO_REQUEST_BUDGET.worst - client.requestsMade,
+        remaining === null ? Infinity : remaining - 5,
+      ))
+      const existing = starPages.size
+      const lifetime = await attempt(ctx, 'lifetime star history', () => countStarsGained({
+        startMs: Date.parse(meta.createdAt.slice(0, 10)), endMs: nowMs + 1, createdMs, nowMs,
+        maxPages: Math.min(LIFETIME_STAR_PAGES, existing + extra),
+        fetchPage: (page) => {
+          if (!starPages.has(page) && starPages.size >= existing + extra) {
+            throw new RangeError('The report reached its star history page budget')
+          }
+          return fetchStarPage(page)
+        },
+      }))
+      raw.starHistory.lifetime = lifetime?.series ?? null
+    }
+  }
+  finish('stars')
   raw.budget = { requests: client.requestsMade, rateLimitedUntil: state.rateLimitedUntil, authenticated: authenticated() }
   if (state.rateLimitedUntil !== null) {
     ctx.warn("GitHub's rate limit cut this report short, so some results may be incomplete or unavailable.")

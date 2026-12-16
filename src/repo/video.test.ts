@@ -18,12 +18,21 @@ describe('repository video cuts', () => {
     const recap = planRepoVideo(stats, 'recap', 'vertical')
     const thanks = planRepoVideo(stats, 'thanks', 'vertical')
     for (const cut of [recap, thanks]) expect(cut.scenes[0]).toMatchObject({ kind: 'intro', title: 'octocat/Hello-World · 2024 Flashback' })
-    expect(recap.scenes.map((s) => s.kind)).toEqual(expect.arrayContaining(['totals', 'rhythm', 'languages', 'credits']))
+    expect(recap.scenes.map((s) => s.kind)).toEqual(expect.arrayContaining(['totals', 'rhythm', 'languages', 'stars', 'credits']))
+    expect(recap.scenes.find((s) => s.kind === 'stars')?.alt).toMatch(/2024 stars gained: [\d,]+ through .*Stars since creation: [\d,]+ through/)
     expect(thanks.scenes.every((s) => ['intro', 'credits', 'outro'].includes(s.kind))).toBe(true)
     expect(recap.scenes.find((s) => s.kind === 'spotlight')).toMatchObject({ fact: { label: 'first-time contributors', art: 'crew' } })
     expect(thanks.duration).toBeLessThan(recap.duration)
     expect(recap.scenes.at(-2)?.kind).toBe('credits')
     expect(recap.scenes.at(-1)?.kind).toBe('outro')
+  })
+
+  it('labels a missing lifetime series and skips the scene when neither range is available', () => {
+    const partial = { ...stats, starHistory: { year: stats.starHistory!.year, lifetime: null } }
+    expect(planRepoVideo(partial, 'recap', 'landscape').scenes.find((s) => s.kind === 'stars')?.alt)
+      .toContain('Stars since creation: history unavailable.')
+    const missing = { ...stats, starHistory: { year: null, lifetime: null } }
+    expect(planRepoVideo(missing, 'recap', 'landscape').scenes.some((s) => s.kind === 'stars')).toBe(false)
   })
 
   it('matches the spotlight photo to the available fact without attributing unknown newcomers', () => {
@@ -154,6 +163,7 @@ describe('repository video cuts', () => {
       languages: unavailable([]),
       people: { ...stats.people, contributors: unavailable([]) },
       copilot: noCopilot,
+      starHistory: { year: null, lifetime: null },
     }
     expect(planRepoVideo(empty, 'recap', 'square').scenes.map((s) => s.kind)).toEqual(['intro', 'outro'])
     expect(planRepoVideo(empty, 'thanks', 'square').scenes.at(-1)).toMatchObject({ total: null, people: [] })

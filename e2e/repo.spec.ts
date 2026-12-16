@@ -209,6 +209,8 @@ test('repository videos offer both cuts and every format, with accessible reduce
   const panel = page.getByTestId('video-panel')
   await expect(panel.getByRole('button', { name: 'Next slide' })).toBeVisible()
   await expect(panel.getByRole('radio', { name: 'Repo recap' })).toHaveAttribute('aria-checked', 'true')
+  for (let i = 0; i < 4; i++) await panel.getByRole('button', { name: 'Next slide' }).click()
+  await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene Star history.*2024 stars gained.*Stars since creation/)
   await panel.getByRole('radio', { name: 'Contributor thanks' }).click()
   await expect(panel.getByTestId('video-canvas')).toHaveAccessibleName(/scene octocat\/Hello-World · 2024 Flashback/)
   await panel.getByRole('button', { name: 'Next slide' }).click()
@@ -305,7 +307,7 @@ test('old bot-filter links show the standard report, cards, and video credits', 
 
   await showRepoChapter(page, 'Share')
   const share = page.getByTestId('repo-share')
-  await share.getByRole('button', { name: 'Card 4 of 6', exact: true }).click()
+  await share.getByRole('button', { name: 'Card 4 of 7', exact: true }).click()
   await expect(share.getByRole('img', { name: /Crew card.*≈25 contributors.*≈13 first-time contributors.*25 identified profiles/ })).toBeVisible()
   await expect(share.getByRole('link', { name: 'Share on LinkedIn (opens in a new tab)' })).toHaveAttribute('href', /year%3D2024$/)
 
@@ -322,13 +324,13 @@ test('old bot-filter links show the standard report, cards, and video credits', 
   await page.reload()
   await showRepoChapter(page, 'Share')
   await expect(filter).toHaveCount(0)
-  await share.getByRole('button', { name: 'Card 4 of 6', exact: true }).click()
+  await share.getByRole('button', { name: 'Card 4 of 7', exact: true }).click()
   await expect(share.getByRole('img', { name: /Crew card.*≈25 contributors.*≈13 first-time contributors.*25 identified profiles/ })).toBeVisible()
   expect(apiCalls).toEqual([])
 })
 
 const highDensity = test.extend({ deviceScaleFactor: 2 })
-highDensity('browses six designs and downloads the selected theme, design, and size', async ({ page }, testInfo) => {
+highDensity('browses seven designs and downloads the selected theme, design, and size', async ({ page }, testInfo) => {
   await mockNetwork(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./#/repo/octocat/Hello-World?year=2024&demo=1')
@@ -337,7 +339,7 @@ highDensity('browses six designs and downloads the selected theme, design, and s
   const designs = share.getByRole('button', { name: /^Card \d+ of \d+$/ })
   const themes = share.getByRole('group', { name: 'Theme', exact: true })
   const sizes = share.getByRole('group', { name: 'Size', exact: true })
-  await expect(designs).toHaveCount(6)
+  await expect(designs).toHaveCount(7)
   await expect(themes).toBeVisible()
   await expect(sizes).toBeVisible()
   await expect(share.locator('.cg-actions button')).toHaveText(['Download PNG', 'Copy image', 'Download all'])
@@ -350,7 +352,7 @@ highDensity('browses six designs and downloads the selected theme, design, and s
   await share.getByRole('button', { name: 'Previous card', exact: true }).click()
   await expect(share.getByRole('img', { name: /^Yearbook card/ })).toBeVisible()
   await share.getByRole('button', { name: 'Previous card', exact: true }).click()
-  await expect(share.getByRole('heading', { name: 'Shareable card: Stack Mix' })).toBeVisible()
+  await expect(share.getByRole('heading', { name: 'Shareable card: Star History' })).toBeVisible()
   await share.getByRole('button', { name: 'Next card', exact: true }).click()
   await expect(share.getByRole('heading', { name: 'Shareable card: Yearbook' })).toBeVisible()
   await share.getByRole('button', { name: 'Next card', exact: true }).click()
@@ -402,7 +404,7 @@ highDensity('browses six designs and downloads the selected theme, design, and s
     const archive = await pendingZip
     expect(archive.suggestedFilename()).toBe(`github-flashback-repo-2024-octocat-hello-world-all-${size}-light.zip`)
     const files = unzipSync(await readFile((await archive.path())!))
-    expect(Object.keys(files).sort()).toEqual(['crew', 'pace', 'pulse', 'ship', 'stack', 'yearbook'].map((design) =>
+    expect(Object.keys(files).sort()).toEqual(['crew', 'pace', 'pulse', 'ship', 'stack', 'stars', 'yearbook'].map((design) =>
       `github-flashback-repo-2024-octocat-hello-world-${design}-${size}-light.png`))
     for (const [name, bytes] of Object.entries(files)) {
       const png = PNG.sync.read(Buffer.from(bytes))

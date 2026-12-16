@@ -30,6 +30,7 @@ import { createAlbum, line, photoPair, printStripes, tilt, type AlbumFrame } fro
 import { isKnown, statText } from './copy.ts'
 import { creditName } from './credits.ts'
 import { drawFeatureArt, portrait } from './posters.ts'
+import { drawStarHistory } from './drawStarHistory.ts'
 import {
   FINALE_CHORD_AT,
   creditColumns,
@@ -252,6 +253,12 @@ export function buildRepoVideoProject(stats: RepoStats, { aspect, kind }: { aspe
         return creditPage(frame, sc)
       case 'outro':
         return finale(frame, sc)
+      case 'stars':
+        return frame.print(insetRect(body, 30), -0.015, sc.title, (photo) => {
+          env.ctx.fillStyle = withAlpha(forest, 0.86)
+          env.ctx.fillRect(photo.x, photo.y, photo.w, photo.h)
+          drawStarHistory(env, insetRect(photo, Math.min(photo.w, photo.h) * 0.045), stats.starHistory, stats.year, easeOutCubic(progress(lt, 0.65, 2.4)))
+        })
       case 'copilot': {
         const [first, ...more] = copilot
         if (!first) return
