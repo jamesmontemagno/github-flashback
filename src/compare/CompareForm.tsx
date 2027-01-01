@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
 import { parseUsernameInput } from '../app/username.ts'
-import { currentYear, yearOptions } from '../app/years.ts'
+import { defaultYear, yearOptions } from '../app/years.ts'
 import { Face } from '../app/dashboard/common.tsx'
 import { Icon } from '../app/components/icons.tsx'
 import { SavedCopyButton } from '../app/components/SavedCopyButton.tsx'
@@ -97,7 +97,7 @@ export function CompareForm({ initialA = '', initialB = '', initialYear, selecte
   const idB = `${uid}-b`
   const [a, setA] = useState(initialA)
   const [b, setB] = useState(initialB)
-  const [localYear, setYear] = useState(String(initialYear ?? currentYear()))
+  const [localYear, setYear] = useState(String(initialYear ?? defaultYear()))
   const year = String(selectedYear ?? Number(localYear))
   const [errorA, setErrorA] = useState<string | null>(null)
   const [errorB, setErrorB] = useState<string | null>(null)
