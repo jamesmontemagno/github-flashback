@@ -61,6 +61,7 @@ const click = async (element: Element, times = 1) => {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 3, 12, 0), toFake: ['Date', 'setTimeout', 'clearTimeout'] })
   host = document.createElement('div')
   document.body.appendChild(host)
   stubCanvas()
@@ -157,7 +158,6 @@ describe('EasterEggs', () => {
   })
 
   it('the toast can be dismissed with its button', async () => {
-    vi.useFakeTimers()
     mockReducedMotion(true)
     await mount()
     await typeKonami()
@@ -174,7 +174,6 @@ describe('EasterEggs', () => {
   })
 
   it('the toast leaves by itself after a few seconds', async () => {
-    vi.useFakeTimers()
     mockReducedMotion(true)
     await mount()
     await typeKonami()
@@ -212,7 +211,6 @@ describe('Mona cameo', () => {
   })
 
   it('retreats after about four seconds', async () => {
-    vi.useFakeTimers()
     await mount()
     await click(addFooterMark(), 7)
     await settle()
@@ -233,7 +231,6 @@ describe('Mona cameo', () => {
   })
 
   it('does not count slow clicks or clicks elsewhere', async () => {
-    vi.useFakeTimers()
     await mount()
     const mark = addFooterMark()
     for (let i = 0; i < 12; i++) {
@@ -294,7 +291,7 @@ describe('Mona cameo', () => {
 
 describe('new year greeting', () => {
   it('shows once, after a short pause, on Dec 31 / Jan 1 and never again that session', async () => {
-    vi.useFakeTimers({ now: new Date(2027, 0, 1, 12, 0), toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date(2027, 0, 1, 12, 0))
     await mount()
     expect(toast()).toBeNull()
     await act(async () => {
@@ -315,7 +312,7 @@ describe('new year greeting', () => {
 
   it('under reduced motion it is a toast only', async () => {
     mockReducedMotion(true)
-    vi.useFakeTimers({ now: new Date(2026, 11, 31, 9, 0), toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(new Date(2026, 11, 31, 9, 0))
     await mount()
     await act(async () => {
       vi.advanceTimersByTime(1300)
@@ -325,7 +322,6 @@ describe('new year greeting', () => {
   })
 
   it('does nothing on an ordinary day', async () => {
-    vi.useFakeTimers({ now: new Date(2026, 11, 3, 12, 0), toFake: ['Date', 'setTimeout', 'clearTimeout'] })
     await mount()
     await act(async () => {
       vi.advanceTimersByTime(5000)

@@ -7,7 +7,7 @@ import { onRadioGroupKeyDown, radioTabIndex } from '../radioGroup.ts'
 import { setFastPref, useFastPref } from '../speedPref.ts'
 import { setIncludePrivate, useIncludePrivate } from '../../boost/tokenStore.ts'
 import { brandConfig } from '../../brand/brand.config.ts'
-import { currentYear, yearOptions } from '../years.ts'
+import { defaultYear, yearOptions } from '../years.ts'
 import { findSavedProfile } from '../savedCopy.ts'
 import { useSavedCopy } from '../useSavedCopy.ts'
 import { SavedCopyButton } from './SavedCopyButton.tsx'
@@ -49,7 +49,7 @@ export function UsernameForm({
   const uid = useId()
   const inputId = `${uid}-user`
   const [value, setValue] = useState(initialUsername)
-  const [localYear, setYear] = useState(String(initialYear ?? currentYear()))
+  const [localYear, setYear] = useState(String(initialYear ?? defaultYear()))
   const year = String(selectedYear ?? Number(localYear))
   const [error, setError] = useState<string | null>(null)
   const [seenSuggestion, setSeenSuggestion] = useState(suggestedYear)

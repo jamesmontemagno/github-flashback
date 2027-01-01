@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, FormControl, Select, TextInput } from '@primer/react-brand/esm'
-import { currentYear, yearOptions } from '../app/years.ts'
+import { defaultYear, yearOptions } from '../app/years.ts'
 import { useHasBoostToken } from '../boost/tokenStore.ts'
 import { REPO_REQUEST_BUDGET } from './budget.ts'
 import { parseRepoInput } from './parse.ts'
@@ -25,7 +25,7 @@ export function RepoForm({ initialValue = '', initialYear, selectedYear, onSubmi
   const inputId = `${uid}-repo`
   const errorId = `${uid}-error`
   const [value, setValue] = useState(initialValue)
-  const [localYear, setYear] = useState(String(initialYear ?? currentYear()))
+  const [localYear, setYear] = useState(String(initialYear ?? defaultYear()))
   const year = String(selectedYear ?? Number(localYear))
   const [error, setError] = useState<string | null>(null)
   const signedIn = useHasBoostToken()

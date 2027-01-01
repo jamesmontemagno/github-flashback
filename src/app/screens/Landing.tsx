@@ -35,7 +35,7 @@ import { LandingImport } from "../../copilotCli/LandingImport.tsx";
 import { OpenProfileFile } from "../../profileFile/OpenProfileFile.tsx";
 import { clearOpenedProfile } from "../../profileFile/openedStore.ts";
 import { getCopilotCliState } from "../../copilotCli/store.ts";
-import { currentYear, yearOptions } from "../years.ts";
+import { defaultYear, yearOptions } from "../years.ts";
 import { CompareForm } from "../../compare/CompareForm.tsx";
 import { RepoForm } from "../../repo/RepoForm.tsx";
 import "../../boost/boost.css";
@@ -69,7 +69,7 @@ const refreshKeyFor = (route: PendingRoute): string =>
 
 export function Landing({ navigate, initialKind = "profile", initialYear }: { navigate: Navigate; initialKind?: WrapKind; initialYear?: number }) {
   useDocumentTitle(homeTitle);
-  const year = currentYear();
+  const year = defaultYear();
   const kindId = useId();
   const [kind, setKind] = useState<WrapKind>(initialKind);
   const [suggestedYear, setSuggestedYear] = useState<

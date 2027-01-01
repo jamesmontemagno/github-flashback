@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseHash, routeHref, routeKey } from './router.ts'
-import { normalizeYear, yearOptions } from './years.ts'
+import { defaultYear, normalizeYear, yearOptions } from './years.ts'
 
 const NOW = new Date(2026, 11, 3)
 
@@ -215,6 +215,23 @@ describe('years', () => {
 
   it('never goes before GitHub existed', () => {
     expect(yearOptions(new Date(2010, 0, 1))).toEqual([2010, 2009, 2008])
+    expect(defaultYear(new Date(2008, 0, 1))).toBe(2008)
+  })
+
+  it('defaults to the previous year in January while allowing the current year explicitly', () => {
+    const now = new Date(2027, 0, 1)
+    expect(defaultYear(now)).toBe(2026)
+    expect(yearOptions(now)).toEqual([2027, 2026, 2025, 2024, 2023, 2022])
+    expect(parseHash('#/u/octocat', now)).toEqual({
+      name: 'results',
+      username: 'octocat',
+      year: 2026,
+    })
+    expect(parseHash('#/u/octocat?year=2027', now)).toEqual({
+      name: 'results',
+      username: 'octocat',
+      year: 2027,
+    })
   })
 
   it('normalises year input', () => {

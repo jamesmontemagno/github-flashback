@@ -5,7 +5,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { SampleVariant } from '../stats/sample.ts'
 import { isValidRepoName, isValidUsername } from './username.ts'
-import { currentYear, normalizeYear } from './years.ts'
+import { defaultYear, normalizeYear } from './years.ts'
 import { reportIds, type ReportKind } from './reportKinds.ts'
 
 export type Route =
@@ -57,7 +57,7 @@ export function parseHash(hash: string, now: Date = new Date()): Route {
   const [pathPart = '', queryPart = ''] = raw.split('?', 2)
   const segments = pathPart.split('/').filter(Boolean)
   const query = new URLSearchParams(queryPart)
-  const year = normalizeYear(query.get('year'), now) ?? currentYear(now)
+  const year = normalizeYear(query.get('year'), now) ?? defaultYear(now)
   const demo = query.get('demo') === '1'
 
   const head = segments[0]

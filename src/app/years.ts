@@ -7,6 +7,11 @@ export function currentYear(now: Date = new Date()): number {
   return now.getFullYear()
 }
 
+export function defaultYear(now: Date = new Date()): number {
+  const year = currentYear(now)
+  return now.getMonth() === 0 ? Math.max(FIRST_GITHUB_YEAR, year - 1) : year
+}
+
 /** Most recent years first, e.g. [2026, 2025, 2024, 2023, 2022, 2021]. */
 export function yearOptions(now: Date = new Date(), count: number = YEAR_OPTION_COUNT): number[] {
   const latest = currentYear(now)
